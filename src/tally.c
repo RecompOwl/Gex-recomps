@@ -149,7 +149,7 @@ void TallyPrintNumber(int id, int value)
     int nDigits;
     int i;
 
-    text = ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id))->mi_text;
+    text = MNU_FindItem(id)->mi_text;
     sprintf(digits, szFormatInt, value);
     nDigits = strlen(digits);
     for (i = strlen(text) - 1; i >= 0; i--) {

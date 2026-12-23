@@ -4,23 +4,16 @@
    Object type 212 init: options screen in level 65 (GEX115.LEV). Nothing in the PC game leads there */
 void OptionsScreenInit(OptionsScreen *obj)
 {
-    int *pFrame;
-    int musicOn;
+    int i;
 
     bMusicTestUsed = 0;
     bBackgroundStatic = 0;
     eExitTransition = ET_FADE;
-    obj->opt_gexAnim = 0;
-    pFrame = &aOptionsGexAnims[0].frame;
-    do {
-        *pFrame = 0;
-        musicOn = bSavedMusicEnabled;
-        pFrame += 4;
-    } while (pFrame < &aOptionsGexAnims[6].frame);
-    obj->opt_gexAnim = 1;
-    if (musicOn == 0) {
-        obj->opt_gexAnim = 0;
+    for (i = 0; i < _countof(aOptionsGexAnims); i++) {
+        aOptionsGexAnims[i].frame = 0;
     }
+    /* Gex dances only to music. (The first select sets another animation) */
+    obj->opt_gexAnim = bSavedMusicEnabled != 0 ? OGA_JUMP : OGA_STAND;
     bMusicTestPlaying = 1;
     iQueuedMusicTrack = 0;
     nOptionsVoiceTimer = 0;
@@ -47,21 +40,21 @@ static void OptionsToggleItem(int id)
 {
     MenuItem *item;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+    item = MNU_FindItem(id);
     item->mi_value = item->mi_value == 0;
     SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
     switch (item->mi_id) {
-    case 2:
+    case OPTI_SFX:
         bSavedSfxEnabled = item->mi_value;
         break;
-    case 4:
+    case OPTI_MUSIC:
         if (item->mi_value != 0) {
             /* The result is not used */
-            GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
+            MNU_FindItem(OPTI_MUSIC_TEST);
         }
         bSavedMusicEnabled = item->mi_value;
         break;
-    case 6:
+    case OPTI_VOICE:
         bSavedVoiceEnabled = item->mi_value;
     }
 }
@@ -74,18 +67,18 @@ static void OptionsMusicTest(int id)
     int track;
 
     if (abPadPressed.left != 0 || abPadPressed.right != 0) {
-        item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+        item = MNU_FindItem(id);
         item->mi_value += abPadPressed.left != 0 ? -1 : 1;
         if (item->mi_value < 0) {
-            item->mi_value = 19;
+            item->mi_value = NUM_MUSIC_TESTS - 1;
         }
-        else if (item->mi_value > 19) {
+        else if (item->mi_value >= NUM_MUSIC_TESTS) {
             item->mi_value = 0;
         }
         SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
     }
     else if (abPadPressed.jump != 0) {
-        item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
+        item = MNU_FindItem(OPTI_MUSIC_TEST);
         if (iQueuedMusicTrack != 0) {
             return;
         }
@@ -138,8 +131,7 @@ static void OptionsChooseButton(int id)
 }
 
 /* 0x40C540
-   Object type 212 doit: item ids: 2 sfx, 4 music, 6 voice, 8 music test, 0xC tongue, 0xE tail, 0x10 jump, 0x12
-   run, 0x15 exit, 0x70 hurl */
+   Object type 212 doit: moves in the options (E_OPTIONSITEM) and changes them */
 void OptionsScreenDoit(OptionsScreen *obj)
 {
     if (iQueuedMusicTrack != 0 && SND_MusicReady() != 0) {
@@ -152,14 +144,14 @@ void OptionsScreenDoit(OptionsScreen *obj)
     if (obj->opt_idAbove == 0 || obj->opt_idBelow == 0) {
         OptionsSelectItem(obj, obj->opt_selectedId);
     }
-    else if (obj->opt_selectedId == 21 && abPadPressed.jump != 0) {
+    else if (obj->opt_selectedId == OPTI_EXIT && abPadPressed.jump != 0) {
         OptionsExit();
     }
     else if (abPadPressed.up != 0 || abPadPressed.down != 0) {
         OptionsSelectItem(obj, abPadPressed.up != 0 ? obj->opt_idAbove : obj->opt_idBelow);
         OptionsPickGexAnim(obj);
         SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
-        nOptionsVoiceTimer = 210;
+        nOptionsVoiceTimer = OPTIONS_VOICE_TICKS;
     }
     else if (obj->opt_selectedKind == MIK_ON_OFF) {
         if (abPadPressed.left != 0 || abPadPressed.right != 0) {
@@ -178,57 +170,45 @@ void OptionsScreenDoit(OptionsScreen *obj)
    Writes the chosen buttons into abPadMap (used by RemapInputBits) */
 void OptionsApplyButtonMap(void)
 {
-    byte to;
-    byte *pPadIndex;
-    byte from;
+    byte action;
+    int i;
 
-    pPadIndex = &aOptionsButtons[0].padIndex;
-    do {
-        switch (CONTAINER_OF(pPadIndex, OptionsButton, padIndex)->itemId) {
-        case 0xc:
-        case 0x70:
-            /* Text number of the action -> pad index: tongue 4, jump 5, tail 6, run 8, none 9 */
-            to = 4;
+    for (i = 0; i < _countof(aOptionsButtons); i++) {
+        switch (aOptionsButtons[i].itemId) {
+        case OPTI_TONGUE:
+        case OPTI_HURL:
+            action = PADI_TONGUE;
+            break;
+        case OPTI_TAIL:
+            action = PADI_TAIL;
+            break;
+        case OPTI_JUMP:
+            action = PADI_JUMP;
+            break;
+        case OPTI_RUN:
+            action = PADI_RUN;
             break;
         default:
-            to = 9;
-            break;
-        case 0xe:
-            to = 6;
-            break;
-        case 0x10:
-            to = 5;
-            break;
-        case 0x12:
-            to = 8;
+            action = PADI_RIGHT_SHIFT;
         }
-        from = CONTAINER_OF(pPadIndex, OptionsButton, padIndex)->padIndex;
-        if (from == 4) {
-            abPadMap[4] = to;
+        abPadMap[aOptionsButtons[i].padIndex] = action;
+    }
+}
+
+/* Lights a text of the options screen and the text that belongs to it */
+static MenuItem *OptionsMarkItem(int id, int frame)
+{
+    MenuItem *item;
+
+    item = MNU_FindItem(id);
+    item->gob_currentFrameIndex = frame;
+    if (item->mi_linkedId > 0) {
+        MNU_FindItem(item->mi_linkedId)->gob_currentFrameIndex = frame;
+        if (id == OPTI_TONGUE) {
+            MNU_FindItem(OPTI_TONGUE_LINE_2)->gob_currentFrameIndex = frame;
         }
-        else if (from == 5) {
-            abPadMap[5] = to;
-        }
-        else if (from == 6) {
-            abPadMap[6] = to;
-        }
-        else if (from == 8) {
-            abPadMap[8] = to;
-        }
-        else if (from == 9) {
-            abPadMap[9] = to;
-        }
-        else if (from == 12) {
-            abPadMap[12] = to;
-        }
-        else if (from == 13) {
-            abPadMap[13] = to;
-        }
-        else if (from == 14) {
-            abPadMap[14] = to;
-        }
-        pPadIndex += 12;
-    } while (pPadIndex < &aOptionsButtons[8].padIndex);
+    }
+    return item;
 }
 
 /* 0x40CA70
@@ -236,40 +216,20 @@ void OptionsApplyButtonMap(void)
 void OptionsSelectItem(OptionsScreen *obj, int id)
 {
     MenuItem *item;
-    MenuItem *menuItem;
-    MenuItem *newItem;
-    MenuItem *cursorItem;
     int y;
-    int linkedId;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, obj->opt_selectedId);
-    item->gob_currentFrameIndex = -1;
-    if (item->mi_linkedId > 0) {
-        menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, item->mi_linkedId);
-        menuItem->gob_currentFrameIndex = -1;
-        if (obj->opt_selectedId == 12) {
-            ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 25))->gob_currentFrameIndex = -1;
-        }
-    }
-    newItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
-    obj->opt_idAbove = newItem->mi_idAbove;
-    obj->opt_idBelow = newItem->mi_idBelow;
-    linkedId = newItem->mi_linkedId;
-    obj->opt_selectedKind = newItem->mi_kind;
-    y = newItem->gob_ypos;
-    newItem->gob_currentFrameIndex = 0;
-    if (linkedId > 0) {
-        ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, linkedId))->gob_currentFrameIndex = 0;
-        if (id == 12) {
-            ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 25))->gob_currentFrameIndex = 0;
-        }
-    }
+    OptionsMarkItem(obj->opt_selectedId, MENU_NORMAL);
+    item = OptionsMarkItem(id, MENU_SELECTED);
+    obj->opt_idAbove = item->mi_idAbove;
+    obj->opt_idBelow = item->mi_idBelow;
+    obj->opt_selectedKind = item->mi_kind;
     obj->opt_selectedId = id;
-    cursorItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 22);
-    if (id == 12) {
+    y = item->gob_ypos;
+    if (id == OPTI_TONGUE) {
+        /* Between its two lines */
         y -= GEX_POS(6);
     }
-    cursorItem->gob_ypos = y;
+    MNU_FindItem(OPTI_CURSOR)->gob_ypos = y;
     uMenuTextColorPhase = 0;
 }
 
@@ -284,18 +244,18 @@ void OptionsAssignButton(int id, char *glyph)
     int otherSlot;
     int otherId;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+    item = MNU_FindItem(id);
     oldGlyph = item->mi_text;
     DEBUG_PrintToDebugger("Trying to make index %d (button %s) be button %s\n", id, oldGlyph, glyph);
     DEBUG_PrintToDebugger("Active gob = %x\n", item);
     if (strcmp(oldGlyph, glyph) != 0) {
         item->mi_text = glyph;
-        for (slot = 0; slot < 8; slot++) {
+        for (slot = 0; slot < NUM_OPTIONS_BUTTONS; slot++) {
             if (aOptionsButtons[slot].itemId == id) {
                 break;
             }
         }
-        for (otherSlot = 0; otherSlot < 8; otherSlot++) {
+        for (otherSlot = 0; otherSlot < NUM_OPTIONS_BUTTONS; otherSlot++) {
             if (strcmp(aOptionsButtons[otherSlot].glyph, glyph) == 0) {
                 break;
             }
@@ -303,7 +263,7 @@ void OptionsAssignButton(int id, char *glyph)
         otherId = aOptionsButtons[otherSlot].itemId;
         if (otherId != -1) {
             /* The action that had this button gets the old one */
-            otherItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, otherId);
+            otherItem = MNU_FindItem(otherId);
             DEBUG_PrintToDebugger("Found button %s\n", otherItem->mi_text);
             otherItem->mi_text = oldGlyph;
         }
@@ -316,105 +276,111 @@ void OptionsAssignButton(int id, char *glyph)
    Options screen: the animation of the small Gex depends on the selected item */
 void OptionsPickGexAnim(OptionsScreen *obj)
 {
-    int id;
     int oldAnim;
 
     oldAnim = obj->opt_gexAnim;
-    id = obj->opt_selectedId;
-    if (id == 16) {
-        obj->opt_gexAnim = 1;
-    }
-    else if (id == 14) {
-        obj->opt_gexAnim = 2;
-    }
-    else if (id == 12) {
-        obj->opt_gexAnim = 3;
-    }
-    else if (id == 112) {
-        obj->opt_gexAnim = 4;
-    }
-    else {
-        obj->opt_gexAnim = 5;
-        if (id != 18) {
-            obj->opt_gexAnim = 0;
-        }
+    switch (obj->opt_selectedId) {
+    case OPTI_JUMP:
+        obj->opt_gexAnim = OGA_JUMP;
+        break;
+    case OPTI_TAIL:
+        obj->opt_gexAnim = OGA_TAIL;
+        break;
+    case OPTI_TONGUE:
+        obj->opt_gexAnim = OGA_TONGUE;
+        break;
+    case OPTI_HURL:
+        obj->opt_gexAnim = OGA_HURL;
+        break;
+    case OPTI_RUN:
+        obj->opt_gexAnim = OGA_RUN;
+        break;
+    default:
+        obj->opt_gexAnim = OGA_STAND;
     }
     if (oldAnim != obj->opt_gexAnim) {
         aOptionsGexAnims[obj->opt_gexAnim].frame = 0;
     }
 }
 
+/* Gex talks about the selected control */
+static void OptionsTalk(OptionsScreen *obj)
+{
+    int vsit;
+
+    if (obj->opt_selectedKind == MIK_BUTTON) {
+        switch (obj->opt_selectedId) {
+        case OPTI_TONGUE:
+        case OPTI_HURL:
+            /* One of two, by chance */
+            vsit =
+                FIXED_INT(aOptionsGexAnims[obj->opt_gexAnim].frame) % 2 == 0 ? VS_OPTIONS_TONGUE_2 : VS_OPTIONS_TONGUE;
+            break;
+        case OPTI_TAIL:
+            vsit = VS_OPTIONS_TAIL;
+            break;
+        case OPTI_JUMP:
+            vsit = VS_OPTIONS_JUMP;
+            break;
+        case OPTI_RUN:
+            vsit = VS_OPTIONS_RUN;
+            break;
+        default:
+            /* No other id exists; the original would use an undefined value */
+            break;
+        }
+    }
+    else {
+        vsit = VS_TAIL_BOUNCE;
+    }
+    if (vsit != iOptionsLastVoice) {
+        SND_VoiceClearPool();
+        iOptionsLastVoice = vsit;
+    }
+    SND_VoiceAddSituation(vsit);
+    SND_VoicePlay(vsit);
+}
+
 /* 0x40CD30
    Object type 212 draw: voice comments, the demonstrating Gex and the title text */
 void OptionsScreenDraw(OptionsScreen *obj)
 {
-    int vsit;
-    int anim;
+    OptionsGexAnim *anim;
+    GXLoadObject *savedLoadData;
     int savedGroup;
     int savedIndex;
-    GXLoadObject *savedLoadData;
     int savedX;
     int savedY;
 
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
-    if (nOptionsVoiceTimer < 210) {
+    if (nOptionsVoiceTimer < OPTIONS_VOICE_TICKS) {
         nOptionsVoiceTimer++;
     }
     else {
-        if (obj->opt_selectedKind == MIK_BUTTON) {
-            switch (obj->opt_selectedId) {
-            case 0xc:
-            case 0x70:
-                vsit = ((aOptionsGexAnims[obj->opt_gexAnim].frame & 0x10000) == 0) + 4;
-                break;
-            default:
-                /* No other id exists; the original would use an undefined value */
-                break;
-            case 0xe:
-                vsit = 3;
-                break;
-            case 0x10:
-                vsit = 2;
-                break;
-            case 0x12:
-                vsit = 6;
-            }
-        }
-        else {
-            vsit = 20;
-        }
-        if (vsit != iOptionsLastVoice) {
-            /* Every 210 frames Gex talks about the selected control */
-            SND_VoiceClearPool();
-            iOptionsLastVoice = vsit;
-        }
-        SND_VoiceAddSituation(vsit);
-        SND_VoicePlay(vsit);
+        OptionsTalk(obj);
         nOptionsVoiceTimer = 0;
     }
+    /* Gex shows the selected move */
     savedGroup = obj->gob_currentFrameGroup;
     savedIndex = obj->gob_currentFrameIndex;
     savedX = obj->gob_xpos;
     savedY = obj->gob_ypos;
     savedLoadData = obj->gob_objectLoadData;
+    anim = &aOptionsGexAnims[obj->opt_gexAnim];
     obj->gob_objectLoadData = pPlayerObjectLoadData;
-    obj->gob_currentFrameGroup = aOptionsGexAnims[obj->opt_gexAnim].group;
-    anim = aOptionsGexAnims[obj->opt_gexAnim].frame;
+    obj->gob_currentFrameGroup = anim->group;
+    obj->gob_currentFrameIndex = FIXED_INT(anim->frame);
     obj->gob_xpos = GEX_POS(255);
     obj->gob_ypos = GEX_POS(200);
-    obj->gob_currentFrameIndex = anim >> 16;
-    /* Gex shows the selected move at (255, 200) */
     GOB_DisplayObject((GXObject *)obj);
     obj->gob_objectLoadData = savedLoadData;
-    anim = obj->opt_gexAnim;
     obj->gob_currentFrameGroup = savedGroup;
     obj->gob_currentFrameIndex = savedIndex;
     obj->gob_xpos = savedX;
     obj->gob_ypos = savedY;
-    aOptionsGexAnims[anim].frame += aOptionsGexAnims[anim].speed;
-    savedGroup = obj->opt_gexAnim;
-    if (aOptionsGexAnims[savedGroup].lastFrame < aOptionsGexAnims[savedGroup].frame >> 16) {
-        aOptionsGexAnims[savedGroup].frame = 0;
+    anim->frame += anim->speed;
+    if (FIXED_INT(anim->frame) > anim->lastFrame) {
+        anim->frame = 0;
     }
-    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, 90, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL);
+    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, FONT_LARGE, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL);
 }

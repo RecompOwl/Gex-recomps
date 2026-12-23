@@ -14,8 +14,8 @@ enum E_CHEAT_values {
     CHEAT_SPEED = 6,
     CHEAT_SUPER_JUMP = 7,
     CHEAT_INVINCIBILITY = 8,
-    CHEAT_9 = 9,
-    CHEAT_10 = 10,
+    CHEAT_FINISH_PLANET_X = 9,
+    CHEAT_PLANET_X_SELECT = 10,
     CHEAT_NONE = 11
 };
 typedef byte E_CHEAT;

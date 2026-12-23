@@ -1445,6 +1445,146 @@ typedef enum E_BONUSSTATE {
 #define WIRED_LIST(data) ((uint)(data) >> 16)
 #define WIRED_ENTRY(data) ((data) & 0xffff)
 
+/* Index of a button in abPadMap, auPadBits and PadButtons */
+typedef enum E_PADINDEX {
+    PADI_LEFT,
+    PADI_RIGHT,
+    PADI_UP,
+    PADI_DOWN,
+    PADI_TONGUE,
+    PADI_JUMP,
+    PADI_TAIL,
+    PADI_STOP,
+    PADI_RUN,
+    PADI_RIGHT_SHIFT,
+    PADI_PAUSE,
+    PADI_STOP_2,
+    PADI_EXTRA_12,
+    PADI_EXTRA_13,
+    PADI_EXTRA_14,
+    NUM_PAD_BUTTONS
+} E_PADINDEX;
+
+/* Texts of a menu: gob_currentFrameIndex tells whether the colours of the text change */
+#define MENU_SELECTED 0
+#define MENU_NORMAL (-1)
+#define NO_COLOUR_CYCLE 0xffffffff /* uMenuTextColorPhase */
+/* TXT_DrawObjectFontString */
+#define FONT_LARGE 90
+#define FONT_SMALL 91
+#define LETTER_DISTANCE GEX_POS(2)
+/* mi_flags: scale in tenths; step of the fade in, the bits below it count 4 ticks for every step */
+#define MIF_SCALE10(flags) (((flags) & MIF_SCALE_MASK) >> 8)
+#define MIF_FADE_STEP(flags) (((flags) & MIF_FADE_STEP_MASK) >> 20)
+#define MIF_FADE_TICK 0x40000
+#define NUM_FADE_STEPS 10
+/* MnuZoom.mz_mode: at the end of the zoom the game starts */
+#define ZOOM_ENDS_MENU 3
+
+/* MNU_TextCommand */
+typedef enum E_MENUCOMMAND {
+    MTC_SHOW = 1,
+    MTC_SELECT = 2,
+    MTC_DESELECT = 4,
+    MTC_RESET_COLOURS = 8,
+    MTC_GET_ABOVE = 0x10, /* returns the id of the text above */
+    MTC_GET_BELOW = 0x20  /* returns the id of the text below */
+} E_MENUCOMMAND;
+
+/* Texts of the title menu */
+typedef enum E_TITLEITEM {
+    TITLE_START = 1,
+    TITLE_EXIT = 2,
+    TITLE_PASSWORD = 3,
+    TITLE_PASSWORD_HELP = 4
+} E_TITLEITEM;
+
+/* gob_state of the title screen */
+typedef enum E_TITLESTATE {
+    TTS_WAIT,
+    TTS_LOGO,
+    TTS_LOGO_AND_GEX
+} E_TITLESTATE;
+
+/* Pictures of the title screen object */
+#define TITLE_FRAME_GEX 3
+#define TITLE_FRAME_LOGO 4
+#define TITLE_FRAME_CLOSED_EYE 6
+
+/* Texts of the options screen */
+typedef enum E_OPTIONSITEM {
+    OPTI_SFX = 2,
+    OPTI_MUSIC = 4,
+    OPTI_VOICE = 6,
+    OPTI_MUSIC_TEST = 8,
+    OPTI_TONGUE = 12,
+    OPTI_TAIL = 14,
+    OPTI_JUMP = 16,
+    OPTI_RUN = 18,
+    OPTI_EXIT = 21,
+    OPTI_CURSOR = 22,
+    OPTI_TONGUE_LINE_2 = 25,
+    OPTI_HURL = 112
+} E_OPTIONSITEM;
+
+/* aOptionsGexAnims: what Gex shows in the options screen */
+typedef enum E_OPTIONSANIM {
+    OGA_STAND,
+    OGA_JUMP,
+    OGA_TAIL,
+    OGA_TONGUE,
+    OGA_HURL,
+    OGA_RUN,
+    NUM_OPTIONS_ANIMS
+} E_OPTIONSANIM;
+
+#define NUM_DEMOS 3
+#define NUM_OPTIONS_BUTTONS 8
+#define NUM_MUSIC_TESTS 20
+/* Gex talks again when nothing was pressed for so long */
+#define OPTIONS_VOICE_TICKS (7 * TICKS_PER_SECOND)
+
+/* A password has 8 letters, the first 2 are the checksum of the others. Its number of bits per part, in this order. One bit
+   for each of the 4 bosses is between Planet X and the remote pieces */
+#define PASSWORD_LENGTH 8
+#define PASSWORD_CHECK_LETTERS 2
+#define PWB_MAP 3
+#define PWB_LEVEL 5
+#define PWB_PLANET_X 4
+#define PWB_REMOTE_PIECES 5
+#define PWB_CARTOON2 2
+
+/* Password: state of level 8 (cartoon 2) */
+typedef enum E_PASSCARTOON2 {
+    PWC_CLOSED,
+    PWC_FINISHED,
+    PWC_OPEN
+} E_PASSCARTOON2;
+
+/* Lowest bits of mb_state of a message box. The upper half is the height of a line of text */
+typedef enum E_MSGBOXSTATE {
+    MBS_CLOSED,
+    MBS_NEW,
+    MBS_GROWS,
+    MBS_OPEN,
+    MBS_SHRINKS,
+    MBS_JUST_CLOSED
+} E_MSGBOXSTATE;
+#define MBS_MASK 0xfU
+#define MBS_TOUCHED 0x10U
+#define MBS_UNUSED_BITS 0xf0000000
+
+/* MsgBoxSplitLine */
+typedef enum E_MSGBOXLINE {
+    MBL_LAST = 1,
+    MBL_NORMAL = 2,
+    MBL_CENTRED = 4
+} E_MSGBOXLINE;
+
+#define MSGBOX_STYLE_PICTURE 4
+/* Letters in a message box */
+#define MSGBOX_LETTER_HEIGHT 7
+
 /* Limits */
 #define MAX_OBJECTS 100
 #define REMOVE_DIST_NEVER GEX_POS(12288) /* gob_removeDist: so far away that the object stays */

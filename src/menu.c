@@ -1,48 +1,48 @@
 #include "gex.h"
 
+/* The buttons that the options screen can assign */
+static const byte abAssignableButtons[NUM_OPTIONS_BUTTONS] = {
+    PADI_TONGUE, PADI_JUMP, PADI_TAIL, PADI_RUN, PADI_RIGHT_SHIFT, PADI_EXTRA_12, PADI_EXTRA_13, PADI_EXTRA_14};
+
+static void MNU_ResetPadMap(void)
+{
+    int i;
+
+    for (i = 0; i < _countof(abAssignableButtons); i++) {
+        abPadMap[abAssignableButtons[i]] = abAssignableButtons[i];
+    }
+}
+
 /* 0x40B950
    Menus use the standard buttons: saves the button assignment of the player and sets the default */
 void MNU_SaveAndResetPadMap(void)
 {
-    abSavedPadMap[7] = abPadMap[14];
-    abSavedPadMap[0] = abPadMap[4];
-    abSavedPadMap[1] = abPadMap[5];
-    abSavedPadMap[2] = abPadMap[6];
-    abSavedPadMap[3] = abPadMap[8];
-    abSavedPadMap[4] = abPadMap[9];
-    abPadMap[4] = 4;
-    abPadMap[5] = 5;
-    abSavedPadMap[5] = abPadMap[12];
-    abSavedPadMap[6] = abPadMap[13];
-    abPadMap[6] = 6;
-    abPadMap[8] = 8;
-    abPadMap[9] = 9;
-    abPadMap[12] = 0xc;
-    abPadMap[13] = 0xd;
-    abPadMap[14] = 0xe;
+    int i;
+
+    for (i = 0; i < _countof(abAssignableButtons); i++) {
+        abSavedPadMap[i] = abPadMap[abAssignableButtons[i]];
+    }
+    MNU_ResetPadMap();
 }
 
 /* 0x40B9F0
    Brings back the button assignment saved by MNU_SaveAndResetPadMap */
 void MNU_RestorePadMap(void)
 {
-    abPadMap[4] = abSavedPadMap[0];
-    abPadMap[5] = abSavedPadMap[1];
-    abPadMap[6] = abSavedPadMap[2];
-    abPadMap[8] = abSavedPadMap[3];
-    abPadMap[9] = abSavedPadMap[4];
-    abPadMap[12] = abSavedPadMap[5];
-    abPadMap[13] = abSavedPadMap[6];
-    abPadMap[14] = abSavedPadMap[7];
+    int i;
+
+    for (i = 0; i < _countof(abAssignableButtons); i++) {
+        abPadMap[abAssignableButtons[i]] = abSavedPadMap[i];
+    }
 }
 
 /* 0x40BA50
-   Object type 109 init: menu zoom transition at (159, 91), size 64 (scale 5x) */
+   Object type 109 init: menu zoom transition, starts with a small picture */
 void MnuZoomTransitionInit(MnuZoom *obj)
 {
     eExitTransition = ET_FADE;
-    obj->mz_width = 64;
-    obj->mz_height = 64;
+    obj->mz_width = SCREEN_WIDTH / 5;
+    obj->mz_height = SCREEN_WIDTH / 5;
     obj->gob_xScale = FIXED(5);
     obj->gob_yScale = FIXED(5);
     obj->gob_currentFrameIndex = 0;
@@ -59,29 +59,29 @@ void MnuZoomTransitionDoit(MnuZoom *obj)
 }
 
 /* 0x40BAB0
-   Object type 109 draw: size grows 64 -> 320 by 4 per frame, scale = 320 / size (5x down to 1x); in mode 3 it
-   then ends the game mode. Widescreen: hard-coded 320x240 screen. */
+   Object type 109 draw: size grows up to the width of the screen, scale = screen width / size (5x down to 1x);
+   in mode ZOOM_ENDS_MENU it then ends the game mode */
 void MnuZoomTransitionDraw(MnuZoom *obj)
 {
     int frame;
 
-    frame = obj->mz_mode == 3 ? obj->mz_frame >> 16 : 0;
+    frame = obj->mz_mode == ZOOM_ENDS_MENU ? FIXED_INT(obj->mz_frame) : 0;
     GOB_DisplayFrameAt((GXObject *)obj, 0, frame, obj->gob_xpos, obj->gob_ypos);
-    /* 4 px wider and higher per tick, up to 320 */
-    if (obj->mz_width != 320) {
-        obj->mz_width = min(obj->mz_width + 4, 320);
-        obj->gob_xScale = (0x1400000 / obj->mz_width) & ~0x3f;
+    /* 4 px wider and higher per tick. Scale in steps of 1/1024 */
+    if (obj->mz_width != SCREEN_WIDTH) {
+        obj->mz_width = min(obj->mz_width + 4, SCREEN_WIDTH);
+        obj->gob_xScale = FIXED(SCREEN_WIDTH) / obj->mz_width & ~0x3f;
     }
-    if (obj->mz_height != 320) {
-        obj->mz_height = min(obj->mz_height + 4, 320);
-        obj->gob_yScale = (0x1400000 / obj->mz_height) & ~0x3f;
+    if (obj->mz_height != SCREEN_WIDTH) {
+        obj->mz_height = min(obj->mz_height + 4, SCREEN_WIDTH);
+        obj->gob_yScale = FIXED(SCREEN_WIDTH) / obj->mz_height & ~0x3f;
     }
-    if (obj->mz_mode != 3) {
+    if (obj->mz_mode != ZOOM_ENDS_MENU) {
         return;
     }
     if (obj->mz_bLastPart == 1) {
-        if (obj->mz_frame < 0x10000) {
-            obj->mz_frame += 0x2000;
+        if (obj->mz_frame < FIXED(1)) {
+            obj->mz_frame += FIXED(1) / 8;
         }
         else {
             /* Finished: leave the menu and start */
@@ -90,10 +90,10 @@ void MnuZoomTransitionDraw(MnuZoom *obj)
             MNU_RestorePadMap();
         }
     }
-    else if (obj->mz_bLastPart == 0 && obj->mz_width == 320 && obj->mz_height == 320) {
+    else if (obj->mz_bLastPart == 0 && obj->mz_width == SCREEN_WIDTH && obj->mz_height == SCREEN_WIDTH) {
         /* Full size: frames 0-3, 8 ticks each */
-        obj->mz_frame += 0x2000;
-        if (obj->mz_frame >> 16 == 4) {
+        obj->mz_frame += FIXED(1) / 8;
+        if (FIXED_INT(obj->mz_frame) == 4) {
             obj->mz_frame = 0;
             obj->mz_bLastPart = 1;
         }
@@ -120,22 +120,23 @@ void SaveScreenItemDraw(void)
 }
 
 /* 0x40BC50
-   Moves the colour cycle of the selected menu text on; 0xffffffff = no cycle */
+   Moves the colour cycle of the selected menu text on */
 void MNU_AdvanceTextColor(int amount)
 {
-    if (uMenuTextColorPhase != 0xffffffff) {
-        uMenuTextColorPhase = (amount + uMenuTextColorPhase) & 0x7fffffff;
+    if (uMenuTextColorPhase != NO_COLOUR_CYCLE) {
+        uMenuTextColorPhase = (uMenuTextColorPhase + amount) & 0x7fffffff;
     }
 }
 
 /* 0x40BC70
-   Draws a string with an object whose frames are glyphs (frame = char - 0x20), optional scale (gob_work7 byte
-   1, tenths) and centring */
+   Draws a string with an object whose frames are glyphs (frame = char - ' '), with the scale of MIF_SCALE_MASK. fontId:
+   FONT_*. wavePhase -1 = no wave */
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text,
                               MenuItem *obj)
 {
     int charWidth;
     int spaceWidth;
+    int advance;
     int scale10;
     int wave;
     int baseY;
@@ -146,6 +147,8 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     int savedYScale;
     int savedFrame;
     uint savedPixc;
+    bool bFades;
+    bool bWaves;
 
     if (text == NULL) {
         return;
@@ -153,12 +156,11 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     if (obj == NULL) {
         obj = (MenuItem *)GOB_FindByTypeAndId(type, itemId);
     }
-    /* Letters 16 pixels wide, or 11 with the small font */
-    charWidth = fontId == 90 ? 0x100000 : 0xb0000;
+    charWidth = fontId == FONT_LARGE ? GEX_POS(16) : GEX_POS(11);
     savedXScale = obj->gob_xScale;
     savedYScale = obj->gob_yScale;
-    /* Scale in tenths, 0 and 10 = normal */
-    scale10 = (obj->mi_flags & MIF_SCALE_MASK) >> 8;
+    /* 0 and 10 = normal */
+    scale10 = MIF_SCALE10(obj->mi_flags);
     if (scale10 != 0 && scale10 != 10) {
         obj->gob_xScale = scale10 * savedXScale / 10;
         obj->gob_yScale = scale10 * savedYScale / 10;
@@ -170,71 +172,47 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     savedFrame = obj->gob_currentFrameIndex;
     obj->gob_xpos = x;
     obj->gob_ypos = y;
-    /* 2 pixels between the letters */
-    spaceWidth = (charWidth >> 1) + 0x20000;
-    charWidth += 0x20000;
-    if ((obj->mi_flags & MIF_FADE_IN) != 0) {
-        savedPixc = obj->gob_pixc;
-        obj->gob_pixc = auTextFlashPixc[(obj->mi_flags & MIF_FADE_STEP_MASK) >> 20];
-        for (; *text != '\0'; text++) {
-            if (*text == ' ') {
-                obj->gob_xpos += spaceWidth;
-                obj->gob_last_x += spaceWidth;
+    spaceWidth = charWidth / 2 + LETTER_DISTANCE;
+    charWidth += LETTER_DISTANCE;
+    bFades = (obj->mi_flags & MIF_FADE_IN) != 0;
+    bWaves = !bFades && wavePhase != -1;
+    savedPixc = obj->gob_pixc;
+    if (bFades) {
+        obj->gob_pixc = auTextFlashPixc[MIF_FADE_STEP(obj->mi_flags)];
+    }
+    for (; *text != '\0'; text++) {
+        if (*text == ' ') {
+            advance = spaceWidth;
+        }
+        else {
+            advance = charWidth;
+            obj->gob_currentFrameIndex = *text - ' ';
+            obj->gob_flags2 |= OB2_NO_INTERPOLATION;
+            baseY = obj->gob_ypos;
+            if (bWaves) {
+                /* Every letter on its own height, 3 pixels up and down */
+                wave = GEX_POS_PIXEL((obj->gob_xpos + baseY + wavePhase) * 23);
+                obj->gob_ypos = baseY + UTL_Sin((*text - ' ') * 13 + wave) * 3;
+                obj->gob_last_y = obj->gob_ypos;
             }
-            else {
-                obj->gob_currentFrameIndex = *text - ' ';
-                obj->gob_flags2 |= OB2_NO_INTERPOLATION;
-                GOB_DisplayObject((GXObject *)obj);
-                obj->gob_xpos += charWidth;
-                obj->gob_last_x += charWidth;
+            GOB_DisplayObject((GXObject *)obj);
+            if (bWaves) {
+                obj->gob_ypos = baseY;
             }
         }
+        obj->gob_xpos += advance;
+        obj->gob_last_x += advance;
+    }
+    if (bFades || bWaves) {
         obj->gob_pixc = savedPixc;
-        /* The bits below the step count frames: a new step every 4 frames, 10 = finished */
-        if ((obj->mi_flags & MIF_FADE_STEP_MASK) == 0xa00000) {
+    }
+    if (bFades) {
+        if (MIF_FADE_STEP(obj->mi_flags) == NUM_FADE_STEPS) {
             obj->mi_flags &= ~MIF_FADE_IN;
         }
         else {
-            obj->mi_flags += 0x40000;
+            obj->mi_flags += MIF_FADE_TICK;
         }
-    }
-    else if (wavePhase == -1) {
-        for (; *text != '\0'; text++) {
-            if (*text == ' ') {
-                obj->gob_xpos += spaceWidth;
-                obj->gob_last_x += spaceWidth;
-            }
-            else {
-                obj->gob_currentFrameIndex = *text - ' ';
-                obj->gob_flags2 |= OB2_NO_INTERPOLATION;
-                GOB_DisplayObject((GXObject *)obj);
-                obj->gob_xpos += charWidth;
-                obj->gob_last_x += charWidth;
-            }
-        }
-    }
-    else {
-        /* Wave: every letter on its own height, 3 pixels up and down */
-        savedPixc = obj->gob_pixc;
-        for (; *text != '\0'; text++) {
-            if (*text == ' ') {
-                obj->gob_xpos += spaceWidth;
-                obj->gob_last_x += spaceWidth;
-            }
-            else {
-                obj->gob_currentFrameIndex = *text - ' ';
-                baseY = obj->gob_ypos;
-                wave = ((obj->gob_xpos + baseY + wavePhase) * 23) >> 16;
-                obj->gob_ypos = baseY + UTL_Sin((*text - ' ') * 13 + wave) * 3;
-                obj->gob_last_y = obj->gob_ypos;
-                obj->gob_flags2 |= OB2_NO_INTERPOLATION;
-                GOB_DisplayObject((GXObject *)obj);
-                obj->gob_ypos = baseY;
-                obj->gob_xpos += charWidth;
-                obj->gob_last_x += charWidth;
-            }
-        }
-        obj->gob_pixc = savedPixc;
     }
     /* Bug in the game: the old last_y goes into last_x, and last_y gets a variable that was never set (left out here). No
        effect, menu text is not interpolated */
@@ -283,36 +261,35 @@ void SaveScreenPanelDraw(void)
 }
 
 /* 0x40C1A0
-   Works on a text of the title menu. Bits: 1 show, 2 highlight, 4 normal colour, 8 restart the colour cycle,
-   0x10 return the id of the text above, 0x20 of the text below */
+   Works on a text of the title menu (E_MENUCOMMAND) */
 int MNU_TextCommand(int id, uint uCommands)
 {
     MenuItem *item;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
-    if ((uCommands & 1) != 0) {
+    item = MNU_FindItem(id);
+    if ((uCommands & MTC_SHOW) != 0) {
         item->mi_flags &= ~MIF_HIDDEN;
     }
-    if ((uCommands & 2) != 0) {
-        item->gob_currentFrameIndex = 0;
+    if ((uCommands & MTC_SELECT) != 0) {
+        item->gob_currentFrameIndex = MENU_SELECTED;
     }
-    if ((uCommands & 4) != 0) {
-        item->gob_currentFrameIndex = -1;
+    if ((uCommands & MTC_DESELECT) != 0) {
+        item->gob_currentFrameIndex = MENU_NORMAL;
     }
-    if ((uCommands & 8) != 0) {
+    if ((uCommands & MTC_RESET_COLOURS) != 0) {
         uMenuTextColorPhase = 0;
     }
-    if ((uCommands & 0x10) != 0) {
+    if ((uCommands & MTC_GET_ABOVE) != 0) {
         return item->mi_idAbove;
     }
-    if ((uCommands & 0x20) == 0) {
-        return 0;
+    if ((uCommands & MTC_GET_BELOW) != 0) {
+        return item->mi_idBelow;
     }
-    return item->mi_idBelow;
+    return 0;
 }
 
 /* 0x40C210
-   Type 123 init: one line of a menu. Fields mi_id .. mi_flags; mi_kind 1 on/off, 2 music test, 3 button */
+   Type 123 init: one line of a menu */
 void MenuItemInit(MenuItem *item)
 {
     eExitTransition = ET_FADE;
@@ -320,13 +297,13 @@ void MenuItemInit(MenuItem *item)
     item->mi_value = 0;
     if (item->mi_kind == MIK_ON_OFF) {
         switch (item->mi_id) {
-        case 2:
+        case OPTI_SFX:
             item->mi_value = bSavedSfxEnabled != 0;
             break;
-        case 4:
+        case OPTI_MUSIC:
             item->mi_value = bSavedMusicEnabled != 0;
             break;
-        case 6:
+        case OPTI_VOICE:
             item->mi_value = bSavedVoiceEnabled != 0;
             break;
         default:
@@ -334,10 +311,10 @@ void MenuItemInit(MenuItem *item)
         }
     }
     if (iCurrentLevel == LV_GLUE3 && (item->mi_id == 2 || item->mi_id == 1)) {
-        item->gob_currentFrameIndex = 0;
+        item->gob_currentFrameIndex = MENU_SELECTED;
     }
     else {
-        item->gob_currentFrameIndex = -1;
+        item->gob_currentFrameIndex = MENU_NORMAL;
     }
     if (item->mi_kind == MIK_BUTTON) {
         MenuItemInitButton(item);
@@ -348,23 +325,14 @@ void MenuItemInit(MenuItem *item)
    Options screen: links a button item to its entry in aOptionsButtons and sets the default button map */
 void MenuItemInitButton(MenuItem *item)
 {
-    int *pItemId;
+    int i;
 
-    pItemId = &aOptionsButtons[0].itemId;
-    do {
-        if (*pItemId == item->mi_id) {
-            item->mi_text = (char *)(pItemId - 1);
+    for (i = 0; i < _countof(aOptionsButtons); i++) {
+        if (aOptionsButtons[i].itemId == item->mi_id) {
+            item->mi_text = aOptionsButtons[i].glyph;
         }
-        pItemId += 3;
-    } while (pItemId < &aOptionsButtons[8].itemId);
-    abPadMap[4] = 4;
-    abPadMap[5] = 5;
-    abPadMap[6] = 6;
-    abPadMap[8] = 8;
-    abPadMap[9] = 9;
-    abPadMap[12] = 0xc;
-    abPadMap[13] = 0xd;
-    abPadMap[14] = 0xe;
+    }
+    MNU_ResetPadMap();
 }
 
 /* 0x40C330
@@ -374,13 +342,12 @@ void MenuItemDoit(void)
 }
 
 /* 0x40C340
-   Type 123 draw: one line of a menu with its value. mi_flags 1 hidden, 2 fade in, 4 and 8 colour speed (E_MIF) */
+   Type 123 draw: one line of a menu with its value */
 void MNU_DrawTextObject(MenuItem *obj)
 {
     char *text;
     int fontId;
     int savedFrame;
-    int wavePhase;
     int phaseStep;
 
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
@@ -397,14 +364,12 @@ void MNU_DrawTextObject(MenuItem *obj)
         return;
     }
     savedFrame = obj->gob_currentFrameIndex;
-    wavePhase = savedFrame == 0 ? uMenuTextColorPhase : -1;
     if (obj->mi_kind == MIK_PICTURE) {
         obj->gob_currentFrameIndex = 0;
         GOB_DisplayObject((GXObject *)obj);
     }
     else {
-        /* 90 = large font, 91 = small font */
-        fontId = 91;
+        fontId = FONT_SMALL;
         switch (obj->mi_kind) {
         case MIK_ON_OFF:
             text = apszOffOn[obj->mi_value];
@@ -414,22 +379,22 @@ void MNU_DrawTextObject(MenuItem *obj)
             break;
         case MIK_LARGE_TEXT:
             text = obj->mi_text;
-            fontId = 90;
+            fontId = FONT_LARGE;
             break;
         default:
             text = obj->mi_text;
         }
-        TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, fontId, obj->mi_id, OBT_MENU_FONT, wavePhase, text,
-                                 NULL);
+        TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, fontId, obj->mi_id, OBT_MENU_FONT,
+                                 savedFrame == MENU_SELECTED ? uMenuTextColorPhase : -1, text, NULL);
     }
     obj->gob_currentFrameIndex = savedFrame;
-    if (savedFrame == 0) {
-        phaseStep = 0x10000;
+    if (savedFrame == MENU_SELECTED) {
+        phaseStep = FIXED(1);
         if ((obj->mi_flags & MIF_COLOUR_SPEED2) != 0) {
-            phaseStep = 0x8000;
+            phaseStep = FIXED(1) / 2;
         }
         else if ((obj->mi_flags & MIF_COLOUR_SPEED3) != 0) {
-            phaseStep = 0x5555;
+            phaseStep = FIXED(1) / 3;
         }
         MNU_AdvanceTextColor(phaseStep);
     }

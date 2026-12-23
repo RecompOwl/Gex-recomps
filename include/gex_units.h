@@ -14,6 +14,14 @@
 /* Product of two 16.16 numbers in 32 bits: the lowest 8 bits of both are lost */
 #define FIXED_MUL(a, b) (FIXED8(a) * FIXED8(b))
 
+/* Two numbers of 16 bits in one: x or width in the lower half, y or height in the upper half */
+#define PACK_XY(x, y) ((x) | (y) << 16)
+#define PACKED_X(xy) ((xy) & 0xffff)
+#define PACKED_Y(xy) ((xy) >> 16)
+
+#define LOW_NIBBLE(value) ((value) & 0xf)
+#define HIGH_NIBBLE(value) (((value) >> 4) & 0xf)
+
 /* Positions and sizes are 16.16 pixels, speeds are 16.16 pixels per tick */
 #define GEX_POS(pixels) FIXED(pixels)
 #define GEX_POS_PIXEL(pos) ((pos) >> 16)

@@ -23,6 +23,12 @@ static __inline int UTL_Cos(int angle)
     return UTL_Sin(angle + DEGREES(90));
 }
 
+/* Text of a menu */
+static __inline MenuItem *MNU_FindItem(int id)
+{
+    return (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+}
+
 /* Room for nWords in the primitive buffer. When it is full it starts again at the beginning */
 static __inline void *DRAW_AllocPrim(int nWords)
 {

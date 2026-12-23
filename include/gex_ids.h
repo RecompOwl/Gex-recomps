@@ -93,6 +93,11 @@ typedef enum E_MAPANIM {
 /* What Gex talks about: SND_VoicePlay, SND_VoiceAddSituation. Each situation has several clips */
 typedef enum E_VOICE {
     VS_TITLE = 1,
+    VS_OPTIONS_JUMP = 2,
+    VS_OPTIONS_TAIL = 3,
+    VS_OPTIONS_TONGUE = 4,
+    VS_OPTIONS_TONGUE_2 = 5,
+    VS_OPTIONS_RUN = 6,
     VS_MAP_REZ_WORLD = 7,
     VS_MAP_GRAVE = 8,
     VS_SIDE_JUMP = 12,

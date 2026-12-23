@@ -648,14 +648,14 @@ MusicTestEntry aMusicTest[20] = {
 }; /* 0x456038 */
 char *apszOffOn[2] = {"Off", "On"}; /* 0x4560E0 */
 OptionsButton aOptionsButtons[8] = {
-    {"$", 12, 4},
-    {"%", 16, 5},
-    {"^", 14, 6},
-    {"L1", 18, 8},
-    {"R1", -1, 9},
-    {"#", -1, 12},
-    {"L2", -1, 13},
-    {"R2", -1, 14}
+    {"$", OPTI_TONGUE, PADI_TONGUE},
+    {"%", OPTI_JUMP, PADI_JUMP},
+    {"^", OPTI_TAIL, PADI_TAIL},
+    {"L1", OPTI_RUN, PADI_RUN},
+    {"R1", -1, PADI_RIGHT_SHIFT},
+    {"#", -1, PADI_EXTRA_12},
+    {"L2", -1, PADI_EXTRA_13},
+    {"R2", -1, PADI_EXTRA_14}
 }; /* 0x4560F0 */
 OptionsGexAnim aOptionsGexAnims[6] = {
     {46, 9, 0, 0x6000},
