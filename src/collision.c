@@ -293,7 +293,7 @@ int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b)
                 n++;
                 if (n > 3) {
                     /* BUG (tested): boxes that cross like a plus sign have no corner inside each other, result
-   0 */
+                       0 */
                     return 0;
                 }
             }

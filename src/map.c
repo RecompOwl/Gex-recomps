@@ -296,7 +296,8 @@ static void RemoteBarIdle(RemoteBar *bar)
     }
 }
 
-/* Fires the chosen remote at the TV of its level (or at the TV of another world), then the bar closes. 0 = no TV for it here */
+/* Fires the chosen remote at the TV of its level (or at the TV of another world), then the bar closes. 0 = no TV for it
+   here */
 static int RemoteBarFire(RemoteBar *bar)
 {
     E_LEVEL level;

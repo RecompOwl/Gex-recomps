@@ -934,7 +934,7 @@ void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side)
         return;
     }
     /* BUG: means the state of Gex, not of the platform (that has only states 0-2), so it never matches. Matters
-   only for Gex state 0x50, the others may not grab anyway */
+       only for Gex state 0x50, the others may not grab anyway */
     switch (plat->gob_state) {
     case 0x3d:
     case 0x44:

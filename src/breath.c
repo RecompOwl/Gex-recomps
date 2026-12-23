@@ -28,7 +28,7 @@ void BreathCheckWallAt(Breath *obj, int x, int y)
         obj->gob_xpos = x;
         obj->gob_ypos = y;
         /* BUG (tested): writes gob_xold again instead of gob_yold. Changes the result at about 1 of 100 places
-   near walls */
+           near walls */
         obj->gob_xold = x - obj->gob_xVel;
         obj->gob_xold = y - obj->gob_yVel;
         bBreathHitWall = 0;

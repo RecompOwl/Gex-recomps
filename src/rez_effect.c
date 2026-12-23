@@ -320,8 +320,8 @@ void RezOutAll(GXObject *rezObj)
     if ((rezObj->gob_flags2 & OB2_REZ_KEEP) == 0) {
         if (pPlayer != NULL) {
             /* BUG: nothing ever writes uLastRezOutTime, so the count starts again each time and the line for 3
-   quick kills never plays. With uTimer written there and SND_VoiceSetSituation(0x15) called it
-   plays (tested) */
+               quick kills never plays. With uTimer written there and SND_VoiceSetSituation(0x15) called it
+               plays (tested) */
             if ((int)(uTimer - uLastRezOutTime) >= 16) {
                 nRezOutsInARow = 0;
             }

@@ -285,7 +285,7 @@ struct AutoscrollTrigger {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -392,7 +392,7 @@ struct BonusClock {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -471,7 +471,7 @@ struct Breath {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -550,7 +550,7 @@ struct Bubble {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -635,7 +635,7 @@ struct BumperFlash {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -714,7 +714,7 @@ struct BurningObj {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -833,7 +833,7 @@ struct CamStop {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -912,7 +912,7 @@ struct CameraDoor {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -991,7 +991,7 @@ struct CameraFlash {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -1126,7 +1126,7 @@ struct CyanSkull {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -1306,7 +1306,7 @@ struct FrozenObj {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -1613,7 +1613,7 @@ struct GoldenFly {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -1698,7 +1698,7 @@ struct IceBlock {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -1784,7 +1784,7 @@ struct IntroDistance {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -1894,7 +1894,7 @@ struct Lightning {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2026,7 +2026,7 @@ struct MapNode {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2105,7 +2105,7 @@ struct MapPlayer {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2184,7 +2184,7 @@ struct MapScenery {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2263,7 +2263,7 @@ struct MapTv {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2342,7 +2342,7 @@ struct MapTvPicture {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2421,7 +2421,7 @@ struct MenuItem {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2500,7 +2500,7 @@ struct MnuZoom {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2579,7 +2579,7 @@ struct Morphina {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2658,7 +2658,7 @@ struct MsgBox {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2806,7 +2806,7 @@ struct OptionsScreen {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -2979,7 +2979,7 @@ struct ParallaxObject {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3065,7 +3065,7 @@ struct Particle {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     E_PARTICLE prt_effects;
     int gob_newState;
@@ -3144,7 +3144,7 @@ struct PerspBlock {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3225,7 +3225,7 @@ struct Platform {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3306,7 +3306,7 @@ struct PortalDoor {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3385,7 +3385,7 @@ struct PowerUp {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3507,7 +3507,7 @@ struct Rain {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3590,7 +3590,7 @@ struct RedPulse {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3669,7 +3669,7 @@ struct Remote {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3748,7 +3748,7 @@ struct RemoteBar {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int rba_flyX;
@@ -3827,7 +3827,7 @@ struct RezBoss {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3906,7 +3906,7 @@ struct RezMonitor {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -3985,7 +3985,7 @@ struct RezTurret {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4064,7 +4064,7 @@ struct RezTv {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4159,7 +4159,7 @@ struct SandGrain {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4238,7 +4238,7 @@ struct Scenery {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4317,7 +4317,7 @@ struct ScorePopup {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4400,7 +4400,7 @@ struct SharedDataObj {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4479,7 +4479,7 @@ struct ShockedObj {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4564,7 +4564,7 @@ struct SineMover {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4643,7 +4643,7 @@ struct SkullWheel {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4724,7 +4724,7 @@ struct StaticPanel {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4803,7 +4803,7 @@ struct SuctionTube {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4882,7 +4882,7 @@ struct SunSnake {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -4989,7 +4989,7 @@ struct Tally {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -5088,7 +5088,7 @@ struct TitleScreen {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -5175,7 +5175,7 @@ struct TurtleNeck {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -5254,7 +5254,7 @@ struct VideoTape {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;
@@ -5333,7 +5333,7 @@ struct VoiceControl {
     ObjectFunc *gob_doitFunc;
     ObjectFunc *gob_drawFunc;
     ObjectClidFunc *gob_clidFunc;
-    int gob_field[1];  /* Script field 0 = points. Script field n (E_SFIELD) is the dword at +0x68 + n*4, so gob_field[n] reaches the members below */
+    int gob_field[1];  /* Script field 0, see GXObject */
     E_OB gob_flags;
     int gob_state;
     int gob_newState;

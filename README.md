@@ -50,7 +50,26 @@ from the 3DO versions. All other names were made up while reversing.
 
 ## Differences from the original
 
+The program is meant to behave like the original, not to have the same machine code:
+
 - The C runtime functions are those of your compiler.
-- Loops and inlined string functions were rewritten to be readable, so the machine code does not match.
+- Loops, inlined string functions and inlined helpers were rewritten to be readable. Helpers that the
+  original compiler copied into their callers are functions again (`gex_inline.h`, `static` functions).
+  Everything without an address in the comment is such a helper.
 - The original finds the end of some arrays by the address of the next variable. Those places use the
   size of the array.
+- The software GPU (`gpu_*.c`) draws pixel by pixel instead of with unrolled loops. Its scratch
+  variables are gone (0x4A2F54, 0x4A2F68, 0x4A2B24 to 0x4A2B40, 0x4A33A4, 0x4A33A8, 0x4610C8, 0x4610D0).
+- Coordinates are compared directly where the original subtracts them first. The result could differ only
+  for places more than 32767 pixels apart.
+
+Some places of the original read a variable that was never set, or run into an error that the game never
+reaches. There the source does something defined:
+
+| Function | Original | Here |
+|---|---|---|
+| `TXT_DrawObjectFontString` | writes an unset value to `gob_last_y` at the end | leaves it alone |
+| `PAR_DrawParallax` | uses an unset y until the first strip is visible | starts with the y of the window |
+| `GAME_ModeLevelSelect` | the counter of the blinking text has no start value | starts with 0 |
+| `M1_NthBarRemoteLevel` | goes on practically forever for n = 0 | returns at once |
+| `SND_SetAppActive` | keeps the old pointer if the music buffer cannot be made again | sets it to NULL |

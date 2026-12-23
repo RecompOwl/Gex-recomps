@@ -570,7 +570,7 @@ void InitPlayerRezPortal(GXPlayer *player)
 
     PlayerBeginState(player);
     /* work1 = state before; work0 = step in aRezPortalScale, work2 = its clock; work4/5 = movement of the
-   portal */
+       portal */
     player->gob_work1 = player->gob_state;
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
@@ -658,7 +658,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         player->gob_work1 = 0;
         player->gob_currentFrameGroup = 48;
         /* work0 = position in aRezInPortalScale, goes down by 2 a frame (7 frames); work1 = animation clock,
-   work4/5 = movement of the portal */
+           work4/5 = movement of the portal */
         player->gob_work0 = 13;
         iPortalOffsetX = 0;
         iPortalOffsetY = 0;

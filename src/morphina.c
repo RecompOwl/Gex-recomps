@@ -94,7 +94,7 @@ void MorphinaDefeated(Morphina *obj)
         added->gob_clidFunc = NULL;
         added->mor_screenX = pMorphina->mor_screenX;
         /* BUG (seen in the game): meant the new smoke object. Its first frame lasts 1 tick and it stays behind
-   Gex */
+           Gex */
         obj->mor_smokeTicks = 3;
         GOB_PutObjectInfrontOfObject((GXObject *)obj, (GXObject *)pPlayer);
     }

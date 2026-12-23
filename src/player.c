@@ -924,7 +924,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
     /* cld_small = 0: only the frame boxes overlap, no hit areas touch */
     if (clid->cld_small != 0) {
         /* Which of Gex's hit areas was touched: type in the low word (3 =
-   mouth, 1 = body) */
+           mouth, 1 = body) */
         /* obj = the object Gex collided with */
         obj = player->gob_pgobClidWith;
         value = player->gob_phaClid->gxha_left & 0xffff;
@@ -952,7 +952,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                         if ((frame->gxfrm_left & 2) == 0) {
                             if (value == 3) {
                                 /* Class 3: bounce only if the object came down through Gex's top edge this
-   frame */
+                                   frame */
                                 top = clid->cld_g.fi_top;
                                 if (oldFrame == NULL) {
                                     /* Never reached: oldFrame was checked above */
