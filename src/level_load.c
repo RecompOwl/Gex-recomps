@@ -472,8 +472,7 @@ void M1_RelocateLevel(M1Level *lev)
 
 /* 0x41F6F0
    Frees the memory blocks of the level
-   [OFFICIAL_ALPHA] alpha 0x9820 = BLOC_FreeBlocks(+CDIO_CloseDirectory); same call slot in end-of-level code;
-   IDC had LEV_FreeLevel
+   [OFFICIAL_ALPHA] alpha 0x9820 = BLOC_FreeBlocks(+CDIO_CloseDirectory); same call slot in end-of-level code
    3DO alpha (gex_alpha) address: 0x09820 */
 void M1_UnloadLevel(M1Level *lev)
 {

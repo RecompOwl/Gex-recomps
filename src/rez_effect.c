@@ -382,7 +382,7 @@ void RezOutObject(GXObject *obj)
 
 /* 0x437330
    Object, children and siblings die at once and dissolve
-   [OFFICIAL_ALPHA] SCRIPT_RezOut calls it; IDC/IDA spelling RexOutAll was a typo
+   [OFFICIAL_ALPHA] SCRIPT_RezOut calls it
    3DO alpha (gex_alpha) address: 0x1E534
    3DO retail (LaunchMe) address: 0x2464C */
 void RezOutAll(GXObject *rezObj)

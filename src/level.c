@@ -322,7 +322,7 @@ void GFX_ClearFrame(void)
 }
 
 /* 0x40A010
-   Runs one frame, called in a loop; IDC's InitLevel does not fit. Alpha equivalent 0xed0 is unnamed */
+   Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
 BOOL M1_PlayLevel(M1Level *levDataPtr)
 {
     int oitByteOff;
@@ -558,8 +558,7 @@ void M1_ExitLevel(M1Level *lev)
                     bInBonusLev = 1;
                     iBonusFallbackLev = iPlayingLevel;
                     iBonusFallbackDoor = iBonusReturnDoor;
-                    /* abBonusEntered[iCurrentLevel - 0x38] = 1 (compiler folded the index into the base) */
-                    (&alstActiveObjs[2].lst_tailPred)[iCurrentLevel] = (NodeType *)0x1;
+                    abBonusEntered[iCurrentLevel - LV_BONUS_JUNGLE] = 1;
                 }
             }
             else {

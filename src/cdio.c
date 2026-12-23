@@ -167,7 +167,6 @@ int CDIO_ReadDirectoryTable(CDIO_Directory *dir)
 }
 
 /* 0x409430
-   IDA name kept; the IDC entry LoadLEVFile has no 3DO source
    Finds one part of a container (or a whole loose file when dir is the root) for CDIO_ReadFileToMem */
 int CDIO_LevFileOpen(CDIO_Directory *dir, CDIO_File *file, int fileNo)
 {

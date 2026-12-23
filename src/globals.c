@@ -2065,7 +2065,7 @@ LevelSelectEntry aLevelSelectPlanetX[10] = {
     {"sl68", 138},
     {"sl69", 139}
 }; /* 0x45A408 */
-LevelSelectEntry aLevelSelectMain[14] = {
+LevelSelectEntry aLevelSelectMain[36] = {
     {"grave1", 1},
     {"grave2", 2},
     {"grave3", 3},
@@ -2079,7 +2079,28 @@ LevelSelectEntry aLevelSelectMain[14] = {
     {"cartoon7 (boss)", 14},
     {"jungle2", 16},
     {"jungle3", 17},
-    {"jungle7 (boss)", 21}
+    {"jungle7 (boss)", 21},
+    {"rez1", 22},
+    {"rez2", 23},
+    {"rez7 (boss)", 28},
+    {"kungfu1", 36},
+    {"kungfu2", 37},
+    {"kungfu3", 38},
+    {"kungfu7 (boss)", 42},
+    {"mainmap1 (grave)", 50},
+    {"mainmap2 (cartoon)", 51},
+    {"mainmap3 (jungle)", 52},
+    {"mainmap4 (rez)", 53},
+    {"mainmap6 (kungfu)", 55},
+    {"mainmap7 (main dome)", 56},
+    {"bonus1 (jungle)", 57},
+    {"bonus2 (grave)", 58},
+    {"bonus3 (rez)", 59},
+    {"bonus4 (kungfu)", 60},
+    {"bonus5 (cartoon)", 61},
+    {"glue1 (Title)", 64},
+    {"glue4 (Game Over)", 67},
+    {"glue7 (credits)", 70}
 }; /* 0x45A458 */
 int anLevelSelectRows[2] = {36, 10}; /* 0x45A578 */
 LevelSelectEntry *apLevelSelectLists[2] = {
@@ -2122,7 +2143,7 @@ IntPoint aFacingTileOffset[16] = {
     {0},
     {0, 0x40000}
 }; /* 0x45A710 */
-uint auCrushSides[14] = {256, 257, 1, 0x1001, 0x1000, 0x1010, 16, 272, 0x1000, 0x1010, 16, 272, 256, 257}; /* 0x45A790 */
+uint auCrushSides[16] = {256, 257, 1, 0x1001, 0x1000, 0x1010, 16, 272, 0x1000, 0x1010, 16, 272, 256, 257, 1, 0x1001}; /* 0x45A790 */
 CrawlProbe aCrawlProbes[16] = {
     {0, -0x180000, 0xc0000000},
     {0x180000, -0x180000, 0xc2000000},
@@ -3149,7 +3170,6 @@ ushort auStaticPlut[16] = {
     1057, 0x1084, 0x2108, 0x39ce, 0x18c6, 0x2529, 0x35ad, 0x5294, 0x2108, 0x39ce, 0x5ad6, 0x77bd, 0x4631,
     0x5ad6, 0x6318, 0x7fff
 }; /* 0x4610A0 */
-char szZero[2] = "0"; /* 0x4610C4 */
 int aiRowCarry[2] = {2048, 0}; /* 0x4610C8 */
 int aiRowCarry4bpp[2] = {0x1000, 0}; /* 0x4610D0 */
 SprtFunc *apfnDrawSprt[4] = {

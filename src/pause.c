@@ -196,7 +196,7 @@ LAB_0041c243:
                 }
                 else {
                     /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                    negCos = -*(int *)("GOB_KeepOutOfTiles: ERROR : Your inside too many things!!!\n" + angle8 * 4 + 0x2c );
+                    negCos = -aiSinQuarter[angle8 + 0x140];
                 }
             }
             else {

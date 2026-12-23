@@ -288,7 +288,7 @@ LAB_004160bd:
    activation sphere (front half).
    Also switches the eaten power-up on and counts the time of speed and invincibility down, so both stand still
    while Gex is not drawn
-   [OFFICIAL_RETAIL] retail tracer name; called by PlayerDraw in both builds. IDA had PlayerUpdate_CN
+   [OFFICIAL_RETAIL] retail tracer name; called by PlayerDraw in both builds
    3DO retail (LaunchMe) address: 0x3EA74 */
 void PlayerDisplay(GXObject *playerObj)
 {

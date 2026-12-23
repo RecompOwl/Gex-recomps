@@ -407,7 +407,7 @@ extern ushort apVoiceSituationClips_113[5]; /* 0x459F20 */
 extern ushort *apVoiceSituationClips[119]; /* 0x459F30 */
 extern byte abPadMap[15]; /* 0x45A178 */
 extern LevelSelectEntry aLevelSelectPlanetX[10]; /* 0x45A408 */
-extern LevelSelectEntry aLevelSelectMain[14]; /* 0x45A458: 36 entries: number 14 and up carry the label aiSinQuarter_m64 */
+extern LevelSelectEntry aLevelSelectMain[36]; /* 0x45A458: ends with a NULL name */
 extern int anLevelSelectRows[2]; /* 0x45A578 */
 extern LevelSelectEntry *apLevelSelectLists[2]; /* 0x45A580 */
 extern int aiSinQuarter[65]; /* 0x45A5C8 */
@@ -424,7 +424,7 @@ extern int iBubbleDriftSpeed; /* 0x45A704 */
 extern int nBubbleDriftRange; /* 0x45A708 */
 extern int nBubbleDriftMin; /* 0x45A70C */
 extern IntPoint aFacingTileOffset[16]; /* 0x45A710 */
-extern uint auCrushSides[14]; /* 0x45A790: 16 entries: the last two carry the label aiSinQuarter_p128 */
+extern uint auCrushSides[16]; /* 0x45A790: [mirrored * 8 + angle / 0x20] */
 extern CrawlProbe aCrawlProbes[16]; /* 0x45A7D0 */
 extern ProjectileAim aSideTongueAim[16]; /* 0x45A890: 16 entries: direction of a shot from a side wall, by orientation */
 extern ProjectileAim aSideTongue90Aim[16]; /* 0x45A950: 16 entries: same with the tongue pointing away from the wall */
@@ -584,7 +584,6 @@ extern int iGexZoomScale; /* 0x460F64 */
 extern int iGexZoomStep; /* 0x460F68 */
 extern DrawTexInfo *pObjTexInfo; /* 0x460F6C */
 extern ushort auStaticPlut[16]; /* 0x4610A0: moving greys of the static effect (OB2_REZZIFY) */
-extern char szZero[2]; /* 0x4610C4 */
 extern int aiRowCarry[2]; /* 0x4610C8: Extra bytes for the next texture row: [0] 0x800 when the fraction of v overflowed, [1] 0 when not */
 extern int aiRowCarry4bpp[2]; /* 0x4610D0: Like aiRowCarry, in half bytes: [0] when the fraction of v overflowed, [1] when not */
 extern SprtFunc *apfnDrawSprt[4]; /* 0x4610D8 */

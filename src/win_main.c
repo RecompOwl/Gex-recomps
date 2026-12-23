@@ -2049,8 +2049,8 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
         RegQueryValueExA(hKey,"ScreenSaveLowPowerActive",NULL,NULL, (LPBYTE)szSavedLowPowerActive,&nPowerSettingSize);
         RegQueryValueExA(hKey,"ScreenSavePowerOffActive",NULL,NULL, (LPBYTE)szSavedPowerOffActive,&nPowerSettingSize);
         /* Screen saver low-power and power-off are switched off while the game runs */
-        RegSetValueExA(hKey,"ScreenSaveLowPowerActive",0,1,(BYTE *)szZero,nPowerSettingSize);
-        RegSetValueExA(hKey,"ScreenSavePowerOffActive",0,1,(BYTE *)szZero,nPowerSettingSize);
+        RegSetValueExA(hKey,"ScreenSaveLowPowerActive",0,1,(BYTE *)"0",nPowerSettingSize);
+        RegSetValueExA(hKey,"ScreenSavePowerOffActive",0,1,(BYTE *)"0",nPowerSettingSize);
         RegFlushKey((HKEY)HKEY_CURRENT_USER);
         RegCloseKey(hKey);
         bPowerSettingsChanged = 1;
