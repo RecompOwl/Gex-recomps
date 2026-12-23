@@ -584,8 +584,6 @@ extern int iGexZoomScale; /* 0x460F64 */
 extern int iGexZoomStep; /* 0x460F68 */
 extern DrawTexInfo *pObjTexInfo; /* 0x460F6C */
 extern ushort auStaticPlut[16]; /* 0x4610A0: moving greys of the static effect (OB2_REZZIFY) */
-extern int aiRowCarry[2]; /* 0x4610C8: Extra bytes for the next texture row: [0] 0x800 when the fraction of v overflowed, [1] 0 when not */
-extern int aiRowCarry4bpp[2]; /* 0x4610D0: Like aiRowCarry, in half bytes: [0] when the fraction of v overflowed, [1] when not */
 extern SprtFunc *apfnDrawSprt[4]; /* 0x4610D8 */
 extern SprtFunc *apfnDrawSprtSemi[4]; /* 0x4610E8 */
 extern int iMusicTrack; /* 0x4626A0 */
@@ -1290,22 +1288,12 @@ extern uint *pCelListTailB; /* 0x4A2B14 */
 extern uint *pCelListTailA; /* 0x4A2B18 */
 extern VramUpload **pVramUploadTail; /* 0x4A2B1C */
 extern ushort u16LastTPage; /* 0x4A2B20 */
-extern int iDrawDstSkip; /* 0x4A2B24: Bytes from the end of a row to the next row */
-extern int iTexUStep; /* 0x4A2B28: Texels per pixel, whole part */
-extern uint uTexUStepFrac; /* 0x4A2B2C */
-extern int iDrawSrcSkip; /* 0x4A2B30 */
-extern int iTexVStep; /* 0x4A2B34: Bytes per row */
-extern uint uTexVStepFrac; /* 0x4A2B38 */
-extern byte *pTexRow; /* 0x4A2B3C */
-extern uint uTexUStartFrac; /* 0x4A2B40 */
 extern uchar aColorModTable[1024]; /* 0x4A2B50 */
-extern int bGfxOpen; /* 0x4A2F50 */
-extern ushort *pDrawDst; /* 0x4A2F54: Where the next pixel goes */
+extern bool bGfxOpen; /* 0x4A2F50 */
 extern int iDrawU; /* 0x4A2F58 */
 extern int iDrawV; /* 0x4A2F5C */
 extern int iDrawX; /* 0x4A2F60 */
 extern int iDrawY; /* 0x4A2F64 */
-extern int iDrawXStep; /* 0x4A2F68: 2 or -2 bytes (mirrored) */
 extern ushort *pDrawClut; /* 0x4A2F6C */
 extern int iShadedClutId; /* 0x4A2F70 */
 extern int iShadedClutB; /* 0x4A2F74 */
@@ -1317,9 +1305,7 @@ extern int nDrawH; /* 0x4A2F88 */
 extern int nDrawW; /* 0x4A2F8C */
 extern uchar iTexDepth; /* 0x4A2F90 */
 extern ushort aShadedClut[512]; /* 0x4A2FA0 */
-extern uint uUnusedBlendMode; /* 0x4A33A0: Set from DR_MODE, never read */
-extern uint uTexUFrac; /* 0x4A33A4 */
-extern uint uTexVFrac; /* 0x4A33A8 */
+extern byte uUnusedBlendMode; /* 0x4A33A0: Set from DR_MODE, never read */
 extern ushort *pVram; /* 0x4A33AC */
 
 

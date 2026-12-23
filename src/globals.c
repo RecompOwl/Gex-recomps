@@ -3172,8 +3172,6 @@ ushort auStaticPlut[16] = {
     1057, 0x1084, 0x2108, 0x39ce, 0x18c6, 0x2529, 0x35ad, 0x5294, 0x2108, 0x39ce, 0x5ad6, 0x77bd, 0x4631,
     0x5ad6, 0x6318, 0x7fff
 }; /* 0x4610A0 */
-int aiRowCarry[2] = {2048, 0}; /* 0x4610C8 */
-int aiRowCarry4bpp[2] = {0x1000, 0}; /* 0x4610D0 */
 SprtFunc *apfnDrawSprt[4] = {
     GPU_DrawSprt_4bpp,
     GPU_DrawSprt_8bpp,
@@ -3888,22 +3886,12 @@ uint *pCelListTailB; /* 0x4A2B14 */
 uint *pCelListTailA; /* 0x4A2B18 */
 VramUpload **pVramUploadTail; /* 0x4A2B1C */
 ushort u16LastTPage; /* 0x4A2B20 */
-int iDrawDstSkip; /* 0x4A2B24 */
-int iTexUStep; /* 0x4A2B28 */
-uint uTexUStepFrac; /* 0x4A2B2C */
-int iDrawSrcSkip; /* 0x4A2B30 */
-int iTexVStep; /* 0x4A2B34 */
-uint uTexVStepFrac; /* 0x4A2B38 */
-byte *pTexRow; /* 0x4A2B3C */
-uint uTexUStartFrac; /* 0x4A2B40 */
 uchar aColorModTable[1024]; /* 0x4A2B50 */
-int bGfxOpen; /* 0x4A2F50 */
-ushort *pDrawDst; /* 0x4A2F54 */
+bool bGfxOpen; /* 0x4A2F50 */
 int iDrawU; /* 0x4A2F58 */
 int iDrawV; /* 0x4A2F5C */
 int iDrawX; /* 0x4A2F60 */
 int iDrawY; /* 0x4A2F64 */
-int iDrawXStep; /* 0x4A2F68 */
 ushort *pDrawClut; /* 0x4A2F6C */
 int iShadedClutId; /* 0x4A2F70 */
 int iShadedClutB; /* 0x4A2F74 */
@@ -3915,7 +3903,5 @@ int nDrawH; /* 0x4A2F88 */
 int nDrawW; /* 0x4A2F8C */
 uchar iTexDepth; /* 0x4A2F90 */
 ushort aShadedClut[512]; /* 0x4A2FA0 */
-uint uUnusedBlendMode; /* 0x4A33A0 */
-uint uTexUFrac; /* 0x4A33A4 */
-uint uTexVFrac; /* 0x4A33A8 */
+byte uUnusedBlendMode; /* 0x4A33A0 */
 ushort *pVram; /* 0x4A33AC */

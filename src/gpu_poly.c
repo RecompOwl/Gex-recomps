@@ -1,665 +1,308 @@
 #include "gex.h"
 
+typedef void TexSpanFunc(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi);
+
+/* Edge of a quad: values of the current row in 16.16 and their change per row */
+typedef struct QuadEdge {
+    int rows; /* rows that are left */
+    int x;
+    int u;
+    int v;
+    int xStep;
+    int uStep;
+    int vStep;
+} QuadEdge;
+
+/* The corner that comes after each corner. Edge A goes through the corners 0, 1, 3, 2, edge B through 0, 2, 3, 1 */
+static const int aiNextCornerA[4] = {1, 3, 0, 2};
+static const int aiNextCornerB[4] = {2, 0, 3, 1};
+
+static void GPU_StartEdge(QuadEdge *edge, QuadVertex *from, QuadVertex *to)
+{
+    edge->rows = to->qv_y - from->qv_y;
+    edge->x = from->qv_x << 16;
+    edge->u = from->qv_u << 16;
+    edge->v = from->qv_v << 16;
+    edge->xStep = (to->qv_x - from->qv_x) * 0x10000 / edge->rows;
+    edge->uStep = (to->qv_u - from->qv_u) * 0x10000 / edge->rows;
+    edge->vStep = (to->qv_v - from->qv_v) * 0x10000 / edge->rows;
+}
+
+static void GPU_StepEdge(QuadEdge *edge)
+{
+    edge->x += edge->xStep;
+    edge->u += edge->uStep;
+    edge->v += edge->vStep;
+    edge->rows--;
+}
+
+/* Draws a quad row by row between two edges that start at its topmost corner */
+static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFunc *drawSpan)
+{
+    QuadVertex corners[4];
+    QuadEdge edgeA;
+    QuadEdge edgeB;
+    int iA;
+    int iB;
+    int top;
+    int n;
+    int y;
+
+    /* u and v are bytes: 0 on the right or bottom side means 256 */
+    corners[0].qv_x = prim->x0;
+    corners[0].qv_y = prim->y0;
+    corners[0].qv_u = prim->u0;
+    corners[0].qv_v = prim->v0;
+    corners[1].qv_x = prim->x1;
+    corners[1].qv_y = prim->y1;
+    corners[1].qv_u = prim->u1 != 0 ? prim->u1 : 256;
+    corners[1].qv_v = prim->v1;
+    corners[2].qv_x = prim->x2;
+    corners[2].qv_y = prim->y2;
+    corners[2].qv_u = prim->u2;
+    corners[2].qv_v = prim->v2 != 0 ? prim->v2 : 256;
+    corners[3].qv_x = prim->x3;
+    corners[3].qv_y = prim->y3;
+    corners[3].qv_u = prim->u3 != 0 ? prim->u3 : 256;
+    corners[3].qv_v = prim->v3 != 0 ? prim->v3 : 256;
+    top = 0;
+    for (n = 1; n < 4; n++) {
+        if (corners[n].qv_y < corners[top].qv_y) {
+            top = n;
+        }
+    }
+    /* A level side at the top: start at its other end */
+    iA = top;
+    if (corners[aiNextCornerA[iA]].qv_y == corners[iA].qv_y) {
+        iA = aiNextCornerA[iA];
+    }
+    iB = top;
+    if (corners[aiNextCornerB[iB]].qv_y == corners[iB].qv_y) {
+        iB = aiNextCornerB[iB];
+    }
+    if (corners[aiNextCornerA[iA]].qv_y == corners[iA].qv_y) {
+        return;
+    }
+    y = corners[iA].qv_y << 16;
+    GPU_StartEdge(&edgeA, &corners[iA], &corners[aiNextCornerA[iA]]);
+    GPU_StartEdge(&edgeB, &corners[iB], &corners[aiNextCornerB[iB]]);
+    if (nColours != 0) {
+        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, prim->clut, nColours);
+    }
+    do {
+        /* A has reached the corner B ends at: done */
+        if (iA == aiNextCornerB[iB]) {
+            return;
+        }
+        while (edgeA.rows != 0 && edgeB.rows != 0) {
+            if (y >> 16 >= clipRect.cr_y0 && y >> 16 < clipRect.cr_y1) {
+                /* Always draw from left to right */
+                if (edgeB.x < edgeA.x) {
+                    (*drawSpan)(edgeB.x, edgeA.x, edgeB.u, edgeB.v, edgeA.u, edgeA.v, y, bSemi);
+                }
+                else {
+                    (*drawSpan)(edgeA.x, edgeB.x, edgeA.u, edgeA.v, edgeB.u, edgeB.v, y, bSemi);
+                }
+            }
+            y += 0x10000;
+            GPU_StepEdge(&edgeA);
+            GPU_StepEdge(&edgeB);
+        }
+        if (edgeA.rows == 0) {
+            /* Edge A is used up: take the next one */
+            iA = aiNextCornerA[iA];
+            if (corners[aiNextCornerA[iA]].qv_y == corners[iA].qv_y) {
+                return;
+            }
+            y = corners[iA].qv_y << 16;
+            GPU_StartEdge(&edgeA, &corners[iA], &corners[aiNextCornerA[iA]]);
+        }
+        if (edgeB.rows == 0) {
+            iB = aiNextCornerB[iB];
+            if (corners[aiNextCornerB[iB]].qv_y == corners[iB].qv_y) {
+                return;
+            }
+            GPU_StartEdge(&edgeB, &corners[iB], &corners[aiNextCornerB[iB]]);
+        }
+    } while (iA != iB);
+}
+
+/* Draws an upright rectangle, scaled and maybe mirrored */
+static void GPU_DrawUprightQuad(POLY_FT4 *prim, int bSemi, int nColours, TexelFunc *getTexel)
+{
+    ushort *dst;
+    ushort pixel;
+    int uStep;
+    int vStep;
+    int xStep;
+    int yStep;
+    int clipU;
+    int clipV;
+    int cut;
+    int u;
+    int v;
+    int x;
+    int y;
+
+    /* u and v are bytes: 0 on the right or bottom side means 256 */
+    uStep = ((prim->u3 != 0 ? prim->u3 : 256) - prim->u0) * 0x10000 / nDrawW;
+    vStep = ((prim->v3 != 0 ? prim->v3 : 256) - prim->v0) * 0x10000 / nDrawH;
+    clipU = 0;
+    clipV = 0;
+    xStep = 1;
+    iDrawX = prim->x0;
+    iDrawU = prim->u0;
+    if (prim->x3 < prim->x0) {
+        /* Mirrored left to right */
+        xStep = -1;
+        iDrawX = prim->x3;
+        iDrawU++;
+    }
+    /* Cut off left or right. The first pixel drawn is the one on the left, or on the right if mirrored */
+    if (iDrawX >= clipRect.cr_x1) {
+        return;
+    }
+    if (iDrawX < clipRect.cr_x0) {
+        cut = clipRect.cr_x0 - iDrawX;
+        if (nDrawW <= cut) {
+            return;
+        }
+        iDrawX = clipRect.cr_x0;
+        nDrawW -= cut;
+        if (nDrawW > clipRect.cr_w) {
+            nDrawW = clipRect.cr_w;
+        }
+        if (xStep > 0) {
+            clipU = cut;
+        }
+    }
+    else if (iDrawX + nDrawW > clipRect.cr_x1) {
+        cut = iDrawX + nDrawW - clipRect.cr_x1;
+        nDrawW -= cut;
+        if (xStep < 0) {
+            clipU = cut;
+        }
+    }
+    if (xStep < 0) {
+        iDrawX += nDrawW - 1;
+    }
+    yStep = 1;
+    iDrawY = prim->y0;
+    iDrawV = prim->v0;
+    if (prim->y3 < prim->y0) {
+        /* Mirrored top to bottom */
+        yStep = -1;
+        iDrawY = prim->y3;
+        iDrawV++;
+    }
+    if (iDrawY >= clipRect.cr_y1) {
+        return;
+    }
+    if (iDrawY < clipRect.cr_y0) {
+        cut = clipRect.cr_y0 - iDrawY;
+        if (nDrawH <= cut) {
+            return;
+        }
+        iDrawY = clipRect.cr_y0;
+        nDrawH -= cut;
+        if (nDrawH > clipRect.cr_h) {
+            nDrawH = clipRect.cr_h;
+        }
+        if (yStep > 0) {
+            clipV = cut;
+        }
+    }
+    else if (iDrawY + nDrawH > clipRect.cr_y1) {
+        cut = iDrawY + nDrawH - clipRect.cr_y1;
+        nDrawH -= cut;
+        if (yStep < 0) {
+            clipV = cut;
+        }
+    }
+    if (yStep < 0) {
+        iDrawY += nDrawH - 1;
+    }
+    if (nColours != 0) {
+        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, prim->clut, nColours);
+    }
+    v = iDrawV * 0x10000 + clipV * vStep;
+    for (y = 0; y < nDrawH; y++) {
+        dst = pVram + (iDrawY + y * yStep) * 1024 + iDrawX;
+        u = iDrawU * 0x10000 + clipU * uStep;
+        for (x = 0; x < nDrawW; x++) {
+            pixel = (*getTexel)(u >> 16, v >> 16);
+            if (pixel != 0) {
+                *dst = bSemi ? GPU_Blend(pixel, *dst) : pixel;
+            }
+            dst += xStep;
+            u += uStep;
+        }
+        v += vStep;
+    }
+}
+
+static void GPU_DrawPolyFT4(POLY_FT4 *prim, int bSemi, int nColours, TexelFunc *getTexel, TexSpanFunc *drawSpan)
+{
+    nDrawW = abs(prim->x3 - prim->x0);
+    nDrawH = abs(prim->y3 - prim->y0);
+    if (nDrawW > 0 && nDrawH > 0 && prim->x2 == prim->x0 && prim->x1 == prim->x3 && prim->y1 == prim->y0 &&
+        prim->y2 == prim->y3) {
+        GPU_DrawUprightQuad(prim, bSemi, nColours, getTexel);
+    }
+    else {
+        GPU_DrawQuadRows(prim, bSemi, nColours, drawSpan);
+    }
+}
+
+/* One row of a quad: x from/to and u/v from/to in 16.16. Clipped to clipRect */
+static void GPU_DrawTexSpan(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi, TexelFunc *getTexel)
+{
+    ushort *dst;
+    ushort pixel;
+    int uStep;
+    int vStep;
+    int width;
+    int x0;
+    int x1;
+    int n;
+
+    x0 = xFrom >> 16;
+    x1 = xTo >> 16;
+    width = (xTo - xFrom) >> 16;
+    if (x1 <= clipRect.cr_x0 || x0 >= clipRect.cr_x1 || width == 0) {
+        return;
+    }
+    uStep = (uTo - u) / width;
+    vStep = (vTo - v) / width;
+    if (x0 < clipRect.cr_x0) {
+        /* Starts left of the clip area: move u and v along */
+        u += (clipRect.cr_x0 - x0) * uStep;
+        v += (clipRect.cr_x0 - x0) * vStep;
+        width -= clipRect.cr_x0 - x0;
+        x0 = clipRect.cr_x0;
+    }
+    if (x1 >= clipRect.cr_x1) {
+        /* Cut off on the right */
+        width -= x1 - clipRect.cr_x1 + 1;
+    }
+    dst = pVram + (y >> 16) * 1024 + x0;
+    /* Both ends are drawn */
+    for (n = 0; n <= width; n++) {
+        pixel = (*getTexel)(u >> 16, v >> 16);
+        if (pixel != 0) {
+            dst[n] = bSemi ? GPU_Blend(pixel, dst[n]) : pixel;
+        }
+        u += uStep;
+        v += vStep;
+    }
+}
+
 /* 0x446890
    Software POLY_FT4 rasterizer, 8-bit texture: axis-aligned (also mirrored) quads take a fast blit path,
    others are edge-walked into GPU_DrawTexSpan_8bpp */
 void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi)
 {
-    int widthSigned;
-    int heightSigned;
-    int uStep;
-    uint vStep;
-    ushort *clut;
-    uint pixel;
-    uint nextB0;
-    uint nextA3;
-    uint nextA4;
-    uint nextA5;
-    uint nextB1;
-    uint nextB2;
-    uint nextB3;
-    uint nextB4;
-    uint endB;
-    uint nextA6;
-    uint nextA7;
-    uint nextA8;
-    uint nextA9;
-    uint nextA10;
-    uint iB;
-    uint nextB5;
-    uint nextB6;
-    uint nextB7;
-    uint nextB8;
-    uint nextB9;
-    int cut;
-    uint nextA2;
-    int clipU;
-    uint nextA0;
-    uint nextA1;
-    int spanY;
-    int clipV;
-    byte *src2;
-    uint iA;
-    uint *dst2;
-    ushort *dst;
-    bool uCarry2;
-    bool vCarry2;
-    bool uCarry;
-    bool vCarry;
-    QuadVertex corners[4];
-    int xStepA;
-    int uStepA;
-    int vStepA;
-    int xStepB;
-    int uStepB;
-    int vStepB;
-    int uA;
-    uint vA;
-    int uB;
-    uint vB;
-    int xA;
-    int xB;
-    int rowsB;
-    int rowsA;
-    int rightU;
-    uint leftV;
-    int minY;
-    int leftX;
-    int n;
-    int n2;
-    int rightX;
-    int xStep;
-    int xStep2;
-    byte *src;
-    uint uEnd;
-    uint vEnd;
-    int leftU;
-    int newW2;
-    int newW;
-    int newH;
-    byte texel;
-    byte texel2;
-    uint rightV;
-    int yA;
-    int yA2;
-
-    clipU = 0;
-    clipV = 0;
-    widthSigned = (int)prim->x3 - (int)prim->x0;
-    nDrawW = abs((int)widthSigned);
-    heightSigned = (int)prim->y3 - (int)prim->y0;
-    nDrawH = abs((int)heightSigned);
-    /* Not an upright rectangle: draw it row by row between two edges */
-    if (nDrawW <= 0 || nDrawH <= 0 || prim->x2 != prim->x0 || prim->x1 != prim->x3 || prim->y1 != prim->y0 ||
-        prim->y2 != prim->y3) {
-        corners[0].qv_y = (int)prim->y0;
-        corners[0].qv_x = (int)prim->x0;
-        corners[1].qv_x = (int)prim->x1;
-        corners[1].qv_y = (int)prim->y1;
-        corners[0].qv_u = (uint)prim->u0;
-        corners[0].qv_v = (uint)prim->v0;
-        if (prim->u1 == 0) {
-            /* u and v are bytes: 0 on the right or bottom side means 256 */
-            corners[1].qv_u = 0x100;
-        }
-        else {
-            corners[1].qv_u = (uint)prim->u1;
-        }
-        corners[2].qv_y = (int)prim->y2;
-        corners[2].qv_x = (int)prim->x2;
-        corners[1].qv_v = (uint)prim->v1;
-        corners[2].qv_u = (uint)prim->u2;
-        if (prim->v2 == 0) {
-            corners[2].qv_v = 0x100;
-        }
-        else {
-            corners[2].qv_v = (uint)prim->v2;
-        }
-        corners[3].qv_x = (int)prim->x3;
-        corners[3].qv_y = (int)prim->y3;
-        if (prim->u3 == 0) {
-            corners[3].qv_u = 0x100;
-        }
-        else {
-            corners[3].qv_u = (uint)prim->u3;
-        }
-        if (prim->v3 == 0) {
-            corners[3].qv_v = 0x100;
-        }
-        else {
-            corners[3].qv_v = (uint)prim->v3;
-        }
-        /* Topmost corner */
-        minY = corners[0].qv_y;
-        if (corners[1].qv_y < corners[0].qv_y) {
-            minY = corners[1].qv_y;
-        }
-        iB = corners[1].qv_y < corners[0].qv_y;
-        if (corners[2].qv_y < minY) {
-            iB = 2;
-            minY = corners[2].qv_y;
-        }
-        if (prim->y3 < minY) {
-            iB = 3;
-        }
-        if (iB == 0) {
-            /* Edge A goes through the corners 0, 1, 3, 2 .. */
-            nextA0 = 1;
-        }
-        else {
-            nextA0 = 3;
-            if (iB != 1) {
-                nextA0 = iB == 3 ? 2 : 0;
-            }
-        }
-        iA = iB;
-        if (corners[nextA0].qv_y == corners[iB].qv_y) {
-            if (iB == 0) {
-                iA = 1;
-            }
-            else if (iB == 1) {
-                iA = 3;
-            }
-            else {
-                iA = iB == 3 ? 2 : 0;
-            }
-        }
-        if (iB == 0) {
-            /* Edge B goes the other way: 0, 2, 3, 1 .. */
-            nextB0 = 2;
-        }
-        else {
-            nextB0 = 3;
-            if (iB != 2) {
-                nextB0 = iB == 3;
-            }
-        }
-        if (corners[nextB0].qv_y == corners[iB].qv_y) {
-            if (iB == 0) {
-                iB = 2;
-            }
-            else if (iB == 2) {
-                iB = 3;
-            }
-            else {
-                iB = iB == 3;
-            }
-        }
-        if (iA == 0) {
-            nextA1 = 1;
-        }
-        else {
-            nextA1 = 3;
-            if (iA != 1) {
-                nextA1 = iA == 3 ? 2 : 0;
-            }
-        }
-        yA = corners[iA].qv_y;
-        if (corners[nextA1].qv_y == yA) {
-            return;
-        }
-        spanY = yA << 16;
-        xA = corners[iA].qv_x << 16;
-        uA = corners[iA].qv_u << 16;
-        vA = corners[iA].qv_v << 16;
-        if (iA == 0) {
-            nextA2 = 1;
-        }
-        else {
-            nextA2 = 3;
-            if (iA != 1) {
-                nextA2 = iA == 3 ? 2 : 0;
-            }
-        }
-        rowsA = corners[nextA2].qv_y - yA;
-        if (iA == 0) {
-            nextA3 = 1;
-        }
-        else {
-            nextA3 = 3;
-            if (iA != 1) {
-                nextA3 = iA == 3 ? 2 : 0;
-            }
-        }
-        /* Change per row, 16.16 */
-        xStepA = (corners[nextA3].qv_x - corners[iA].qv_x) * 0x10000 / rowsA;
-        if (iA == 0) {
-            nextA4 = 1;
-        }
-        else {
-            nextA4 = 3;
-            if (iA != 1) {
-                nextA4 = iA == 3 ? 2 : 0;
-            }
-        }
-        uStepA = (corners[nextA4].qv_u - corners[iA].qv_u) * 0x10000 / rowsA;
-        if (iA == 0) {
-            nextA5 = 1;
-        }
-        else {
-            nextA5 = 3;
-            if (iA != 1) {
-                nextA5 = iA == 3 ? 2 : 0;
-            }
-        }
-        vStepA = (corners[nextA5].qv_v - corners[iA].qv_v) * 0x10000 / rowsA;
-        xB = corners[iB].qv_x << 16;
-        uB = corners[iB].qv_u << 16;
-        vB = corners[iB].qv_v << 16;
-        if (iB == 0) {
-            nextB1 = 2;
-        }
-        else {
-            nextB1 = 3;
-            if (iB != 2) {
-                nextB1 = iB == 3;
-            }
-        }
-        rowsB = corners[nextB1].qv_y - corners[iB].qv_y;
-        if (iB == 0) {
-            nextB2 = 2;
-        }
-        else {
-            nextB2 = 3;
-            if (iB != 2) {
-                nextB2 = iB == 3;
-            }
-        }
-        xStepB = (corners[nextB2].qv_x - corners[iB].qv_x) * 0x10000 / rowsB;
-        if (iB == 0) {
-            nextB3 = 2;
-        }
-        else {
-            nextB3 = 3;
-            if (iB != 2) {
-                nextB3 = iB == 3;
-            }
-        }
-        uStepB = (corners[nextB3].qv_u - corners[iB].qv_u) * 0x10000 / rowsB;
-        if (iB == 0) {
-            nextB4 = 2;
-        }
-        else {
-            nextB4 = 3;
-            if (iB != 2) {
-                nextB4 = iB == 3;
-            }
-        }
-        vStepB = (corners[nextB4].qv_v - corners[iB].qv_v) * 0x10000 / rowsB;
-        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, (uint)prim->clut, 0x100);
-        do {
-            if (iB == 0) {
-                endB = 2;
-            }
-            else {
-                endB = 3;
-                if (iB != 2) {
-                    endB = iB == 3;
-                }
-            }
-            /* A has reached the corner B ends at: done */
-            if (iA == endB) {
-                return;
-            }
-            /* Edge A is used up: take the next one */
-            if (rowsA == 0) {
-            LAB_004473b8:
-                if (iA == 0) {
-                    iA = 1;
-                }
-                else if (iA == 1) {
-                    iA = 3;
-                }
-                else {
-                    iA = iA == 3 ? 2 : 0;
-                }
-                if (iA == 0) {
-                    nextA6 = 1;
-                }
-                else {
-                    nextA6 = 3;
-                    if (iA != 1) {
-                        nextA6 = iA == 3 ? 2 : 0;
-                    }
-                }
-                yA2 = corners[iA].qv_y;
-                if (corners[nextA6].qv_y == yA2) {
-                    return;
-                }
-                xA = corners[iA].qv_x << 16;
-                spanY = yA2 << 16;
-                uA = corners[iA].qv_u << 16;
-                vA = corners[iA].qv_v << 16;
-                if (iA == 0) {
-                    nextA7 = 1;
-                }
-                else {
-                    nextA7 = 3;
-                    if (iA != 1) {
-                        nextA7 = iA == 3 ? 2 : 0;
-                    }
-                }
-                rowsA = corners[nextA7].qv_y - yA2;
-                if (iA == 0) {
-                    nextA8 = 1;
-                }
-                else {
-                    nextA8 = 3;
-                    if (iA != 1) {
-                        nextA8 = iA == 3 ? 2 : 0;
-                    }
-                }
-                xStepA = (corners[nextA8].qv_x - corners[iA].qv_x) * 0x10000 / rowsA;
-                if (iA == 0) {
-                    nextA9 = 1;
-                }
-                else {
-                    nextA9 = 3;
-                    if (iA != 1) {
-                        nextA9 = iA == 3 ? 2 : 0;
-                    }
-                }
-                uStepA = (corners[nextA9].qv_u - corners[iA].qv_u) * 0x10000 / rowsA;
-                if (iA == 0) {
-                    nextA10 = 1;
-                }
-                else {
-                    nextA10 = 3;
-                    if (iA != 1) {
-                        nextA10 = iA == 3 ? 2 : 0;
-                    }
-                }
-                vStepA = (corners[nextA10].qv_v - corners[iA].qv_v) * 0x10000 / rowsA;
-            }
-            else {
-                for (; rowsA != 0; rowsA--) {
-                    if (rowsB == 0) {
-                        break;
-                    }
-                    if (clipRect.cr_y0 <= spanY >> 16 && spanY >> 16 < clipRect.cr_y1) {
-                        /* Always draw from left to right */
-                        if (xB < xA) {
-                            leftX = xB;
-                            rightX = xA;
-                            leftU = uB;
-                            leftV = vB;
-                            rightU = uA;
-                            rightV = vA;
-                        }
-                        else {
-                            leftX = xA;
-                            rightX = xB;
-                            leftU = uA;
-                            leftV = vA;
-                            rightU = uB;
-                            rightV = vB;
-                        }
-                        GPU_DrawTexSpan_8bpp(leftX, rightX, leftU, leftV, rightU, rightV, spanY, bSemi);
-                    }
-                    xA += xStepA;
-                    spanY += 0x10000;
-                    xB += xStepB;
-                    uA += uStepA;
-                    vA += vStepA;
-                    uB += uStepB;
-                    rowsB--;
-                    vB += vStepB;
-                }
-                if (rowsA == 0) {
-                    goto LAB_004473b8;
-                }
-            }
-            /* Edge B is used up: take the next one */
-            if (rowsB == 0) {
-                if (iB == 0) {
-                    iB = 2;
-                }
-                else if (iB == 2) {
-                    iB = 3;
-                }
-                else {
-                    iB = iB == 3;
-                }
-                if (iB == 0) {
-                    nextB5 = 2;
-                }
-                else {
-                    nextB5 = 3;
-                    if (iB != 2) {
-                        nextB5 = iB == 3;
-                    }
-                }
-                if (corners[nextB5].qv_y == corners[iB].qv_y) {
-                    return;
-                }
-                xB = corners[iB].qv_x << 16;
-                uB = corners[iB].qv_u << 16;
-                vB = corners[iB].qv_v << 16;
-                if (iB == 0) {
-                    nextB6 = 2;
-                }
-                else {
-                    nextB6 = 3;
-                    if (iB != 2) {
-                        nextB6 = iB == 3;
-                    }
-                }
-                rowsB = corners[nextB6].qv_y - corners[iB].qv_y;
-                if (iB == 0) {
-                    nextB7 = 2;
-                }
-                else {
-                    nextB7 = 3;
-                    if (iB != 2) {
-                        nextB7 = iB == 3;
-                    }
-                }
-                xStepB = (corners[nextB7].qv_x - corners[iB].qv_x) * 0x10000 / rowsB;
-                if (iB == 0) {
-                    nextB8 = 2;
-                }
-                else {
-                    nextB8 = 3;
-                    if (iB != 2) {
-                        nextB8 = iB == 3;
-                    }
-                }
-                uStepB = (corners[nextB8].qv_u - corners[iB].qv_u) * 0x10000 / rowsB;
-                if (iB == 0) {
-                    nextB9 = 2;
-                }
-                else {
-                    nextB9 = 3;
-                    if (iB != 2) {
-                        nextB9 = iB == 3;
-                    }
-                }
-                vStepB = (corners[nextB9].qv_v - corners[iB].qv_v) * 0x10000 / rowsB;
-            }
-        } while (iB != iA);
-        return;
-    }
-    /* Upright rectangle: copy it directly, scaled and maybe mirrored */
-    uEnd = 0x100;
-    if (prim->u3 != 0) {
-        uEnd = (uint)prim->u3;
-    }
-    iDrawU = (int)prim->u0;
-    uStep = (int)((uEnd - iDrawU) * 0x10000) / nDrawW;
-    vEnd = 0x100;
-    if (prim->v3 != 0) {
-        vEnd = (uint)prim->v3;
-    }
-    vStep = (int)((vEnd - prim->v0) * 0x10000) / nDrawH;
-    if (prim->x3 < prim->x0) {
-        /* Mirrored left to right: start on the right, 2 bytes back per pixel */
-        iDrawU++;
-        iDrawX = (int)prim->x3;
-        if (clipRect.cr_x1 <= iDrawX) {
-            return;
-        }
-        if (iDrawX < clipRect.cr_x0) {
-            if (iDrawX + nDrawW <= clipRect.cr_x0) {
-                return;
-            }
-            cut = iDrawX - clipRect.cr_x0;
-            iDrawX = clipRect.cr_x0;
-            nDrawW += cut;
-            newW = clipRect.cr_w;
-            if (clipRect.cr_w < nDrawW) {
-                nDrawW = newW;
-            }
-        }
-        else if (clipRect.cr_x1 < iDrawX + nDrawW) {
-            clipU = iDrawX - clipRect.cr_x1 + nDrawW;
-            nDrawW -= clipU;
-        }
-        iDrawXStep = -2;
-        iDrawX = iDrawX + nDrawW - 1;
-    }
-    else {
-        iDrawX = (int)prim->x0;
-        if (clipRect.cr_x1 <= iDrawX) {
-            return;
-        }
-        if (iDrawX < clipRect.cr_x0) {
-            if (iDrawX + nDrawW <= clipRect.cr_x0) {
-                return;
-            }
-            clipU = clipRect.cr_x0 - iDrawX;
-            iDrawX += clipU;
-            nDrawW -= clipU;
-            newW2 = clipRect.cr_w;
-            if (clipRect.cr_w < nDrawW) {
-                nDrawW = newW2;
-            }
-        }
-        else if (clipRect.cr_x1 < iDrawX + nDrawW) {
-            nDrawW = clipRect.cr_x1 - iDrawX;
-        }
-        iDrawXStep = 2;
-    }
-    /* Mirrored top to bottom: start with the bottom row */
-    if (prim->y3 < prim->y0) {
-        iDrawV = prim->v0 + 1;
-        iDrawY = (int)prim->y3;
-        if (clipRect.cr_y1 <= iDrawY) {
-            return;
-        }
-        if (iDrawY < clipRect.cr_y0) {
-            if (iDrawY + nDrawH <= clipRect.cr_y0) {
-                return;
-            }
-            nDrawH += iDrawY - clipRect.cr_y0;
-            iDrawY = clipRect.cr_y0;
-            if (clipRect.cr_h < nDrawH) {
-                nDrawH = clipRect.cr_h;
-            }
-        }
-        else if (clipRect.cr_y1 < iDrawY + nDrawH) {
-            clipV = iDrawY - clipRect.cr_y1 + nDrawH;
-            nDrawH -= clipV;
-        }
-        iDrawDstSkip = -0x800;
-        iDrawY = iDrawY + nDrawH - 1;
-    }
-    else {
-        iDrawV = (int)prim->v0;
-        iDrawY = (int)prim->y0;
-        if (clipRect.cr_y1 <= iDrawY) {
-            return;
-        }
-        if (iDrawY < clipRect.cr_y0) {
-            if (nDrawH + iDrawY <= clipRect.cr_y0) {
-                return;
-            }
-            clipV = clipRect.cr_y0 - iDrawY;
-            nDrawH -= clipV;
-            iDrawY += clipV;
-            newH = clipRect.cr_h;
-            if (clipRect.cr_h < nDrawH) {
-                nDrawH = newH;
-            }
-        }
-        else if (clipRect.cr_y1 < iDrawY + nDrawH) {
-            nDrawH = clipRect.cr_y1 - iDrawY;
-        }
-        iDrawDstSkip = 0x800;
-    }
-    iDrawDstSkip -= iDrawXStep * nDrawW;
-    /* Texture step: whole texels + 16-bit fraction */
-    uTexUStepFrac = uStep << 16;
-    iTexUStep = uStep >> 16;
-    uTexVStepFrac = vStep << 16;
-    iTexVStep = (int)(vStep & 0xffff001f) >> 5;
-    uTexUStartFrac = clipU * uStep * 0x10000;
-    pTexRow = (byte *)((int)pTexPage + ((clipU * uStep + iDrawU * 0x10000) >> 16) +
-                       ((int)((clipV * vStep + iDrawV * 0x10000) & 0xffff001f) >> 5));
-    uTexVFrac = clipV * vStep * 0x10000;
-    pDrawDst = pVram + iDrawY * 1024 + iDrawX;
-    uTexUFrac = uTexUStartFrac;
-    clut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, (uint)prim->clut, 0x100);
-    pDrawClut = clut;
-    if (bSemi == 0) {
-        n = nDrawW;
-        src = pTexRow;
-        dst = pDrawDst;
-        do {
-            do {
-                xStep = iDrawXStep;
-                texel = *src;
-                /* Fraction overflowed: one texel further */
-                uCarry = CARRY4(uTexUFrac, uTexUStepFrac);
-                uTexUFrac += uTexUStepFrac;
-                src = src + (uint)uCarry + iTexUStep;
-                if (*(int *)(clut + (texel - 1)) >> 16 != 0) {
-                    *dst = (ushort)((uint) * (int *)(clut + (texel - 1)) >> 16);
-                }
-                dst = (ushort *)((int)dst + xStep);
-                n--;
-            } while (n != 0);
-            /* Fraction overflowed: one texture row further */
-            vCarry = CARRY4(uTexVFrac, uTexVStepFrac);
-            uTexVFrac += uTexVStepFrac;
-            uTexUFrac = uTexUStartFrac;
-            src = pTexRow + aiRowCarry[!vCarry] + iTexVStep;
-            dst = (ushort *)((int)dst + iDrawDstSkip);
-            pTexRow = src;
-            nDrawH--;
-            n = nDrawW;
-        } while (nDrawH != 0);
-        return;
-    }
-    n2 = nDrawW;
-    src2 = pTexRow;
-    dst2 = (uint *)pDrawDst;
-    do {
-        do {
-            xStep2 = iDrawXStep;
-            texel2 = *src2;
-            uCarry2 = CARRY4(uTexUFrac, uTexUStepFrac);
-            uTexUFrac += uTexUStepFrac;
-            src2 = src2 + (uint)uCarry2 + iTexUStep;
-            /* Bit 15 set: half and half with the background */
-            pixel = *(int *)(clut + (texel2 - 1)) >> 16;
-            if (pixel != 0) {
-                if ((int)pixel < 0) {
-                    pixel = ((pixel >> 1) & 0x3def) + ((*dst2 & 0x7bde) >> 1);
-                }
-                *(ushort *)dst2 = (ushort)pixel;
-            }
-            dst2 = (uint *)((int)dst2 + xStep2);
-            n2--;
-        } while (n2 != 0);
-        vCarry2 = CARRY4(uTexVFrac, uTexVStepFrac);
-        uTexVFrac += uTexVStepFrac;
-        uTexUFrac = uTexUStartFrac;
-        src2 = pTexRow + aiRowCarry[!vCarry2] + iTexVStep;
-        dst2 = (uint *)((int)dst2 + iDrawDstSkip);
-        pTexRow = src2;
-        nDrawH--;
-        n2 = nDrawW;
-    } while (nDrawH != 0);
+    GPU_DrawPolyFT4(prim, bSemi, 256, GPU_GetTexel8bpp, GPU_DrawTexSpan_8bpp);
 }
 
 /* 0x447680
@@ -667,74 +310,7 @@ void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi)
    clipRect */
 void GPU_DrawTexSpan_8bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi)
 {
-    int x1;
-    int uStep;
-    int vStep;
-    int x0;
-    int width;
-    int n2;
-    int n;
-    int offset;
-    ushort pixel;
-    ushort pixel2;
-
-    x1 = xTo >> 16;
-    if (clipRect.cr_x0 < x1) {
-        x0 = xFrom >> 16;
-        if (x0 < clipRect.cr_x1 && (width = (xTo - xFrom) >> 16) != 0) {
-            uStep = (uTo - u) / width;
-            vStep = (vTo - v) / width;
-            /* Starts left of the clip area: move u and v along */
-            if (x0 < clipRect.cr_x0) {
-                u += (clipRect.cr_x0 - x0) * uStep;
-                v += (clipRect.cr_x0 - x0) * vStep;
-                width = width - clipRect.cr_x0 + x0;
-                offset = ((int)(y & 0xffff001fU) >> 5) + clipRect.cr_x0 * 2;
-            }
-            else {
-                offset = ((int)(y & 0xffff001fU) >> 5) + x0 * 2;
-            }
-            pDrawDst = (ushort *)(offset + (int)pVram);
-            /* Cut off on the right */
-            if (clipRect.cr_x1 - 1 < x1) {
-                width = width + (clipRect.cr_x1 - x1) - 1;
-            }
-            /* Opaque, colour 0 = transparent */
-            if (bSemi == 0) {
-                /* Both ends are drawn */
-                n = width + 1;
-                for (; n > 0; n--) {
-                    pixel = pDrawClut[*(byte *)(((int)(v & 0xffff001fU) >> 5) + (u >> 16) + (int)pTexPage)];
-                    if (pixel != 0) {
-                        *pDrawDst = pixel;
-                    }
-                    pDrawDst++;
-                    u += uStep;
-                    v += vStep;
-                }
-            }
-            else {
-                n2 = width + 1;
-                if (n2 > 0) {
-                    for (; n2 > 0; n2--) {
-                        pixel2 = pDrawClut[*(byte *)(((int)(v & 0xffff001fU) >> 5) + (u >> 16) + (int)pTexPage)];
-                        if (pixel2 != 0) {
-                            /* Bit 15 set: half and half with the background */
-                            if (pixel2 < 0x8000) {
-                                *pDrawDst = pixel2;
-                            }
-                            else {
-                                *pDrawDst = ((*pDrawDst & 0x7bde) >> 1) + ((pixel2 & 0x7bde) >> 1);
-                            }
-                        }
-                        pDrawDst++;
-                        u += uStep;
-                        v += vStep;
-                    }
-                }
-            }
-        }
-    }
+    GPU_DrawTexSpan(xFrom, xTo, u, v, uTo, vTo, y, bSemi, GPU_GetTexel8bpp);
 }
 
 /* 0x447850
@@ -742,654 +318,7 @@ void GPU_DrawTexSpan_8bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, in
    others are edge-walked into GPU_DrawTexSpan_16bpp */
 void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi)
 {
-    int widthSigned;
-    int heightSigned;
-    uint uEnd;
-    int uStep;
-    uint vStep;
-    uint pixel;
-    uint nextA1;
-    uint nextA2;
-    uint nextA3;
-    uint nextA4;
-    uint nextA5;
-    uint nextB1;
-    uint nextB2;
-    uint nextB3;
-    uint nextB4;
-    uint endB;
-    uint nextA6;
-    uint nextA7;
-    uint nextA8;
-    uint nextA9;
-    uint nextA10;
-    uint iB;
-    uint nextB5;
-    uint nextB6;
-    uint nextB7;
-    uint nextB8;
-    uint nextB9;
-    int clipU;
-    byte *src;
-    uint nextA0;
-    uint nextB0;
-    int cutV;
-    int rowStep;
-    int cut;
-    int spanY;
-    uint iA;
-    int clipV;
-    uint *dst2;
-    bool uCarry2;
-    bool vCarry2;
-    bool uCarry;
-    bool vCarry;
-    QuadVertex corners[4];
-    int xStepA;
-    int uStepA;
-    int vStepA;
-    int xStepB;
-    int uStepB;
-    int vStepB;
-    int uA;
-    uint vA;
-    int uB;
-    uint vB;
-    int xA;
-    int xB;
-    int rowsB;
-    int rowsA;
-    int *pTexel;
-    uint vEnd;
-    int leftU;
-    int xStep;
-    int xStep2;
-    uint leftV;
-    int rightX;
-    int n;
-    int n2;
-    uint rightV;
-    int minY;
-    int leftX;
-    int rightU;
-    int newW;
-    int newH;
-    int yA;
-    int yA2;
-    int *pTexel2;
-
-    clipU = 0;
-    clipV = 0;
-    widthSigned = (int)prim->x3 - (int)prim->x0;
-    nDrawW = abs((int)widthSigned);
-    heightSigned = (int)prim->y3 - (int)prim->y0;
-    nDrawH = abs((int)heightSigned);
-    /* Not an upright rectangle: draw it row by row between two edges */
-    if (nDrawW <= 0 || nDrawH <= 0 || prim->x2 != prim->x0 || prim->x1 != prim->x3 || prim->y1 != prim->y0 ||
-        prim->y2 != prim->y3) {
-        corners[0].qv_y = (int)prim->y0;
-        corners[0].qv_x = (int)prim->x0;
-        corners[1].qv_x = (int)prim->x1;
-        corners[1].qv_y = (int)prim->y1;
-        corners[0].qv_u = (uint)prim->u0;
-        corners[0].qv_v = (uint)prim->v0;
-        if (prim->u1 == 0) {
-            /* u and v are bytes: 0 on the right or bottom side means 256 */
-            corners[1].qv_u = 0x100;
-        }
-        else {
-            corners[1].qv_u = (uint)prim->u1;
-        }
-        corners[2].qv_y = (int)prim->y2;
-        corners[2].qv_x = (int)prim->x2;
-        corners[1].qv_v = (uint)prim->v1;
-        corners[2].qv_u = (uint)prim->u2;
-        if (prim->v2 == 0) {
-            corners[2].qv_v = 0x100;
-        }
-        else {
-            corners[2].qv_v = (uint)prim->v2;
-        }
-        corners[3].qv_x = (int)prim->x3;
-        corners[3].qv_y = (int)prim->y3;
-        if (prim->u3 == 0) {
-            corners[3].qv_u = 0x100;
-        }
-        else {
-            corners[3].qv_u = (uint)prim->u3;
-        }
-        if (prim->v3 == 0) {
-            corners[3].qv_v = 0x100;
-        }
-        else {
-            corners[3].qv_v = (uint)prim->v3;
-        }
-        /* Topmost corner */
-        minY = corners[0].qv_y;
-        if (corners[1].qv_y < corners[0].qv_y) {
-            minY = corners[1].qv_y;
-        }
-        iB = corners[1].qv_y < corners[0].qv_y;
-        if (corners[2].qv_y < minY) {
-            iB = 2;
-            minY = corners[2].qv_y;
-        }
-        if (prim->y3 < minY) {
-            iB = 3;
-        }
-        if (iB == 0) {
-            /* Edge A goes through the corners 0, 1, 3, 2 .. */
-            nextA0 = 1;
-        }
-        else {
-            nextA0 = 3;
-            if (iB != 1) {
-                nextA0 = iB == 3 ? 2 : 0;
-            }
-        }
-        iA = iB;
-        if (corners[nextA0].qv_y == corners[iB].qv_y) {
-            if (iB == 0) {
-                iA = 1;
-            }
-            else if (iB == 1) {
-                iA = 3;
-            }
-            else {
-                iA = iB == 3 ? 2 : 0;
-            }
-        }
-        if (iB == 0) {
-            /* Edge B goes the other way: 0, 2, 3, 1 .. */
-            nextB0 = 2;
-        }
-        else {
-            nextB0 = 3;
-            if (iB != 2) {
-                nextB0 = iB == 3;
-            }
-        }
-        if (corners[nextB0].qv_y == corners[iB].qv_y) {
-            if (iB == 0) {
-                iB = 2;
-            }
-            else if (iB == 2) {
-                iB = 3;
-            }
-            else {
-                iB = iB == 3;
-            }
-        }
-        if (iA == 0) {
-            nextA1 = 1;
-        }
-        else {
-            nextA1 = 3;
-            if (iA != 1) {
-                nextA1 = iA == 3 ? 2 : 0;
-            }
-        }
-        yA = corners[iA].qv_y;
-        if (corners[nextA1].qv_y == yA) {
-            return;
-        }
-        xA = corners[iA].qv_x << 16;
-        spanY = yA << 16;
-        uA = corners[iA].qv_u << 16;
-        vA = corners[iA].qv_v << 16;
-        if (iA == 0) {
-            nextA2 = 1;
-        }
-        else {
-            nextA2 = 3;
-            if (iA != 1) {
-                nextA2 = iA == 3 ? 2 : 0;
-            }
-        }
-        rowsA = corners[nextA2].qv_y - yA;
-        if (iA == 0) {
-            nextA3 = 1;
-        }
-        else {
-            nextA3 = 3;
-            if (iA != 1) {
-                nextA3 = iA == 3 ? 2 : 0;
-            }
-        }
-        /* Change per row, 16.16 */
-        xStepA = (corners[nextA3].qv_x - corners[iA].qv_x) * 0x10000 / rowsA;
-        if (iA == 0) {
-            nextA4 = 1;
-        }
-        else {
-            nextA4 = 3;
-            if (iA != 1) {
-                nextA4 = iA == 3 ? 2 : 0;
-            }
-        }
-        uStepA = (corners[nextA4].qv_u - corners[iA].qv_u) * 0x10000 / rowsA;
-        if (iA == 0) {
-            nextA5 = 1;
-        }
-        else {
-            nextA5 = 3;
-            if (iA != 1) {
-                nextA5 = iA == 3 ? 2 : 0;
-            }
-        }
-        vStepA = (corners[nextA5].qv_v - corners[iA].qv_v) * 0x10000 / rowsA;
-        xB = corners[iB].qv_x << 16;
-        uB = corners[iB].qv_u << 16;
-        vB = corners[iB].qv_v << 16;
-        if (iB == 0) {
-            nextB1 = 2;
-        }
-        else {
-            nextB1 = 3;
-            if (iB != 2) {
-                nextB1 = iB == 3;
-            }
-        }
-        rowsB = corners[nextB1].qv_y - corners[iB].qv_y;
-        if (iB == 0) {
-            nextB2 = 2;
-        }
-        else {
-            nextB2 = 3;
-            if (iB != 2) {
-                nextB2 = iB == 3;
-            }
-        }
-        xStepB = (corners[nextB2].qv_x - corners[iB].qv_x) * 0x10000 / rowsB;
-        if (iB == 0) {
-            nextB3 = 2;
-        }
-        else {
-            nextB3 = 3;
-            if (iB != 2) {
-                nextB3 = iB == 3;
-            }
-        }
-        uStepB = (corners[nextB3].qv_u - corners[iB].qv_u) * 0x10000 / rowsB;
-        if (iB == 0) {
-            nextB4 = 2;
-        }
-        else {
-            nextB4 = 3;
-            if (iB != 2) {
-                nextB4 = iB == 3;
-            }
-        }
-        vStepB = (corners[nextB4].qv_v - corners[iB].qv_v) * 0x10000 / rowsB;
-        do {
-            if (iB == 0) {
-                endB = 2;
-            }
-            else {
-                endB = 3;
-                if (iB != 2) {
-                    endB = iB == 3;
-                }
-            }
-            /* A has reached the corner B ends at: done */
-            if (endB == iA) {
-                return;
-            }
-            /* Edge A is used up: take the next one */
-            if (rowsA == 0) {
-            LAB_004482bd:
-                if (iA == 0) {
-                    iA = 1;
-                }
-                else if (iA == 1) {
-                    iA = 3;
-                }
-                else {
-                    iA = iA == 3 ? 2 : 0;
-                }
-                if (iA == 0) {
-                    nextA6 = 1;
-                }
-                else {
-                    nextA6 = 3;
-                    if (iA != 1) {
-                        nextA6 = iA == 3 ? 2 : 0;
-                    }
-                }
-                yA2 = corners[iA].qv_y;
-                if (corners[nextA6].qv_y == yA2) {
-                    return;
-                }
-                xA = corners[iA].qv_x << 16;
-                spanY = yA2 << 16;
-                uA = corners[iA].qv_u << 16;
-                vA = corners[iA].qv_v << 16;
-                if (iA == 0) {
-                    nextA7 = 1;
-                }
-                else {
-                    nextA7 = 3;
-                    if (iA != 1) {
-                        nextA7 = iA == 3 ? 2 : 0;
-                    }
-                }
-                rowsA = corners[nextA7].qv_y - yA2;
-                if (iA == 0) {
-                    nextA8 = 1;
-                }
-                else {
-                    nextA8 = 3;
-                    if (iA != 1) {
-                        nextA8 = iA == 3 ? 2 : 0;
-                    }
-                }
-                xStepA = (corners[nextA8].qv_x - corners[iA].qv_x) * 0x10000 / rowsA;
-                if (iA == 0) {
-                    nextA9 = 1;
-                }
-                else {
-                    nextA9 = 3;
-                    if (iA != 1) {
-                        nextA9 = iA == 3 ? 2 : 0;
-                    }
-                }
-                uStepA = (corners[nextA9].qv_u - corners[iA].qv_u) * 0x10000 / rowsA;
-                if (iA == 0) {
-                    nextA10 = 1;
-                }
-                else {
-                    nextA10 = 3;
-                    if (iA != 1) {
-                        nextA10 = iA == 3 ? 2 : 0;
-                    }
-                }
-                vStepA = (corners[nextA10].qv_v - corners[iA].qv_v) * 0x10000 / rowsA;
-            }
-            else {
-                for (; rowsA != 0; rowsA--) {
-                    if (rowsB == 0) {
-                        break;
-                    }
-                    if (clipRect.cr_y0 <= spanY >> 16 && spanY >> 16 < clipRect.cr_y1) {
-                        /* Always draw from left to right */
-                        if (xB < xA) {
-                            leftX = xB;
-                            rightX = xA;
-                            leftU = uB;
-                            leftV = vB;
-                            rightU = uA;
-                            rightV = vA;
-                        }
-                        else {
-                            leftX = xA;
-                            rightX = xB;
-                            leftU = uA;
-                            leftV = vA;
-                            rightU = uB;
-                            rightV = vB;
-                        }
-                        GPU_DrawTexSpan_16bpp(leftX, rightX, leftU, leftV, rightU, rightV, spanY, bSemi);
-                    }
-                    xA += xStepA;
-                    spanY += 0x10000;
-                    xB += xStepB;
-                    uA += uStepA;
-                    vA += vStepA;
-                    uB += uStepB;
-                    rowsB--;
-                    vB += vStepB;
-                }
-                if (rowsA == 0) {
-                    goto LAB_004482bd;
-                }
-            }
-            /* Edge B is used up: take the next one */
-            if (rowsB == 0) {
-                if (iB == 0) {
-                    iB = 2;
-                }
-                else if (iB == 2) {
-                    iB = 3;
-                }
-                else {
-                    iB = iB == 3;
-                }
-                if (iB == 0) {
-                    nextB5 = 2;
-                }
-                else {
-                    nextB5 = 3;
-                    if (iB != 2) {
-                        nextB5 = iB == 3;
-                    }
-                }
-                if (corners[nextB5].qv_y == corners[iB].qv_y) {
-                    return;
-                }
-                xB = corners[iB].qv_x << 16;
-                uB = corners[iB].qv_u << 16;
-                vB = corners[iB].qv_v << 16;
-                if (iB == 0) {
-                    nextB6 = 2;
-                }
-                else {
-                    nextB6 = 3;
-                    if (iB != 2) {
-                        nextB6 = iB == 3;
-                    }
-                }
-                rowsB = corners[nextB6].qv_y - corners[iB].qv_y;
-                if (iB == 0) {
-                    nextB7 = 2;
-                }
-                else {
-                    nextB7 = 3;
-                    if (iB != 2) {
-                        nextB7 = iB == 3;
-                    }
-                }
-                xStepB = (corners[nextB7].qv_x - corners[iB].qv_x) * 0x10000 / rowsB;
-                if (iB == 0) {
-                    nextB8 = 2;
-                }
-                else {
-                    nextB8 = 3;
-                    if (iB != 2) {
-                        nextB8 = iB == 3;
-                    }
-                }
-                uStepB = (corners[nextB8].qv_u - corners[iB].qv_u) * 0x10000 / rowsB;
-                if (iB == 0) {
-                    nextB9 = 2;
-                }
-                else {
-                    nextB9 = 3;
-                    if (iB != 2) {
-                        nextB9 = iB == 3;
-                    }
-                }
-                vStepB = (corners[nextB9].qv_v - corners[iB].qv_v) * 0x10000 / rowsB;
-            }
-        } while (iB != iA);
-        return;
-    }
-    /* Upright rectangle: copy it directly, scaled and maybe mirrored */
-    uEnd = 0x100;
-    if (prim->u3 != 0) {
-        uEnd = (uint)prim->u3;
-    }
-    iDrawU = (int)prim->u0;
-    uStep = (int)((uEnd - iDrawU) * 0x10000) / nDrawW;
-    vEnd = 0x100;
-    if (prim->v3 != 0) {
-        vEnd = (uint)prim->v3;
-    }
-    vStep = (int)((vEnd - prim->v0) * 0x10000) / nDrawH;
-    /* Mirrored left to right: start on the right, 2 bytes back per pixel */
-    if (prim->x3 < prim->x0) {
-        iDrawU++;
-        iDrawX = (int)prim->x1;
-        if (clipRect.cr_x1 <= iDrawX) {
-            return;
-        }
-        if (iDrawX < clipRect.cr_x0) {
-            if (iDrawX + nDrawW <= clipRect.cr_x0) {
-                return;
-            }
-            cut = iDrawX - clipRect.cr_x0;
-            iDrawX = clipRect.cr_x0;
-            nDrawW += cut;
-            newW = clipRect.cr_w;
-            if (clipRect.cr_w < nDrawW) {
-                nDrawW = newW;
-            }
-        }
-        else if (clipRect.cr_x1 < iDrawX + nDrawW) {
-            clipU = iDrawX - clipRect.cr_x1 + nDrawW;
-            nDrawW -= clipU;
-        }
-        iDrawXStep = -2;
-        iDrawX = iDrawX + nDrawW - 1;
-    }
-    else {
-        iDrawX = (int)prim->x0;
-        if (clipRect.cr_x1 <= iDrawX) {
-            return;
-        }
-        if (iDrawX < clipRect.cr_x0) {
-            if (iDrawX + nDrawW <= clipRect.cr_x0) {
-                return;
-            }
-            clipU = clipRect.cr_x0 - iDrawX;
-            nDrawW -= clipU;
-            iDrawX += clipU;
-            if (clipRect.cr_w < nDrawW) {
-                nDrawW = clipRect.cr_w;
-            }
-        }
-        else if (clipRect.cr_x1 < iDrawX + nDrawW) {
-            nDrawW = clipRect.cr_x1 - iDrawX;
-        }
-        iDrawXStep = 2;
-    }
-    /* Mirrored top to bottom: start with the bottom row */
-    if (prim->y3 < prim->y0) {
-        iDrawV = prim->v0 + 1;
-        iDrawY = (int)prim->y3;
-        if (clipRect.cr_y1 <= iDrawY) {
-            return;
-        }
-        if (iDrawY < clipRect.cr_y0) {
-            if (iDrawY + nDrawH <= clipRect.cr_y0) {
-                return;
-            }
-            cutV = iDrawY - clipRect.cr_y0;
-            iDrawY = clipRect.cr_y0;
-            nDrawH += cutV;
-            if (clipRect.cr_h < nDrawH) {
-                nDrawH = clipRect.cr_h;
-            }
-        }
-        else if (clipRect.cr_y1 < iDrawY + nDrawH) {
-            clipV = iDrawY - clipRect.cr_y1 + nDrawH;
-            nDrawH -= clipV;
-        }
-        iDrawY = iDrawY + nDrawH - 1;
-        rowStep = -0x800;
-    }
-    else {
-        iDrawV = (int)prim->v0;
-        iDrawY = (int)prim->y0;
-        if (clipRect.cr_y1 <= iDrawY) {
-            return;
-        }
-        if (iDrawY < clipRect.cr_y0) {
-            if (iDrawY + nDrawH <= clipRect.cr_y0) {
-                return;
-            }
-            clipV = clipRect.cr_y0 - iDrawY;
-            nDrawH -= clipV;
-            iDrawY += clipV;
-            newH = clipRect.cr_h;
-            if (clipRect.cr_h < nDrawH) {
-                nDrawH = newH;
-            }
-        }
-        else if (clipRect.cr_y1 < iDrawY + nDrawH) {
-            nDrawH = clipRect.cr_y1 - iDrawY;
-        }
-        rowStep = 0x800;
-    }
-    iDrawDstSkip = rowStep - iDrawXStep * nDrawW;
-    /* Texture step: whole texels + 16-bit fraction */
-    uTexUStepFrac = uStep << 16;
-    iTexUStep = (uStep >> 16) * 2;
-    uTexVStepFrac = vStep << 16;
-    iTexVStep = (int)(vStep & 0xffff001f) >> 5;
-    uTexUStartFrac = clipU * uStep * 0x10000;
-    src = (byte *)((int)pTexPage + ((clipU * uStep + iDrawU * 0x10000) >> 16) * 2 +
-                   ((int)((clipV * vStep + iDrawV * 0x10000) & 0xffff001f) >> 5));
-    uTexVFrac = clipV * vStep * 0x10000;
-    dst2 = (uint *)(pVram + iDrawY * 1024 + iDrawX);
-    pTexRow = src;
-    pDrawDst = (ushort *)dst2;
-    uTexUFrac = uTexUStartFrac;
-    if (bSemi == 0) {
-        n = nDrawW;
-        do {
-            do {
-                xStep = iDrawXStep;
-                pTexel = (int *)(src - 2);
-                /* Fraction overflowed: one texel further */
-                uCarry = CARRY4(uTexUFrac, uTexUStepFrac);
-                uTexUFrac += uTexUStepFrac;
-                src = src + (uint)uCarry * 2 + iTexUStep;
-                if (*pTexel >> 16 != 0) {
-                    *(short *)dst2 = (short)((uint)*pTexel >> 16);
-                }
-                dst2 = (uint *)((int)dst2 + xStep);
-                n--;
-            } while (n != 0);
-            /* Fraction overflowed: one texture row further */
-            vCarry = CARRY4(uTexVFrac, uTexVStepFrac);
-            uTexVFrac += uTexVStepFrac;
-            uTexUFrac = uTexUStartFrac;
-            src = pTexRow + aiRowCarry[!vCarry] + iTexVStep;
-            pTexRow = src;
-            dst2 = (uint *)((int)dst2 + iDrawDstSkip);
-            nDrawH--;
-            n = nDrawW;
-        } while (nDrawH != 0);
-        return;
-    }
-    n2 = nDrawW;
-    do {
-        do {
-            xStep2 = iDrawXStep;
-            pTexel2 = (int *)(src - 2);
-            uCarry2 = CARRY4(uTexUFrac, uTexUStepFrac);
-            uTexUFrac += uTexUStepFrac;
-            src = src + (uint)uCarry2 * 2 + iTexUStep;
-            /* Bit 15 set: half and half with the background */
-            pixel = *pTexel2 >> 16;
-            if (pixel != 0) {
-                if ((int)pixel < 0) {
-                    pixel = ((pixel >> 1) & 0x3def) + ((*dst2 & 0x7bde) >> 1);
-                }
-                *(ushort *)dst2 = (ushort)pixel;
-            }
-            dst2 = (uint *)((int)dst2 + xStep2);
-            n2--;
-        } while (n2 != 0);
-        vCarry2 = CARRY4(uTexVFrac, uTexVStepFrac);
-        uTexVFrac += uTexVStepFrac;
-        uTexUFrac = uTexUStartFrac;
-        src = pTexRow + aiRowCarry[!vCarry2] + iTexVStep;
-        dst2 = (uint *)((int)dst2 + iDrawDstSkip);
-        pTexRow = src;
-        nDrawH--;
-        n2 = nDrawW;
-    } while (nDrawH != 0);
+    GPU_DrawPolyFT4(prim, bSemi, 0, GPU_GetTexel16bpp, GPU_DrawTexSpan_16bpp);
 }
 
 /* 0x448560
@@ -1397,69 +326,7 @@ void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi)
    clipRect */
 void GPU_DrawTexSpan_16bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi)
 {
-    int x1;
-    int uStep;
-    int vStep;
-    int x0;
-    int width;
-    int n2;
-    int n;
-    ushort pixel;
-    ushort pixel2;
-
-    x1 = xTo >> 16;
-    if (clipRect.cr_x0 < x1 && (x0 = xFrom >> 16) < clipRect.cr_x1 && (width = (xTo - xFrom) >> 16) != 0) {
-        uStep = (uTo - u) / width;
-        vStep = (vTo - v) / width;
-        /* Starts left of the clip area: move u and v along */
-        if (x0 < clipRect.cr_x0) {
-            u += uStep * (clipRect.cr_x0 - x0);
-            v += vStep * (clipRect.cr_x0 - x0);
-            width = width - clipRect.cr_x0 + x0;
-            x0 = clipRect.cr_x0;
-        }
-        else {
-        }
-        pDrawDst = pVram + (((int)(y & 0xffff001fU) >> 6) + x0);
-        /* Cut off on the right */
-        if (clipRect.cr_x1 - 1 < x1) {
-            width = width + (clipRect.cr_x1 - x1) - 1;
-        }
-        /* Opaque, colour 0 = transparent */
-        if (bSemi == 0) {
-            /* Both ends are drawn */
-            n = width + 1;
-            for (; n > 0; n--) {
-                pixel = pTexPage[((int)(v & 0xffff001fU) >> 6) + (u >> 16)];
-                if (pixel != 0) {
-                    *pDrawDst = pixel;
-                }
-                pDrawDst++;
-                u += uStep;
-                v += vStep;
-            }
-        }
-        else {
-            n2 = width + 1;
-            if (n2 > 0) {
-                for (; n2 > 0; n2--) {
-                    pixel2 = pTexPage[((int)(v & 0xffff001fU) >> 6) + (u >> 16)];
-                    if (pixel2 != 0) {
-                        /* Bit 15 set: half and half with the background */
-                        if (pixel2 < 0x8000) {
-                            *pDrawDst = pixel2;
-                        }
-                        else {
-                            *pDrawDst = ((*pDrawDst & 0x7bde) >> 1) + ((pixel2 & 0x7bde) >> 1);
-                        }
-                    }
-                    pDrawDst++;
-                    u += uStep;
-                    v += vStep;
-                }
-            }
-        }
-    }
+    GPU_DrawTexSpan(xFrom, xTo, u, v, uTo, vTo, y, bSemi, GPU_GetTexel16bpp);
 }
 
 /* 0x448710
@@ -1467,668 +334,7 @@ void GPU_DrawTexSpan_16bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, i
    others are edge-walked into GPU_DrawTexSpan_4bpp */
 void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi)
 {
-    int widthSigned;
-    int heightSigned;
-    int uStep;
-    uint vStep;
-    ushort *clut;
-    uint pixel;
-    uint nextB0;
-    uint nextA3;
-    uint nextA4;
-    uint nextA5;
-    uint nextB1;
-    uint nextB2;
-    uint nextB3;
-    uint nextB4;
-    uint endB;
-    uint nextA6;
-    uint nextA7;
-    uint nextA8;
-    uint nextA9;
-    uint nextA10;
-    uint iB;
-    uint nextB5;
-    uint nextB6;
-    uint nextB7;
-    uint nextB8;
-    uint nextB9;
-    int cut;
-    int rowStep;
-    uint nextA2;
-    int clipU;
-    uint nextA0;
-    uint nextA1;
-    int spanY;
-    int clipV;
-    uint src2;
-    uint src;
-    uint iA;
-    uint *dst2;
-    ushort *dst;
-    bool uCarry2;
-    bool vCarry2;
-    bool uCarry;
-    bool vCarry;
-    QuadVertex corners[4];
-    int xStepA;
-    int uStepA;
-    int vStepA;
-    int xStepB;
-    int uStepB;
-    int vStepB;
-    uint uA;
-    uint vA;
-    uint uB;
-    uint vB;
-    int xA;
-    int xB;
-    int rowsB;
-    int rowsA;
-    uint leftV;
-    uint rightU;
-    uint leftU;
-    int minY;
-    int leftX;
-    int n;
-    int n2;
-    int rightX;
-    int xStep;
-    int xStep2;
-    uint uEnd;
-    uint vEnd;
-    int newW2;
-    int newW;
-    int newH;
-    byte texel;
-    byte texel2;
-    uint rightV;
-    int yA;
-    int yA2;
-
-    clipU = 0;
-    clipV = 0;
-    widthSigned = (int)prim->x3 - (int)prim->x0;
-    nDrawW = abs((int)widthSigned);
-    heightSigned = (int)prim->y3 - (int)prim->y0;
-    nDrawH = abs((int)heightSigned);
-    /* Not an upright rectangle: draw it row by row between two edges */
-    if (nDrawW <= 0 || nDrawH <= 0 || prim->x2 != prim->x0 || prim->x1 != prim->x3 || prim->y1 != prim->y0 ||
-        prim->y2 != prim->y3) {
-        corners[0].qv_y = (int)prim->y0;
-        corners[0].qv_x = (int)prim->x0;
-        corners[1].qv_x = (int)prim->x1;
-        corners[1].qv_y = (int)prim->y1;
-        corners[0].qv_u = (uint)prim->u0;
-        corners[0].qv_v = (uint)prim->v0;
-        if (prim->u1 == 0) {
-            /* u and v are bytes: 0 on the right or bottom side means 256 */
-            corners[1].qv_u = 0x100;
-        }
-        else {
-            corners[1].qv_u = (uint)prim->u1;
-        }
-        corners[2].qv_y = (int)prim->y2;
-        corners[2].qv_x = (int)prim->x2;
-        corners[1].qv_v = (uint)prim->v1;
-        corners[2].qv_u = (uint)prim->u2;
-        if (prim->v2 == 0) {
-            corners[2].qv_v = 0x100;
-        }
-        else {
-            corners[2].qv_v = (uint)prim->v2;
-        }
-        corners[3].qv_x = (int)prim->x3;
-        corners[3].qv_y = (int)prim->y3;
-        if (prim->u3 == 0) {
-            corners[3].qv_u = 0x100;
-        }
-        else {
-            corners[3].qv_u = (uint)prim->u3;
-        }
-        if (prim->v3 == 0) {
-            corners[3].qv_v = 0x100;
-        }
-        else {
-            corners[3].qv_v = (uint)prim->v3;
-        }
-        /* Topmost corner */
-        minY = corners[0].qv_y;
-        if (corners[1].qv_y < corners[0].qv_y) {
-            minY = corners[1].qv_y;
-        }
-        iB = corners[1].qv_y < corners[0].qv_y;
-        if (corners[2].qv_y < minY) {
-            iB = 2;
-            minY = corners[2].qv_y;
-        }
-        if (prim->y3 < minY) {
-            iB = 3;
-        }
-        if (iB == 0) {
-            /* Edge A goes through the corners 0, 1, 3, 2 .. */
-            nextA0 = 1;
-        }
-        else {
-            nextA0 = 3;
-            if (iB != 1) {
-                nextA0 = iB == 3 ? 2 : 0;
-            }
-        }
-        iA = iB;
-        if (corners[nextA0].qv_y == corners[iB].qv_y) {
-            if (iB == 0) {
-                iA = 1;
-            }
-            else if (iB == 1) {
-                iA = 3;
-            }
-            else {
-                iA = iB == 3 ? 2 : 0;
-            }
-        }
-        if (iB == 0) {
-            /* Edge B goes the other way: 0, 2, 3, 1 .. */
-            nextB0 = 2;
-        }
-        else {
-            nextB0 = 3;
-            if (iB != 2) {
-                nextB0 = iB == 3;
-            }
-        }
-        if (corners[nextB0].qv_y == corners[iB].qv_y) {
-            if (iB == 0) {
-                iB = 2;
-            }
-            else if (iB == 2) {
-                iB = 3;
-            }
-            else {
-                iB = iB == 3;
-            }
-        }
-        if (iA == 0) {
-            nextA1 = 1;
-        }
-        else {
-            nextA1 = 3;
-            if (iA != 1) {
-                nextA1 = iA == 3 ? 2 : 0;
-            }
-        }
-        yA = corners[iA].qv_y;
-        if (corners[nextA1].qv_y == yA) {
-            return;
-        }
-        spanY = yA << 16;
-        xA = corners[iA].qv_x << 16;
-        uA = corners[iA].qv_u << 16;
-        vA = corners[iA].qv_v << 16;
-        if (iA == 0) {
-            nextA2 = 1;
-        }
-        else {
-            nextA2 = 3;
-            if (iA != 1) {
-                nextA2 = iA == 3 ? 2 : 0;
-            }
-        }
-        rowsA = corners[nextA2].qv_y - yA;
-        if (iA == 0) {
-            nextA3 = 1;
-        }
-        else {
-            nextA3 = 3;
-            if (iA != 1) {
-                nextA3 = iA == 3 ? 2 : 0;
-            }
-        }
-        /* Change per row, 16.16 */
-        xStepA = (corners[nextA3].qv_x - corners[iA].qv_x) * 0x10000 / rowsA;
-        if (iA == 0) {
-            nextA4 = 1;
-        }
-        else {
-            nextA4 = 3;
-            if (iA != 1) {
-                nextA4 = iA == 3 ? 2 : 0;
-            }
-        }
-        uStepA = (corners[nextA4].qv_u - corners[iA].qv_u) * 0x10000 / rowsA;
-        if (iA == 0) {
-            nextA5 = 1;
-        }
-        else {
-            nextA5 = 3;
-            if (iA != 1) {
-                nextA5 = iA == 3 ? 2 : 0;
-            }
-        }
-        vStepA = (corners[nextA5].qv_v - corners[iA].qv_v) * 0x10000 / rowsA;
-        xB = corners[iB].qv_x << 16;
-        uB = corners[iB].qv_u << 16;
-        vB = corners[iB].qv_v << 16;
-        if (iB == 0) {
-            nextB1 = 2;
-        }
-        else {
-            nextB1 = 3;
-            if (iB != 2) {
-                nextB1 = iB == 3;
-            }
-        }
-        rowsB = corners[nextB1].qv_y - corners[iB].qv_y;
-        if (iB == 0) {
-            nextB2 = 2;
-        }
-        else {
-            nextB2 = 3;
-            if (iB != 2) {
-                nextB2 = iB == 3;
-            }
-        }
-        xStepB = (corners[nextB2].qv_x - corners[iB].qv_x) * 0x10000 / rowsB;
-        if (iB == 0) {
-            nextB3 = 2;
-        }
-        else {
-            nextB3 = 3;
-            if (iB != 2) {
-                nextB3 = iB == 3;
-            }
-        }
-        uStepB = (corners[nextB3].qv_u - corners[iB].qv_u) * 0x10000 / rowsB;
-        if (iB == 0) {
-            nextB4 = 2;
-        }
-        else {
-            nextB4 = 3;
-            if (iB != 2) {
-                nextB4 = iB == 3;
-            }
-        }
-        vStepB = (corners[nextB4].qv_v - corners[iB].qv_v) * 0x10000 / rowsB;
-        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, (uint)prim->clut, 16);
-        do {
-            if (iB == 0) {
-                endB = 2;
-            }
-            else {
-                endB = 3;
-                if (iB != 2) {
-                    endB = iB == 3;
-                }
-            }
-            /* A has reached the corner B ends at: done */
-            if (iA == endB) {
-                return;
-            }
-            /* Edge A is used up: take the next one */
-            if (rowsA == 0) {
-            LAB_00449232:
-                if (iA == 0) {
-                    iA = 1;
-                }
-                else if (iA == 1) {
-                    iA = 3;
-                }
-                else {
-                    iA = iA == 3 ? 2 : 0;
-                }
-                if (iA == 0) {
-                    nextA6 = 1;
-                }
-                else {
-                    nextA6 = 3;
-                    if (iA != 1) {
-                        nextA6 = iA == 3 ? 2 : 0;
-                    }
-                }
-                yA2 = corners[iA].qv_y;
-                if (corners[nextA6].qv_y == yA2) {
-                    return;
-                }
-                xA = corners[iA].qv_x << 16;
-                spanY = yA2 << 16;
-                uA = corners[iA].qv_u << 16;
-                vA = corners[iA].qv_v << 16;
-                if (iA == 0) {
-                    nextA7 = 1;
-                }
-                else {
-                    nextA7 = 3;
-                    if (iA != 1) {
-                        nextA7 = iA == 3 ? 2 : 0;
-                    }
-                }
-                rowsA = corners[nextA7].qv_y - yA2;
-                if (iA == 0) {
-                    nextA8 = 1;
-                }
-                else {
-                    nextA8 = 3;
-                    if (iA != 1) {
-                        nextA8 = iA == 3 ? 2 : 0;
-                    }
-                }
-                xStepA = (corners[nextA8].qv_x - corners[iA].qv_x) * 0x10000 / rowsA;
-                if (iA == 0) {
-                    nextA9 = 1;
-                }
-                else {
-                    nextA9 = 3;
-                    if (iA != 1) {
-                        nextA9 = iA == 3 ? 2 : 0;
-                    }
-                }
-                uStepA = (corners[nextA9].qv_u - corners[iA].qv_u) * 0x10000 / rowsA;
-                if (iA == 0) {
-                    nextA10 = 1;
-                }
-                else {
-                    nextA10 = 3;
-                    if (iA != 1) {
-                        nextA10 = iA == 3 ? 2 : 0;
-                    }
-                }
-                vStepA = (corners[nextA10].qv_v - corners[iA].qv_v) * 0x10000 / rowsA;
-            }
-            else {
-                for (; rowsA != 0; rowsA--) {
-                    if (rowsB == 0) {
-                        break;
-                    }
-                    if (clipRect.cr_y0 <= spanY >> 16 && spanY >> 16 < clipRect.cr_y1) {
-                        /* Always draw from left to right */
-                        if (xB < xA) {
-                            leftX = xB;
-                            rightX = xA;
-                            leftU = uB;
-                            leftV = vB;
-                            rightU = uA;
-                            rightV = vA;
-                        }
-                        else {
-                            leftX = xA;
-                            rightX = xB;
-                            leftU = uA;
-                            leftV = vA;
-                            rightU = uB;
-                            rightV = vB;
-                        }
-                        GPU_DrawTexSpan_4bpp(leftX, rightX, leftU, leftV, rightU, rightV, spanY, bSemi);
-                    }
-                    xA += xStepA;
-                    spanY += 0x10000;
-                    xB += xStepB;
-                    uA += uStepA;
-                    vA += vStepA;
-                    uB += uStepB;
-                    rowsB--;
-                    vB += vStepB;
-                }
-                if (rowsA == 0) {
-                    goto LAB_00449232;
-                }
-            }
-            /* Edge B is used up: take the next one */
-            if (rowsB == 0) {
-                if (iB == 0) {
-                    iB = 2;
-                }
-                else if (iB == 2) {
-                    iB = 3;
-                }
-                else {
-                    iB = iB == 3;
-                }
-                if (iB == 0) {
-                    nextB5 = 2;
-                }
-                else {
-                    nextB5 = 3;
-                    if (iB != 2) {
-                        nextB5 = iB == 3;
-                    }
-                }
-                if (corners[nextB5].qv_y == corners[iB].qv_y) {
-                    return;
-                }
-                xB = corners[iB].qv_x << 16;
-                uB = corners[iB].qv_u << 16;
-                vB = corners[iB].qv_v << 16;
-                if (iB == 0) {
-                    nextB6 = 2;
-                }
-                else {
-                    nextB6 = 3;
-                    if (iB != 2) {
-                        nextB6 = iB == 3;
-                    }
-                }
-                rowsB = corners[nextB6].qv_y - corners[iB].qv_y;
-                if (iB == 0) {
-                    nextB7 = 2;
-                }
-                else {
-                    nextB7 = 3;
-                    if (iB != 2) {
-                        nextB7 = iB == 3;
-                    }
-                }
-                xStepB = (corners[nextB7].qv_x - corners[iB].qv_x) * 0x10000 / rowsB;
-                if (iB == 0) {
-                    nextB8 = 2;
-                }
-                else {
-                    nextB8 = 3;
-                    if (iB != 2) {
-                        nextB8 = iB == 3;
-                    }
-                }
-                uStepB = (corners[nextB8].qv_u - corners[iB].qv_u) * 0x10000 / rowsB;
-                if (iB == 0) {
-                    nextB9 = 2;
-                }
-                else {
-                    nextB9 = 3;
-                    if (iB != 2) {
-                        nextB9 = iB == 3;
-                    }
-                }
-                vStepB = (corners[nextB9].qv_v - corners[iB].qv_v) * 0x10000 / rowsB;
-            }
-        } while (iB != iA);
-        return;
-    }
-    /* Upright rectangle: copy it directly, scaled and maybe mirrored */
-    uEnd = 0x100;
-    if (prim->u3 != 0) {
-        uEnd = (uint)prim->u3;
-    }
-    iDrawU = (int)prim->u0;
-    uStep = (int)((uEnd - iDrawU) * 0x10000) / nDrawW;
-    vEnd = 0x100;
-    if (prim->v3 != 0) {
-        vEnd = (uint)prim->v3;
-    }
-    vStep = (int)((vEnd - prim->v0) * 0x10000) / nDrawH;
-    if (prim->x3 < prim->x0) {
-        /* Mirrored left to right: start on the right, 2 bytes back per pixel */
-        iDrawU++;
-        iDrawX = (int)prim->x1;
-        if (clipRect.cr_x1 <= iDrawX) {
-            return;
-        }
-        if (iDrawX < clipRect.cr_x0) {
-            if (iDrawX + nDrawW <= clipRect.cr_x0) {
-                return;
-            }
-            cut = iDrawX - clipRect.cr_x0;
-            iDrawX = clipRect.cr_x0;
-            nDrawW += cut;
-            newW = clipRect.cr_w;
-            if (clipRect.cr_w < nDrawW) {
-                nDrawW = newW;
-            }
-        }
-        else if (clipRect.cr_x1 < iDrawX + nDrawW) {
-            clipU = iDrawX - clipRect.cr_x1 + nDrawW;
-            nDrawW -= clipU;
-        }
-        iDrawXStep = -2;
-        iDrawX = iDrawX + nDrawW - 1;
-    }
-    else {
-        iDrawX = (int)prim->x0;
-        if (clipRect.cr_x1 <= iDrawX) {
-            return;
-        }
-        if (iDrawX < clipRect.cr_x0) {
-            if (iDrawX + nDrawW <= clipRect.cr_x0) {
-                return;
-            }
-            clipU = clipRect.cr_x0 - iDrawX;
-            iDrawX += clipU;
-            nDrawW -= clipU;
-            newW2 = clipRect.cr_w;
-            if (clipRect.cr_w < nDrawW) {
-                nDrawW = newW2;
-            }
-        }
-        else if (clipRect.cr_x1 < iDrawX + nDrawW) {
-            nDrawW = clipRect.cr_x1 - iDrawX;
-        }
-        iDrawXStep = 2;
-    }
-    /* Mirrored top to bottom: start with the bottom row */
-    if (prim->y3 < prim->y0) {
-        iDrawV = prim->v0 + 1;
-        iDrawY = (int)prim->y3;
-        if (clipRect.cr_y1 <= iDrawY) {
-            return;
-        }
-        if (iDrawY < clipRect.cr_y0) {
-            if (iDrawY + nDrawH <= clipRect.cr_y0) {
-                return;
-            }
-            nDrawH += iDrawY - clipRect.cr_y0;
-            iDrawY = clipRect.cr_y0;
-            if (clipRect.cr_h < nDrawH) {
-                nDrawH = clipRect.cr_h;
-            }
-        }
-        else if (clipRect.cr_y1 < iDrawY + nDrawH) {
-            clipV = iDrawY - clipRect.cr_y1 + nDrawH;
-            nDrawH -= clipV;
-        }
-        iDrawY = iDrawY + nDrawH - 1;
-        rowStep = -0x800;
-    }
-    else {
-        iDrawV = (int)prim->v0;
-        iDrawY = (int)prim->y0;
-        if (clipRect.cr_y1 <= iDrawY) {
-            return;
-        }
-        if (iDrawY < clipRect.cr_y0) {
-            if (nDrawH + iDrawY <= clipRect.cr_y0) {
-                return;
-            }
-            clipV = clipRect.cr_y0 - iDrawY;
-            nDrawH -= clipV;
-            iDrawY += clipV;
-            newH = clipRect.cr_h;
-            if (clipRect.cr_h < nDrawH) {
-                nDrawH = newH;
-            }
-        }
-        else if (clipRect.cr_y1 < iDrawY + nDrawH) {
-            nDrawH = clipRect.cr_y1 - iDrawY;
-        }
-        rowStep = 0x800;
-    }
-    iDrawDstSkip = rowStep - iDrawXStep * nDrawW;
-    /* Texture step: whole texels + 16-bit fraction */
-    uTexUStepFrac = uStep << 16;
-    iTexUStep = uStep >> 16;
-    uTexVStepFrac = vStep << 16;
-    iTexVStep = (int)(vStep & 0xffff000f) >> 4;
-    uTexUStartFrac = clipU * uStep * 0x10000;
-    pTexRow = (byte *)(((clipU * uStep + iDrawU * 0x10000) >> 16) +
-                       ((int)((clipV * vStep + iDrawV * 0x10000) & 0xffff000f) >> 4));
-    uTexVFrac = clipV * vStep * 0x10000;
-    pDrawDst = pVram + iDrawY * 1024 + iDrawX;
-    uTexUFrac = uTexUStartFrac;
-    clut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, (uint)prim->clut, 16);
-    pDrawClut = clut;
-    if (bSemi == 0) {
-        n = nDrawW;
-        src = (uint)pTexRow;
-        dst = pDrawDst;
-        do {
-            do {
-                xStep = iDrawXStep;
-                texel = *(byte *)((src >> 1) + (int)pTexPage);
-                if ((src & 1) != 0) {
-                    texel >>= 4;
-                }
-                /* Fraction overflowed: one texel further */
-                uCarry = CARRY4(uTexUFrac, uTexUStepFrac);
-                uTexUFrac += uTexUStepFrac;
-                src = src + iTexUStep + (uint)uCarry;
-                if (*(int *)(clut + ((texel & 0xf) - 1)) >> 16 != 0) {
-                    *dst = (ushort)((uint) * (int *)(clut + ((texel & 0xf) - 1)) >> 16);
-                }
-                dst = (ushort *)((int)dst + xStep);
-                n--;
-            } while (n != 0);
-            /* Fraction overflowed: one texture row further */
-            vCarry = CARRY4(uTexVFrac, uTexVStepFrac);
-            uTexVFrac += uTexVStepFrac;
-            uTexUFrac = uTexUStartFrac;
-            src = (uint)(pTexRow + aiRowCarry4bpp[!vCarry] + iTexVStep);
-            dst = (ushort *)((int)dst + iDrawDstSkip);
-            pTexRow = (byte *)src;
-            nDrawH--;
-            n = nDrawW;
-        } while (nDrawH != 0);
-        return;
-    }
-    n2 = nDrawW;
-    src2 = (uint)pTexRow;
-    dst2 = (uint *)pDrawDst;
-    do {
-        do {
-            xStep2 = iDrawXStep;
-            texel2 = *(byte *)((src2 >> 1) + (int)pTexPage);
-            if ((src2 & 1) != 0) {
-                texel2 >>= 4;
-            }
-            uCarry2 = CARRY4(uTexUFrac, uTexUStepFrac);
-            uTexUFrac += uTexUStepFrac;
-            src2 = src2 + iTexUStep + (uint)uCarry2;
-            /* Bit 15 set: half and half with the background */
-            pixel = *(int *)(clut + ((texel2 & 0xf) - 1)) >> 16;
-            if (pixel != 0) {
-                if ((int)pixel < 0) {
-                    pixel = ((pixel >> 1) & 0x3def) + ((*dst2 & 0x7bde) >> 1);
-                }
-                *(ushort *)dst2 = (ushort)pixel;
-            }
-            dst2 = (uint *)((int)dst2 + xStep2);
-            n2--;
-        } while (n2 != 0);
-        vCarry2 = CARRY4(uTexVFrac, uTexVStepFrac);
-        uTexVFrac += uTexVStepFrac;
-        uTexUFrac = uTexUStartFrac;
-        src2 = (uint)(pTexRow + aiRowCarry4bpp[!vCarry2] + iTexVStep);
-        dst2 = (uint *)((int)dst2 + iDrawDstSkip);
-        pTexRow = (byte *)src2;
-        nDrawH--;
-        n2 = nDrawW;
-    } while (nDrawH != 0);
+    GPU_DrawPolyFT4(prim, bSemi, 16, GPU_GetTexel4bpp, GPU_DrawTexSpan_4bpp);
 }
 
 /* 0x449500
@@ -2136,80 +342,5 @@ void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi)
    clipRect */
 void GPU_DrawTexSpan_4bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi)
 {
-    int x1;
-    int uStep;
-    int vStep;
-    ushort pixel2;
-    int x0;
-    int width;
-    int n2;
-    int n;
-    int offset;
-    ushort pixel;
-
-    x1 = xTo >> 16;
-    if (clipRect.cr_x0 < x1 && (x0 = xFrom >> 16) < clipRect.cr_x1 && (width = (xTo - xFrom) >> 16) != 0) {
-        uStep = (uTo - u) / width;
-        vStep = (vTo - v) / width;
-        /* Starts left of the clip area: move u and v along */
-        if (x0 < clipRect.cr_x0) {
-            u += uStep * (clipRect.cr_x0 - x0);
-            v += vStep * (clipRect.cr_x0 - x0);
-            width = width - clipRect.cr_x0 + x0;
-            offset = ((int)(y & 0xffff001fU) >> 5) + clipRect.cr_x0 * 2;
-        }
-        else {
-            offset = ((int)(y & 0xffff001fU) >> 5) + x0 * 2;
-        }
-        pDrawDst = (ushort *)(offset + (int)pVram);
-        /* Cut off on the right */
-        if (clipRect.cr_x1 - 1 < x1) {
-            width = width + (clipRect.cr_x1 - x1) - 1;
-        }
-        /* Opaque, colour 0 = transparent */
-        if (bSemi == 0) {
-            /* Both ends are drawn */
-            n = width + 1;
-            for (; n > 0; n--) {
-                /* Even u: lower half of the byte, odd u: upper half */
-                if ((u & 0x10000) == 0) {
-                    pixel = pDrawClut[*(byte *)(((int)(v & 0xffff001fU) >> 5) + (u >> 17) + (int)pTexPage) & 0xf];
-                }
-                else {
-                    pixel = pDrawClut[(
-                        uint)((*(byte *)(((int)(v & 0xffff001fU) >> 5) + (u >> 17) + (int)pTexPage) & 0xf7) >> 4)];
-                }
-                if (pixel != 0) {
-                    *pDrawDst = pixel;
-                }
-                pDrawDst++;
-                u += uStep;
-                v += vStep;
-            }
-        }
-        else {
-            n2 = width + 1;
-            if (n2 > 0) {
-                for (; n2 > 0; n2--) {
-                    if ((u & 0x10000) == 0) {
-                        pixel2 = pDrawClut[*(byte *)(((int)(v & 0xffff001fU) >> 5) + (u >> 17) + (int)pTexPage) & 0xf];
-                    }
-                    else {
-                        pixel2 = pDrawClut[(
-                            uint)((*(byte *)(((int)(v & 0xffff001fU) >> 5) + (u >> 17) + (int)pTexPage) & 0xf7) >> 4)];
-                    }
-                    if (pixel2 != 0) {
-                        /* Bit 15 set: half and half with the background */
-                        if (pixel2 >= 0x8000) {
-                            pixel2 = ((pixel2 & 0x7bde) >> 1) + ((*pDrawDst & 0x7bde) >> 1);
-                        }
-                        *pDrawDst = pixel2;
-                    }
-                    pDrawDst++;
-                    u += uStep;
-                    v += vStep;
-                }
-            }
-        }
-    }
+    GPU_DrawTexSpan(xFrom, xTo, u, v, uTo, vTo, y, bSemi, GPU_GetTexel4bpp);
 }

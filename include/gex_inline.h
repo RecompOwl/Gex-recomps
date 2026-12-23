@@ -51,4 +51,35 @@ static __inline void GOB_ResetPlatformHit(GXObject *obj)
     obj->gob_platHitType = -1;
 }
 
+/* Colour of a texel of the current texture page (pTexPage, palette pDrawClut). 0 = transparent */
+typedef ushort TexelFunc(int u, int v);
+
+static __inline ushort GPU_GetTexel4bpp(int u, int v)
+{
+    byte pair;
+
+    /* Even u: lower half of the byte, odd u: upper half */
+    pair = ((byte *)pTexPage)[v * 2048 + (u >> 1)];
+    return pDrawClut[(u & 1) == 0 ? pair & 0xf : pair >> 4];
+}
+
+static __inline ushort GPU_GetTexel8bpp(int u, int v)
+{
+    return pDrawClut[((byte *)pTexPage)[v * 2048 + u]];
+}
+
+static __inline ushort GPU_GetTexel16bpp(int u, int v)
+{
+    return pTexPage[v * 1024 + u];
+}
+
+/* Half-transparent drawing: with bit 15 set half and half with the background, otherwise opaque */
+static __inline ushort GPU_Blend(ushort pixel, ushort background)
+{
+    if ((pixel & 0x8000) != 0) {
+        return ((pixel >> 1) & 0x3def) + ((background >> 1) & 0x3def);
+    }
+    return pixel;
+}
+
 #endif
