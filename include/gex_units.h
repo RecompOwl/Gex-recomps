@@ -22,6 +22,9 @@
 /* gob_maxxVel, gob_maxyVel: no limit */
 #define SPEED_NO_LIMIT GEX_POS(0x7fff)
 
+/* Way per tick from one place to another in this number of ticks */
+#define GEX_POS_STEP(from, to, ticks) (((to) - (from) + (ticks) - 1) / (ticks))
+
 /* The map is made of tiles with 32 x 32 pixels */
 #define TILE_PIXELS 32
 #define TILE_SIZE GEX_POS(TILE_PIXELS)

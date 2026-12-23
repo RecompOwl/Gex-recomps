@@ -1,47 +1,42 @@
 #include "gex.h"
 
+/* The bar with the remotes at the top of the screen: gob_ypos when it is hidden and open, width of a remote */
+#define BAR_HIDDEN_Y GEX_POS(-64)
+#define BAR_OPEN_Y GEX_POS(24)
+#define BAR_SLOT_WIDTH GEX_POS(40)
+/* A new remote flies into the bar in this time */
+#define BAR_FLY_TICKS 20
+/* Frames of the remote symbol that blinks over the picture on a TV */
+#define TVF_SYMBOL_BIG 165
+#define TVF_SYMBOL_SMALL 151
+
 /* 0x429A00
-   Level TV on the map (type 220) for level mtv_level. mtv_flags 0x200 = only when the level is open */
+   Level TV on the map (type 220) for level mtv_level. With MTV_ONLY_WHEN_OPEN only when the level is open */
 void MapTvInit(MapTv *obj, int bRemoved)
 {
     int level;
-    E_MAPTV tvFlags;
 
     level = obj->mtv_level;
-    if (level == -1) {
+    if (level == LV_NONE) {
         obj->gob_currentFrameIndex = -1;
     }
     else {
-        tvFlags = obj->mtv_flags;
-        if ((tvFlags & MTV_NO_PICTURE) == 0) {
-            if ((tvFlags & MTV_ONLY_WHEN_OPEN) == 0) {
-                obj->gob_currentFrameIndex = 0;
-            }
-            else if ((abLevelProgress[level] & LVP_OPEN) == 0) {
-                obj->gob_currentFrameIndex = -1;
-                obj->mtv_flags = tvFlags | MTV_HIDDEN;
-            }
-            else {
-                obj->gob_currentFrameIndex = 0;
-                obj->mtv_flags = tvFlags & ~MTV_HIDDEN;
-            }
-        }
-        else {
+        obj->gob_currentFrameIndex = 0;
+        if ((obj->mtv_flags & MTV_NO_PICTURE) != 0) {
             obj->gob_currentFrameIndex = -1;
-            if ((abLevelProgress[level] & LVP_OPEN) == 0) {
-                obj->mtv_flags = tvFlags | MTV_HIDDEN;
+        }
+        if ((obj->mtv_flags & (MTV_NO_PICTURE | MTV_ONLY_WHEN_OPEN)) != 0) {
+            if ((abLevelProgress[level] & LVP_OPEN) != 0) {
+                obj->mtv_flags &= ~MTV_HIDDEN;
             }
             else {
-                obj->mtv_flags = tvFlags & ~MTV_HIDDEN;
+                obj->gob_currentFrameIndex = -1;
+                obj->mtv_flags |= MTV_HIDDEN;
             }
         }
     }
     if ((obj->mtv_flags & MTV_REZ_DOME) != 0) {
-        if ((abLevelProgress[level] & LVP_OPEN) != 0) {
-            iRezDomeState = 0;
-            return;
-        }
-        iRezDomeState = -1;
+        iRezDomeState = (abLevelProgress[level] & LVP_OPEN) != 0 ? 0 : -1;
     }
 }
 
@@ -80,7 +75,7 @@ MapTv *M1_FindTvForLevel(int level)
     MapTv *obj;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         for (obj = (MapTv *)alstActiveObjs[i].lst_head; obj->gob_node.nd_next != NULL;
              obj = (MapTv *)obj->gob_node.nd_next) {
             if (obj->gob_type == OBT_MAP_TV && obj->mtv_level == level) {
@@ -92,14 +87,14 @@ MapTv *M1_FindTvForLevel(int level)
 }
 
 /* 0x429B80
-   Map TV that leads to another world (levels 0x31-0x36) */
+   Map TV that leads to another world */
 MapTv *M1_FindOtherWorldTv(void)
 {
     MapTv *obj;
     E_LEVEL level;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         for (obj = (MapTv *)alstActiveObjs[i].lst_head; obj->gob_node.nd_next != NULL;
              obj = (MapTv *)obj->gob_node.nd_next) {
             if (obj->gob_type == OBT_MAP_TV) {
@@ -114,13 +109,13 @@ MapTv *M1_FindOtherWorldTv(void)
 }
 
 /* 0x429BD0
-   Map TV with flag 0x80000000 */
+   Map TV with the flag MTV_MARKED */
 MapTv *M1_FindMarkedTv(void)
 {
     MapTv *obj;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         for (obj = (MapTv *)alstActiveObjs[i].lst_head; obj->gob_node.nd_next != NULL;
              obj = (MapTv *)obj->gob_node.nd_next) {
             if (obj->gob_type == OBT_MAP_TV && (obj->mtv_flags & MTV_MARKED) != 0) {
@@ -138,10 +133,10 @@ MapTvPicture *M1_FindTvPictureForLevel(int level)
     MapTvPicture *picture;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         picture = (MapTvPicture *)alstActiveObjs[i].lst_head;
         while (picture->gob_node.nd_next != NULL) {
-            if (picture->gob_type == OBT_MAP_TV_PICTURE && (uint)picture->mtp_tvAndLevel >> 16 == level) {
+            if (picture->gob_type == OBT_MAP_TV_PICTURE && picture->mtp_level == level) {
                 return picture;
             }
             picture = (MapTvPicture *)picture->gob_node.nd_next;
@@ -157,7 +152,7 @@ GXObject *M1_FindObjectByType(E_OBJTYPE type)
     GXObject *obj;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         for (obj = (GXObject *)alstActiveObjs[i].lst_head; obj->gob_node.nd_next != NULL;
              obj = (GXObject *)obj->gob_node.nd_next) {
             if (obj->gob_type == type) {
@@ -200,23 +195,17 @@ int M1_NthBarRemoteLevel(int level, int n)
     return level;
 }
 
-/* Low byte of mtp_state: 0x10 = hidden, 0x20 = first tick, 0x40 = no picture, bits 0-3 = 1 off, 2 turns on, 3 on,
-   4 changes to "finished", 5 finished, 6 burst of static */
-static void MapTvPictureSetState(MapTvPicture *obj, uint state)
-{
-    obj->mtp_state = (obj->mtp_state & 0xffffff00) | state;
-}
-
-/* mtp_frameRange: first frame in the lower, last frame in the upper half */
+/* Animation frames of the picture */
 static void MapTvPictureSetFrames(MapTvPicture *obj, int first, int nFrames)
 {
-    obj->mtp_frameRange = ((first + nFrames - 1) << 16) | FIXED_FRACTION(first);
+    obj->mtp_firstFrame = first;
+    obj->mtp_lastFrame = first + nFrames - 1;
 }
 
-/* Time until the next burst of static */
+/* Time until the next burst of static, in frames */
 static void MapTvPictureChooseBurst(MapTvPicture *obj)
 {
-    obj->mtp_burstTime = FIXED(UTL_ReallyRandom32() & 0x5f);
+    obj->mtp_burstTime = FIXED(UTL_ReallyRandom32() & 95);
 }
 
 /* State 0: the bar is closed */
@@ -227,32 +216,32 @@ static void RemoteBarIdle(RemoteBar *bar)
     uint remote;
 
     remote = PlayerTakeHeldRemote();
-    if (remote == 4) {
+    if (remote == RK_NONE) {
         /* No new remote: wait for tail-whip/Tab to open the bar */
         if (abPadPressed.tail != 0 || cLastKey == VK_TAB) {
             bRemoteBarBusy = 1;
-            bar->rba_targetY = GEX_POS(24);
-            bar->gob_state = 1;
+            bar->rba_targetY = BAR_OPEN_Y;
+            bar->gob_state = RB_OPENS;
             SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
             return;
         }
         RemoteBarSlide(bar);
         bRemoteBarBusy = 0;
-        if (bar->rba_nRemotes != 0 && bar->rba_y == GEX_POS(-64) && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
+        if (bar->rba_nRemotes != 0 && bar->rba_y == BAR_HIDDEN_Y && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
             bGuideTurnOnTvShown = 1;
             MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideTurnOnTV, 1);
         }
-        if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(21) != 0) {
+        if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(LV_REZ1) != 0) {
             abLevelProgress[LV_MAP_REZ] |= LVP_OPEN;
         }
     }
-    else if (remote == 3) {
-        /* Kind 3 special item: fly it toward the marked TV with "Press any key" (state 6) */
+    else if (remote == RK_VIDEO_TAPE) {
+        /* Shows the password, then it flies to the marked TV */
         if (bProgressCheatUsed != 0) {
             return;
         }
-        bar->rba_targetY = GEX_POS(-64);
-        bar->gob_state = 6;
+        bar->rba_targetY = BAR_HIDDEN_Y;
+        bar->gob_state = RB_PASSWORD;
         SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         tv = M1_FindMarkedTv();
         if (tv == NULL) {
@@ -260,28 +249,27 @@ static void RemoteBarIdle(RemoteBar *bar)
             bar->rba_pieceYStep = GEX_POS(2);
         }
         else {
-            bar->rba_pieceXStep = (tv->gob_xpos - 0x9fffed) / 20;
-            bar->rba_pieceYStep = (tv->gob_ypos - 0x4fffed) / 20;
+            bar->rba_pieceXStep = GEX_POS_STEP(GEX_POS(160), tv->gob_xpos, BAR_FLY_TICKS);
+            bar->rba_pieceYStep = GEX_POS_STEP(GEX_POS(80), tv->gob_ypos, BAR_FLY_TICKS);
         }
         bar->rba_pieceX = GEX_POS(160);
         bar->rba_pieceY = GEX_POS(80);
         bar->rba_pieceScale = FIXED(1);
-        bar->rba_pieceTicks = 50;
+        bar->rba_pieceTicks = BAR_FLY_TICKS + 30;
     }
     else {
-        /* Level remote: mark it in the bar, then fly it from Gex into its slot (states 7, 8). Bits 0-7 = kind,
-           8-23 = level, 24-27 = colour */
+        /* Remote of a level: mark it in the bar, then fly it from Gex into its slot */
         player = M1_FindObjectByType(OBT_MAP_PLAYER);
         if (player == NULL) {
             DEBUG_PrintToDebugger("ERROR: Couldn't find GX on map\n");
         }
-        bar->rba_flyLevel = (remote >> 8) & 0xffff;
-        abBarRemote[bar->rba_flyLevel] = ((remote >> 24) & 0xf) + 1;
-        abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[remote & 0xff];
-        bar->rba_targetY = GEX_POS(24);
+        bar->rba_flyLevel = REMOTE_LEVEL(remote);
+        abBarRemote[bar->rba_flyLevel] = REMOTE_COLOUR(remote) + 1;
+        abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[REMOTE_KIND(remote)];
+        bar->rba_targetY = BAR_OPEN_Y;
         bar->rba_nRemotes = M1_CountBarRemotes();
         bRemoteBarBusy = 1;
-        bar->gob_state = 7;
+        bar->gob_state = RB_OPENS_FOR_NEW;
         if (bar->rba_y != bar->rba_targetY) {
             SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         }
@@ -290,9 +278,9 @@ static void RemoteBarIdle(RemoteBar *bar)
         bar->rba_flyY = player->gob_ypos;
         bar->rba_slotX = RemoteBarSlotX(bar, bar->rba_flyLevel);
         bar->rba_flyScale = FIXED(0.25);
-        bar->rba_flyTicks = 20;
-        bar->rba_flyXStep = (bar->rba_slotX - bar->rba_flyX + 19) / 20;
-        bar->rba_flyYStep = (0x360013 - bar->rba_flyY) / 20;
+        bar->rba_flyTicks = BAR_FLY_TICKS;
+        bar->rba_flyXStep = GEX_POS_STEP(bar->rba_flyX, bar->rba_slotX, BAR_FLY_TICKS);
+        bar->rba_flyYStep = GEX_POS_STEP(bar->rba_flyY, BAR_OPEN_Y + GEX_POS(30), BAR_FLY_TICKS);
     }
 }
 
@@ -321,23 +309,23 @@ static int RemoteBarFire(RemoteBar *bar)
     }
     SND_PlaySound2D(SFX_REMOTE_ACCEPTED, SFX_2D_FULL_VOLUME);
     bar->rba_firedLevel = level;
-    bar->rba_targetY = GEX_POS(-64);
+    bar->rba_targetY = BAR_HIDDEN_Y;
     bar->rba_targetTv = tv;
-    bar->gob_state = 4;
+    bar->gob_state = RB_CLOSES_TO_FIRE;
     SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
     return 1;
 }
 
-/* State 2: choose a remote with left/right; JUMP/Enter fires it, tail-whip/Tab/Esc closes the bar */
+/* Choose a remote with left/right; JUMP/Enter fires it, tail-whip/Tab/Esc closes the bar */
 static void RemoteBarChoose(RemoteBar *bar)
 {
     MapTv *tv;
     GXObject *obj;
 
     if (abPadPressed.tail != 0 || cLastKey == VK_TAB || cLastKey == VK_ESCAPE) {
-        bar->rba_targetY = GEX_POS(-64);
+        bar->rba_targetY = BAR_HIDDEN_Y;
         SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-        bar->gob_state = 3;
+        bar->gob_state = RB_CLOSES;
     }
     else if (abPadPressed.left != 0) {
         bar->rba_selected = max(bar->rba_selected - 1, 0);
@@ -346,6 +334,7 @@ static void RemoteBarChoose(RemoteBar *bar)
         bar->rba_selected = min(bar->rba_selected + 1, bar->rba_nRemotes);
     }
     else if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+        /* The first place is the help */
         if (bar->rba_selected == 0) {
             MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
         }
@@ -360,13 +349,13 @@ static void RemoteBarChoose(RemoteBar *bar)
             if (tv->mtv_level >= 0) {
                 abLevelProgress[tv->mtv_level] |= LVP_OPEN;
             }
-            tv->gob_type = ~OBT_SCENERY;
+            tv->gob_type = OBT_MAP_TV_FOUND;
         }
-        while ((obj = M1_FindObjectByType(~OBT_SCENERY)) != NULL) {
+        while ((obj = M1_FindObjectByType(OBT_MAP_TV_FOUND)) != NULL) {
             obj->gob_type = OBT_MAP_TV;
         }
-        bar->rba_targetY = GEX_POS(-64);
-        bar->gob_state = 3;
+        bar->rba_targetY = BAR_HIDDEN_Y;
+        bar->gob_state = RB_CLOSES;
         SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         bProgressCheatUsed = 1;
     }
@@ -392,9 +381,10 @@ static void RemoteBarOpenLevel(RemoteBar *bar)
     }
     else {
         picture = M1_FindTvPictureForLevel(bar->rba_targetTv->mtv_level);
+        /* The numbers of the map levels are 0x31-0x36 */
         world = level & 0xf;
-        picture->mtp_tvAndLevel = (level << 16) | (picture->mtp_tvAndLevel & 0xffff);
-        picture->mtp_kind = (picture->mtp_kind & 0xffff0000) | world;
+        picture->mtp_level = level;
+        picture->mtp_world = world;
         MapTvPictureSetFrames(picture, aiTvPicFirstFrame[world], anTvPicFrames[world]);
         picture->gob_currentFrameIndex = aiTvPicFirstFrame[world];
         picture->mtp_frameClock = FIXED(picture->gob_currentFrameIndex);
@@ -403,88 +393,85 @@ static void RemoteBarOpenLevel(RemoteBar *bar)
     bar->rba_targetTv = NULL;
     bar->rba_nRemotes = M1_CountBarRemotes();
     bar->rba_selected = 0;
-    bar->gob_state = 0;
+    bar->gob_state = RB_CLOSED;
     bRemoteBarBusy = 0;
 }
 
 /* 0x429CE0
-   Remote bar of the maps. States: 0 closed, new remotes fly in; 1 opens; then choose a remote, shoot at its TV
-   and open the level */
+   Remote bar of the maps: new remotes fly in; opens to choose a remote, shoot at its TV and open the level */
 void RemoteBarDoit(RemoteBar *bar)
 {
     switch (bar->gob_state) {
-    case 0:
+    case RB_CLOSED:
         RemoteBarIdle(bar);
         break;
-    case 1:
+    case RB_OPENS:
         /* The bar slides in; show the controls hint once */
         if (RemoteBarSlide(bar) != 0) {
             if (bar->rba_nRemotes != 0 && bGuideControlsShown == 0 && bShowGuideBoxes != 0) {
                 bGuideControlsShown = 1;
                 MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
             }
-            bar->gob_state = 2;
+            bar->gob_state = RB_CHOOSE;
         }
         break;
-    case 2:
+    case RB_CHOOSE:
         RemoteBarChoose(bar);
         break;
-    case 3:
-        /* The bar slides out, back to idle */
+    case RB_CLOSES:
         if (RemoteBarSlide(bar) != 0) {
-            bar->gob_state = 0;
+            bar->gob_state = RB_CLOSED;
             bRemoteBarBusy = 0;
         }
         break;
-    case 4:
-        /* Once the bar is hidden: laser for 30 ticks (RemoteBarDraw counts them) */
+    case RB_CLOSES_TO_FIRE:
+        /* Once the bar is hidden: laser (RemoteBarDraw counts the ticks) */
         if (RemoteBarSlide(bar) != 0) {
             SND_PlaySound2D(SFX_REMOTE_LASER, SFX_2D_FULL_VOLUME);
             bar->rba_laserTicks = 30;
-            bar->gob_state = 5;
+            bar->gob_state = RB_LASER;
         }
         break;
-    case 5:
+    case RB_LASER:
         if (bar->rba_laserTicks == 0) {
             RemoteBarOpenLevel(bar);
         }
         break;
-    case 6:
-        /* Special item: 50 ticks, it flies in the last 20 */
+    case RB_PASSWORD:
         RemoteBarSlide(bar);
         if (bar->rba_pieceTicks == 0) {
-            bar->gob_state = 0;
+            bar->gob_state = RB_CLOSED;
             break;
         }
-        if (bar->rba_pieceTicks == 25) {
+        if (bar->rba_pieceTicks == BAR_FLY_TICKS + 5) {
+            /* The game waits here until a key is pressed */
             MNU_InGameDialogBox(bar->gob_xpos, bar->gob_ypos - GEX_POS(24), pszPressAnyKey, 0);
         }
         bar->rba_pieceTicks--;
-        if (bar->rba_pieceTicks <= 20) {
+        if (bar->rba_pieceTicks <= BAR_FLY_TICKS) {
             bar->rba_pieceX += bar->rba_pieceXStep;
             bar->rba_pieceY += bar->rba_pieceYStep;
-            bar->rba_pieceScale -= 2868;
+            bar->rba_pieceScale -= GEX_POS_STEP(FIXED(0.125), FIXED(1), BAR_FLY_TICKS);
         }
         break;
-    case 7:
-        /* The bar slides in for the new remote */
+    case RB_OPENS_FOR_NEW:
         if (RemoteBarSlide(bar) != 0) {
-            bar->gob_state = 8;
+            bar->gob_state = RB_NEW_REMOTE;
             SND_PlaySound2D(SFX_REMOTE_LASER, SFX_2D_FULL_VOLUME);
         }
         break;
-    case 8:
-        /* The remote flies into its slot in 20 ticks, then the bar hides */
+    case RB_NEW_REMOTE:
+        /* The remote flies into its slot, then the bar hides */
         if (bar->rba_flyTicks != 0) {
             bar->rba_flyTicks--;
             bar->rba_flyX += bar->rba_flyXStep;
             bar->rba_flyY += bar->rba_flyYStep;
-            bar->rba_flyScale += 2458;
+            bar->rba_flyScale += GEX_POS_STEP(FIXED(0.25), FIXED(1), BAR_FLY_TICKS);
         }
         else {
-            bar->rba_targetY = GEX_POS(-64);
-            bar->rba_flyLevel = -1;
-            bar->gob_state = 0;
+            bar->rba_targetY = BAR_HIDDEN_Y;
+            bar->rba_flyLevel = LV_NONE;
+            bar->gob_state = RB_CLOSED;
         }
     }
 }
@@ -499,7 +486,8 @@ int RemoteBarSlotX(RemoteBar *bar, int level)
     slotLevel = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + 1);
     for (i = 1; i <= bar->rba_nRemotes; i++) {
         if (slotLevel == level) {
-            return (4 - bar->rba_selected + i) * 0x280000;
+            /* The selected one is always in the middle of the screen */
+            return (4 - bar->rba_selected + i) * BAR_SLOT_WIDTH;
         }
         slotLevel = M1_NthBarRemoteLevel(slotLevel, 1);
     }
@@ -527,29 +515,13 @@ int RemoteBarSlotOf(RemoteBar *bar, int level)
    Moves the bar 4 pixels towards its target height; 1 = there */
 int RemoteBarSlide(RemoteBar *bar)
 {
-    int target;
-    int y;
-
-    target = bar->rba_targetY;
-    y = bar->rba_y;
-    if (y < target) {
-        bar->rba_y = y + GEX_POS(4);
-        if (target <= y + GEX_POS(4)) {
-            bar->rba_y = target;
-            return 1;
-        }
+    if (bar->rba_y < bar->rba_targetY) {
+        bar->rba_y = min(bar->rba_y + GEX_POS(4), bar->rba_targetY);
     }
-    else {
-        if (y <= target) {
-            return 1;
-        }
-        bar->rba_y = y - GEX_POS(4);
-        if (y - GEX_POS(4) <= target) {
-            bar->rba_y = target;
-            return 1;
-        }
+    else if (bar->rba_y > bar->rba_targetY) {
+        bar->rba_y = max(bar->rba_y - GEX_POS(4), bar->rba_targetY);
     }
-    return 0;
+    return bar->rba_y == bar->rba_targetY;
 }
 
 /* 0x42A690
@@ -557,7 +529,8 @@ int RemoteBarSlide(RemoteBar *bar)
 void RemoteBarDraw(RemoteBar *bar)
 {
     char text[16];
-    int angle;
+    int y;
+    int eighth;
     int halfW;
     int halfH;
     int tvX;
@@ -569,55 +542,55 @@ void RemoteBarDraw(RemoteBar *bar)
     int i;
 
     bar->gob_ypos = bar->rba_y;
-    bar->gob_currentFrameGroup = 18;
+    bar->gob_currentFrameGroup = GMA_BAR;
     bar->gob_flags2 |= OB2_NO_INTERPOLATION;
     bar->gob_currentFrameIndex = 0;
     bar->gob_xpos = 0;
-    bar->gob_pixc = 0x1281;
+    bar->gob_pixc = PIXC_MIX(18);
     GOB_DisplayObject((GXObject *)bar);
     bar->gob_pixc = 0;
-    /* Laser: while the state-5 timer runs, stretch cel 31 from the remote slot to the TV (colour cycles), spark cel 30
-       on the TV */
+    /* Laser from the remote to the TV: a picture stretched to this length in changing colours, and a spark on the TV */
     if (bar->rba_laserTicks != 0) {
         bar->rba_laserTicks--;
         x = RemoteBarSlotX(bar, bar->rba_firedLevel);
         if (x != 0) {
             tvX = bar->rba_targetTv->gob_xpos;
             tvY = bar->rba_targetTv->gob_ypos;
-            angle = UTL_CoarseAngle(x, GEX_POS(54), tvX, tvY);
+            y = BAR_OPEN_Y + GEX_POS(30);
+            eighth = GEX_ANGLE_EIGHTH(UTL_CoarseAngle(x, y, tvX, tvY));
             bar->gob_pixc = auLaserPixc[iLaserPixcIndex];
             iLaserPixcIndex++;
             if (auLaserPixc[iLaserPixcIndex] == 0) {
                 iLaserPixcIndex = 0;
             }
-            bar->gob_currentFrameGroup = 31;
+            bar->gob_currentFrameGroup = GMA_LASER;
             bar->gob_currentFrameIndex = 0;
-            halfW = aLaserHalfWidth[angle >> 21].x;
-            halfH = aLaserHalfWidth[angle >> 21].y;
-            GOB_DisplayCelToQuad((GXObject *)bar, 0, x + halfW, GEX_POS(54) + halfH, x - halfW, GEX_POS(54) - halfH,
-                                 tvX - halfW, tvY - halfH, tvX + halfW, tvY + halfH);
+            halfW = aLaserHalfWidth[eighth].x;
+            halfH = aLaserHalfWidth[eighth].y;
+            GOB_DisplayCelToQuad((GXObject *)bar, 0, x + halfW, y + halfH, x - halfW, y - halfH, tvX - halfW,
+                                 tvY - halfH, tvX + halfW, tvY + halfH);
             bar->gob_xpos = tvX;
             bar->gob_ypos = tvY;
-            bar->gob_currentFrameGroup = 30;
+            bar->gob_currentFrameGroup = GMA_LASER_SPARK;
             bar->gob_currentFrameIndex = 0;
-            bar->gob_angle = FIXED(UTL_ReallyRandom32() & 0xff);
+            bar->gob_angle = FIXED(UTL_ReallyRandom32() & 255);
             GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
             bar->gob_angle = 0;
             bar->gob_pixc = 0;
         }
     }
-    /* Left end of the bar, or an arrow if there are more remotes on this side */
-    x = (4 - bar->rba_selected) * 0x280000;
-    if (bar->rba_y > GEX_POS(-64)) {
+    /* The help is in the first place. An arrow when it is out of the screen */
+    x = (4 - bar->rba_selected) * BAR_SLOT_WIDTH;
+    if (bar->rba_y > BAR_HIDDEN_Y) {
         bar->gob_ypos = bar->rba_y + GEX_POS(40);
-        if (x <= GEX_POS(40)) {
-            bar->gob_currentFrameGroup = 21;
+        if (x <= BAR_SLOT_WIDTH) {
+            bar->gob_currentFrameGroup = GMA_BAR_ARROW;
             bar->gob_currentFrameIndex = 0;
-            bar->gob_xpos = GEX_POS(40);
+            bar->gob_xpos = BAR_SLOT_WIDTH;
             GOB_DisplayObject((GXObject *)bar);
         }
         else {
-            bar->gob_currentFrameGroup = 20;
+            bar->gob_currentFrameGroup = GMA_BAR_HELP;
             bar->gob_currentFrameIndex = iBarScrollFrame;
             bar->gob_xpos = x;
             GOB_DisplayObject((GXObject *)bar);
@@ -625,34 +598,35 @@ void RemoteBarDraw(RemoteBar *bar)
         }
     }
     if (bar->rba_nRemotes != 0) {
-        /* The remotes, 40 pixels each */
         level = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + 1);
         for (i = 0; i < bar->rba_nRemotes; i++) {
-            x += GEX_POS(40);
+            x += BAR_SLOT_WIDTH;
             if (bar->rba_flyLevel != level) {
-                if (bar->rba_y > GEX_POS(-64) && x >= GEX_POS(280)) {
-                    /* No more room: right end of the bar */
+                if (bar->rba_y > BAR_HIDDEN_Y && x >= GEX_POS(SCREEN_WIDTH) - BAR_SLOT_WIDTH) {
+                    /* No more room: arrow to the right */
                     xScale = bar->gob_xScale;
                     bar->gob_xScale = -xScale;
-                    bar->gob_currentFrameGroup = 21;
+                    bar->gob_currentFrameGroup = GMA_BAR_ARROW;
                     bar->gob_currentFrameIndex = 0;
-                    bar->gob_xpos = GEX_POS(280);
+                    bar->gob_xpos = GEX_POS(SCREEN_WIDTH) - BAR_SLOT_WIDTH;
                     bar->gob_ypos = bar->rba_y + GEX_POS(40);
                     GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
                     bar->gob_xScale = xScale;
                     break;
                 }
+                /* Next frame every 3 ticks. The counter is a byte: after 0 comes 255 */
                 abBarRemoteFrameDelay[level]--;
                 if (abBarRemoteFrameDelay[level] > 64) {
                     abBarRemoteFrameDelay[level] = 2;
                     abBarRemoteFrame[level]++;
                 }
-                bar->gob_currentFrameGroup =
-                    abRemoteBarGroup[abBarRemote[level] + (LEVEL_WORLD(level)) * 3 - 1];
+                /* 3 colours for each world; abBarRemote = colour + 1 */
+                bar->gob_currentFrameGroup = abRemoteBarGroup[LEVEL_WORLD(level) * 3 + abBarRemote[level] - 1];
                 bar->gob_currentFrameIndex = abBarRemoteFrame[level];
                 bar->gob_xpos = x;
+                /* The one that shoots stays when the bar closes */
                 if (bar->rba_targetTv != NULL && bar->rba_firedLevel == level) {
-                    bar->gob_ypos = GEX_POS(54);
+                    bar->gob_ypos = BAR_OPEN_Y + GEX_POS(30);
                 }
                 else {
                     bar->gob_ypos = bar->rba_y + GEX_POS(30);
@@ -666,7 +640,7 @@ void RemoteBarDraw(RemoteBar *bar)
     if (bar->rba_nRemotes != 0 && bar->rba_flyLevel >= 0) {
         /* A new remote on its way into the bar */
         level = bar->rba_flyLevel;
-        bar->gob_currentFrameGroup = abRemoteBarGroup[abBarRemote[level] + (LEVEL_WORLD(level)) * 3 - 1];
+        bar->gob_currentFrameGroup = abRemoteBarGroup[LEVEL_WORLD(level) * 3 + abBarRemote[level] - 1];
         bar->gob_currentFrameIndex = 0;
         bar->gob_xpos = bar->rba_flyX;
         bar->gob_ypos = bar->rba_flyY;
@@ -676,33 +650,32 @@ void RemoteBarDraw(RemoteBar *bar)
         bar->gob_xScale = FIXED(1);
         bar->gob_yScale = FIXED(1);
     }
-    else if (bar->rba_nRemotes != 0 || bar->rba_y > GEX_POS(-64)) {
-        /* Frame around the selected remote */
-        bar->gob_currentFrameGroup = 19;
+    else if (bar->rba_nRemotes != 0 || bar->rba_y > BAR_HIDDEN_Y) {
+        /* A paw marks the selected remote */
+        bar->gob_currentFrameGroup = GMA_BAR_PAW;
         bar->gob_currentFrameIndex = 0;
-        bar->gob_xpos = GEX_POS(160);
+        bar->gob_xpos = GEX_POS(SCREEN_WIDTH / 2);
         if (bar->rba_nRemotes != 0 && bar->rba_targetTv != NULL) {
-            bar->gob_ypos = GEX_POS(64);
+            bar->gob_ypos = BAR_OPEN_Y + GEX_POS(40);
         }
         else {
             bar->gob_ypos = bar->rba_y + GEX_POS(40);
         }
         GOB_DisplayObject((GXObject *)bar);
     }
-    if (bar->gob_state == 6) {
-        /* A piece of the map, then the password */
+    if (bar->gob_state == RB_PASSWORD) {
         bar->gob_xScale = bar->rba_pieceScale;
         bar->gob_yScale = bar->rba_pieceScale;
         bar->gob_xpos = bar->rba_pieceX;
         bar->gob_ypos = bar->rba_pieceY;
-        bar->gob_currentFrameGroup = 29;
+        bar->gob_currentFrameGroup = GMA_PASSWORD;
         bar->gob_currentFrameIndex = 0;
         GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
         if (bar->rba_pieceScale == FIXED(1)) {
             M1_MakePassword(text);
             width = TXT_PixelLength(text);
             DrawARect(NULL, bar->gob_xpos + (GEX_POS(-8) - width) / 2 + GEX_POS(6), bar->gob_ypos - GEX_POS(9),
-                      width + GEX_POS(8), GEX_POS(13), 0, 0x1f81);
+                      width + GEX_POS(8), GEX_POS(13), 0, PIXC_MIX(31));
             TXT_DrawPrintFP(bar->gob_xpos - width / 2 + GEX_POS(6), bar->gob_ypos - GEX_POS(6), text);
         }
         bar->gob_xScale = FIXED(1);
@@ -714,49 +687,45 @@ void RemoteBarDraw(RemoteBar *bar)
    Map scenery (type 262) that belongs to a level TV */
 void MapSceneryInit(MapScenery *obj, int bRemoved)
 {
-    obj->msc_state |= 2;
+    obj->msc_state |= MSC_NEW;
 }
 
 /* 0x42ABA0
-   Map scenery: appears when the level of its TV opens */
+   Map scenery: appears (or disappears) when the level of its TV opens */
 void MapSceneryDoit(MapScenery *obj)
 {
     MapTv *tv;
-    int level;
-    bool bShown;
 
-    /* msc_state: 2 = first tick, 1 = waits until the level of its TV opens */
-    if ((obj->msc_state & 2) == 0) {
-        level = (uint)obj->msc_tvAndLevel >> 16;
-        if ((obj->msc_state & 1) != 0 && (abLevelProgress[level] & LVP_OPEN) != 0) {
-            /* Option 2: it disappears now, else it appears (option 1: without the effect) */
-            if ((obj->msc_options & 2) != 0) {
+    if ((obj->msc_state & MSC_NEW) == 0) {
+        if ((obj->msc_state & MSC_WAITS) != 0 && (abLevelProgress[obj->msc_level] & LVP_OPEN) != 0) {
+            if ((obj->msc_options & MSO_DISAPPEARS) != 0) {
                 obj->gob_currentFrameIndex = -1;
             }
             else {
                 obj->gob_currentFrameIndex = 0;
-                if ((obj->msc_options & 1) == 0) {
+                if ((obj->msc_options & MSO_NO_EFFECT) == 0) {
                     RezInObject((GXObject *)obj);
                 }
             }
-            obj->msc_state &= ~1;
+            obj->msc_state &= ~MSC_WAITS;
         }
         return;
     }
-    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->msc_tvAndLevel & 0xffff);
-    level = tv->mtv_level;
-    if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) != 0 &&
-        (abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN)) != (LVP_FINISHED | LVP_OPEN)) {
-        obj->msc_state |= 1;
-        bShown = (obj->msc_options & 2) != 0;
-        obj->gob_currentFrameIndex = bShown ? 0 : -1;
+    /* First tick: the TVs exist only now */
+    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->msc_tvId);
+    if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0) {
+        if ((tv->mtv_flags & MTV_HIDDEN) == 0) {
+            if ((obj->msc_options & MSO_DISAPPEARS) != 0) {
+                obj->gob_currentFrameIndex = -1;
+            }
+        }
+        else if ((abLevelProgress[tv->mtv_level] & (LVP_FINISHED | LVP_OPEN)) != (LVP_FINISHED | LVP_OPEN)) {
+            obj->msc_state |= MSC_WAITS;
+            obj->gob_currentFrameIndex = (obj->msc_options & MSO_DISAPPEARS) != 0 ? 0 : -1;
+        }
     }
-    else if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) == 0 &&
-             (obj->msc_options & 2) != 0) {
-        obj->gob_currentFrameIndex = -1;
-    }
-    obj->msc_tvAndLevel = (obj->msc_tvAndLevel & 0xffff) | (level << 16);
-    obj->msc_state &= ~2;
+    obj->msc_level = tv->mtv_level;
+    obj->msc_state &= ~MSC_NEW;
 }
 
 /* 0x42ACB0
@@ -768,7 +737,7 @@ void MapSceneryDraw(MapScenery *obj)
     GOB_DisplayObject((GXObject *)obj);
     if (obj->gob_currentFrameIndex != -1) {
         obj->msc_frameClock += obj->msc_frameSpeed;
-        step = obj->msc_frameClock >> 16;
+        step = FIXED_INT(obj->msc_frameClock);
         obj->gob_currentFrameIndex += step;
         if (step > 1) {
             obj->msc_frameClock = 0;
@@ -777,20 +746,13 @@ void MapSceneryDraw(MapScenery *obj)
 }
 
 /* 0x42AD00
-   Picture on a level TV (type 270). mtp_bBig = 1 big, else small; mtp_tvAndLevel = TV id | level << 16;
-   mtp_frameRange = first | last frame << 16
-   mtp_frameClock = frame (16.16); mtp_frameSpeed = frames per tick; mtp_state & 0xf = state: 1 off, 2 turns
-   on, 3 on, 4 level just done, 5 done, 6 static burst
-   mtp_state flags: 0x10 hidden until open, 0x20 not set up yet, 0x40 no picture, bits 8-11 = state after the
-   burst; mtp_kind = kind of level; mtp_burstTime = time to the next burst */
+   Picture on a level TV (type 270). mtp_bBig = 1 big, else small; mtp_frameClock = frame (16.16), mtp_frameSpeed =
+   frames per tick; mtp_burstTime = time to the next burst of static */
 void MapTvPictureInit(MapTvPicture *obj, int bRemoved)
 {
     obj->gob_currentFrameIndex = -1;
-    obj->gob_currentFrameGroup = 1;
-    if (obj->mtp_bBig != 1) {
-        obj->gob_currentFrameGroup = 0;
-    }
-    obj->mtp_state = (obj->mtp_state & 0xffffff20U) | 0x20;
+    obj->gob_currentFrameGroup = obj->mtp_bBig == 1 ? 1 : 0;
+    obj->mtp_state = TVP_NEW;
 }
 
 /* First tick: the TVs exist only now */
@@ -800,43 +762,41 @@ static void MapTvPictureSetup(MapTvPicture *obj)
     uint progress;
     uint noPicture;
     int level;
-    int kind;
+    int world;
 
-    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mtp_tvAndLevel & 0xffff);
+    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mtp_tvId);
     level = tv->mtv_level;
-    kind = LEVEL_WORLD(level);
+    world = LEVEL_WORLD(level);
     progress = abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN);
-    noPicture = (tv->mtv_flags & MTV_NO_PICTURE) != 0 ? 0x40 : 0;
+    noPicture = (tv->mtv_flags & MTV_NO_PICTURE) != 0 ? TVP_NO_PICTURE : 0;
     if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) != 0 &&
         progress != (LVP_FINISHED | LVP_OPEN)) {
-        /* Nothing to see until the level opens */
-        MapTvPictureSetState(obj, 0x11 | noPicture);
+        obj->mtp_state = TVP_OFF | TVP_HIDDEN | noPicture;
         obj->gob_currentFrameIndex = -1;
     }
     else {
         if ((progress & LVP_FINISHED) != 0) {
-            MapTvPictureSetState(obj, 5 | noPicture);
-            obj->gob_currentFrameIndex = aiTvPicFirstFrame[8];
+            obj->mtp_state = TVP_FINISHED | noPicture;
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[TVF_FINISHED];
             if (noPicture == 0) {
-                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[8], anTvPicFrames[8]);
+                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[TVF_FINISHED], anTvPicFrames[TVF_FINISHED]);
             }
         }
         else if ((progress & LVP_OPEN) != 0) {
-            MapTvPictureSetState(obj, 3 | noPicture);
-            obj->mtp_kind &= 0xffff;
+            obj->mtp_state = TVP_ON | noPicture;
+            obj->mtp_blinkStep = 0;
             if (noPicture == 0) {
                 /* Not all TVs start with the same frame */
-                obj->gob_currentFrameIndex = aiTvPicFirstFrame[kind] + tv->mtv_id % anTvPicFrames[kind];
-                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
+                obj->gob_currentFrameIndex = aiTvPicFirstFrame[world] + tv->mtv_id % anTvPicFrames[world];
+                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[world], anTvPicFrames[world]);
                 MapTvPictureChooseBurst(obj);
             }
         }
         else {
-            /* Off */
-            MapTvPictureSetState(obj, 1 | noPicture);
-            obj->gob_currentFrameIndex = aiTvPicFirstFrame[0];
+            obj->mtp_state = TVP_OFF | noPicture;
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[TVF_OFF];
             if (noPicture == 0) {
-                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[0], anTvPicFrames[0]);
+                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[TVF_OFF], anTvPicFrames[TVF_OFF]);
                 MapTvPictureChooseBurst(obj);
             }
         }
@@ -844,11 +804,11 @@ static void MapTvPictureSetup(MapTvPicture *obj)
             obj->gob_currentFrameIndex = -1;
         }
         else {
-            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x4000;
+            obj->mtp_frameSpeed = FIXED(0.25);
         }
     }
-    obj->mtp_tvAndLevel = (obj->mtp_tvAndLevel & 0xffff) | (level << 16);
-    obj->mtp_kind = (obj->mtp_kind & 0xffff0000) | kind;
+    obj->mtp_level = level;
+    obj->mtp_world = world;
     obj->mtp_frameClock = FIXED(obj->gob_currentFrameIndex);
 }
 
@@ -859,45 +819,45 @@ void MapTvPictureDoit(MapTvPicture *obj)
     uint state;
     uint progress;
 
-    state = obj->mtp_state;
-    if ((state & 0x20) != 0) {
+    if ((obj->mtp_state & TVP_NEW) != 0) {
         MapTvPictureSetup(obj);
         return;
     }
-    progress = abLevelProgress[(uint)obj->mtp_tvAndLevel >> 16];
-    if ((state & 0xf) == 1 && (progress & LVP_OPEN) != 0) {
+    state = obj->mtp_state & TVP_STATE_MASK;
+    progress = abLevelProgress[obj->mtp_level];
+    if (state == TVP_OFF && (progress & LVP_OPEN) != 0) {
         /* The level has been opened */
-        if ((state & 0x40) != 0) {
+        if ((obj->mtp_state & TVP_NO_PICTURE) != 0) {
             obj->gob_currentFrameIndex = -1;
-            MapTvPictureSetState(obj, 3);
+            obj->mtp_state = TVP_ON;
         }
         else {
             SND_PlaySound2D(SFX_LEVEL_OPENS, SFX_2D_FULL_VOLUME);
-            obj->gob_currentFrameIndex = aiTvPicFirstFrame[9];
-            if ((obj->mtp_state & 0x10) != 0) {
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[TVF_TURNS_ON];
+            if ((obj->mtp_state & TVP_HIDDEN) != 0) {
                 RezInObject((GXObject *)obj);
             }
-            MapTvPictureSetState(obj, 2);
-            MapTvPictureSetFrames(obj, obj->gob_currentFrameIndex, anTvPicFrames[9]);
+            obj->mtp_state = TVP_TURNS_ON;
+            MapTvPictureSetFrames(obj, obj->gob_currentFrameIndex, anTvPicFrames[TVF_TURNS_ON]);
             obj->mtp_frameClock = FIXED(obj->gob_currentFrameIndex);
-            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x8000;
+            obj->mtp_frameSpeed = FIXED(0.5);
         }
-        obj->mtp_kind &= 0xffff;
+        obj->mtp_blinkStep = 0;
     }
-    else if ((state & 0xf) == 3 && (progress & LVP_FINISHED) != 0) {
+    else if (state == TVP_ON && (progress & LVP_FINISHED) != 0) {
         /* The level has been finished */
-        if ((state & 0x40) != 0) {
+        if ((obj->mtp_state & TVP_NO_PICTURE) != 0) {
             obj->gob_currentFrameIndex = -1;
-            MapTvPictureSetState(obj, 3);
+            obj->mtp_state = TVP_ON;
         }
         else {
             SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
-            MapTvPictureSetState(obj, 4);
-            obj->gob_currentFrameIndex = aiTvPicFirstFrame[10];
-            MapTvPictureSetFrames(obj, aiTvPicFirstFrame[10], anTvPicFrames[10]);
-            obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[10]);
+            obj->mtp_state = TVP_CHANGES;
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[TVF_CHANGES];
+            MapTvPictureSetFrames(obj, aiTvPicFirstFrame[TVF_CHANGES], anTvPicFrames[TVF_CHANGES]);
+            obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[TVF_CHANGES]);
             obj->mtp_burstTime = 0;
-            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x4000;
+            obj->mtp_frameSpeed = FIXED(0.25);
         }
     }
 }
@@ -905,38 +865,37 @@ void MapTvPictureDoit(MapTvPicture *obj)
 /* End of the animation: next state, or the same frames again */
 static void MapTvPictureAnimEnd(MapTvPicture *obj)
 {
-    int kind;
+    int pic;
 
-    switch (obj->mtp_state & 0xf) {
-    case 2:
-        SND_PlaySound2D(aiTvSounds[obj->mtp_kind & 0xf], SFX_2D_FULL_VOLUME);
-        MapTvPictureSetState(obj, 3);
-        kind = obj->mtp_kind & 0xf;
-        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
-        obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[kind]);
+    switch (obj->mtp_state & TVP_STATE_MASK) {
+    case TVP_TURNS_ON:
+        SND_PlaySound2D(aiTvSounds[obj->mtp_world], SFX_2D_FULL_VOLUME);
+        obj->mtp_state = TVP_ON;
+        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[obj->mtp_world], anTvPicFrames[obj->mtp_world]);
+        obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[obj->mtp_world]);
         MapTvPictureChooseBurst(obj);
         break;
-    case 4:
-        MapTvPictureSetState(obj, 5);
-        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[8], anTvPicFrames[8]);
-        obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[8]);
+    case TVP_CHANGES:
+        obj->mtp_state = TVP_FINISHED;
+        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[TVF_FINISHED], anTvPicFrames[TVF_FINISHED]);
+        obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[TVF_FINISHED]);
         break;
-    case 6:
-        /* End of the static: back to the state before it (bits 8-11), at the same frame */
-        if (((obj->mtp_state >> 8) & 0xf) == 3) {
-            MapTvPictureSetState(obj, 3);
-            kind = obj->mtp_kind & 0xf;
+    case TVP_STATIC:
+        /* End of the static: back to the state before it, at the same frame */
+        if (obj->mtp_nextState == TVP_ON) {
+            obj->mtp_state = TVP_ON;
+            pic = obj->mtp_world;
         }
         else {
-            MapTvPictureSetState(obj, 1);
-            kind = 0;
+            obj->mtp_state = TVP_OFF;
+            pic = TVF_OFF;
         }
-        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
+        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[pic], anTvPicFrames[pic]);
         obj->mtp_frameClock = obj->mtp_burstTime;
         MapTvPictureChooseBurst(obj);
         break;
     default:
-        obj->mtp_frameClock = FIXED(obj->mtp_frameRange);
+        obj->mtp_frameClock = FIXED(obj->mtp_firstFrame);
     }
 }
 
@@ -948,86 +907,84 @@ void MapTvPictureDraw(MapTvPicture *obj)
     uint state;
     uint savedPixc;
     int savedIndex;
-    int speed;
-    int kind;
+    int world;
 
-    state = obj->mtp_state & 0xf;
-    if (state == 2 && (obj->mtp_frameClock & 0xffff) == 0 &&
-        ((obj->gob_currentFrameIndex - aiTvPicFirstFrame[9]) & 7) == 0) {
+    state = obj->mtp_state & TVP_STATE_MASK;
+    if (state == TVP_TURNS_ON && FIXED_FRACTION(obj->mtp_frameClock) == 0 &&
+        (obj->gob_currentFrameIndex - aiTvPicFirstFrame[TVF_TURNS_ON]) % 8 == 0) {
         /* A sound every 8 frames while it turns on */
         SND_PlaySound2D(SFX_TV_TURNS_ON, SFX_2D_FULL_VOLUME);
     }
     GOB_DisplayObject((GXObject *)obj);
-    state = obj->mtp_state & 0xf;
-    if (state == 3 || (state == 6 && ((obj->mtp_state >> 8) & 0xf) == 3)) {
-        /* The remote symbol blinks over the picture of an open level. Upper byte of mtp_kind = step */
+    state = obj->mtp_state & TVP_STATE_MASK;
+    if (state == TVP_ON || (state == TVP_STATIC && obj->mtp_nextState == TVP_ON)) {
+        /* The remote symbol blinks over the picture of an open level */
         savedPixc = obj->gob_pixc;
         savedIndex = obj->gob_currentFrameIndex;
-        obj->gob_pixc = auTvBlinkPixc[obj->mtp_kind >> 24];
-        obj->gob_currentFrameIndex = obj->mtp_bBig == 1 ? 165 : 151;
+        obj->gob_pixc = auTvBlinkPixc[obj->mtp_blinkStep];
+        obj->gob_currentFrameIndex = obj->mtp_bBig == 1 ? TVF_SYMBOL_BIG : TVF_SYMBOL_SMALL;
         GOB_DisplayObject((GXObject *)obj);
         obj->gob_currentFrameIndex = savedIndex;
         obj->gob_pixc = savedPixc;
-        obj->mtp_kind += 0x1000000;
-        if ((obj->mtp_kind >> 24) >= 2) {
-            obj->mtp_kind &= 0xffff;
+        obj->mtp_blinkStep++;
+        if (obj->mtp_blinkStep >= 2) {
+            obj->mtp_blinkStep = 0;
         }
     }
-    speed = obj->mtp_frameSpeed & 0xffff;
-    if (speed == 0) {
+    if (obj->mtp_frameSpeed == 0) {
         return;
     }
-    obj->mtp_frameClock += speed;
-    if ((obj->mtp_frameClock >> 16) > (obj->mtp_frameRange >> 16)) {
+    obj->mtp_frameClock += obj->mtp_frameSpeed;
+    if (FIXED_INT(obj->mtp_frameClock) > obj->mtp_lastFrame) {
         MapTvPictureAnimEnd(obj);
     }
-    if ((obj->mtp_state & 0xf) == 3) {
-        obj->mtp_burstTime -= speed;
-        if (obj->mtp_burstTime < speed) {
+    if ((obj->mtp_state & TVP_STATE_MASK) == TVP_ON) {
+        obj->mtp_burstTime -= obj->mtp_frameSpeed;
+        if (obj->mtp_burstTime < obj->mtp_frameSpeed) {
             /* Time for a burst of static. It is only heard when Gex stands at this TV */
             player = (MapPlayer *)M1_FindObjectByType(OBT_MAP_PLAYER);
-            if ((player->mpl_tvAndNextPath & 0xffff) == (obj->mtp_tvAndLevel & 0xffff)) {
+            if (player->mpl_tvId == obj->mtp_tvId) {
                 SND_PlaySound2D(SFX_TV_STATIC, SFX_2D_FULL_VOLUME);
             }
             /* Remember the frame and the state for the end of it */
             obj->mtp_burstTime = obj->mtp_frameClock;
-            obj->mtp_state = (obj->mtp_state & ~0xf00) | ((obj->mtp_state & 0xf) << 8);
-            MapTvPictureSetState(obj, 6);
-            kind = obj->mtp_kind & 0xf;
+            obj->mtp_nextState = obj->mtp_state & TVP_STATE_MASK;
+            obj->mtp_state = TVP_STATIC;
+            world = obj->mtp_world;
             if (obj->mtp_bBig == 1) {
-                MapTvPictureSetFrames(obj, aiTvBurstFirstFrameBig[kind], anTvBurstFramesBig[kind]);
-                obj->mtp_frameClock = FIXED(aiTvBurstFirstFrameBig[kind]);
+                MapTvPictureSetFrames(obj, aiTvBurstFirstFrameBig[world], anTvBurstFramesBig[world]);
+                obj->mtp_frameClock = FIXED(aiTvBurstFirstFrameBig[world]);
             }
             else {
-                MapTvPictureSetFrames(obj, aiTvBurstFirstFrameSmall[kind], anTvBurstFramesSmall[kind]);
-                obj->mtp_frameClock = FIXED(aiTvBurstFirstFrameSmall[kind]);
+                MapTvPictureSetFrames(obj, aiTvBurstFirstFrameSmall[world], anTvBurstFramesSmall[world]);
+                obj->mtp_frameClock = FIXED(aiTvBurstFirstFrameSmall[world]);
             }
         }
     }
-    obj->gob_currentFrameIndex = obj->mtp_frameClock >> 16;
+    obj->gob_currentFrameIndex = FIXED_INT(obj->mtp_frameClock);
 }
 
-/* What Gex says on the map depends on the world (mpl_packed & 0xf); nothing on map 5, Planet X */
+/* What Gex says on the map depends on the world; nothing on the map of Planet X */
 static void MapPlayerSpeak(MapPlayer *player)
 {
     int voice;
 
-    switch (player->mpl_packed & 0xf) {
-    case 1:
-        voice = 8;
+    switch (player->mpl_world) {
+    case WORLD_GRAVE:
+        voice = VS_MAP_GRAVE;
         break;
-    case 2:
-        voice = 46;
+    case WORLD_CARTOON:
+        voice = VS_MAP_CARTOON;
         break;
-    case 3:
-        voice = 30;
+    case WORLD_JUNGLE:
+        voice = VS_MAP_JUNGLE;
         break;
-    case 4:
-    case 7:
-        voice = 57;
+    case WORLD_REZ:
+    case WORLD_DOME:
+        voice = VS_MAP_REZ;
         break;
-    case 6:
-        voice = 39;
+    case WORLD_KUNGFU:
+        voice = VS_MAP_KUNGFU;
         break;
     default:
         return;
@@ -1037,12 +994,10 @@ static void MapPlayerSpeak(MapPlayer *player)
 }
 
 /* 0x42B530
-   Gex on the world map (type 223). mpl_steps = steps since the start of the path, mpl_tvAndNextPath = TV id |
-   next path << 16,
-   mpl_nFrames = number of frames, mpl_move = 0 stands, 1 walks, -1 arrives, below -2 jumps, mpl_frameClock =
-   frame (16.16),
-   mpl_dir / mpl_wantedDir = direction now / wanted (0 = up, clockwise to 7), mpl_packed = world | idle ticks
-   << 4 | turn step << 24 */
+   Gex on the world map (type 223). mpl_steps = steps since the start of the path, mpl_tvId = the TV where he
+   stands or goes to, mpl_nextPath = path that he takes after it without a stop, mpl_nFrames = number of
+   frames, mpl_move = E_MAPMOVE, mpl_frameClock = frame (16.16), mpl_dir / mpl_wantedDir = direction now /
+   wanted (E_MAPDIR) */
 void MapPlayerInit(MapPlayer *player)
 {
     RemoteBar *bar;
@@ -1052,12 +1007,12 @@ void MapPlayerInit(MapPlayer *player)
     iMapWarpState = 0;
     bMapPlayerPlaced = 0;
     player->mpl_steps = 0;
-    player->mpl_dir = 4;
-    player->mpl_wantedDir = 4;
-    player->mpl_packed &= 0xffffff;
-    player->gob_currentFrameGroup = 25;
+    player->mpl_dir = MD_DOWN;
+    player->mpl_wantedDir = MD_DOWN;
+    player->mpl_turnStep = 0;
+    player->gob_currentFrameGroup = GMA_STAND;
     player->mpl_nFrames = 8;
-    GOB_SetObjectDisplayPriority((GXObject *)player, 4);
+    GOB_SetObjectDisplayPriority((GXObject *)player, LAYER_PLAYER);
     pPlayer = (GXPlayer *)player;
     bWorldMapMode = 1;
     bCameraFollowEnabled = 0;
@@ -1069,25 +1024,25 @@ void MapPlayerInit(MapPlayer *player)
     bar->gob_initFunc = NULL;
     bar->gob_doitFunc = (ObjectFunc *)RemoteBarDoit;
     bar->gob_drawFunc = (ObjectFunc *)RemoteBarDraw;
-    GOB_SetObjectDisplayPriority((GXObject *)bar, 9);
-    bar->rba_y = GEX_POS(-64);
-    bar->rba_targetY = GEX_POS(-64);
+    GOB_SetObjectDisplayPriority((GXObject *)bar, LAYER_FRONT);
+    bar->rba_y = BAR_HIDDEN_Y;
+    bar->rba_targetY = BAR_HIDDEN_Y;
     bar->rba_nRemotes = M1_CountBarRemotes();
-    bar->rba_flyLevel = -1;
-    for (i = 0; i < 144; i++) {
+    bar->rba_flyLevel = LV_NONE;
+    for (i = 0; i < NUM_LEVELS; i++) {
         /* Start every remote in the bar with another frame */
-        abBarRemoteFrame[i] = UTL_ReallyRandom32() & 0x1f;
+        abBarRemoteFrame[i] = UTL_ReallyRandom32() & 31;
     }
-    /* All 5 pieces found: gives the remote for level 0x35 (Planet X) */
-    if (uRemotePieces == 0x1f && M1_GetLevelRemoteState(0x35) == 0) {
-        PlayerAddHeldRemote(0x1003500);
+    /* All pieces found: gives the remote for Planet X */
+    if (uRemotePieces == ALL_REMOTE_PIECES && M1_GetLevelRemoteState(LV_MAP_SCIFI) == 0) {
+        PlayerAddHeldRemote(MAKE_REMOTE(1, LV_MAP_SCIFI, 0));
     }
-    /* World 0x32 open but 0x31 not: gives the remote for 0x31 */
-    if (M1_GetLevelRemoteState(0x32) != 0 && M1_GetLevelRemoteState(0x31) == 0) {
-        PlayerAddHeldRemote(0x1003100);
+    /* The cartoon world is open but the graveyard not: gives the remote for it */
+    if (M1_GetLevelRemoteState(LV_MAP_CARTOON) != 0 && M1_GetLevelRemoteState(LV_MAP_GRAVE) == 0) {
+        PlayerAddHeldRemote(MAKE_REMOTE(1, LV_MAP_GRAVE, 0));
     }
     iBarScrollFrame = 0;
-    player->mpl_packed &= 0xffff000f;
+    player->mpl_idleTicks = 0;
     SND_VoiceAddSituation(VS_MAP_REZ_WORLD);
     MapPlayerSpeak(player);
     /* First map of a new game: explains how to enter a level */
@@ -1114,7 +1069,7 @@ void MapPlayerDrawWarp(int x, int y)
     spark.gob_currentFrameGroup = GXA_ELECTRIC_SPARK;
     spark.gob_pixc = 0;
     spark.gob_plut = NULL;
-    spark.gob_angle = (nMapWarpTimer * 0x570000) & 0xff0000;
+    spark.gob_angle = GEX_ANGLE_WRAP(nMapWarpTimer * FIXED(87));
     GOB_DisplayObjectScaleAndRotate(&spark);
 }
 
@@ -1137,7 +1092,7 @@ static void MapPlayerStartPath(MapPlayer *obj, MapNode *node)
     oMapPath.gob_ypos = iMapPathStartY;
     obj->gob_currentFrameIndex = 0;
     obj->mpl_frameClock = 0;
-    obj->mpl_move = 1;
+    obj->mpl_move = MM_WALKS;
 }
 
 /* Jump button: into the TV he stands at */
@@ -1146,7 +1101,7 @@ static void MapPlayerEnterTv(MapPlayer *obj)
     MapTv *tv;
     E_LEVEL level;
 
-    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvId);
     if (tv == NULL) {
         return;
     }
@@ -1158,8 +1113,8 @@ static void MapPlayerEnterTv(MapPlayer *obj)
         return;
     }
     if (level == iCurrentLevel) {
-        /* A TV with this same level and flag 1: warps to the TV mtv_door of it (Planet X) */
-        if ((tv->mtv_flags & 0xff) == 1) {
+        /* A TV of this same map: warps to another TV (Planet X) */
+        if ((tv->mtv_flags & MTV_WARP_MASK) == MTV_WARP) {
             iMapWarpTv = tv->mtv_door;
             iMapWarpState = 1;
             nMapWarpTimer = 0;
@@ -1171,19 +1126,19 @@ static void MapPlayerEnterTv(MapPlayer *obj)
     }
     /* A TV with another level: jump in */
     if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
-        obj->mpl_move = -6;
+        obj->mpl_move = MM_JUMP_END - 4;
         iMapJumpYVel = GEX_POS(-2);
     }
     else {
-        obj->mpl_move = -25;
+        obj->mpl_move = MM_JUMP_END - 23;
         iMapJumpYVel = GEX_POS(-0.5);
     }
     nMapJumpTicks = 2 - obj->mpl_move;
-    iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
-    obj->gob_currentFrameGroup = 24;
+    iMapJumpScaleStep = FIXED(1) / nMapJumpTicks;
+    obj->gob_currentFrameGroup = GMA_JUMP;
     obj->mpl_nFrames = 8;
     obj->mpl_dir = obj->mpl_wantedDir;
-    obj->mpl_wantedDir = 0;
+    obj->mpl_wantedDir = MD_UP;
     MapPlayerChooseTurn(obj);
 }
 
@@ -1203,30 +1158,30 @@ void MapPlayerDoit(MapPlayer *obj)
     /* First tick: he falls out of the TV of the last level */
     if (bMapPlayerPlaced == 0) {
         bMapPlayerPlaced = 1;
-        obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000) | MapPlayerPlaceAtTv(obj, 0);
+        obj->mpl_tvId = MapPlayerPlaceAtTv(obj, 0);
         SND_PlaySound2D(SFX_MAP_FALL_OUT, SFX_2D_FULL_VOLUME);
-        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvId);
         bMapJumpingIn = 1;
         if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
-            obj->mpl_move = -16;
+            obj->mpl_move = MM_JUMP_END - 14;
             iMapJumpYVel = GEX_POS(2);
         }
         else {
-            obj->mpl_move = -35;
+            obj->mpl_move = MM_JUMP_END - 33;
             iMapJumpYVel = GEX_POS(0.5);
         }
         nMapJumpTicks = 2 - obj->mpl_move;
-        iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
+        iMapJumpScaleStep = FIXED(1) / nMapJumpTicks;
         obj->gob_xScale = 0;
         obj->gob_yScale = 0;
         iMapJumpY = obj->gob_ypos - nMapJumpTicks * iMapJumpYVel;
     }
     /* He has landed */
-    if (bMapJumpingIn != 0 && obj->mpl_move == -2) {
+    if (bMapJumpingIn != 0 && obj->mpl_move == MM_JUMP_END) {
         bMapJumpingIn = 0;
         obj->gob_xScale = FIXED(1);
         obj->gob_yScale = FIXED(1);
-        obj->mpl_move = 0;
+        obj->mpl_move = MM_STANDS;
         return;
     }
     /* Level select mode: STOP goes back to the level list */
@@ -1237,21 +1192,21 @@ void MapPlayerDoit(MapPlayer *obj)
         return;
     }
     /* Still in the jump */
-    if (obj->mpl_move < -2) {
+    if (obj->mpl_move < MM_JUMP_END) {
         return;
     }
-    /* mpl_packed: bits 0-3 = situation, bits 4-15 = ticks. After 400 ticks without a new one Gex says something */
-    if ((obj->mpl_packed & 0xfff0) < 0x1900) {
-        obj->mpl_packed = (obj->mpl_packed & 0xffff000f) | ((obj->mpl_packed + 0x10) & 0xfff0);
+    /* Now and then he says something */
+    if (obj->mpl_idleTicks < 400) {
+        obj->mpl_idleTicks++;
     }
     else {
         MapPlayerSpeak(obj);
-        obj->mpl_packed &= 0xffff000f;
+        obj->mpl_idleTicks = 0;
     }
     /* The jump into the TV is over: load the level */
-    if (obj->mpl_move == -2) {
+    if (obj->mpl_move == MM_JUMP_END) {
         SND_PlaySound2D(SFX_MAP_JUMP_IN, SFX_2D_FULL_VOLUME);
-        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvId);
         iExitDestLevel = tv->mtv_level;
         iDoorIdx = tv->mtv_door;
         iCurrentLevel = tv->mtv_level;
@@ -1273,7 +1228,7 @@ void MapPlayerDoit(MapPlayer *obj)
             return;
         }
         /* The path to the neighbour on this side */
-        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvId);
         if (abPadPressed.left != 0) {
             nodeId = tv->mtv_pathLeft;
         }
@@ -1291,7 +1246,7 @@ void MapPlayerDoit(MapPlayer *obj)
         }
         node = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, nodeId);
         if (node == NULL) {
-            DEBUG_Printf("TV %ld's path %ld does not exist\n", obj->mpl_tvAndNextPath & 0xffff, nodeId);
+            DEBUG_Printf("TV %ld's path %ld does not exist\n", obj->mpl_tvId, nodeId);
             return;
         }
         tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, node->mnd_destTv);
@@ -1304,27 +1259,28 @@ void MapPlayerDoit(MapPlayer *obj)
         }
         if ((tv->mtv_flags & MTV_CORNER) != 0) {
             /* Only a corner, go on without stopping */
-            MapPlayerFindNextPath(obj, tv, obj->mpl_tvAndNextPath & 0xffff);
+            MapPlayerFindNextPath(obj, tv, obj->mpl_tvId);
         }
         MapPlayerStartPath(obj, node);
         obj->mpl_steps = 1;
-        obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000) | node->mnd_destTv;
+        obj->mpl_tvId = node->mnd_destTv;
         /* He is drawn 4 ticks behind the path, so the trail starts empty */
         nMapTrailFilled = 0;
     }
-    if (obj->mpl_move >= 0) {
+    if (obj->mpl_move >= MM_STANDS) {
         oldNewState = oMapPath.gob_newState;
         GOB_SaveOldState((GXObject *)&oMapPath);
         PlatformPathSkip(&oMapPath, nMapPathPointsPerTick);
         if (oMapPath.gob_newState != oldNewState) {
             /* End of the path: arrive, or go on with the next one */
-            if ((obj->mpl_tvAndNextPath & 0xffff0000) == 0) {
-                obj->mpl_move = -1;
+            if (obj->mpl_nextPath == 0) {
+                obj->mpl_move = MM_ARRIVES;
             }
             else {
-                node = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, (uint)obj->mpl_tvAndNextPath >> 16);
+                node = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, obj->mpl_nextPath);
                 MapPlayerStartPath(obj, node);
-                obj->mpl_tvAndNextPath = node->mnd_destTv & 0xffff;
+                obj->mpl_tvId = node->mnd_destTv;
+                obj->mpl_nextPath = 0;
             }
         }
         GOB_ResetPlatformHit((GXObject *)&oMapPath);
@@ -1380,17 +1336,15 @@ int MapPlayerPlaceAtTv(MapPlayer *player, int tvId)
    Corner without a stop: if only one other way leads on, Gex takes it by himself */
 void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId)
 {
-    uint curTvId;
     MapNode *found;
     MapTv *destTv;
     int dir;
     int onlyPath;
     int pathId;
 
-    curTvId = player->mpl_tvAndNextPath & 0xffff;
     onlyPath = 0;
-    if (tv->mtv_id == curTvId) {
-        player->mpl_tvAndNextPath = curTvId;
+    if (tv->mtv_id == player->mpl_tvId) {
+        player->mpl_nextPath = 0;
         return;
     }
     for (dir = 0; dir < 4; dir++) {
@@ -1423,39 +1377,30 @@ void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId)
             }
         }
     }
-    player->mpl_tvAndNextPath = (player->mpl_tvAndNextPath & 0xffffU) | (onlyPath << 16);
+    player->mpl_nextPath = onlyPath;
 }
 
 /* 0x42C1A0
    Sets the turn step to the shorter way round */
 void MapPlayerChooseTurn(MapPlayer *player)
 {
-    int absDiff;
     int turn;
     int diff;
 
-    if (player->mpl_dir == player->mpl_wantedDir) {
-        player->mpl_packed &= 0xffffff;
-        return;
-    }
     diff = player->mpl_wantedDir - player->mpl_dir;
-    absDiff = diff;
-    if (diff < 0) {
-        absDiff = -diff;
+    if (diff == 0) {
+        player->mpl_turnStep = 0;
+        return;
     }
     /* More than half a turn: go the other way */
     turn = diff;
-    if (absDiff > 4) {
-        turn = 4 - ((int)absDiff % 4);
+    if (abs(diff) > 4) {
+        turn = 4 - abs(diff) % 4;
         if (diff > 0) {
             turn = -turn;
         }
     }
-    if (turn < 0) {
-        player->mpl_packed |= 0xff000000;
-        return;
-    }
-    player->mpl_packed = (player->mpl_packed & 0xffffffU) | 0x1000000;
+    player->mpl_turnStep = turn < 0 ? -1 : 1;
 }
 
 /* Puts the position of the path at the start of the trail; the first nOld entries move up by one */
@@ -1498,7 +1443,7 @@ void MapPlayerDraw(MapPlayer *obj)
         }
         else if (iMapWarpState == 1) {
             MapPlayerPlaceAtTv(obj, iMapWarpTv);
-            obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000) | iMapWarpTv;
+            obj->mpl_tvId = iMapWarpTv;
             GOB_FindByTypeAndId(OBT_MAP_TV, iMapWarpTv);
             iMapWarpState = 2;
             nMapWarpTimer = 0;
@@ -1508,14 +1453,14 @@ void MapPlayerDraw(MapPlayer *obj)
         }
         return;
     }
-    if (bMapJumpingIn != 0 && obj->mpl_move == -2) {
+    if (bMapJumpingIn != 0 && obj->mpl_move == MM_JUMP_END) {
         /* He is out of the TV */
         bMapJumpingIn = 0;
-        obj->mpl_move = 0;
+        obj->mpl_move = MM_STANDS;
         obj->gob_xScale = FIXED(1);
         obj->gob_yScale = FIXED(1);
     }
-    bInJump = obj->mpl_move <= -2;
+    bInJump = obj->mpl_move <= MM_JUMP_END;
     if (bInJump) {
         MapPlayerTurnStep(obj);
         obj->mpl_move++;
@@ -1554,7 +1499,7 @@ void MapPlayerDraw(MapPlayer *obj)
         }
         obj->gob_lastShown = 0;
     }
-    else if (obj->mpl_move == 1 && obj->mpl_steps > 5) {
+    else if (obj->mpl_move == MM_WALKS && obj->mpl_steps > 5) {
         /* Trail is full: draw him at its oldest position */
         obj->mpl_dir = obj->mpl_wantedDir;
         MapPlayerFaceDirection(obj, oMapPath.gob_xpos - aMapTrail[3].x, oMapPath.gob_ypos - aMapTrail[3].y);
@@ -1564,7 +1509,7 @@ void MapPlayerDraw(MapPlayer *obj)
         obj->gob_ypos = aMapTrail[3].y;
         MapTrailPush(3);
     }
-    else if (obj->mpl_move != -1) {
+    else if (obj->mpl_move != MM_ARRIVES) {
         /* The first 5 ticks of a path fill the trail */
         if (obj->mpl_steps != 0) {
             if (obj->mpl_steps == 1) {
@@ -1584,7 +1529,7 @@ void MapPlayerDraw(MapPlayer *obj)
         nTrailLeft = (nMapTrailFilled < 4 ? nMapTrailFilled - 1 : 4) - obj->mpl_steps;
         if (nTrailLeft == -2) {
             /* Arrived: the TV makes its sound */
-            tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+            tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvId);
             level = tv->mtv_level;
             if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_FINISHED) != 0) {
                 SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
@@ -1592,7 +1537,7 @@ void MapPlayerDraw(MapPlayer *obj)
             else if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_OPEN) != 0) {
                 kind = LEVEL_WORLD(level);
                 SND_PlaySound2D(aiTvSounds[kind], SFX_2D_FULL_VOLUME);
-                if (kind == 4) {
+                if (kind == WORLD_REZ) {
                     SND_VoicePlay(VS_MAP_REZ_WORLD);
                 }
             }
@@ -1601,11 +1546,11 @@ void MapPlayerDraw(MapPlayer *obj)
             }
             obj->mpl_steps = nMapTrailFilled - 1;
             obj->mpl_dir = obj->mpl_wantedDir;
-            if (obj->mpl_wantedDir != 4) {
-                obj->gob_currentFrameGroup = 25;
+            if (obj->mpl_wantedDir != MD_DOWN) {
+                obj->gob_currentFrameGroup = GMA_STAND;
                 obj->mpl_nFrames = 8;
             }
-            obj->mpl_wantedDir = 4;
+            obj->mpl_wantedDir = MD_DOWN;
             obj->gob_xScale = oMapPath.gob_xScale;
             MapPlayerChooseTurn(obj);
         }
@@ -1618,23 +1563,23 @@ void MapPlayerDraw(MapPlayer *obj)
         }
         obj->mpl_steps--;
         if (obj->mpl_steps < 0) {
-            tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+            tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvId);
             /* A map TV can be without a level (-1). The original reads aLevelInfo[-1] then: no sound either */
-            if (tv->mtv_level >= 0 && (LEVEL_WORLD(tv->mtv_level)) == 2 &&
+            if (tv->mtv_level >= 0 && LEVEL_WORLD(tv->mtv_level) == WORLD_CARTOON &&
                 (abLevelProgress[tv->mtv_level] & LVP_OPEN) != 0) {
                 SND_PlaySound2D(SFX_TV_LEAVE_CARTOON, SFX_2D_FULL_VOLUME);
             }
             obj->mpl_steps = 0;
-            obj->mpl_move = 0;
-            obj->gob_currentFrameGroup = 25;
+            obj->mpl_move = MM_STANDS;
+            obj->gob_currentFrameGroup = GMA_STAND;
             obj->mpl_nFrames = 8;
-            obj->mpl_wantedDir = 4;
+            obj->mpl_wantedDir = MD_DOWN;
             obj->gob_currentFrameIndex %= 8;
         }
     }
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     /* Animation: half a frame per tick */
-    frame = obj->mpl_frameClock >> 16;
+    frame = FIXED_INT(obj->mpl_frameClock);
     obj->gob_currentFrameIndex = frame;
     obj->mpl_frameClock += FIXED(0.5);
     if (frame >= obj->mpl_nFrames) {
@@ -1650,6 +1595,14 @@ void MapPlayerDraw(MapPlayer *obj)
     }
 }
 
+/* Walking animation. The pictures show Gex on his way to the left, for the right side they are mirrored */
+static void MapPlayerSetWalk(MapPlayer *player, E_MAPANIM anim, bool bMirrored)
+{
+    player->gob_currentFrameGroup = anim;
+    player->mpl_nFrames = 10;
+    player->gob_xScale = bMirrored ? -oMapPath.gob_xScale : oMapPath.gob_xScale;
+}
+
 /* 0x42C860
    Picks the animation and the wanted direction from the movement */
 void MapPlayerFaceDirection(MapPlayer *player, int dx, int dy)
@@ -1658,141 +1611,86 @@ void MapPlayerFaceDirection(MapPlayer *player, int dx, int dy)
     int absY;
     int longer;
 
-    absX = dx;
-    if (dx < 0) {
-        absX = -dx;
-    }
-    absY = dy;
-    if (dy < 0) {
-        absY = -dy;
-    }
-    longer = absY;
-    if (absY <= absX) {
-        longer = absX;
-    }
-    /* Mostly left or right; the right side is the mirrored picture */
+    absX = abs(dx);
+    absY = abs(dy);
+    longer = max(absX, absY);
     if (absX < longer >> 1) {
+        /* Mostly up or down */
         if (dy <= 0) {
-            player->gob_currentFrameGroup = 26;
-            player->mpl_nFrames = 10;
-            absX = oMapPath.gob_xScale;
-            player->mpl_wantedDir = 0;
-            player->gob_xScale = absX;
+            MapPlayerSetWalk(player, GMA_WALK_UP, false);
+            player->mpl_wantedDir = MD_UP;
         }
         else {
-            player->gob_currentFrameGroup = 27;
-            player->mpl_nFrames = 10;
-            absX = oMapPath.gob_xScale;
-            player->mpl_wantedDir = 4;
-            player->gob_xScale = absX;
+            MapPlayerSetWalk(player, GMA_WALK_DOWN, false);
+            player->mpl_wantedDir = MD_DOWN;
         }
         nMapPathPointsPerTick = 4;
         return;
     }
     if (absY < longer >> 1) {
-        player->gob_currentFrameGroup = 28;
-        player->mpl_nFrames = 10;
-        absX = oMapPath.gob_xScale;
-        if (dx <= 0) {
-            player->mpl_wantedDir = 6;
-            player->gob_xScale = absX;
-        }
-        else {
-            absX = -oMapPath.gob_xScale;
-            player->mpl_wantedDir = 2;
-            player->gob_xScale = absX;
-        }
+        /* Mostly left or right */
+        MapPlayerSetWalk(player, GMA_WALK_LEFT, dx > 0);
+        player->mpl_wantedDir = dx > 0 ? MD_RIGHT : MD_LEFT;
         nMapPathPointsPerTick = 4;
         return;
     }
-    if (dx > 0 && dy < 0) {
-        player->gob_currentFrameGroup = 23;
-        player->mpl_nFrames = 10;
-        player->gob_xScale = -oMapPath.gob_xScale;
-        player->mpl_wantedDir = 1;
-        /* Diagonals are walked at half the points per tick */
-        nMapPathPointsPerTick = 2;
-        return;
-    }
-    if (dx < 0 && dy > 0) {
-        player->gob_currentFrameGroup = 22;
-        player->mpl_nFrames = 10;
-        absX = oMapPath.gob_xScale;
-        player->mpl_wantedDir = 5;
-        player->gob_xScale = absX;
-        nMapPathPointsPerTick = 2;
-        return;
-    }
-    if (dx <= 0 || dy <= 0) {
-        player->gob_currentFrameGroup = 23;
-        player->mpl_nFrames = 10;
-        absX = oMapPath.gob_xScale;
-        player->mpl_wantedDir = 7;
-        player->gob_xScale = absX;
-        nMapPathPointsPerTick = 2;
-        return;
-    }
-    player->gob_currentFrameGroup = 22;
-    player->mpl_nFrames = 10;
-    player->gob_xScale = -oMapPath.gob_xScale;
-    player->mpl_wantedDir = 3;
+    /* Diagonals are walked at half the points per tick */
     nMapPathPointsPerTick = 2;
+    if (dx > 0 && dy < 0) {
+        MapPlayerSetWalk(player, GMA_WALK_UP_LEFT, true);
+        player->mpl_wantedDir = MD_UP_RIGHT;
+    }
+    else if (dx < 0 && dy > 0) {
+        MapPlayerSetWalk(player, GMA_WALK_DOWN_LEFT, false);
+        player->mpl_wantedDir = MD_DOWN_LEFT;
+    }
+    else if (dx > 0 && dy > 0) {
+        MapPlayerSetWalk(player, GMA_WALK_DOWN_LEFT, true);
+        player->mpl_wantedDir = MD_DOWN_RIGHT;
+    }
+    else {
+        MapPlayerSetWalk(player, GMA_WALK_UP_LEFT, false);
+        player->mpl_wantedDir = MD_UP_LEFT;
+    }
 }
 
 /* 0x42CA40
    One step from the current to the wanted direction */
 void MapPlayerTurnStep(MapPlayer *player)
 {
-    int dir;
-
-    if (player->mpl_wantedDir != player->mpl_dir) {
-        dir = player->mpl_dir + (player->mpl_packed >> 24);
-        player->mpl_dir = dir;
-        /* Off by one (7 would be right): direction 8 has no picture, so the old one stays for a tick */
-        if (dir > 8) {
-            player->mpl_dir = dir - 8;
-        }
-        switch (player->mpl_dir) {
-        case 0:
-            player->gob_currentFrameGroup = 26;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = oMapPath.gob_xScale;
-            return;
-        case 1:
-            player->gob_currentFrameGroup = 23;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = -oMapPath.gob_xScale;
-            return;
-        case 2:
-            player->gob_currentFrameGroup = 28;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = -oMapPath.gob_xScale;
-            return;
-        case 3:
-            player->gob_currentFrameGroup = 22;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = -oMapPath.gob_xScale;
-            return;
-        case 4:
-            player->gob_currentFrameGroup = 27;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = oMapPath.gob_xScale;
-            return;
-        case 5:
-            player->gob_currentFrameGroup = 22;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = oMapPath.gob_xScale;
-            return;
-        case 6:
-            player->gob_currentFrameGroup = 28;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = oMapPath.gob_xScale;
-            return;
-        case 7:
-            player->gob_currentFrameGroup = 23;
-            player->mpl_nFrames = 10;
-            player->gob_xScale = oMapPath.gob_xScale;
-        }
+    if (player->mpl_dir == player->mpl_wantedDir) {
+        return;
+    }
+    player->mpl_dir += player->mpl_turnStep;
+    /* Off by one: direction 8 has no picture, so the old one stays for a tick */
+    if (player->mpl_dir > NUM_MAP_DIRS) {
+        player->mpl_dir -= NUM_MAP_DIRS;
+    }
+    switch (player->mpl_dir) {
+    case MD_UP:
+        MapPlayerSetWalk(player, GMA_WALK_UP, false);
+        break;
+    case MD_UP_RIGHT:
+        MapPlayerSetWalk(player, GMA_WALK_UP_LEFT, true);
+        break;
+    case MD_RIGHT:
+        MapPlayerSetWalk(player, GMA_WALK_LEFT, true);
+        break;
+    case MD_DOWN_RIGHT:
+        MapPlayerSetWalk(player, GMA_WALK_DOWN_LEFT, true);
+        break;
+    case MD_DOWN:
+        MapPlayerSetWalk(player, GMA_WALK_DOWN, false);
+        break;
+    case MD_DOWN_LEFT:
+        MapPlayerSetWalk(player, GMA_WALK_DOWN_LEFT, false);
+        break;
+    case MD_LEFT:
+        MapPlayerSetWalk(player, GMA_WALK_LEFT, false);
+        break;
+    case MD_UP_LEFT:
+        MapPlayerSetWalk(player, GMA_WALK_UP_LEFT, false);
+        break;
     }
 }
 

@@ -231,6 +231,9 @@ typedef enum E_EXIT {
 } E_EXIT;
 
 enum E_MAPTV_values {
+    /* Lowest byte: jump = warp to the TV mtv_door of the same map */
+    MTV_WARP = 1,
+    MTV_WARP_MASK = 0xff,
     MTV_CORNER = 0x100,
     MTV_ONLY_WHEN_OPEN = 0x200,
     MTV_HIDDEN = 0x400,
@@ -1171,6 +1174,83 @@ typedef enum E_BREATH {
     BE_ICE = 2,
     BE_FOURTH = 3
 } E_BREATH;
+
+/* Objects are drawn in ten layers (alstActiveObjs, OB_LAYER_MASK), the last one is in front of all others */
+#define NUM_LAYERS 10
+#define LAYER_PLAYER 4
+#define LAYER_FRONT 9
+
+/* RemoteBar gob_state: the bar with the remotes at the top of the maps */
+typedef enum E_REMOTEBAR {
+    RB_CLOSED = 0,
+    RB_OPENS = 1,
+    RB_CHOOSE = 2,
+    RB_CLOSES = 3,
+    /* A remote was chosen: the bar closes, then the laser shoots at the TV */
+    RB_CLOSES_TO_FIRE = 4,
+    RB_LASER = 5,
+    /* Video tape: shows the password, then it flies to a TV */
+    RB_PASSWORD = 6,
+    /* The bar opens and the new remote flies into it */
+    RB_OPENS_FOR_NEW = 7,
+    RB_NEW_REMOTE = 8
+} E_REMOTEBAR;
+
+/* mtp_state: picture on a map TV */
+typedef enum E_TVPICTURE {
+    TVP_OFF = 1,
+    TVP_TURNS_ON = 2,
+    TVP_ON = 3,
+    /* The level has just been finished */
+    TVP_CHANGES = 4,
+    TVP_FINISHED = 5,
+    /* Short burst of static, then the state before */
+    TVP_STATIC = 6,
+    TVP_STATE_MASK = 0xf,
+    /* Hidden until the level is open */
+    TVP_HIDDEN = 0x10,
+    /* First tick: not set up yet */
+    TVP_NEW = 0x20,
+    TVP_NO_PICTURE = 0x40
+} E_TVPICTURE;
+
+/* aiTvPicFirstFrame, anTvPicFrames: 0 = off, 1-7 = E_WORLD, then these */
+#define TVF_OFF 0
+#define TVF_FINISHED 8
+#define TVF_TURNS_ON 9
+#define TVF_CHANGES 10
+
+/* msc_state and msc_options: scenery that belongs to a map TV */
+#define MSC_WAITS 1
+#define MSC_NEW 2
+#define MSO_NO_EFFECT 1
+#define MSO_DISAPPEARS 2
+
+/* mpl_move: what Gex does on the map. Below MM_JUMP_END = ticks left of the jump into or out of a TV */
+typedef enum E_MAPMOVE {
+    MM_JUMP_END = -2,
+    MM_ARRIVES = -1,
+    MM_STANDS = 0,
+    MM_WALKS = 1
+} E_MAPMOVE;
+
+/* mpl_dir: directions on the map, clockwise */
+typedef enum E_MAPDIR {
+    MD_UP = 0,
+    MD_UP_RIGHT = 1,
+    MD_RIGHT = 2,
+    MD_DOWN_RIGHT = 3,
+    MD_DOWN = 4,
+    MD_DOWN_LEFT = 5,
+    MD_LEFT = 6,
+    MD_UP_LEFT = 7,
+    NUM_MAP_DIRS = 8
+} E_MAPDIR;
+
+/* Marks the map TVs that were already visited in a search: type of no object */
+#define OBT_MAP_TV_FOUND (~OBT_SCENERY)
+/* uRemotePieces: one bit for each of the 5 pieces */
+#define ALL_REMOTE_PIECES 0x1f
 
 /* Limits */
 #define MAX_LIVES 99

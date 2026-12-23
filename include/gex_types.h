@@ -2141,13 +2141,17 @@ struct MapPlayer {
     int gob_maxyVel;
     int gob_yAccl;
     int mpl_steps;
-    int mpl_tvAndNextPath;
+    ushort mpl_tvId;
+    ushort mpl_nextPath;
     int mpl_nFrames;
     int mpl_move;
     int mpl_frameClock;
     int mpl_dir;
     int mpl_wantedDir;
-    int mpl_packed;
+    ushort mpl_world : 4;
+    ushort mpl_idleTicks : 12;
+    byte mpl_unused;
+    char mpl_turnStep;
     int gob_flashTime;
     uint gob_pixc;
     void *gob_plut;
@@ -2219,7 +2223,8 @@ struct MapScenery {
     int gob_yVel;
     int gob_maxyVel;
     int gob_yAccl;
-    int msc_tvAndLevel;
+    ushort msc_tvId;
+    ushort msc_level;
     int msc_state;
     int msc_options;
     int msc_frameSpeed;
@@ -2378,12 +2383,23 @@ struct MapTvPicture {
     int gob_maxyVel;
     int gob_yAccl;
     int mtp_bBig;
-    int mtp_tvAndLevel;
-    int mtp_frameRange;
+    ushort mtp_tvId;
+    ushort mtp_level;
+    /* The animation of this state */
+    ushort mtp_firstFrame;
+    short mtp_lastFrame;
     int mtp_frameClock;
-    int mtp_frameSpeed;
-    int mtp_state;
-    int mtp_kind;
+    ushort mtp_frameSpeed;
+    ushort mtp_unused1;
+    /* E_TVPICTURE and flags */
+    byte mtp_state;
+    /* E_TVPICTURE after the burst of static */
+    byte mtp_nextState : 4;
+    byte mtp_unused2 : 4;
+    ushort mtp_unused3;
+    ushort mtp_world;
+    byte mtp_unused4;
+    char mtp_blinkStep;
     int mtp_burstTime;
     int gob_flashTime;
     uint gob_pixc;

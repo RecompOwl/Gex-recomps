@@ -72,10 +72,29 @@ typedef enum E_SFX {
 #define SFX_FULL_VOLUME 128
 #define SFX_2D_FULL_VOLUME 255
 
+/* Animations of the maps (GEX074.LEV): Gex as seen from above and the bar with the remotes. 0-17 = the remotes */
+typedef enum E_MAPANIM {
+    GMA_BAR = 18,
+    GMA_BAR_PAW = 19,
+    GMA_BAR_HELP = 20,
+    GMA_BAR_ARROW = 21,
+    GMA_WALK_DOWN_LEFT = 22,
+    GMA_WALK_UP_LEFT = 23,
+    GMA_JUMP = 24,
+    GMA_STAND = 25,
+    GMA_WALK_UP = 26,
+    GMA_WALK_DOWN = 27,
+    GMA_WALK_LEFT = 28,
+    GMA_PASSWORD = 29,
+    GMA_LASER_SPARK = 30,
+    GMA_LASER = 31
+} E_MAPANIM;
+
 /* What Gex talks about: SND_VoicePlay, SND_VoiceAddSituation. Each situation has several clips */
 typedef enum E_VOICE {
     VS_TITLE = 1,
     VS_MAP_REZ_WORLD = 7,
+    VS_MAP_GRAVE = 8,
     VS_SIDE_JUMP = 12,
     VS_LONG_FALL = 13,
     VS_HARD_LANDING = 15,
@@ -84,7 +103,11 @@ typedef enum E_VOICE {
     VS_THREE_REZZED_OUT = 21,
     VS_WAITING = 24,
     VS_SAND = 25,
+    VS_MAP_JUNGLE = 30,
     VS_SUN_SNAKE = 37,
+    VS_MAP_KUNGFU = 39,
+    VS_MAP_CARTOON = 46,
+    VS_MAP_REZ = 57,
     VS_CONVEYOR = 61,
     VS_10_FLIES = 65,
     VS_REZ_FIGHT = 68,

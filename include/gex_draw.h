@@ -15,6 +15,8 @@
 #define PIXC_FADE 0x8000
 #define PIXC_FADE_FULL 0xc0
 
+/* Half and half, with this brightness (31 = normal) */
+#define PIXC_MIX(brightness) (((brightness) << 8) | 0x80 | PIXC_HALF_AND_HALF)
 #define PIXC_NORMAL 0x1f001f00
 #define PIXC_DOUBLE_BRIGHT 0x1d001d00
 /* Transparent, with full and with half brightness */

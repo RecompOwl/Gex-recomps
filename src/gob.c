@@ -258,7 +258,7 @@ void GOB_RemoveAllObjects(void)
     GXObject *obj;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         while ((obj = (GXObject *)LST_PopNode(&alstActiveObjs[i])) != NULL) {
             if ((obj->gob_flags & OB_REMOVED) == 0) {
                 GOB_RemoveMapObject(obj);
@@ -285,7 +285,7 @@ void GOB_FreeAllRemovedObjects(void)
     int i;
 
     CLD_FreeAllRemovedCollisionObjects();
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         obj = (GXObject *)alstActiveObjs[i].lst_head;
         for (next = ((GXObject *)alstActiveObjs[i].lst_head)->gob_node.nd_next; next != NULL;
              next = nextObj->gob_node.nd_next) {

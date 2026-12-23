@@ -253,7 +253,7 @@ GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id)
     GXObject *obj;
     int i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < NUM_LAYERS; i++) {
         for (obj = (GXObject *)alstActiveObjs[i].lst_head; obj->gob_node.nd_next != NULL;
              obj = (GXObject *)obj->gob_node.nd_next) {
             if (obj->gob_type == type && obj->gob_work0 == id) {
