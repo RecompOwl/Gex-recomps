@@ -57,51 +57,32 @@ void SunSnakeDebrisDoit(GXObject *debris)
     debris->gob_ypos += debris->gob_yVel;
 }
 
+/* A random number from -(n - 1) to n - 1 */
+static int SunSnakeRandomOffset(int n)
+{
+    int sign;
+
+    sign = UTL_ReallyRandom(2) == 0 ? -1 : 1;
+    return sign * UTL_ReallyRandom(n);
+}
+
 /* 0x4394B0
    A splinter (animation 3) at a random place near obj */
 void SunSnakeAddDebris(SunSnake *obj)
 {
-    int value;
-    int dx;
     GXObject *debris;
+    int x;
+    int y;
 
-    if (UTL_ReallyRandom(2) == 0) {
-        value = UTL_ReallyRandom(8);
-        value *= -0x10000;
-    }
-    else {
-        value = UTL_ReallyRandom(8);
-        value <<= 16;
-    }
-    if (UTL_ReallyRandom(2) == 0) {
-        dx = UTL_ReallyRandom(8);
-        dx *= -0x10000;
-    }
-    else {
-        dx = UTL_ReallyRandom(8);
-        dx <<= 16;
-    }
     /* Up to 7 px away in both directions */
-    debris = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos + dx, obj->gob_ypos + value, obj->gob_objectLoadData);
+    y = obj->gob_ypos + SunSnakeRandomOffset(8) * 0x10000;
+    x = obj->gob_xpos + SunSnakeRandomOffset(8) * 0x10000;
+    debris = GOB_AddObject(OBT_SUN_SNAKE, x, y, obj->gob_objectLoadData);
     if (debris != NULL) {
         debris->gob_doitFunc = SunSnakeDebrisDoit;
-        if (UTL_ReallyRandom(2) == 0) {
-            value = UTL_ReallyRandom(0x50000);
-            value = -value;
-        }
-        else {
-            value = UTL_ReallyRandom(0x50000);
-        }
         /* Flies off with up to 5 px per tick */
-        debris->gob_xVel = value;
-        if (UTL_ReallyRandom(2) == 0) {
-            value = UTL_ReallyRandom(0x50000);
-            value = -value;
-        }
-        else {
-            value = UTL_ReallyRandom(0x50000);
-        }
-        debris->gob_yVel = value;
+        debris->gob_xVel = SunSnakeRandomOffset(0x50000);
+        debris->gob_yVel = SunSnakeRandomOffset(0x50000);
         debris->gob_currentFrameGroup = 3;
         GOB_PutObjectInfrontOfObject(debris, (GXObject *)obj);
     }
@@ -563,8 +544,8 @@ void SunSnakeDoit(SunSnake *obj)
             iSunSnakeState = 7;
             iGameMode = GM_TALLY;
             eExitTransition = ET_NONE;
-            /* Byte access: the tally (level 0x44) gets LVF_BOSS */
-            BYTE_AT(aLevelInfo[68].flags, 1) = BYTE_AT(aLevelInfo[68].flags, 1) | (LVF_BOSS >> 8);
+            /* The tally shows that a boss was beaten */
+            aLevelInfo[LV_TALLY].flags |= LVF_BOSS;
             iCurrentLevel = LV_MAP_JUNGLE;
             abLevelProgress[level] |= LVP_FINISHED;
         }

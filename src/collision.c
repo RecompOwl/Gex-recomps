@@ -372,10 +372,10 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
     /* Every hit area against every hit area */
     area = pts.ap_frame->gxfrm_hitAreas;
     if (area != NULL && otherPts.ap_frame->gxfrm_hitAreas != NULL) {
-        for (; area->gxha_left != -0x80000000; area++) {
+        for (; area->gxha_left != HIT_AREA_END; area++) {
             CLD_ComputeAnglePointsWithHitArea(obj, area, objXRotated, objYRotated,
                                               (obj->gob_angle - other->gob_angle) & 0xff0000, &pts);
-            for (otherArea = otherPts.ap_frame->gxfrm_hitAreas; otherArea->gxha_left != -0x80000000; otherArea++) {
+            for (otherArea = otherPts.ap_frame->gxfrm_hitAreas; otherArea->gxha_left != HIT_AREA_END; otherArea++) {
                 CLD_ComputeAnglePointsWithHitArea(other, otherArea, otherXRotated, otherYRotated,
                                                   (other->gob_angle - obj->gob_angle) & 0xff0000, &otherPts);
                 if (CLD_CheckRotatedRects(&pts, &otherPts) != 0) {
@@ -583,12 +583,9 @@ int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
 void CLD_ProcessCollisions(void)
 {
     CollideObject *clo;
-    CollideObject *cloNew;
-    int cldType;
-    GXObject *owner;
     CollideObject *next;
-    NodeType *nextNode;
     GXObject *obj;
+    int cldType;
 
     CLD_ResetCollides();
     nCldNormalChecks = 0;
@@ -596,45 +593,37 @@ void CLD_ProcessCollisions(void)
     nCldAngleChecks = 0;
     nCldFunkyAngleChecks = 0;
     /* Added since the last frame: into the list of their class */
-    while ((cloNew = (CollideObject *)LST_PopNode(&lstPendingClo)) != NULL) {
-        owner = cloNew->clo_pgobThis;
-        /* Owner is already gone: back to the pool */
-        if (owner == NULL) {
-            LST_DetachNode((NodeType *)cloNew);
-            LST_AddNode(&lstInactiveCollisionObjs, (NodeType *)cloNew);
+    while ((clo = (CollideObject *)LST_PopNode(&lstPendingClo)) != NULL) {
+        obj = clo->clo_pgobThis;
+        if (obj == NULL) {
+            /* Owner is already gone: back to the pool */
+            LST_DetachNode(&clo->clo_node);
+            LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
             nCollideObjs--;
+            continue;
         }
-        else {
-            if ((owner->gob_flags & OB_REMOVED) != 0) {
-                DEBUG_PrintToDebugger("Error: Object on MOVE list of Typ %ld with collide is marked for removal!!!\n",
-                                      owner->gob_type);
-            }
-            LST_AddNode(alstCloByClass + ((cloNew->clo_pgobThis->gob_flags & OB_CLDTYPE_MASK) >> 8),
-                        (NodeType *)cloNew);
+        if ((obj->gob_flags & OB_REMOVED) != 0) {
+            DEBUG_PrintToDebugger("Error: Object on MOVE list of Typ %ld with collide is marked for removal!!!\n",
+                                  obj->gob_type);
         }
+        LST_AddNode(&alstCloByClass[(clo->clo_pgobThis->gob_flags & OB_CLDTYPE_MASK) >> 8], &clo->clo_node);
     }
     /* Class by class, every object against the rest */
     for (cldType = 0; cldType < 12; cldType++) {
-        nextNode = ((CollideObject *)alstCloByClass[cldType].lst_head)->clo_node.nd_next;
-        clo = (CollideObject *)alstCloByClass[cldType].lst_head;
-        while (nextNode != NULL) {
+        for (clo = (CollideObject *)alstCloByClass[cldType].lst_head; clo->clo_node.nd_next != NULL; clo = next) {
             next = (CollideObject *)clo->clo_node.nd_next;
             obj = clo->clo_pgobThis;
-            /* Removed object: this is where its node returns to the pool */
             if (obj == NULL) {
+                /* Removed object: this is where its node returns to the pool */
                 LST_DetachNode(&clo->clo_node);
                 LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
                 nCollideObjs--;
+                continue;
             }
-            else {
-                if ((obj->gob_flags & OB_REMOVED) != 0) {
-                    DEBUG_PrintToDebugger("Error: Object Typ %ld with collide is marked for removal!!!\n",
-                                          obj->gob_type);
-                }
-                CLD_CollideWithRest(cldType, clo);
+            if ((obj->gob_flags & OB_REMOVED) != 0) {
+                DEBUG_PrintToDebugger("Error: Object Typ %ld with collide is marked for removal!!!\n", obj->gob_type);
             }
-            clo = next;
-            nextNode = next->clo_node.nd_next;
+            CLD_CollideWithRest(cldType, clo);
         }
         if ((CollideObject *)lstInactiveCollisionObjs.lst_tailPred->nd_next == clo) {
             DEBUG_PrintToDebugger("Error: Processing collisions on free list #%ld\n", cldType);
@@ -668,46 +657,38 @@ void CLD_CallAllCollisions(void)
    3DO retail (LaunchMe) address: 0x21D08 */
 void CLD_CollideWithRest(int cldType, CollideObject *clo)
 {
-    ObjectPairFunc *checkFunc;
     CollideObject *otherClo;
-    ListType *list;
-    uint *mask;
-    GXObject *first;
+    CollideObject *next;
     GXObject *obj;
     GXObject *other;
+    int otherType;
 
-    otherClo = (CollideObject *)clo->clo_node.nd_next;
     obj = clo->clo_pgobThis;
-    if (cldType < 0xc) {
-        /* Own class first (from the next node on), then the higher ones */
-        mask = aCldClassMask + cldType;
-        list = alstCloByClass + cldType;
-        do {
-            if (((1 << ((byte)cldType & 0x1f)) & *mask) != 0) {
-                while (otherClo->clo_node.nd_next != NULL) {
-                    other = otherClo->clo_pgobThis;
-                    otherClo = (CollideObject *)otherClo->clo_node.nd_next;
-                    if (other != NULL && obj != other) {
-                        /* A special check function wins over the normal one */
-                        checkFunc = other->gob_pCheckClidFunc;
-                        if (checkFunc == CLD_CheckCollisionNormal) {
-                            checkFunc = obj->gob_pCheckClidFunc;
-                            if (checkFunc != NULL) {
-                                checkFunc(obj, other);
-                            }
-                        }
-                        else if (checkFunc != NULL) {
-                            first = other;
-                            checkFunc(first, obj);
-                        }
-                    }
+    otherClo = (CollideObject *)clo->clo_node.nd_next;
+    /* Own class first (from the next node on), then the higher ones up to 11, the last one */
+    for (otherType = cldType; otherType < 12; otherType++) {
+        if (otherType != cldType) {
+            otherClo = (CollideObject *)alstCloByClass[otherType].lst_head;
+        }
+        if ((aCldClassMask[otherType] & (1 << cldType)) == 0) {
+            continue;
+        }
+        for (; otherClo->clo_node.nd_next != NULL; otherClo = next) {
+            next = (CollideObject *)otherClo->clo_node.nd_next;
+            other = otherClo->clo_pgobThis;
+            if (other == NULL || other == obj) {
+                continue;
+            }
+            /* A special check function wins over the normal one */
+            if (other->gob_pCheckClidFunc == CLD_CheckCollisionNormal) {
+                if (obj->gob_pCheckClidFunc != NULL) {
+                    obj->gob_pCheckClidFunc(obj, other);
                 }
             }
-            /* Up to class 11, the last one */
-            list++;
-            mask++;
-        } while (mask < aCldClassMask + 0xc &&
-                 (otherClo = (CollideObject *)list->lst_head, mask < aCldClassMask + 0xc));
+            else if (other->gob_pCheckClidFunc != NULL) {
+                other->gob_pCheckClidFunc(other, obj);
+            }
+        }
     }
 }
 
@@ -845,24 +826,24 @@ void CLD_RemoveAllCldObjsFromList(ListType *list)
    3DO retail (LaunchMe) address: 0x22598 */
 int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
 {
+    GXObject *other;
+    GXContour *contour;
+    FrameInfo fi;
+    FrameInfo fiOther;
+    int frontX;
     int backX;
-    int contourLeft;
     int feetY;
+    int contourLeft;
     int contourRight;
-    uint height;
     int frameLeft;
     int frameRight;
-    uint firstColumn;
-    uint lastColumn;
-    FrameInfo fiOther;
-    FrameInfo fi;
-    GXContour *contour;
-    GXObject *other;
     int xColumn0;
+    int firstColumn;
+    int lastColumn;
 
-    /* Rotated: clid has no boxes, compute them */
     other = obj->gob_pgobClidWith;
     if (clid->cld_type == 1) {
+        /* Rotated: clid has no boxes, compute them */
         CLD_ComputeAngleEdges(obj, &fi);
         CLD_ComputeAngleEdges(other, &fiOther);
     }
@@ -871,58 +852,54 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
         fiOther = clid->cld_o;
     }
     /* gxfrm_left bit 1: the frame has a contour */
-    if ((fiOther.fi_frame->gxfrm_left & 2) != 0) {
-        contour = fiOther.fi_frame->gxfrm_contour;
-        if ((obj->gob_flags & OB_FLIPX) == 0) {
-            backX = fi.fi_right;
-            fi.fi_right = fi.fi_left;
-        }
-        else {
-            backX = fi.fi_left;
-        }
-        /* Contour in world x; column 0 is on the right when mirrored */
-        if (fiOther.fi_xflip == 0) {
-            frameLeft = fiOther.fi_left;
-            frameRight = fiOther.fi_right;
-            contourLeft = fiOther.fi_xpos + contour->gxcon_xoffset;
-            lastColumn = contour->gxcon_width;
-            contourRight = lastColumn * 0x10000 + contour->gxcon_xoffset + fiOther.fi_xpos;
-            firstColumn = 0;
-            xColumn0 = contourLeft;
-        }
-        else {
-            firstColumn = contour->gxcon_width;
-            frameLeft = fiOther.fi_right;
-            frameRight = fiOther.fi_left;
-            contourRight = fiOther.fi_xpos - contour->gxcon_xoffset;
-            contourLeft = fiOther.fi_xpos + firstColumn * -0x10000 - contour->gxcon_xoffset;
-            lastColumn = 0;
-            xColumn0 = contourRight;
-        }
-        feetY = fi.fi_bottom - contour->gxcon_yoffset - fiOther.fi_ypos;
-        /* One lower corner above the surface */
-        if (contourLeft < fi.fi_right && fi.fi_right < contourRight) {
-            height = (uint)contour->gxcon_data[(fi.fi_right - xColumn0) >> 16];
-            if (feetY < (int)(height * 0x10000)) {
-                return 1;
-            }
-        }
-        /* The other lower corner */
-        if (contourLeft < backX && backX < contourRight &&
-            feetY < (int)((uint)contour->gxcon_data[(backX - xColumn0) >> 16] * 0x10000)) {
-            return 1;
-        }
-        if ((fi.fi_right < frameLeft || contourLeft <= fi.fi_right) && (backX < frameLeft || contourLeft <= backX)) {
-            /* Beside the contour but still in the frame: use the last column (reads 1 byte too far) */
-            if (contourRight <= fi.fi_right &&
-                (fi.fi_right < frameRight || (contourRight <= fi.fi_right && fi.fi_right < frameRight)) &&
-                feetY < (int)((uint)contour->gxcon_data[lastColumn] * 0x10000)) {
-                return 1;
-            }
-        }
-        else if (feetY < (int)((uint)contour->gxcon_data[firstColumn] * 0x10000)) {
-            return 1;
-        }
+    if ((fiOther.fi_frame->gxfrm_left & 2) == 0) {
+        return 0;
+    }
+    contour = fiOther.fi_frame->gxfrm_contour;
+    if ((obj->gob_flags & OB_FLIPX) == 0) {
+        frontX = fi.fi_left;
+        backX = fi.fi_right;
+    }
+    else {
+        frontX = fi.fi_right;
+        backX = fi.fi_left;
+    }
+    /* Contour in world x; column 0 is on the right when mirrored */
+    if (fiOther.fi_xflip == 0) {
+        frameLeft = fiOther.fi_left;
+        frameRight = fiOther.fi_right;
+        contourLeft = fiOther.fi_xpos + contour->gxcon_xoffset;
+        contourRight = contourLeft + contour->gxcon_width * 0x10000;
+        xColumn0 = contourLeft;
+        firstColumn = 0;
+        lastColumn = contour->gxcon_width;
+    }
+    else {
+        frameLeft = fiOther.fi_right;
+        frameRight = fiOther.fi_left;
+        contourRight = fiOther.fi_xpos - contour->gxcon_xoffset;
+        contourLeft = contourRight - contour->gxcon_width * 0x10000;
+        xColumn0 = contourRight;
+        firstColumn = contour->gxcon_width;
+        lastColumn = 0;
+    }
+    feetY = fi.fi_bottom - contour->gxcon_yoffset - fiOther.fi_ypos;
+    /* One of the lower corners above the surface */
+    if (frontX > contourLeft && frontX < contourRight &&
+        feetY < contour->gxcon_data[(frontX - xColumn0) >> 16] * 0x10000) {
+        return 1;
+    }
+    if (backX > contourLeft && backX < contourRight &&
+        feetY < contour->gxcon_data[(backX - xColumn0) >> 16] * 0x10000) {
+        return 1;
+    }
+    /* Beside the contour but still in the frame: use the column at this end (reads 1 byte too far for the last one). On
+       the right side only the front corner counts */
+    if ((frontX >= frameLeft && frontX < contourLeft) || (backX >= frameLeft && backX < contourLeft)) {
+        return feetY < contour->gxcon_data[firstColumn] * 0x10000;
+    }
+    if (frontX >= contourRight && frontX < frameRight) {
+        return feetY < contour->gxcon_data[lastColumn] * 0x10000;
     }
     return 0;
 }

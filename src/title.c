@@ -48,144 +48,161 @@ void MNU_UnimpMenu(void)
 {
 }
 
+/* Logo and Gex slide in, one after the other */
+static void MNU_TitleAnimate(TitleScreen *obj)
+{
+    switch (obj->gob_state) {
+    case 0:
+        if (obj->tit_startTime + 15 <= (int)uTimer) {
+            obj->tit_logoY = 0x12c0000;
+            obj->tit_gexY = 0xf00000;
+            obj->tit_gexX = 0xfe0000;
+            obj->tit_gexSlide = 0xc90000;
+            obj->gob_yAccl = 0;
+            obj->gob_xVel = 0x10000;
+            obj->gob_state = 1;
+        }
+        break;
+    case 1:
+        MNU_TitleDrawLogo(obj);
+        if (obj->tit_startTime + 45 <= (int)uTimer) {
+            obj->gob_state++;
+        }
+        break;
+    case 2:
+        MNU_TitleDrawLogo(obj);
+        MNU_TitleDrawGex(obj);
+    }
+}
+
+/* The two cheats that work in the title screen */
+static void MNU_TitleCheckCheats(void)
+{
+    if (u8CheatToActivate == CHEAT_9) {
+        /* imaloserbaby: finishes Planet X and shows the ending gallery */
+        abLevelProgress[28] |= LVP_FINISHED;
+        abLevelProgress[29] |= LVP_FINISHED;
+        abLevelProgress[30] |= LVP_FINISHED;
+        abLevelProgress[31] |= LVP_FINISHED;
+        abLevelProgress[62] |= LVP_FINISHED;
+        abLevelProgress[136] |= LVP_FINISHED;
+        abLevelProgress[137] |= LVP_FINISHED;
+        abLevelProgress[138] |= LVP_FINISHED;
+        u8CheatToActivate = CHEAT_NONE;
+        iGameMode = GM_SEQUENCE;
+        bProgressCheatUsed = 1;
+    }
+    else if (u8CheatToActivate == CHEAT_10) {
+        /* partyatroswell: Planet X level select */
+        u8CheatToActivate = CHEAT_NONE;
+        iCurrentLevel = LV_GRAVE1;
+        iGameMode = GM_CHANGE_LEVEL;
+        bLevelSelectMode = 1;
+        iLevelSelectMenu = 1;
+        bProgressCheatUsed = 1;
+    }
+}
+
+static void MNU_TitleStartDemo(void)
+{
+    iDemoIndex++;
+    if (iDemoIndex > 2) {
+        iDemoIndex = 0;
+    }
+    abPadMap[5] = 6;
+    abPadMap[6] = 5;
+    iCurrentLevel = aiDemoLevel[iDemoIndex];
+    bStartDemo = 1;
+    eExitTransition = ET_FADE;
+    while (GOB_ResolveLoadObject() == 0) {
+    }
+    bSfxEnabled = bSavedSfxEnabled;
+    bVoiceEnabled = bSavedVoiceEnabled;
+    if (bSavedMusicEnabled == 0) {
+        SND_StopMusic();
+    }
+    bMusicEnabled = bSavedMusicEnabled;
+}
+
+/* Jump or Enter on a line of the menu */
+static void MNU_TitleChoose(int id)
+{
+    MenuItem *entryItem;
+    MenuItem *helpItem;
+
+    switch (id) {
+    case 1:
+        /* Start */
+        M1_StartFromPassword();
+        bSfxEnabled = bSavedSfxEnabled;
+        bVoiceEnabled = bSavedVoiceEnabled;
+        M1_StopLevelMusic(1);
+        eExitTransition = ET_FADE;
+        bMusicEnabled = bSavedMusicEnabled;
+        MNU_RestorePadMap();
+        break;
+    case 2:
+        /* Exit */
+        WIN_RequestClose();
+        SND_PlaySound2D(68, 255);
+        break;
+    case 3:
+        /* Password: hide Start and Exit, show the line and the key help */
+        ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 1))->mi_flags |= MIF_HIDDEN;
+        ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 2))->mi_flags |= MIF_HIDDEN;
+        entryItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 3);
+        entryItem->gob_drawFunc = (ObjectFunc *)MNU_DrawPasswordEntry;
+        helpItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 4);
+        helpItem->mi_flags &= ~MIF_HIDDEN;
+        helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawPasswordHelp;
+        iPasswordCursor = 0;
+        uWrongPasswordUntil = uTimer + 2;
+        bPassScreenDrawn = 1;
+        bWrongPassword = 0;
+        bTypingPassword = 1;
+        SND_PlaySound2D(68, 255);
+    }
+}
+
 /* 0x40DEF0
    Title screen, draw function of object type 91: logo, menu, cheats, demo after 30 seconds, change to the
    password line */
 void MNU_PrintPassScreen(TitleScreen *obj)
 {
-    int value;
-    MenuItem *entryItem;
-    MenuItem *helpItem;
-    uint uMove;
+    int move;
 
-    if (bPassScreenDrawn == 0) {
-        MNU_StirRandom();
-        value = obj->gob_state;
-        if (value == 0) {
-            if (obj->tit_startTime + 15 <= (int)uTimer) {
-                obj->tit_logoY = 0x12c0000;
-                obj->tit_gexY = 0xf00000;
-                obj->tit_gexX = 0xfe0000;
-                obj->tit_gexSlide = 0xc90000;
-                obj->gob_yAccl = 0;
-                obj->gob_xVel = 0x10000;
-                obj->gob_state = 1;
-            }
-        }
-        else if (value == 1) {
-            MNU_TitleDrawLogo(obj);
-            if (obj->tit_startTime + 45 <= (int)uTimer) {
-                obj->gob_state++;
-            }
-        }
-        else if (value == 2) {
-            MNU_TitleDrawLogo(obj);
-            MNU_TitleDrawGex(obj);
-        }
-        if (bLevelSelectMode != 0 && abPadPressed.stop != 0) {
-            iGameMode = GM_LEVEL_SELECT;
-        }
-        if (abPadPressed.up == 0) {
-            uMove = abPadPressed.down == 0 ? 0 : 0x20;
-        }
-        else {
-            uMove = 0x10;
-        }
-        if (obj->tit_selectedId != 0 && uMove != 0) {
-            value = MNU_TextCommand(obj->tit_selectedId, uMove | 4);
-            obj->tit_selectedId = value;
-            MNU_TextCommand(value, 10);
-            SND_PlaySound2D(69, 255);
-        }
-        /* imaloserbaby: finishes Planet X and shows the ending gallery */
-        if (u8CheatToActivate == CHEAT_9) {
-            abLevelProgress[28] |= LVP_FINISHED;
-            abLevelProgress[29] |= LVP_FINISHED;
-            abLevelProgress[30] |= LVP_FINISHED;
-            abLevelProgress[31] |= LVP_FINISHED;
-            abLevelProgress[62] |= LVP_FINISHED;
-            abLevelProgress[136] |= LVP_FINISHED;
-            abLevelProgress[137] |= LVP_FINISHED;
-            abLevelProgress[138] |= LVP_FINISHED;
-            u8CheatToActivate = CHEAT_NONE;
-            iGameMode = GM_SEQUENCE;
-            bProgressCheatUsed = 1;
-        }
-        else {
-            /* partyatroswell: Planet X level select */
-            if (u8CheatToActivate == CHEAT_10) {
-                u8CheatToActivate = CHEAT_NONE;
-                iCurrentLevel = LV_GRAVE1;
-                iGameMode = GM_CHANGE_LEVEL;
-                bLevelSelectMode = 1;
-                iLevelSelectMenu = 1;
-                bProgressCheatUsed = 1;
-            }
-        }
-        if (abPadPressed.jump == 0 && cLastKey != VK_RETURN) {
-            if (iPadDirection != 0) {
-                nTitleIdleTicks = 0;
-                return;
-            }
-            /* 30 seconds without input: play the next demo */
-            nTitleIdleTicks++;
-            if (nTitleIdleTicks > 900) {
-                iDemoIndex++;
-                if (iDemoIndex > 2) {
-                    iDemoIndex = 0;
-                }
-                abPadMap[5] = 6;
-                abPadMap[6] = 5;
-                iCurrentLevel = aiDemoLevel[iDemoIndex];
-                bStartDemo = 1;
-                eExitTransition = ET_FADE;
-                do {
-                    value = GOB_ResolveLoadObject();
-                } while (value == 0);
-                bSfxEnabled = bSavedSfxEnabled;
-                bVoiceEnabled = bSavedVoiceEnabled;
-                if (bSavedMusicEnabled == 0) {
-                    SND_StopMusic();
-                }
-                bMusicEnabled = bSavedMusicEnabled;
-            }
-        }
-        else {
-            value = obj->tit_selectedId;
-            if (value == 1) {
-                /* Start */
-                M1_StartFromPassword();
-                bSfxEnabled = bSavedSfxEnabled;
-                bVoiceEnabled = bSavedVoiceEnabled;
-                M1_StopLevelMusic(1);
-                eExitTransition = ET_FADE;
-                bMusicEnabled = bSavedMusicEnabled;
-                MNU_RestorePadMap();
-                return;
-            }
-            if (value == 2) {
-                /* Exit */
-                WIN_RequestClose();
-                SND_PlaySound2D(68, 255);
-                return;
-            }
-            if (value != 3) {
-                return;
-            }
-            ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 1))->mi_flags |= MIF_HIDDEN;
-            ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 2))->mi_flags |= MIF_HIDDEN;
-            entryItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 3);
-            /* Password: hide Start and Exit, show the line and the key help */
-            entryItem->gob_drawFunc = (ObjectFunc *)MNU_DrawPasswordEntry;
-            helpItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 4);
-            helpItem->mi_flags &= ~MIF_HIDDEN;
-            helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawPasswordHelp;
-            iPasswordCursor = 0;
-            uWrongPasswordUntil = uTimer + 2;
-            bPassScreenDrawn = 1;
-            bWrongPassword = 0;
-            bTypingPassword = 1;
-            SND_PlaySound2D(68, 255);
+    if (bPassScreenDrawn != 0) {
+        return;
+    }
+    MNU_StirRandom();
+    MNU_TitleAnimate(obj);
+    if (bLevelSelectMode != 0 && abPadPressed.stop != 0) {
+        iGameMode = GM_LEVEL_SELECT;
+    }
+    move = 0;
+    if (abPadPressed.up != 0) {
+        move = 0x10;
+    }
+    else if (abPadPressed.down != 0) {
+        move = 0x20;
+    }
+    if (obj->tit_selectedId != 0 && move != 0) {
+        obj->tit_selectedId = MNU_TextCommand(obj->tit_selectedId, move | 4);
+        MNU_TextCommand(obj->tit_selectedId, 10);
+        SND_PlaySound2D(69, 255);
+    }
+    MNU_TitleCheckCheats();
+    if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+        MNU_TitleChoose(obj->tit_selectedId);
+    }
+    else if (iPadDirection != 0) {
+        nTitleIdleTicks = 0;
+    }
+    else {
+        /* 30 seconds without input: play the next demo */
+        nTitleIdleTicks++;
+        if (nTitleIdleTicks > 900) {
+            MNU_TitleStartDemo();
         }
     }
 }
@@ -376,138 +393,141 @@ void StaticPanelDraw(StaticPanel *obj)
     obj->sp_scroll = scroll & 0x3f0000;
 }
 
+/* Next or previous letter under the cursor, goes round between A and Z */
+static void PasswordChangeLetter(int step)
+{
+    byte letter;
+
+    letter = szPasswordEntry[iPasswordCursor] + step;
+    if (step > 0 && letter > 'Z') {
+        letter = 'A';
+    }
+    if (step < 0 && letter < 'A') {
+        letter = 'Z';
+    }
+    szPasswordEntry[iPasswordCursor] = letter;
+    SND_PlaySound2D(69, 255);
+}
+
+/* Esc or tail: back to the password menu */
+static void PasswordLeaveEntry(MenuItem *item)
+{
+    MenuItem *helpItem;
+
+    item->gob_xpos = 0x280000;
+    item->gob_ypos = 0x500000;
+    item->mi_text = szPasswordEntry;
+    item->gob_currentFrameIndex = 0;
+    MNU_DrawTextObject(item);
+    item->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
+    bPassScreenDrawn = 0;
+    ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 1))->mi_flags &= ~MIF_HIDDEN;
+    ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 2))->mi_flags &= ~MIF_HIDDEN;
+    helpItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 4);
+    helpItem->mi_flags |= MIF_HIDDEN;
+    helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
+    SND_PlaySound2D(68, 255);
+    bTypingPassword = 0;
+}
+
+/* Jump or Enter: start the game from the password, or show WRONG for 1 second */
+static void PasswordTry(void)
+{
+    if (PASS_Check(szPasswordEntry) == 0) {
+        SND_PlaySound2D(118, 255);
+        bWrongPassword = 1;
+        uWrongPasswordUntil = uTimer + 30;
+        return;
+    }
+    M1_StartFromPassword();
+    bSfxEnabled = bSavedSfxEnabled;
+    bVoiceEnabled = bSavedVoiceEnabled;
+    M1_StopLevelMusic(1);
+    eExitTransition = ET_FADE;
+    bMusicEnabled = bSavedMusicEnabled;
+    MNU_RestorePadMap();
+    bTypingPassword = 0;
+}
+
+static void PasswordHandleKeys(MenuItem *item)
+{
+    /* cLastKey is a virtual key */
+    if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+        PasswordTry();
+    }
+    else if (abPadPressed.tail != 0 || cLastKey == VK_ESCAPE) {
+        PasswordLeaveEntry(item);
+    }
+    else if (abPadPressed.up != 0 || cLastKey == VK_UP) {
+        PasswordChangeLetter(1);
+    }
+    else if (abPadPressed.down != 0 || cLastKey == VK_DOWN) {
+        PasswordChangeLetter(-1);
+    }
+    else if (abPadPressed.left != 0 || cLastKey == VK_LEFT || cLastKey == VK_BACK) {
+        if (iPasswordCursor != 0) {
+            iPasswordCursor--;
+            SND_PlaySound2D(69, 255);
+        }
+    }
+    else if (abPadPressed.right != 0 || cLastKey == VK_RIGHT) {
+        if (iPasswordCursor < 7) {
+            iPasswordCursor++;
+            SND_PlaySound2D(69, 255);
+        }
+    }
+    else if ((cLastKey >= 'A' && cLastKey <= 'Z') || (cLastKey >= 'a' && cLastKey <= 'z')) {
+        if (cLastKey >= 'a') {
+            cLastKey -= 'a' - 'A';
+        }
+        if (iPasswordCursor != 7 || (byte)szPasswordEntry[7] != cLastKey) {
+            SND_PlaySound2D(69, 255);
+        }
+        szPasswordEntry[iPasswordCursor] = cLastKey;
+        if (iPasswordCursor < 7) {
+            iPasswordCursor++;
+        }
+    }
+}
+
 /* 0x40E6A0
    Draw function of the password line while typing: keys, cursor, check, WRONG message */
 void MNU_DrawPasswordEntry(MenuItem *item)
 {
-    MenuItem *helpItem;
-    int i;
     char szLetter[2];
+    char *savedText;
+    int savedX;
     int savedY;
     int savedFrame;
-    char *savedText;
-    char letter;
-    byte *pLetter;
-    int savedX;
-    char *text;
+    int i;
 
     savedX = item->gob_xpos;
-    savedText = item->mi_text;
     savedY = item->gob_ypos;
+    savedText = item->mi_text;
     savedFrame = item->gob_currentFrameIndex;
     item->gob_currentFrameIndex = -1;
     /* No keys while WRONG is shown */
     if ((int)uWrongPasswordUntil < (int)uTimer) {
         bWrongPassword = 0;
-        if (abPadPressed.jump == 0 && cLastKey != VK_RETURN) {
-            if (abPadPressed.tail == 0 && cLastKey != VK_ESCAPE) {
-                /* cLastKey is a virtual key: & up, ( down, % left, ' right */
-                if (abPadPressed.up == 0 && cLastKey != VK_UP) {
-                    if (abPadPressed.down == 0 && cLastKey != VK_DOWN) {
-                        /* Left or backspace: one letter back */
-                        if (abPadPressed.left == 0 && cLastKey != VK_LEFT && cLastKey != VK_BACK) {
-                            if (abPadPressed.right == 0 && cLastKey != VK_RIGHT) {
-                                if ((VK_NUMPAD0 < cLastKey && cLastKey < VK_F12) ||
-                                    ('@' < cLastKey && cLastKey < '[')) {
-                                    /* a-z -> A-Z */
-                                    if ('Z' < cLastKey) {
-                                        cLastKey -= 32;
-                                    }
-                                    if (iPasswordCursor != 7 || (uint)(byte)szPasswordEntry[7] != (int)cLastKey) {
-                                        SND_PlaySound2D(69, 255);
-                                    }
-                                    i = iPasswordCursor;
-                                    szPasswordEntry[iPasswordCursor] = cLastKey;
-                                    if (i < 7) {
-                                        iPasswordCursor = i + 1;
-                                    }
-                                }
-                            }
-                            else if (iPasswordCursor < 7) {
-                                iPasswordCursor++;
-                                SND_PlaySound2D(69, 255);
-                            }
-                        }
-                        else if (iPasswordCursor != 0) {
-                            iPasswordCursor--;
-                            SND_PlaySound2D(69, 255);
-                        }
-                    }
-                    else {
-                        pLetter = (byte *)(szPasswordEntry + iPasswordCursor);
-                        letter = szPasswordEntry[iPasswordCursor];
-                        *pLetter = letter - 1U;
-                        if ((byte)(letter - 1U) <= 64) {
-                            *pLetter = 90;
-                        }
-                        SND_PlaySound2D(69, 255);
-                    }
-                }
-                else {
-                    pLetter = (byte *)(szPasswordEntry + iPasswordCursor);
-                    letter = szPasswordEntry[iPasswordCursor];
-                    *pLetter = letter + 1U;
-                    if ((byte)(letter + 1U) > 90) {
-                        *pLetter = 65;
-                    }
-                    SND_PlaySound2D(69, 255);
-                }
-            }
-            else {
-                item->gob_xpos = 0x280000;
-                item->gob_ypos = 0x500000;
-                /* Esc or tail: back to the password menu */
-                item->mi_text = szPasswordEntry;
-                item->gob_currentFrameIndex = 0;
-                MNU_DrawTextObject(item);
-                item->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
-                bPassScreenDrawn = 0;
-                ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 1))->mi_flags &= ~MIF_HIDDEN;
-                ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 2))->mi_flags &= ~MIF_HIDDEN;
-                helpItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 4);
-                helpItem->mi_flags |= MIF_HIDDEN;
-                helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
-                SND_PlaySound2D(68, 255);
-                bTypingPassword = 0;
-            }
-        }
-        else if (PASS_Check(szPasswordEntry) == 0) {
-            SND_PlaySound2D(118, 255);
-            bWrongPassword = 1;
-            /* Show WRONG for 1 second */
-            uWrongPasswordUntil = uTimer + 30;
-        }
-        else {
-            M1_StartFromPassword();
-            bSfxEnabled = bSavedSfxEnabled;
-            bVoiceEnabled = bSavedVoiceEnabled;
-            M1_StopLevelMusic(1);
-            eExitTransition = ET_FADE;
-            bMusicEnabled = bSavedMusicEnabled;
-            MNU_RestorePadMap();
-            bTypingPassword = 0;
-        }
+        PasswordHandleKeys(item);
     }
-    text = pszWRONG;
-    if (bWrongPassword == 0) {
+    item->gob_xpos = 0x280000;
+    item->gob_ypos = 0x500000;
+    if (bWrongPassword != 0) {
+        item->gob_currentFrameIndex = 0;
+        item->mi_text = pszWRONG;
+        MNU_DrawTextObject(item);
+    }
+    else {
+        szLetter[1] = '\0';
         item->mi_text = szLetter;
-        szLetter[1] = 0;
-        item->gob_xpos = 0x280000;
-        item->gob_ypos = 0x500000;
         for (i = 0; i < 8; i++) {
             /* 0 = letter under the cursor, -1 = the others */
-            item->gob_currentFrameIndex = (iPasswordCursor == i) - 1;
+            item->gob_currentFrameIndex = i == iPasswordCursor ? 0 : -1;
             szLetter[0] = szPasswordEntry[i];
             MNU_DrawTextObject(item);
             item->gob_xpos += 0x120000;
         }
-    }
-    else {
-        item->gob_xpos = 0x280000;
-        item->gob_ypos = 0x500000;
-        item->gob_currentFrameIndex = 0;
-        item->mi_text = text;
-        MNU_DrawTextObject(item);
     }
     item->mi_text = savedText;
     item->gob_xpos = savedX;

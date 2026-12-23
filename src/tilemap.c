@@ -374,11 +374,9 @@ void RM_LoadTextures(void **blockList, uint rootPtr)
    [OFFICIAL_STRING] function prints its own name in the PC build */
 void RM_ExtraResolve(CD_UIMAGE *image)
 {
-    ushort depth;
-    byte u;
-    int index;
     DrawTexInfo *info;
     int slotNo;
+    int depth;
 
     slotNo = image->cdu_image.cdi_cacheSlot;
     if (slotNo >= 0 || image->cdu_parts[0].cdp_dataOffset == 0) {
@@ -386,25 +384,24 @@ void RM_ExtraResolve(CD_UIMAGE *image)
         return;
     }
     DEBUG_Printf("RM_ExtraResolve on %x, (tile %d)\n", image, nTileTexInfo);
-    index = nTileTexInfo;
-    info = pTileTexInfo;
     /* The slot number is now an index into pTileTexInfo */
     image->cdu_image.cdi_cacheSlot = (short)nTileTexInfo;
-    info += index;
+    info = &pTileTexInfo[nTileTexInfo];
     nTileTexInfo++;
     depth = image->cdu_image.cdi_flags & 3;
-    info->dti_tpage = ((short)(((info->dti_x & 0x3c0U) >> 2) | (info->dti_y & 0x100U)) >> 4) | (depth << 7);
+    /* Texture page: x / 64, y / 256, colour depth */
+    info->dti_tpage = ((info->dti_x >> 6) & 0xf) | ((info->dti_y >> 4) & 0x10) | (depth << 7);
     info->dti_v = (uchar)info->dti_y;
-    u = (byte)info->dti_x;
+    /* u in texels: 8-bit, 16-bit or 4-bit image */
     if (depth == 1) {
-        info->dti_u = (u & 0x3f) * 2;
-        return;
+        info->dti_u = (info->dti_x & 0x3f) * 2;
     }
-    if (depth == 2) {
-        info->dti_u = u & 0x3f;
-        return;
+    else if (depth == 2) {
+        info->dti_u = info->dti_x & 0x3f;
     }
-    info->dti_u = u << 2;
+    else {
+        info->dti_u = (uchar)(info->dti_x * 4);
+    }
 }
 
 /* 0x440830

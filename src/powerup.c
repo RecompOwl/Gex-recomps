@@ -221,7 +221,6 @@ void GoldenFlyInit(GoldenFly *obj, int bRemoved)
    Golden fly: animation, and the time limit for flies in a row */
 void GoldenFlyDoit(GoldenFly *obj)
 {
-    E_OB2 flags2;
     int value;
 
     GOB_SaveOldState((GXObject *)obj);

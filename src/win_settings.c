@@ -648,8 +648,8 @@ int WIN_LoadSettingsFromRegistry(void)
     int i;
     int x;
     int y;
-    uint type;
-    uint cbValue;
+    DWORD type;
+    DWORD cbValue;
     DWORD cbData;
     RECT rect;
     BYTE data[64];

@@ -903,6 +903,9 @@ typedef enum E_SFUNC {
     SF_CheckContour = 77
 } E_SFUNC;
 
+/* gxha_left of the entry that ends a list of hit areas */
+#define HIT_AREA_END ((int)0x80000000)
+
 enum E_TILE_values {
     TIL_WATER = 0x1,
     TIL_SLIDE_UP_L = 0x2,

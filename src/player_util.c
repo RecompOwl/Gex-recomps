@@ -1269,7 +1269,7 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
         }
         break;
     case PS_FaceTongueLash:
-        /* direction = (angle >> 22) * 8, byte offset of one of the entries of aFaceTongueAim */
+        /* One of the four directions */
         direction = player->gob_angle >> 22;
         proj->gob_angle = (player->gob_angle + 0x400000U) & 0xff0000;
         proj->gob_xVel = aFaceTongueAim[direction].xy_x;
@@ -1527,160 +1527,89 @@ void PlayerScanFaceObject(GXPlayer *player, GXObject *obj)
     }
 }
 
+/* Can Gex hold on to the background at this point? One attribute bit per quarter (16 px) of a tile; the solid part of
+   the tile does not count */
+static bool PlayerCanHoldAt(int x, int y)
+{
+    RM_Map *map;
+    M1Block *block;
+    int height;
+    int quarter;
+
+    map = pLevData->lvl_map;
+    if (x < 0 || x >= map->rmp_width || y < 0 || y >= map->rmp_height) {
+        return false;
+    }
+    block = RM_GetBlockAt(map, pLevData->lvl_blocks, x, y);
+    if (block == NULL || block->blk_attributeID >= 126) {
+        return false;
+    }
+    if (block->blk_contourID != 0) {
+        height = M1_GetContourHeight(pLevData, block->blk_contourID, x);
+        if (height != 0 && (y & 0x1f0000) >= height - 0x10000) {
+            return false;
+        }
+    }
+    /* TIL_FACE_BR, BL, TR, TL = bits 16-19 */
+    quarter = ((x & 0x100000) == 0 ? 1 : 0) + ((y & 0x100000) == 0 ? 2 : 0);
+    return (aTileAttributes[block->blk_attributeID].til_flags & (TIL_FACE_BR << quarter)) != 0;
+}
+
 /* 0x423350
    Samples the face-climbable bits (attribute flags 16-19, one per 16 px quarter) along the four edges of Gex */
 void PlayerScanFaceTiles(GXPlayer *player)
 {
-    int bottomOffset;
-    M1Block *topBlock;
-    int topHeight;
-    M1Block *bottomBlock;
-    int bottomHeight;
-    M1Block *leftBlock;
-    int leftHeight;
-    M1Block *rightBlock;
-    int rightHeight;
-    int row;
-    int yTop;
-    int x;
-    uint leftBits;
-    uint rightBits;
-    uint topBits;
-    uint bottomBits;
-    int right;
+    int halfW;
+    int halfH;
     int left;
-    int column;
-    int playerX;
-    int topOffset;
-    RM_Map *map2;
-    RM_Map *map;
+    int right;
+    int top;
     int bottom;
+    int x;
+    int y;
+    int i;
 
-    playerX = player->gob_xpos;
-    if (((player->gob_angle + 0x200000U) & 0x400000) == 0) {
-        left = playerX - 0x100000;
-        right = playerX + 0x100000;
-        /* Upright: 32 x 48 pixels, sideways: 48 x 32 */
-        topOffset = player->gob_ypos - 0x180000;
-        bottomOffset = player->gob_ypos + 0x180000;
+    /* Upright: 32 x 48 pixels, sideways: 48 x 32 */
+    if (((player->gob_angle + 0x200000) & 0x400000) == 0) {
+        halfW = 0x100000;
+        halfH = 0x180000;
     }
     else {
-        left = playerX - 0x180000;
-        right = playerX + 0x180000;
-        topOffset = player->gob_ypos - 0x100000;
-        bottomOffset = player->gob_ypos + 0x100000;
+        halfW = 0x180000;
+        halfH = 0x100000;
     }
-    /* Top and bottom edge, a sample every 16 pixels */
-    column = 0;
-    yTop = aiPlayerStateYOffset[player->gob_state] - 0x200000 + topOffset;
-    bottom = aiPlayerStateYOffset[player->gob_state] - 0x200000 + bottomOffset;
+    left = player->gob_xpos - halfW;
+    right = player->gob_xpos + halfW;
+    y = player->gob_ypos + aiPlayerStateYOffset[player->gob_state] - 0x200000;
+    top = y - halfH;
+    bottom = y + halfH;
+    /* Top and bottom edge, a sample every 16 pixels and one at the end */
     x = left;
-    while (true) {
-        if (x >= 0) {
-            map = pLevData->lvl_map;
-            if (x < map->rmp_width) {
-                if (yTop >= 0 && yTop < map->rmp_height) {
-                    topBlock = RM_GetBlockAt(map, pLevData->lvl_blocks, x, yTop);
-                    if (topBlock != NULL && topBlock->blk_attributeID < 126) {
-                        topBits = (aTileAttributes[topBlock->blk_attributeID].til_flags &
-                                   (TIL_FACE_TL | TIL_FACE_TR | TIL_FACE_BL | TIL_FACE_BR)) >>
-                                  16;
-                        if (topBlock->blk_contourID != 0) {
-                            topHeight = M1_GetContourHeight(pLevData, (uint)topBlock->blk_contourID, x);
-                            if (topHeight != 0 && topHeight - 0x10000 <= (int)(yTop & 0x1f0000)) {
-                                /* The solid part of the tile does not count */
-                                topBits = 0;
-                            }
-                        }
-                        if ((topBits & (1 << (((x & 0x100000) == 0) | ((yTop & 0x100000) == 0 ? 2 : 0)))) != 0) {
-                            abFaceTop[column] = 1;
-                        }
-                    }
-                }
-                if (bottom >= 0) {
-                    if (bottom < pLevData->lvl_map->rmp_height) {
-                        bottomBlock = RM_GetBlockAt(pLevData->lvl_map, pLevData->lvl_blocks, x, bottom);
-                        if (bottomBlock != NULL && bottomBlock->blk_attributeID < 126) {
-                            bottomBits = (aTileAttributes[bottomBlock->blk_attributeID].til_flags &
-                                          (TIL_FACE_TL | TIL_FACE_TR | TIL_FACE_BL | TIL_FACE_BR)) >>
-                                         16;
-                            if (bottomBlock->blk_contourID != 0) {
-                                bottomHeight = M1_GetContourHeight(pLevData, (uint)bottomBlock->blk_contourID, x);
-                                if (bottomHeight != 0 && bottomHeight - 0x10000 <= (int)(bottom & 0x1f0000)) {
-                                    bottomBits = 0;
-                                }
-                            }
-                            if ((bottomBits & (1 << (((x & 0x100000) == 0) | ((bottom & 0x100000) == 0 ? 2 : 0)))) !=
-                                0) {
-                                abFaceBottom[column] = 1;
-                            }
-                        }
-                    }
-                }
-            }
+    for (i = 0;; i++) {
+        if (PlayerCanHoldAt(x, top)) {
+            abFaceTop[i] = 1;
+        }
+        if (PlayerCanHoldAt(x, bottom)) {
+            abFaceBottom[i] = 1;
         }
         if (x == right) {
             break;
         }
-        x += 0x100000;
-        column++;
-        if (right < x) {
-            x = right;
-        }
+        x = min(x + 0x100000, right);
     }
     /* Left and right edge */
-    row = 0;
-    while (true) {
-        if (yTop >= 0) {
-            map2 = pLevData->lvl_map;
-            if (yTop < map2->rmp_height) {
-                if (left >= 0 && left < map2->rmp_width) {
-                    leftBlock = RM_GetBlockAt(map2, pLevData->lvl_blocks, left, yTop);
-                    if (leftBlock != NULL && leftBlock->blk_attributeID < 126) {
-                        leftBits = (aTileAttributes[leftBlock->blk_attributeID].til_flags &
-                                    (TIL_FACE_TL | TIL_FACE_TR | TIL_FACE_BL | TIL_FACE_BR)) >>
-                                   16;
-                        if (leftBlock->blk_contourID != 0) {
-                            leftHeight = M1_GetContourHeight(pLevData, (uint)leftBlock->blk_contourID, left);
-                            if (leftHeight != 0 && leftHeight - 0x10000 <= (int)(yTop & 0x1f0000)) {
-                                leftBits = 0;
-                            }
-                        }
-                        if ((leftBits & (1 << (((left & 0x100000) == 0) | ((yTop & 0x100000) == 0 ? 2 : 0)))) != 0) {
-                            abFaceLeft[row] = 1;
-                        }
-                    }
-                }
-                if (right >= 0) {
-                    if (right < pLevData->lvl_map->rmp_width) {
-                        rightBlock = RM_GetBlockAt(pLevData->lvl_map, pLevData->lvl_blocks, right, yTop);
-                        if (rightBlock != NULL && rightBlock->blk_attributeID < 126) {
-                            rightBits = (aTileAttributes[rightBlock->blk_attributeID].til_flags &
-                                         (TIL_FACE_TL | TIL_FACE_TR | TIL_FACE_BL | TIL_FACE_BR)) >>
-                                        16;
-                            if (rightBlock->blk_contourID != 0) {
-                                rightHeight = M1_GetContourHeight(pLevData, (uint)rightBlock->blk_contourID, right);
-                                if (rightHeight != 0 && rightHeight - 0x10000 <= (int)(yTop & 0x1f0000)) {
-                                    rightBits = 0;
-                                }
-                            }
-                            if (((1 << (((yTop & 0x100000) == 0 ? 2 : 0) | ((right & 0x100000) == 0))) & rightBits) !=
-                                0) {
-                                abFaceRight[row] = 1;
-                            }
-                        }
-                    }
-                }
-            }
+    y = top;
+    for (i = 0;; i++) {
+        if (PlayerCanHoldAt(left, y)) {
+            abFaceLeft[i] = 1;
         }
-        if (yTop == bottom) {
+        if (PlayerCanHoldAt(right, y)) {
+            abFaceRight[i] = 1;
+        }
+        if (y == bottom) {
             break;
         }
-        row++;
-        yTop += 0x100000;
-        if (bottom < yTop) {
-            yTop = bottom;
-        }
+        y = min(y + 0x100000, bottom);
     }
 }
 
@@ -1729,7 +1658,7 @@ int PlayerCountFaceScan(void)
 
     count = 0;
     for (i = 0; i < 4; i++) {
-        count = count + (uint)abFaceRight[i] + (uint)abFaceBottom[i] + (uint)abFaceLeft[i] + (uint)abFaceTop[i];
+        count += abFaceRight[i] + abFaceBottom[i] + abFaceLeft[i] + abFaceTop[i];
     }
     return count;
 }
@@ -1795,19 +1724,15 @@ void PlayerFollowFacePlatform(GXPlayer *player)
    Scan, then all left-edge samples are climbable */
 int PlayerFaceLeftCovered(GXPlayer *player)
 {
+    int nSamples;
     int i;
-    uint extra;
 
     PlayerScanFaceWall(player);
-    extra = ((player->gob_angle + 0x200000U) & 0x400000) == 0;
-    i = 0;
-    if (extra != 0xfffffffd) {
-        do {
-            if (abFaceLeft[i] == 0) {
-                return 0;
-            }
-            i++;
-        } while (i < (int)(extra + 3));
+    nSamples = ((player->gob_angle + 0x200000) & 0x400000) == 0 ? 4 : 3;
+    for (i = 0; i < nSamples; i++) {
+        if (abFaceLeft[i] == 0) {
+            return 0;
+        }
     }
     return 1;
 }
@@ -1816,19 +1741,15 @@ int PlayerFaceLeftCovered(GXPlayer *player)
    Scan, then all right-edge samples are climbable */
 int PlayerFaceRightCovered(GXPlayer *player)
 {
+    int nSamples;
     int i;
-    uint extra;
 
     PlayerScanFaceWall(player);
-    extra = ((player->gob_angle + 0x200000U) & 0x400000) == 0;
-    i = 0;
-    if (extra != 0xfffffffd) {
-        do {
-            if (abFaceRight[i] == 0) {
-                return 0;
-            }
-            i++;
-        } while (i < (int)(extra + 3));
+    nSamples = ((player->gob_angle + 0x200000) & 0x400000) == 0 ? 4 : 3;
+    for (i = 0; i < nSamples; i++) {
+        if (abFaceRight[i] == 0) {
+            return 0;
+        }
     }
     return 1;
 }

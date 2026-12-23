@@ -34,7 +34,6 @@ void SceneryInit(Scenery *obj, int bRemoved)
    Scenery (type 0): animates; scripts are loaded but never run */
 void SceneryDoit(Scenery *obj)
 {
-    E_OB2 flags2;
     int value;
 
     GOB_SaveOldState((GXObject *)obj);
@@ -99,7 +98,6 @@ void PlatformScriptedInit(Platform *obj, int bRemoved)
    Platform (type 89): moves along the path if plt_path is set, runs both scripts, no events */
 void PlatformScriptedDoit(Platform *obj)
 {
-    E_OB2 flags2;
     int value;
     byte *script;
 
@@ -177,7 +175,6 @@ void HazardScriptedInit(Platform *obj, int bRemoved)
    Hazard (type 90): runs both scripts, then moves along the path; no events */
 void HazardScriptedDoit(Platform *obj)
 {
-    E_OB2 flags2;
     int value;
     byte *script;
 
@@ -249,7 +246,6 @@ void PlatformPathInit(Platform *obj, int bRemoved)
    Platform (type 120): moves along the path, animates */
 void PlatformPathDoit(Platform *obj)
 {
-    E_OB2 flags2;
     int value;
 
     GOB_SaveOldState((GXObject *)obj);
@@ -322,7 +318,6 @@ void HazardPathInit(Platform *obj, int bRemoved)
    Hazard (type 121): moves along the path, animates */
 void HazardPathDoit(Platform *obj)
 {
-    E_OB2 flags2;
     int value;
     byte *script;
 

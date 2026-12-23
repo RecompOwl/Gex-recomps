@@ -37,7 +37,7 @@ extern char szLauncherCmdlineArg[24]; /* 0x454FD0 */
 extern int bSavedScreenSaverOn; /* 0x454FE8 */
 extern char szSavedLowPowerActive[4]; /* 0x454FEC */
 extern char szSavedPowerOffActive[4]; /* 0x454FF0 */
-extern uint nPowerSettingSize; /* 0x454FFC */
+extern DWORD nPowerSettingSize; /* 0x454FFC */
 extern int bOptionSfx; /* 0x455000 */
 extern int bOptionVoice; /* 0x455004 */
 extern int bOptionMusic; /* 0x455008 */
@@ -971,10 +971,10 @@ extern char szSoundDeviceInUse[256]; /* 0x487630 */
 extern char szOptionsTitle[32]; /* 0x487730 */
 extern char szProductID[24]; /* 0x487750 */
 extern int nWindowFrameWidth; /* 0x487768 */
-extern uint uGameThreadId; /* 0x48776C */
+extern DWORD uGameThreadId; /* 0x48776C */
 extern char szErrorText[256]; /* 0x487770 */
 extern char szErrNoBrowser[128]; /* 0x487970 */
-extern uint uSoundThreadId; /* 0x4879F0 */
+extern DWORD uSoundThreadId; /* 0x4879F0 */
 extern int bDebuggerEnabled; /* 0x4879F4 */
 extern double dVersion; /* 0x4879F8 */
 extern HANDLE hGameThread; /* 0x487A00 */

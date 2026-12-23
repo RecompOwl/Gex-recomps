@@ -164,83 +164,78 @@ void GOB_RemoveMapObject(GXObject *obj)
 void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
 {
     GXObject *obj;
-    E_OBJTYPE value;
+    GXObjectData *typeData;
     GXObjectInitData *initData;
-    ObjectIntro *linked;
-    E_OB layer;
-    uint loadId;
     ObjectIntro_Wired *wired;
-    uint *pOffset;
-    uint *pValue;
+    ObjectIntro *linked;
+    int layer;
+    int loadId;
+    int list;
 
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
-    if (obj != NULL) {
-        /* Clear the object */
-        memset(obj, 0, sizeof(*obj));
-        layer = ((intro->oin_FlagsNLoadID & 0xf000000) >> 24) + 1;
-        /* Only 8 layers: give the object back */
-        if (layer > 8) {
-            DEBUG_PrintToDebugger("Error: Object type %ld has too high a priority %ld\n",
-                                  intro->oin_IndexByYNType & 0x3fff, layer);
-            LST_AddNode(&lstVacantGXObjects, (NodeType *)obj);
-            nActiveObjects--;
-            return;
-        }
-        LST_AddNode(alstActiveObjs + layer, (NodeType *)obj);
-        value = intro->oin_IndexByYNType & 0x3fff;
-        obj->gob_type = value;
-        loadId = intro->oin_FlagsNLoadID & 0xffff;
-        if (loadId != 0) {
-            obj->gob_objectLoadData = paObjectLoadDataTable[loadId - 1].gte_loadData;
-        }
-        /* Start position: x in the high, y in the low 16 bits */
-        obj->gob_xpos = intro->oin_InitPos & 0xffff0000;
-        obj->gob_ypos = intro->oin_InitPos << 16;
-        obj->gob_xold = obj->gob_xpos;
-        obj->gob_yold = obj->gob_ypos;
-        obj->gob_oldContourDist = 0x7fffffff;
-        layer |= aObjectTypeTable[value].gdat_flags & ~OB_LAYER_MASK;
-        obj->gob_flags = layer;
-        obj->gob_flags = (intro->oin_FlagsNLoadID & (OB_FLIPX | OB_FLIPY)) | layer;
-        obj->gob_xScale = 0x10000;
-        obj->gob_yScale = 0x10000;
-        obj->gob_removeDist = tracker->oit_dpixRemove;
-        obj->gob_initFunc = aObjectTypeTable[value].gdat_initFunc;
-        obj->gob_clidFunc = aObjectTypeTable[value].gdat_clidFunc;
-        obj->gob_doitFunc = aObjectTypeTable[value].gdat_doitFunc;
-        obj->gob_drawFunc = aObjectTypeTable[value].gdat_drawFunc;
-        obj->gob_poin = intro;
-        obj->gob_poit = tracker;
-        /* Mark the map entry as in use */
-        intro->oin_IndexByYNType |= 0x8000;
-        CLD_AddObjectCollision(obj, (aObjectTypeTable[value].gdat_flags & OB_CLDPRIO_MASK) >> 4,
-                               (aObjectTypeTable[value].gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
-        if (loadId != 0) {
-            /* Start values shared by all objects with these graphics */
-            initData = paObjectLoadDataTable[loadId - 1].gte_initData;
-            while (initData->goid_gobPropertyOffset != 0) {
-                pValue = &initData->goid_gobPropertyValue;
-                pOffset = &initData->goid_gobPropertyOffset;
-                initData++;
-                obj->gob_field[*pOffset & 0xffff] = *pValue;
-            }
-        }
-        /* Start values of this object; flag 0x10000000 = create another map object */
-        for (wired = intro->oin_pWired; wired->type != 0; wired++) {
-            loadId = wired->data;
-            if ((wired->type & 0x10000000) == 0) {
-                obj->gob_field[wired->type & 0xffff] = loadId;
-            }
-            else {
-                linked = apObjIntroLists[loadId >> 16]->oit_rgOinFirst + (loadId & 0xffff);
-                if ((linked->oin_IndexByYNType & 0x8000) == 0) {
-                    GOB_AddMapObject(linked, apObjIntroLists[loadId >> 16]);
-                }
-            }
-        }
-        GOB_ExecInitFunc(obj, 0);
-        nActiveObjects++;
+    if (obj == NULL) {
+        return;
     }
+    memset(obj, 0, sizeof(*obj));
+    layer = ((intro->oin_FlagsNLoadID >> 24) & 0xf) + 1;
+    /* Only 8 layers: give the object back */
+    if (layer > 8) {
+        DEBUG_PrintToDebugger("Error: Object type %ld has too high a priority %ld\n", intro->oin_IndexByYNType & 0x3fff,
+                              layer);
+        LST_AddNode(&lstVacantGXObjects, (NodeType *)obj);
+        nActiveObjects--;
+        return;
+    }
+    LST_AddNode(&alstActiveObjs[layer], (NodeType *)obj);
+    obj->gob_type = intro->oin_IndexByYNType & 0x3fff;
+    typeData = &aObjectTypeTable[obj->gob_type];
+    loadId = intro->oin_FlagsNLoadID & 0xffff;
+    if (loadId != 0) {
+        obj->gob_objectLoadData = paObjectLoadDataTable[loadId - 1].gte_loadData;
+    }
+    /* Start position: x in the high, y in the low 16 bits */
+    obj->gob_xpos = intro->oin_InitPos & 0xffff0000;
+    obj->gob_ypos = intro->oin_InitPos << 16;
+    obj->gob_xold = obj->gob_xpos;
+    obj->gob_yold = obj->gob_ypos;
+    obj->gob_oldContourDist = 0x7fffffff;
+    obj->gob_flags =
+        (intro->oin_FlagsNLoadID & (OB_FLIPX | OB_FLIPY)) | (typeData->gdat_flags & ~OB_LAYER_MASK) | layer;
+    obj->gob_xScale = 0x10000;
+    obj->gob_yScale = 0x10000;
+    obj->gob_removeDist = tracker->oit_dpixRemove;
+    obj->gob_initFunc = typeData->gdat_initFunc;
+    obj->gob_clidFunc = typeData->gdat_clidFunc;
+    obj->gob_doitFunc = typeData->gdat_doitFunc;
+    obj->gob_drawFunc = typeData->gdat_drawFunc;
+    obj->gob_poin = intro;
+    obj->gob_poit = tracker;
+    /* Mark the map entry as in use */
+    intro->oin_IndexByYNType |= 0x8000;
+    CLD_AddObjectCollision(obj, (typeData->gdat_flags & OB_CLDPRIO_MASK) >> 4,
+                           (typeData->gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
+    if (loadId != 0) {
+        /* Start values shared by all objects with these graphics */
+        for (initData = paObjectLoadDataTable[loadId - 1].gte_initData; initData->goid_gobPropertyOffset != 0;
+             initData++) {
+            obj->gob_field[initData->goid_gobPropertyOffset & 0xffff] = initData->goid_gobPropertyValue;
+        }
+    }
+    /* Start values of this object; flag 0x10000000 = create another map object */
+    for (wired = intro->oin_pWired; wired->type != 0; wired++) {
+        if ((wired->type & 0x10000000) == 0) {
+            obj->gob_field[wired->type & 0xffff] = wired->data;
+        }
+        else {
+            list = (uint)wired->data >> 16;
+            linked = &apObjIntroLists[list]->oit_rgOinFirst[wired->data & 0xffff];
+            if ((linked->oin_IndexByYNType & 0x8000) == 0) {
+                GOB_AddMapObject(linked, apObjIntroLists[list]);
+            }
+        }
+    }
+    GOB_ExecInitFunc(obj, 0);
+    nActiveObjects++;
 }
 
 /* 0x419A80

@@ -376,6 +376,5 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
 void SCRIPT_Error(char *message)
 {
     DEBUG_PrintToDebugger("SCRIPT ERROR: %s\n", message);
-    /* WARNING: Subroutine does not return */
     exit(-1);
 }

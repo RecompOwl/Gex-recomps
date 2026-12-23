@@ -599,52 +599,47 @@ void RezBossDraw(RezBoss *obj)
    Box = top, bottom, left, right relative to the position of obj */
 int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int x0, int y0, int x1, int y1)
 {
+    int boxTop;
+    int boxBottom;
+    int boxLeft;
+    int boxRight;
+    int dx;
+    int dy;
     int xAtTop;
     int xAtBottom;
     int yAtLeft;
     int yAtRight;
-    int dx;
-    int boxLeft;
-    int boxTop;
-    int boxBottom;
-    int boxRight;
-    int dy;
 
     dx = x1 - x0;
     dy = y1 - y0;
-    boxTop = top + obj->gob_ypos;
-    boxBottom = bottom + obj->gob_ypos;
-    boxLeft = left + obj->gob_xpos;
-    boxRight = right + obj->gob_xpos;
-    if ((x0 < boxLeft && x1 < boxLeft) || (boxRight < x0 && boxRight < x1) || (y0 < boxTop && y1 < boxTop) ||
-        (boxBottom < y0 && boxBottom < y1)) {
+    boxTop = obj->gob_ypos + top;
+    boxBottom = obj->gob_ypos + bottom;
+    boxLeft = obj->gob_xpos + left;
+    boxRight = obj->gob_xpos + right;
+    /* Completely on one side of the box */
+    if ((x0 < boxLeft && x1 < boxLeft) || (x0 > boxRight && x1 > boxRight) || (y0 < boxTop && y1 < boxTop) ||
+        (y0 > boxBottom && y1 > boxBottom)) {
         return 0;
     }
-    xAtBottom = dx >> 8;
-    if ((dy & 0xffff0000) == 0) {
-        xAtTop = ((boxTop - y0) >> 8) * xAtBottom;
-        xAtBottom *= (boxBottom - y0) >> 8;
+    /* Where the line crosses the four sides */
+    xAtTop = ((boxTop - y0) >> 8) * (dx >> 8);
+    xAtBottom = ((boxBottom - y0) >> 8) * (dx >> 8);
+    if (dy >> 16 != 0) {
+        xAtTop /= dy >> 16;
+        xAtBottom /= dy >> 16;
     }
-    else {
-        xAtTop = ((boxTop - y0) >> 8) * xAtBottom / (dy >> 16);
-        xAtBottom = ((boxBottom - y0) >> 8) * xAtBottom / (dy >> 16);
+    yAtLeft = ((boxLeft - x0) >> 8) * (dy >> 8);
+    yAtRight = ((boxRight - x0) >> 8) * (dy >> 8);
+    if (dx >> 16 != 0) {
+        yAtLeft /= dx >> 16;
+        yAtRight /= dx >> 16;
     }
-    yAtRight = dy >> 8;
-    if ((dx & 0xffff0000) == 0) {
-        yAtLeft = ((boxLeft - x0) >> 8) * yAtRight;
-        yAtRight *= (boxRight - x0) >> 8;
-    }
-    else {
-        yAtLeft = ((boxLeft - x0) >> 8) * yAtRight / (dx >> 16);
-        yAtRight = ((boxRight - x0) >> 8) * yAtRight / (dx >> 16);
-    }
-    if ((xAtTop + x0 < boxLeft || boxRight <= xAtTop + x0) &&
-        (xAtBottom + x0 < boxLeft || boxRight <= xAtBottom + x0) &&
-        (yAtLeft + y0 < boxTop || boxBottom <= yAtLeft + y0) &&
-        (yAtRight + y0 < boxTop || boxBottom <= yAtRight + y0)) {
-        return 0;
-    }
-    return 1;
+    xAtTop += x0;
+    xAtBottom += x0;
+    yAtLeft += y0;
+    yAtRight += y0;
+    return (xAtTop >= boxLeft && xAtTop < boxRight) || (xAtBottom >= boxLeft && xAtBottom < boxRight) ||
+           (yAtLeft >= boxTop && yAtLeft < boxBottom) || (yAtRight >= boxTop && yAtRight < boxBottom);
 }
 
 /* 0x430B40
@@ -652,52 +647,26 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
 int RezBossBeamHitsGex(void)
 {
     GXObFrame *frame;
-    int bHit;
-    int bAreaHit;
-    int top;
-    int left;
-    int bottom;
-    GXHitArea *next;
-    int right;
-    int areaRight;
-    int areaLeft;
+    GXHitArea *area;
+    bool bFlipX;
+    bool bFlipY;
 
     frame = GOB_GetFrame((GXObject *)pPlayer);
-    /* First the box round the whole picture */
-    if ((pPlayer->gob_flags & OB_FLIPX) == 0) {
-        right = frame->gxfrm_right;
-        left = frame->gxfrm_left;
+    bFlipX = (pPlayer->gob_flags & OB_FLIPX) != 0;
+    bFlipY = (pPlayer->gob_flags & OB_FLIPY) != 0;
+    /* First the box round the whole picture (only mirrored in x), then every hit area */
+    if (GOB_LineHitsBox((GXObject *)pPlayer, frame->gxfrm_top, frame->gxfrm_bottom,
+                        bFlipX ? -frame->gxfrm_right : frame->gxfrm_left,
+                        bFlipX ? -frame->gxfrm_left : frame->gxfrm_right, iRezBeamX0, iRezBeamY0, iRezBeamX1,
+                        iRezBeamY1) == 0) {
+        return 0;
     }
-    else {
-        right = -frame->gxfrm_left;
-        left = -frame->gxfrm_right;
-    }
-    bHit = GOB_LineHitsBox((GXObject *)pPlayer, frame->gxfrm_top, frame->gxfrm_bottom, left, right, iRezBeamX0,
-                           iRezBeamY0, iRezBeamX1, iRezBeamY1);
-    if (bHit != 0) {
-        /* Then every hit area (0x80000000 = end of the list) */
-        for (next = frame->gxfrm_hitAreas; next->gxha_left != -0x80000000; next++) {
-            if ((((GXObject *)pPlayer)->gob_flags & OB_FLIPX) == 0) {
-                areaLeft = next->gxha_left;
-                areaRight = next->gxha_right;
-            }
-            else {
-                areaLeft = -next->gxha_right;
-                areaRight = -next->gxha_left;
-            }
-            if ((((GXObject *)pPlayer)->gob_flags & OB_FLIPY) == 0) {
-                top = next->gxha_top;
-                bottom = next->gxha_bottom;
-            }
-            else {
-                top = -next->gxha_bottom;
-                bottom = -next->gxha_top;
-            }
-            bAreaHit = GOB_LineHitsBox((GXObject *)pPlayer, top, bottom, areaLeft, areaRight, iRezBeamX0, iRezBeamY0,
-                                       iRezBeamX1, iRezBeamY1);
-            if (bAreaHit != 0) {
-                return 1;
-            }
+    for (area = frame->gxfrm_hitAreas; area->gxha_left != HIT_AREA_END; area++) {
+        if (GOB_LineHitsBox((GXObject *)pPlayer, bFlipY ? -area->gxha_bottom : area->gxha_top,
+                            bFlipY ? -area->gxha_top : area->gxha_bottom, bFlipX ? -area->gxha_right : area->gxha_left,
+                            bFlipX ? -area->gxha_left : area->gxha_right, iRezBeamX0, iRezBeamY0, iRezBeamX1,
+                            iRezBeamY1) != 0) {
+            return 1;
         }
     }
     return 0;
@@ -895,10 +864,10 @@ void RezArenaTvDoit(RezTv *obj)
                 }
                 piece->gob_yAccl = 0x10000;
                 y += 0x140000 - obj->gob_ypos;
-                piece->gob_yVel = rnd % (y >> 17) * 0x10000 + ((int)(y & 0xfffe0001) >> 1);
+                piece->gob_yVel = (rnd % (y >> 17) + (y >> 17)) * 0x10000;
                 piece->gob_xAccl = 0;
                 x -= obj->gob_xpos;
-                piece->gob_xVel = rnd % (x >> 18) * 0x10000 + ((int)(x & 0xfffc0003) >> 2);
+                piece->gob_xVel = (rnd % (x >> 18) + (x >> 18)) * 0x10000;
                 piece->gob_drawFunc = (ObjectFunc *)BurningObjDraw;
                 piece->gob_flags2 |= OB2_SCALED_DRAW;
                 GOB_PutObjectInfrontOfObject((GXObject *)piece, (GXObject *)obj);

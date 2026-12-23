@@ -92,45 +92,30 @@ int TXT_FormatString(char *dest, char *src, uint *args)
    Like itoa */
 char *TXT_NumberToString(uint value, char *buffer, uint base)
 {
-    char c;
-    char *pDigit;
-    char *out;
-    char digits[32];
+    byte digits[32];
+    int nDigits;
+    int length;
 
     if (value == 0) {
         strcpy(buffer, "0");
         return buffer;
     }
-    if ((int)base > 36 || (int)base < 2) {
+    if ((int)base < 2 || (int)base > 36) {
         base = 10;
     }
-    pDigit = digits;
-    out = buffer;
-    if (base == 10) {
-        pDigit = digits;
-        if ((int)value < 0) {
-            out = buffer + 1;
-            *buffer = '-';
-            value = -value;
-            pDigit = digits;
-        }
+    length = 0;
+    if (base == 10 && (int)value < 0) {
+        buffer[length++] = '-';
+        value = -value;
     }
-    for (; value != 0; value /= base) {
-        *pDigit = (char)(value % base);
-        pDigit++;
+    /* Last digit first */
+    for (nDigits = 0; value != 0; value /= base) {
+        digits[nDigits++] = value % base;
     }
-    pDigit--;
-    for (; pDigit >= digits; pDigit--) {
-        c = *pDigit;
-        if (c < 10) {
-            c += '0';
-        }
-        else {
-            c += 'W';
-        }
-        *out = c;
-        out++;
+    while (nDigits > 0) {
+        nDigits--;
+        buffer[length++] = digits[nDigits] < 10 ? '0' + digits[nDigits] : 'a' + digits[nDigits] - 10;
     }
-    *out = '\0';
+    buffer[length] = '\0';
     return buffer;
 }

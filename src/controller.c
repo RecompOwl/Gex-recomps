@@ -169,14 +169,8 @@ uint GetRecordedBits(InputRecording *rec)
    3DO retail (LaunchMe) address: 0x0934C */
 void PlayRecording(InputRecording *rec)
 {
+    byte *(*func)(byte *);
     byte *args;
-    int newPos;
-    byte *frame;
-    byte *frame2;
-    byte byte0;
-    byte byte1;
-    byte byte2;
-    byte byte3;
     byte opcode;
 
     /* The last entry still holds */
@@ -184,46 +178,35 @@ void PlayRecording(InputRecording *rec)
         rec->ir_ticks--;
         return;
     }
-    do {
-        while (true) {
-            opcode = *rec->ir_pos;
-            args = rec->ir_pos + 1;
+    while (true) {
+        opcode = rec->ir_pos[0];
+        rec->ir_pos++;
+        args = rec->ir_pos;
+        if ((opcode & 0x80) != 0) {
             /* 0x80 and up: own function from the table */
-            rec->ir_pos = args;
-            if ((opcode & 0x80) == 0) {
-                break;
-            }
-            newPos = ((int (*)(byte *))rec->ir_opcodeFuncs[opcode & 0x7f])(args);
-            rec->ir_pos = (byte *)newPos;
+            func = (byte * (*)(byte *)) rec->ir_opcodeFuncs[opcode & 0x7f];
+            rec->ir_pos = func(args);
         }
-        /* 1: ticks, then 4 bytes of buttons */
-        if (opcode == 1) {
-            frame = rec->ir_pos;
-            rec->ir_ticks = (uint)*frame;
-            rec->ir_pos = frame + 1;
-            byte3 = frame[1];
-            rec->ir_pos = frame + 2;
-            byte2 = frame[2];
-            rec->ir_pos = frame + 3;
-            byte1 = frame[3];
-            rec->ir_pos = frame + 4;
-            byte0 = frame[4];
-            rec->ir_pos = frame + 5;
-            rec->ir_bits = ((((uint)byte3 << 16) | (uint)byte1) << 8) | ((uint)byte2 << 16) | (uint)byte0;
+        else if (opcode == 1) {
+            /* 1: ticks, then 4 bytes of buttons */
+            rec->ir_ticks = args[0];
+            rec->ir_bits = (args[1] << 24) | (args[2] << 16) | (args[3] << 8) | args[4];
+            rec->ir_pos += 5;
             return;
         }
-        /* 2: ticks, then an axis value */
-        if (opcode == 2) {
-            frame2 = rec->ir_pos;
-            rec->ir_ticks = (uint)*frame2;
-            rec->ir_pos = frame2 + 1;
-            rec->ir_axis = (uint)frame2[1];
-            rec->ir_pos = frame2 + 2;
+        else if (opcode == 2) {
+            /* 2: ticks, then an axis value */
+            rec->ir_ticks = args[0];
+            rec->ir_axis = args[1];
+            rec->ir_pos += 2;
             return;
         }
-    } while (opcode != 3);
-    /* 3: end */
-    rec->ir_active = 0;
+        else if (opcode == 3) {
+            /* 3: end */
+            rec->ir_active = 0;
+            return;
+        }
+    }
 }
 
 /* 0x40F5E0
@@ -328,21 +311,10 @@ int ReadAxisFromAI(int nPad, int axis)
    3DO retail (LaunchMe) address: 0x0A0CC */
 void RemapInputBits(uint bits, byte *map, byte *out)
 {
-    uint *pBit;
     int i;
-    uint bit;
-    byte *pIndex;
 
-    i = 0;
-    if (auPadBits[0] != 0xffffffff) {
-        pBit = auPadBits;
-        do {
-            bit = *pBit;
-            pBit++;
-            pIndex = map + i;
-            i++;
-            out[*pIndex] = (bit & bits) != 0;
-        } while (*pBit != 0xffffffff);
+    for (i = 0; auPadBits[i] != 0xffffffff; i++) {
+        out[map[i]] = (bits & auPadBits[i]) != 0;
     }
 }
 

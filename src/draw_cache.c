@@ -398,43 +398,34 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
    control bytes after the size word, data at src + *src */
 void DRAW_UnpackImage(uint *dst, int *src, int size)
 {
-    uint count;
+    byte *control;
+    uint *dataStart;
     uint *data;
-    byte *ctl;
-    byte ctrl;
     uint *end;
-    uint value;
+    int count;
+    int i;
 
-    data = (uint *)(*src + (int)src);
-    end = (uint *)(size + (int)dst);
-    DEBUG_Printf("Unpacking %d bytes, control at %x, data at %x\n", size, src + 1, data);
-    ctl = (byte *)(src + 1);
+    control = (byte *)(src + 1);
+    dataStart = (uint *)((byte *)src + *src);
+    data = dataStart;
+    end = (uint *)((byte *)dst + size);
+    DEBUG_Printf("Unpacking %d bytes, control at %x, data at %x\n", size, control, data);
     while (dst < end) {
-        ctrl = *ctl;
-        ctl++;
-        if ((ctrl & 0x80) == 0) {
-            count = ctrl & 0x7f;
-            if ((ctrl & 0x7f) == 0) {
-                count = 128;
+        count = (*control & 0x7f) != 0 ? *control & 0x7f : 128;
+        if ((*control & 0x80) == 0) {
+            for (i = 0; i < count; i++) {
+                dst[i] = data[i];
             }
-            for (; count != 0; count--) {
-                value = *data;
-                data++;
-                *dst = value;
-                dst++;
-            }
+            data += count;
         }
         else {
-            count = ctrl & 0x7f;
-            if ((ctrl & 0x7f) == 0) {
-                count = 128;
-            }
-            for (; count != 0; count--) {
-                *dst = *data;
-                dst++;
+            for (i = 0; i < count; i++) {
+                dst[i] = *data;
             }
             data++;
         }
+        dst += count;
+        control++;
     }
     if (dst != end) {
         DEBUG_PrintToDebugger("ERROR: Unpacked from %x, data actual end %x, wanted end %x\n", src, dst, end);
@@ -442,9 +433,9 @@ void DRAW_UnpackImage(uint *dst, int *src, int size)
         __debugbreak();
         return;
     }
-    if ((byte *)(*src + (int)src) < ctl - 1) {
-        DEBUG_PrintToDebugger("ERROR: Unpacked from %x, control actual end %x, wanted end %x\n", src, ctl,
-                              (byte *)(*src + (int)src));
+    if (control - 1 > (byte *)dataStart) {
+        DEBUG_PrintToDebugger("ERROR: Unpacked from %x, control actual end %x, wanted end %x\n", src, control,
+                              dataStart);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
     }

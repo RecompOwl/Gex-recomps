@@ -231,7 +231,7 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         orderX = 5;
         spanX = bX - cX;
     }
-    else if (cX <= bX && bX <= aX) {
+    else {
         orderX = 6;
         spanX = aX - cX;
     }
@@ -255,7 +255,7 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         orderY = 5;
         spanY = bY - cY;
     }
-    else if (cY <= bY && bY <= aY) {
+    else {
         orderY = 6;
         spanY = aY - cY;
     }

@@ -17,7 +17,7 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
     }
     else {
         /* Map only: used for the load scene, part 5 */
-        BLOC_LoadBlocks(dir, mapFileNo, &lev->lvl_mapBlk, &lev->lvl_map);
+        BLOC_LoadBlocks(dir, mapFileNo, &lev->lvl_mapBlk, (void **)&lev->lvl_map);
         iLevelLoadStep = 4;
     }
     pszLoadStatus = szEmpty;
@@ -103,7 +103,7 @@ int M1_LevelLoadStep(M1Level *lev)
             bLoadFilePending = 0;
             GOB_LoadTextures(*ppLoadFileBlocks, *(uint *)pLoadFileData);
         }
-        BLOC_LoadBlocks(lev->lvl_dir, 4, &lev->lvl_mapBlk, &lev->lvl_map);
+        BLOC_LoadBlocks(lev->lvl_dir, 4, &lev->lvl_mapBlk, (void **)&lev->lvl_map);
         break;
     case 4:
         /* Map loaded: choose the music */

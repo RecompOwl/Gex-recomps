@@ -162,25 +162,19 @@ Parallax *PAR_ResolveParallax(void **blockList, uint parallaxPtr)
     Parallax *par;
     ParaStrip *strip;
     ParaObject *object;
-    ParaStrip **ppStrip;
-    uint *pNext;
-    ParaObject **ppObject;
+    int i;
+    int n;
 
     par = BLOC_ResolvePtr(blockList, parallaxPtr);
-    ppStrip = par->par_strips;
     /* Strips, then the objects of each strip */
-    for (strip = par->par_strips[0]; strip != NULL; strip = (ParaStrip *)*pNext) {
-        strip = BLOC_ResolvePtr(blockList, (uint)*ppStrip);
-        *ppStrip = strip;
-        ppObject = strip->prs_objects;
-        for (object = strip->prs_objects[0]; object != NULL; object = *ppObject) {
-            object = BLOC_ResolvePtr(blockList, (uint)*ppObject);
-            *ppObject = object;
+    for (i = 0; par->par_strips[i] != NULL; i++) {
+        strip = BLOC_ResolvePtr(blockList, (uint)par->par_strips[i]);
+        par->par_strips[i] = strip;
+        for (n = 0; strip->prs_objects[n] != NULL; n++) {
+            object = BLOC_ResolvePtr(blockList, (uint)strip->prs_objects[n]);
+            strip->prs_objects[n] = object;
             object->gdo_objectLoadData = GOB_ResolveObjectData(blockList, (uint)object->gdo_objectLoadData);
-            ppObject++;
         }
-        pNext = (uint *)(ppStrip + 1);
-        ppStrip++;
     }
     return par;
 }

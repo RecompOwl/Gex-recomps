@@ -513,7 +513,7 @@ char szLauncherCmdlineArg[24] = "XAchWieGutDasKeinerWeis"; /* 0x454FD0 */
 int bSavedScreenSaverOn; /* 0x454FE8 */
 char szSavedLowPowerActive[4] = "0"; /* 0x454FEC */
 char szSavedPowerOffActive[4] = "0"; /* 0x454FF0 */
-uint nPowerSettingSize = 2; /* 0x454FFC */
+DWORD nPowerSettingSize = 2; /* 0x454FFC */
 int bOptionSfx = 1; /* 0x455000 */
 int bOptionVoice = 1; /* 0x455004 */
 int bOptionMusic = 1; /* 0x455008 */
@@ -3569,10 +3569,10 @@ char szSoundDeviceInUse[256]; /* 0x487630 */
 char szOptionsTitle[32]; /* 0x487730 */
 char szProductID[24]; /* 0x487750 */
 int nWindowFrameWidth; /* 0x487768 */
-uint uGameThreadId; /* 0x48776C */
+DWORD uGameThreadId; /* 0x48776C */
 char szErrorText[256]; /* 0x487770 */
 char szErrNoBrowser[128]; /* 0x487970 */
-uint uSoundThreadId; /* 0x4879F0 */
+DWORD uSoundThreadId; /* 0x4879F0 */
 int bDebuggerEnabled; /* 0x4879F4 */
 double dVersion; /* 0x4879F8 */
 HANDLE hGameThread; /* 0x487A00 */

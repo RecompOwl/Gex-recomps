@@ -79,71 +79,46 @@ int PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int mi
     return iFadeStepB;
 }
 
+/* Colour of a primitive after the fade went from one brightness to another */
+static byte PAL_ScaleColour(byte colour, byte from, byte to)
+{
+    return colour == from ? to : to * colour / from;
+}
+
 /* 0x43F580
    Runs a fade to the end in its own loop: draws the last cel list again and again with changed colours
    [OFFICIAL_STRING] evidence: function prints its own name in the PC build */
 void PAL_WaitForFade(void)
 {
+    P_TAG *prim;
     byte lastR;
     byte lastG;
     byte lastB;
-    uchar newG;
-    uchar newB;
-    byte c;
-    P_TAG *prim;
-    uint tag;
 
     lastR = u8FadeR;
     lastG = u8FadeG;
     lastB = u8FadeB;
     DEBUG_Printf("PAL_WaitForFade\n");
-    if (pDrawnCelList != NULL) {
-        /* The game stands still: the last frame is drawn again, darker or brighter */
-        while (bFading != 0) {
-            prim = pDrawnCelList;
-            for (tag = pDrawnCelList->tag; (tag & 0xffffff) != 0xffffff; tag = prim->tag) {
-                prim = (P_TAG *)prim->tag;
-                /* 0xe1 = DR_MODE, it has no colour */
-                if (prim->code != 0 && prim->code != 225) {
-                    if (lastR == prim->r0) {
-                        c = u8FadeR;
-                    }
-                    else {
-                        c = (byte)((uint)u8FadeR * (uint)prim->r0 / (uint)lastR);
-                    }
-                    prim->r0 = c;
-                    if (lastG == prim->g0) {
-                        newG = u8FadeG;
-                    }
-                    else {
-                        newG = (uchar)((uint)u8FadeG * (uint)prim->g0 / (uint)lastG);
-                    }
-                    prim->g0 = newG;
-                    if (lastB == prim->b0) {
-                        newB = u8FadeB;
-                    }
-                    else {
-                        newB = (uchar)((uint)u8FadeB * (uint)prim->b0 / (uint)lastB);
-                    }
-                    prim->b0 = newB;
-                }
+    if (pDrawnCelList == NULL) {
+        return;
+    }
+    /* The game stands still: the last frame is drawn again, darker or brighter */
+    while (bFading != 0) {
+        for (prim = pDrawnCelList; (prim->tag & 0xffffff) != 0xffffff;) {
+            prim = (P_TAG *)prim->tag;
+            /* 0xe1 = DR_MODE, it has no colour */
+            if (prim->code != 0 && prim->code != 0xe1) {
+                prim->r0 = PAL_ScaleColour(prim->r0, lastR, u8FadeR);
+                prim->g0 = PAL_ScaleColour(prim->g0, lastG, u8FadeG);
+                prim->b0 = PAL_ScaleColour(prim->b0, lastB, u8FadeB);
             }
-            GFX_DrawCelList(pDrawnCelList);
-            lastR = u8FadeR;
-            lastG = u8FadeG;
-            lastB = u8FadeB;
-            /* Never 0, the next round divides by it */
-            if (u8FadeR == 0) {
-                lastR = 1;
-            }
-            if (u8FadeG == 0) {
-                lastG = 1;
-            }
-            if (u8FadeB == 0) {
-                lastB = 1;
-            }
-            PAL_StepFade();
-            GFX_PresentFrame(1);
         }
+        GFX_DrawCelList(pDrawnCelList);
+        /* Never 0, the next round divides by it */
+        lastR = max(u8FadeR, 1);
+        lastG = max(u8FadeG, 1);
+        lastB = max(u8FadeB, 1);
+        PAL_StepFade();
+        GFX_PresentFrame(1);
     }
 }

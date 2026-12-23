@@ -10,18 +10,13 @@ void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker)
     ObjectIntro *intro;
     int i;
 
-    i = 0;
-    intro = objIntroTracker->oit_rgOinFirst;
     bIntroduceAllImmediate = 1;
-    if (objIntroTracker->oit_cntOin > 0) {
-        do {
-            /* Bit 0x4000: must exist from the start (Gex, start doors) */
-            if ((intro->oin_IndexByYNType & 0x4000) != 0) {
-                objIntroTracker->oit_pAddFunc(intro, objIntroTracker);
-            }
-            intro++;
-            i++;
-        } while (i < objIntroTracker->oit_cntOin);
+    for (i = 0; i < objIntroTracker->oit_cntOin; i++) {
+        /* Bit 0x4000: must exist from the start (Gex, start doors) */
+        intro = &objIntroTracker->oit_rgOinFirst[i];
+        if ((intro->oin_IndexByYNType & 0x4000) != 0) {
+            objIntroTracker->oit_pAddFunc(intro, objIntroTracker);
+        }
     }
     bIntroduceAllImmediate = 0;
 }

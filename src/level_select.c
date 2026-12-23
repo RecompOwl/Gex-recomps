@@ -1,21 +1,64 @@
 #include "gex.h"
 
+/* Jump starts, tail exits, up/down move by 1, left/right by 7. 1 = done */
+static int LevelSelectHandlePad(LevelSelectEntry *entries, int nRows)
+{
+    if (abPadHeld.jump != 0) {
+        /* Start the level through its load scene */
+        iGameMode = GM_LOAD_SCENE;
+        return 1;
+    }
+    if (abPadHeld.tail != 0 || bNewGameRequested != 0) {
+        iGameMode = GM_END;
+        bNewGameRequested = 0;
+        bLevelSelectMode = 0;
+        iLevelSelectMenu = 0;
+        bProgressCheatUsed = 0;
+        return 1;
+    }
+    if (abPadPressed.up != 0) {
+        iLevelSelectRow--;
+        if (iLevelSelectRow < 0) {
+            iLevelSelectRow = nRows - 2;
+        }
+    }
+    else if (abPadPressed.left != 0) {
+        iLevelSelectRow -= 7;
+        if (iLevelSelectRow < 0) {
+            iLevelSelectRow += nRows - 1;
+        }
+    }
+    else if (abPadPressed.down != 0) {
+        iLevelSelectRow++;
+        if (entries[iLevelSelectRow].lse_name == NULL) {
+            iLevelSelectRow = 0;
+        }
+    }
+    else if (abPadPressed.right != 0) {
+        iLevelSelectRow += 7;
+        if (iLevelSelectRow > nRows - 2) {
+            iLevelSelectRow -= nRows - 1;
+        }
+    }
+    return 0;
+}
+
 /* 0x420300
    Mode 0: hidden level select (iLevelSelectMenu picks the list) */
 void GAME_ModeLevelSelect(void)
 {
-    uint bSkipDraw;
-    int row;
-    int value;
-    int y;
-    byte blink = 0;
-    GXLoadObject *backLoadData;
-    int bDone;
-    void **ppBackBlocks;
-    CDIO_Directory backDir;
-    GXObject backObj;
     LevelSelectEntry *entries;
+    CDIO_Directory backDir;
+    void **ppBackBlocks;
+    GXLoadObject *backLoadData;
+    GXObject backObj;
     int nRows;
+    int row;
+    int selected;
+    int bSkipDraw;
+    int bDone;
+    byte blink = 0;
+    int i;
 
     entries = apLevelSelectLists[iLevelSelectMenu];
     nRows = anLevelSelectRows[iLevelSelectMenu];
@@ -27,12 +70,11 @@ void GAME_ModeLevelSelect(void)
     memset(&backObj, 0, sizeof(backObj));
     DRAW_CacheClear(1);
     GOB_LoadGXData();
-    do {
-        row = GOB_ResolveLoadObject();
-    } while (row == 0);
+    while (GOB_ResolveLoadObject() == 0) {
+    }
     /* Background picture from GEX003.LEV */
     CDIO_OpenDirectory(pRootDirectory, &backDir, 3);
-    BLOC_LoadBlocks(&backDir, 1, &ppBackBlocks, &backLoadData);
+    BLOC_LoadBlocks(&backDir, 1, &ppBackBlocks, (void **)&backLoadData);
     BLOC_WaitForBlocksToLoad();
     backLoadData = GOB_ResolveObjectData(ppBackBlocks, (uint)backLoadData->gxlob_anims);
     backObj.gob_flags2 |= OB2_NO_INTERPOLATION;
@@ -41,31 +83,30 @@ void GAME_ModeLevelSelect(void)
     do {
         GXINP_ReadPads();
     } while (abPadHeld.pause != 0);
-    bDone = 0;
     GFX_ClearFrame();
     do {
+        /* List of 9 rows, the selected one in the middle */
         row = iLevelSelectRow - 4;
         if (row < 0) {
             row += nRows - 1;
         }
         GFX_DrawBackground(0);
         GOB_DisplayObject(&backObj);
-        if (nRows - 2 < iLevelSelectRow) {
-            iLevelSelectRow = iLevelSelectRow - nRows + 1;
+        if (iLevelSelectRow > nRows - 2) {
+            iLevelSelectRow -= nRows - 1;
         }
-        value = row + 4;
-        if (nRows - 1 <= value) {
-            value = value - nRows + 1;
+        selected = row + 4;
+        if (selected >= nRows - 1) {
+            selected -= nRows - 1;
         }
-        value = TXT_PixelLength(entries[value].lse_name);
-        DrawRect(0x180000, 0xab0000, value + 0x1b0000, 0x90000, 0x7f00, 0x1f001f00);
-        for (y = 0x8c0000; y < 0xd40000; y += 0x80000) {
-            TXT_DrawPrintFP(0x180000, y, "%3d:%s", row, entries[row].lse_name);
+        DrawRect(0x180000, 0xab0000, TXT_PixelLength(entries[selected].lse_name) + 0x1b0000, 0x90000, 0x7f00,
+                 0x1f001f00);
+        for (i = 0; i < 9; i++) {
+            TXT_DrawPrintFP(0x180000, 0x8c0000 + i * 0x80000, "%3d:%s", row, entries[row].lse_name);
             row++;
             if (entries[row].lse_name == NULL) {
                 row = 0;
             }
-            /* List of 9 rows, the selected one in the middle */
         }
         /* blink has no start value in the original, only its low 3 bits matter */
         blink++;
@@ -83,54 +124,7 @@ void GAME_ModeLevelSelect(void)
         GFX_PresentFrame(bSkipDraw);
         GAME_WaitWhilePaused();
         GXINP_ReadPads();
-        /* Jump starts, tail exits, up/down move by 1, left/right by 7 */
-        if (abPadHeld.jump == 0) {
-            if (abPadHeld.tail == 0 && bNewGameRequested == 0) {
-                if (abPadPressed.up == 0) {
-                    if (abPadPressed.left == 0) {
-                        if (abPadPressed.down == 0) {
-                            if (abPadPressed.right != 0) {
-                                iLevelSelectRow += 7;
-                                if (nRows - 2 < iLevelSelectRow) {
-                                    iLevelSelectRow += 1 - nRows;
-                                }
-                            }
-                        }
-                        else {
-                            iLevelSelectRow++;
-                            if (entries[iLevelSelectRow].lse_name == NULL) {
-                                iLevelSelectRow = 0;
-                            }
-                        }
-                    }
-                    else {
-                        iLevelSelectRow -= 7;
-                        if (iLevelSelectRow < 0) {
-                            iLevelSelectRow += nRows - 1;
-                        }
-                    }
-                }
-                else {
-                    iLevelSelectRow--;
-                    if (iLevelSelectRow < 0) {
-                        iLevelSelectRow = nRows - 2;
-                    }
-                }
-            }
-            else {
-                bDone = 1;
-                iGameMode = GM_END;
-                bNewGameRequested = 0;
-                bLevelSelectMode = 0;
-                iLevelSelectMenu = 0;
-                bProgressCheatUsed = 0;
-            }
-        }
-        else {
-            bDone = 1;
-            /* Start the level through its load scene */
-            iGameMode = GM_LOAD_SCENE;
-        }
+        bDone = LevelSelectHandlePad(entries, nRows);
     } while (bDone == 0 && bQuitGame == 0);
     PAL_StartFade(2, 0, 0, 0, 0, 0, 0);
     PAL_WaitForFade();
@@ -138,6 +132,5 @@ void GAME_ModeLevelSelect(void)
     CDIO_CloseDirectory(&backDir);
     iHealthPoints = 3;
     nPawContainers = 3;
-    /* The table stores level + 1 */
-    iCurrentLevel = entries[iLevelSelectRow].lse_levelPlus1 + LV_NONE;
+    iCurrentLevel = entries[iLevelSelectRow].lse_levelPlus1 - 1;
 }

@@ -241,7 +241,6 @@ void PlatformInitStopState(Platform *plat)
    the frame clock: plt_frameSpeed is added every tick */
 void PlatformDoit(Platform *plat)
 {
-    E_OB2 flags2;
     int value;
 
     GOB_SaveOldState((GXObject *)plat);

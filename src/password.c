@@ -81,17 +81,11 @@ void M1_MakePassword(char *password)
    Unpacks a password into the progress tables; 0 if invalid */
 int M1_ApplyPassword(char *password)
 {
-    uint highestLevel;
-    int levelIndex;
-    uint nPlanetX;
-    uint level8State;
     int nLevels;
-    int bitPos;
-    int planetXIndex;
-    uint bossIndex;
-    int nextBitPos;
-    byte mapLevel;
-    byte *pLevel;
+    int nPlanetX;
+    int level8State;
+    int mapLevel;
+    int i;
 
     /* Checksum wrong: reject */
     if (PASS_Check(password) == 0) {
@@ -99,71 +93,51 @@ int M1_ApplyPassword(char *password)
     }
     PASS_Decode(abPasswordBits, password + 2);
     DEBUG_Printf("sizeof main_map = %d\n", 7);
-    iCurrentLevel = (E_LEVEL)abPasswordMapLevels[PASS_GetBits(abPasswordBits, 0, 3)];
+    iCurrentLevel = abPasswordMapLevels[PASS_GetBits(abPasswordBits, 0, 3)];
     DEBUG_Printf("Found level number %d\n", iCurrentLevel);
-    highestLevel = PASS_GetBits(abPasswordBits, 3, 5);
-    nLevels = highestLevel & 0xff;
+    nLevels = PASS_GetBits(abPasswordBits, 3, 5) & 0xff;
     DEBUG_Printf("Got level number %d\n", nLevels);
     /* All levels before it are finished */
-    levelIndex = 0;
-    if ((byte)highestLevel != 0) {
-        do {
-            pLevel = abPasswordLevels + levelIndex;
-            levelIndex++;
-            abLevelProgress[*pLevel] |= LVP_FINISHED | LVP_OPEN;
-        } while (levelIndex < nLevels);
+    for (i = 0; i < nLevels; i++) {
+        abLevelProgress[abPasswordLevels[i]] |= LVP_FINISHED | LVP_OPEN;
     }
-    if ((byte)highestLevel < 19) {
+    if (nLevels < 19) {
         abLevelProgress[abPasswordLevels[nLevels]] |= LVP_OPEN;
     }
-    planetXIndex = 0;
-    nPlanetX = PASS_GetBits(abPasswordBits, 8, 4);
-    if ((char)nPlanetX != 0) {
-        do {
-            pLevel = abPasswordPlanetX + planetXIndex;
-            planetXIndex++;
-            abLevelProgress[*pLevel] |= LVP_FINISHED | LVP_OPEN;
-        } while (planetXIndex < (int)(nPlanetX & 0xff));
-        nPlanetX &= 0xff;
+    nPlanetX = PASS_GetBits(abPasswordBits, 8, 4) & 0xff;
+    for (i = 0; i < nPlanetX; i++) {
+        abLevelProgress[abPasswordPlanetX[i]] |= LVP_FINISHED | LVP_OPEN;
     }
-    if ((byte)nPlanetX < 8) {
-        abLevelProgress[abPasswordPlanetX[nPlanetX & 0xff]] |= LVP_OPEN;
+    if (nPlanetX < 8) {
+        abLevelProgress[abPasswordPlanetX[nPlanetX]] |= LVP_OPEN;
     }
-    nextBitPos = 12;
-    for (bossIndex = 0; bossIndex < 4; bossIndex++) {
-        bitPos = nextBitPos;
-        if (PASS_GetBits(abPasswordBits, bitPos, 1) == 0) {
-            abLevelProgress[abPasswordBossLevels[bossIndex]] &= ~LVP_FINISHED;
+    /* Bosses: a won one opens the map of the next world */
+    for (i = 0; i < 4; i++) {
+        if (PASS_GetBits(abPasswordBits, 12 + i, 1) == 0) {
+            abLevelProgress[abPasswordBossLevels[i]] &= ~LVP_FINISHED;
         }
         else {
-            mapLevel = abPasswordMapLevels[bossIndex + 1];
+            mapLevel = abPasswordMapLevels[i + 1];
             abLevelProgress[mapLevel] |= LVP_OPEN;
             if (mapLevel != 52) {
                 abBarRemote[mapLevel] = 2;
             }
         }
-        nextBitPos = bitPos + 1;
     }
-    uRemotePieces = PASS_GetBits(abPasswordBits, bitPos + 1, 5);
-    level8State = PASS_GetBits(abPasswordBits, bitPos + 6, 2);
-    if ((level8State & 0xff) == 1) {
+    uRemotePieces = PASS_GetBits(abPasswordBits, 16, 5);
+    level8State = PASS_GetBits(abPasswordBits, 21, 2) & 0xff;
+    if (level8State == 1) {
         abLevelProgress[8] = LVP_FINISHED | LVP_OPEN;
     }
-    else if ((level8State & 0xff) == 2) {
+    else if (level8State == 2) {
         abLevelProgress[8] = LVP_OPEN;
     }
     else {
         abLevelProgress[8] = 0;
-    }
-    if (abLevelProgress[8] == 0) {
         abLevelProgress[9] &= ~LVP_FINISHED;
     }
-    abLevelProgress[49] = LVP_OPEN;
-    if (iCurrentLevel == LV_MAP_DOME) {
-        iPrevLevel = LV_MAP_KUNGFU;
-        return 1;
-    }
-    iPrevLevel = LV_MAP_DOME;
+    abLevelProgress[LV_MAP_GRAVE] = LVP_OPEN;
+    iPrevLevel = iCurrentLevel == LV_MAP_DOME ? LV_MAP_KUNGFU : LV_MAP_DOME;
     return 1;
 }
 
@@ -220,58 +194,42 @@ void PASS_SetChecksum(char *password)
    Writes a number into the bit buffer */
 void PASS_PutBits(byte *pBits, int value, int bitPos, int nBits)
 {
+    int nFree;
     int nHere;
-    int shift;
-    byte *pByte;
 
-    pByte = pBits + bitPos / 8;
-    DEBUG_Printf("Put value %d %d %d %2x (addr = %x)\n", value, bitPos, nBits, (uint)*pByte, pByte);
-    if (1 << ((byte)nBits & 0x1f) <= value) {
+    DEBUG_Printf("Put value %d %d %d %2x (addr = %x)\n", value, bitPos, nBits, pBits[bitPos / 8], &pBits[bitPos / 8]);
+    if (1 << nBits <= value) {
         DEBUG_Printf("Error: numbits %d too small for value %d\n", nBits, value);
     }
     for (; nBits != 0; nBits -= nHere) {
-        nHere = 8 - (bitPos & 7U);
-        shift = nHere - nBits;
-        if (shift < 0) {
-            shift = 0;
-        }
-        else {
-            nHere = nBits;
-        }
+        /* As many bits as still fit into this byte */
+        nFree = 8 - (bitPos & 7);
+        nHere = min(nFree, nBits);
+        pBits[bitPos / 8] |= (value & ((1 << nHere) - 1)) << (nFree - nHere);
+        value >>= nHere;
         bitPos += nHere;
-        *pByte |= (((1 << ((byte)nHere & 0x1f)) - 1U) & (byte)value) << ((byte)shift & 0x1f);
-        value >>= (byte)nHere & 0x1f;
-        pByte++;
     }
-    DEBUG_Printf("stream value now = %2x\n", (uint)pByte[-1]);
+    DEBUG_Printf("stream value now = %2x\n", pBits[(bitPos - 1) / 8]);
 }
 
 /* 0x4297B0
    Reads a number from the bit buffer */
 int PASS_GetBits(byte *pBits, int bitPos, int nBits)
 {
+    int nFree;
     int nHere;
-    int shift;
-    int value;
     int nDone;
-    byte *pByte;
+    int value;
 
     value = 0;
     nDone = 0;
-    pByte = pBits + bitPos / 8;
     for (; nBits != 0; nBits -= nHere) {
-        nHere = 8 - (bitPos & 7U);
-        shift = nHere - nBits;
-        if (shift < 0) {
-            shift = 0;
-        }
-        else {
-            nHere = nBits;
-        }
-        bitPos += nHere;
-        value += ((uint)(*pByte >> ((byte)shift & 0x1f)) & ((1 << ((byte)nHere & 0x1f)) - 1U)) << ((byte)nDone & 0x1f);
+        /* As many bits as this byte still has */
+        nFree = 8 - (bitPos & 7);
+        nHere = min(nFree, nBits);
+        value += ((pBits[bitPos / 8] >> (nFree - nHere)) & ((1 << nHere) - 1)) << nDone;
         nDone += nHere;
-        pByte++;
+        bitPos += nHere;
     }
     DEBUG_Printf("Found value %d\n", value);
     return value;

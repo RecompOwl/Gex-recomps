@@ -107,7 +107,6 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
     int mouthY;
     int alongX;
     int alongY;
-    E_OB2 flags2;
     int mouthX;
     int headY;
     int spotX;
@@ -224,6 +223,28 @@ void TurtleHeadClid(GXObject *obj, CollideInfo *clid)
     }
 }
 
+/* Head or neck part at the neck of the body; NULL if there is no room for another object */
+static GXObject *TurtleAddNeckObject(GXObject *turtle, int group, int xOffset, int yOffset)
+{
+    GXObject *obj;
+
+    obj = GOB_AddObject(OBT_TOXIC_TURTLE, xOffset, yOffset, turtle->gob_objectLoadData);
+    if (obj != NULL) {
+        obj->gob_currentFrameGroup = group;
+        obj->gob_currentFrameIndex = 0;
+        obj->gob_flags = turtle->gob_flags;
+        obj->gob_xpos = turtle->gob_xpos + xOffset;
+        obj->gob_ypos = turtle->gob_ypos + yOffset;
+        obj->gob_doitFunc = NULL;
+        obj->gob_clidFunc = TurtleHeadClid;
+        obj->gob_drawFunc = GOB_DrawWithParentOffset;
+        obj->gob_xScale = turtle->gob_xScale;
+        obj->gob_yScale = turtle->gob_yScale;
+        GOB_PutObjectInfrontOfObject(obj, pTurtle);
+    }
+    return obj;
+}
+
 /* 0x437B70
    CUT ATTACK of Toxic Turtle: the head shoots out on a long neck and comes back. Call it every tick; returns 1
    at the end.
@@ -232,71 +253,34 @@ void TurtleHeadClid(GXObject *obj, CollideInfo *clid)
    Without a hot spot for the neck in the current frame no head is made and the next tick crashes */
 int TurtleHeadAttack(GXObject *turtle)
 {
-    E_KFBossState state;
-    GXObject *head;
-    TurtleNeck *neckPart;
-    int result;
-    int segIdx;
-    int spawnOffsetX;
-    int spawnOffsetY;
-    GXObject *neckOut;
-    GXObject *neckBack;
+    GXObject *obj;
+    int xOffset;
+    int yOffset;
     int i;
-    int j;
-    int k;
 
-    state = eKFBossState;
     pTurtle = turtle;
     switch (eKFBossState) {
     case KFBossState_Init:
         /* Create head and 10 neck parts at the hot spot of the body */
         TurtleChooseAttackDirection(turtle);
-        segIdx = GOB_GetHotSpot(turtle, 0, 0, &spawnOffsetX, &spawnOffsetY);
-        result = 0;
-        if (segIdx != 0) {
-            head = GOB_AddObject(OBT_TOXIC_TURTLE, spawnOffsetX, spawnOffsetY, turtle->gob_objectLoadData);
-            if (head != NULL) {
-                pTurtleHead = head;
-                head->gob_currentFrameGroup = 12;
-                head->gob_currentFrameIndex = 0;
-                head->gob_flags = turtle->gob_flags;
-                head->gob_xpos = turtle->gob_xpos + spawnOffsetX;
-                head->gob_ypos = turtle->gob_ypos + spawnOffsetY;
-                head->gob_doitFunc = NULL;
-                head->gob_clidFunc = TurtleHeadClid;
-                head->gob_drawFunc = GOB_DrawWithParentOffset;
-                head->gob_xScale = turtle->gob_xScale;
-                head->gob_yScale = turtle->gob_yScale;
-                GOB_PutObjectInfrontOfObject(head, pTurtle);
+        if (GOB_GetHotSpot(turtle, 0, 0, &xOffset, &yOffset) != 0) {
+            obj = TurtleAddNeckObject(turtle, 12, xOffset, yOffset);
+            if (obj != NULL) {
+                pTurtleHead = obj;
             }
-            for (segIdx = 0; segIdx < 10; segIdx++) {
-                neckPart = (TurtleNeck *)GOB_AddObject(OBT_TOXIC_TURTLE, spawnOffsetX, spawnOffsetY,
-                                                       turtle->gob_objectLoadData);
-                result = 0;
-                if (neckPart != NULL) {
-                    neckPart->gob_currentFrameGroup = 13;
-                    neckPart->gob_currentFrameIndex = 0;
-                    neckPart->gob_flags = turtle->gob_flags;
-                    neckPart->gob_xpos = turtle->gob_xpos + spawnOffsetX;
-                    neckPart->gob_ypos = turtle->gob_ypos + spawnOffsetY;
-                    neckPart->gob_doitFunc = NULL;
-                    neckPart->gob_clidFunc = TurtleHeadClid;
-                    neckPart->gob_drawFunc = GOB_DrawWithParentOffset;
-                    neckPart->tnk_index = segIdx;
-                    apTurtleNeck[segIdx] = (GXObject *)neckPart;
-                    neckPart->gob_xScale = turtle->gob_xScale;
-                    neckPart->gob_yScale = turtle->gob_yScale;
-                    GOB_PutObjectInfrontOfObject((GXObject *)neckPart, pTurtle);
-                    /* Returns junk here (last value in EAX); only 1 has a meaning for the caller */
-                    result = 0;
+            for (i = 0; i < 10; i++) {
+                obj = TurtleAddNeckObject(turtle, 13, xOffset, yOffset);
+                if (obj != NULL) {
+                    ((TurtleNeck *)obj)->tnk_index = i;
+                    apTurtleNeck[i] = obj;
                 }
             }
         }
         eKFBossState = KFBossState_ExtendNeck;
-        return result;
+        return 0;
     case KFBossState_ExtendNeck:
         /* 7 ticks out, or until the edge of the arena */
-        if (iTurtleHeadAttackTimer + 1 > 7 || pTurtleHead->gob_xpos > 0x1960000 || pTurtleHead->gob_ypos > 0xda0000 ||
+        if (iTurtleHeadAttackTimer >= 7 || pTurtleHead->gob_xpos > 0x1960000 || pTurtleHead->gob_ypos > 0xda0000 ||
             pTurtleHead->gob_xpos < 0x200000) {
             eKFBossState = KFBossState_RetractNeck;
             return 0;
@@ -304,42 +288,37 @@ int TurtleHeadAttack(GXObject *turtle)
         iTurtleHeadAttackTimer++;
         TurtleHeadUpdate(pTurtleHead);
         for (i = 0; i < 10; i++) {
-            neckOut = apTurtleNeck[i];
-            TurtleNeckSegmentUpdate((TurtleNeck *)neckOut);
+            TurtleNeckSegmentUpdate((TurtleNeck *)apTurtleNeck[i]);
         }
         return 0;
     case KFBossState_RetractNeck:
         /* Same way back */
         iTurtleHeadAttackTimer--;
         TurtleHeadUpdate(pTurtleHead);
-        for (j = 0; j < 10; j++) {
-            neckBack = apTurtleNeck[j];
-            TurtleNeckSegmentUpdate((TurtleNeck *)neckBack);
+        for (i = 0; i < 10; i++) {
+            TurtleNeckSegmentUpdate((TurtleNeck *)apTurtleNeck[i]);
         }
-        result = iTurtleHeadAttackTimer;
         if (iTurtleHeadAttackTimer <= 0) {
             eKFBossState = KFBossState_Wait;
-            return iTurtleHeadAttackTimer;
         }
-        break;
+        /* The caller only looks for 1. So one tick before the end it already believes that the attack is over */
+        return iTurtleHeadAttackTimer;
     case KFBossState_Wait:
         eKFBossState = KFBossState_Cleanup;
-        return state;
+        return KFBossState_Wait;
     case KFBossState_Cleanup:
         /* Remove everything, ready for the next attack */
         GOB_RemoveMapObject(pTurtleHead);
         pTurtleHead = NULL;
-        for (k = 0; k < 10; k++) {
-            GOB_RemoveMapObject(apTurtleNeck[k]);
-            apTurtleNeck[k] = NULL;
+        for (i = 0; i < 10; i++) {
+            GOB_RemoveMapObject(apTurtleNeck[i]);
+            apTurtleNeck[i] = NULL;
         }
         eKFBossState = KFBossState_Init;
-        result = 1;
-        break;
+        return 1;
     default:
         printf("This sucks.  The KFBossState is BAD!  It equals: %d which is obviously an unlucky number!\n",
                eKFBossState);
         return 0;
     }
-    return result;
 }

@@ -196,76 +196,70 @@ void CameraFlashDraw(CameraFlash *flash)
     }
 }
 
+/* Next picture every nCameraDoorFrameTicks; 1 = there is a new one */
+static int CameraDoorNextFrame(CameraDoor *obj)
+{
+    obj->cdr_ticks++;
+    if (obj->cdr_ticks <= nCameraDoorFrameTicks) {
+        return 0;
+    }
+    obj->cdr_ticks = 0;
+    obj->gob_currentFrameIndex++;
+    return 1;
+}
+
 /* 0x41A920
    Object type 257 doit: camera checkpoint animation */
 void CameraDoorDoit(CameraDoor *obj)
 {
     CameraFlash *flash;
 
-    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        switch (obj->cdr_state) {
-        case 1:
-            /* State 1: just reached, play the animation */
-            obj->cdr_ticks++;
-            if (nCameraDoorFrameTicks < obj->cdr_ticks) {
-                obj->cdr_ticks = 0;
-                obj->gob_currentFrameIndex++;
-                if (obj->gob_currentFrameIndex > 7) {
-                    obj->cdr_state = 10;
-                    obj->gob_currentFrameGroup = 1;
-                    obj->gob_currentFrameIndex = 0;
-                    return;
-                }
-            }
+    if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
+        return;
+    }
+    switch (obj->cdr_state) {
+    case 1:
+        /* Just reached: it opens */
+        if (CameraDoorNextFrame(obj) != 0 && obj->gob_currentFrameIndex > 7) {
+            obj->cdr_state = 10;
+            obj->gob_currentFrameGroup = 1;
+            obj->gob_currentFrameIndex = 0;
+        }
+        break;
+    case 2:
+        /* Wait for the flash, then close */
+        if (bCameraFlash != 0) {
             break;
-        case 2:
-            /* State 2: wait for the flash, then close */
-            if (bCameraFlash == 0) {
-                if (obj->cdr_bCloseSound == 0) {
-                    obj->cdr_bCloseSound = 1;
-                    GOB_MakeSoundDefault((GXObject *)obj, 196);
-                }
-                obj->cdr_ticks++;
-                if (nCameraDoorFrameTicks < obj->cdr_ticks) {
-                    obj->cdr_ticks = 0;
-                    obj->gob_currentFrameIndex++;
-                    if (obj->gob_currentFrameIndex > 8) {
-                        obj->cdr_state = 3;
-                        obj->gob_currentFrameIndex = 0;
-                        obj->gob_currentFrameGroup = 2;
-                        return;
-                    }
-                }
-            }
-            break;
-        case 3:
-            /* State 3: active; back to idle when another camera is reached */
-            if ((uint)(byte)abReachedCheckpoints[iPlayingLevel] != obj->cdr_doorId) {
-                obj->cdr_state = 0;
-                obj->gob_currentFrameIndex = 0;
-                obj->gob_currentFrameGroup = 0;
-                return;
-            }
-            break;
-        case 10:
-            /* State 10: add the full-screen flash */
-            obj->cdr_ticks++;
-            if (nCameraDoorFrameTicks < obj->cdr_ticks) {
-                obj->cdr_ticks = 0;
-                obj->gob_currentFrameIndex++;
-                if (obj->gob_currentFrameIndex == 2) {
-                    obj->cdr_state = 2;
-                    flash = (CameraFlash *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos,
-                                                         obj->gob_objectLoadData);
-                    if (flash != NULL) {
-                        flash->gob_drawFunc = (ObjectFunc *)CameraFlashDraw;
-                        flash->gob_currentFrameGroup = 3;
-                        GOB_SetObjectDisplayPriority((GXObject *)flash, 9);
-                        bCameraFlash = 1;
-                        obj->cdr_state = 2;
-                        GOB_MakeSoundDefault((GXObject *)obj, 195);
-                    }
-                }
+        }
+        if (obj->cdr_bCloseSound == 0) {
+            obj->cdr_bCloseSound = 1;
+            GOB_MakeSoundDefault((GXObject *)obj, 196);
+        }
+        if (CameraDoorNextFrame(obj) != 0 && obj->gob_currentFrameIndex > 8) {
+            obj->cdr_state = 3;
+            obj->gob_currentFrameGroup = 2;
+            obj->gob_currentFrameIndex = 0;
+        }
+        break;
+    case 3:
+        /* Active; back to idle when another camera is reached */
+        if ((byte)abReachedCheckpoints[iPlayingLevel] != obj->cdr_doorId) {
+            obj->cdr_state = 0;
+            obj->gob_currentFrameGroup = 0;
+            obj->gob_currentFrameIndex = 0;
+        }
+        break;
+    case 10:
+        /* Takes the picture: full-screen flash */
+        if (CameraDoorNextFrame(obj) != 0 && obj->gob_currentFrameIndex == 2) {
+            obj->cdr_state = 2;
+            flash = (CameraFlash *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+            if (flash != NULL) {
+                flash->gob_drawFunc = (ObjectFunc *)CameraFlashDraw;
+                flash->gob_currentFrameGroup = 3;
+                GOB_SetObjectDisplayPriority((GXObject *)flash, 9);
+                bCameraFlash = 1;
+                GOB_MakeSoundDefault((GXObject *)obj, 195);
             }
         }
     }
@@ -284,27 +278,25 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
 {
     int doorId;
 
-    if (clid->cld_small != 0) {
-        /* Touched by Gex's body */
-        if ((obj->gob_phaClidWith->gxha_left & 0xffff) == 1 &&
-            (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER) {
-            doorId = obj->cdr_doorId;
-            if (doorId <= 0) {
-                DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", obj->gob_xpos >> 16,
-                                      obj->gob_ypos >> 16);
-                return;
-            }
-            /* Remember this camera as the restart point of the level */
-            if ((byte)abReachedCheckpoints[iPlayingLevel] != doorId) {
-                abReachedCheckpoints[iPlayingLevel] = (byte)doorId;
-                obj->cdr_ticks = 0;
-                obj->cdr_unused2 = 0;
-                obj->gob_currentFrameIndex = 0;
-                obj->cdr_state = 1;
-                obj->gob_currentFrameGroup = 0;
-                SND_VoicePlay(74);
-            }
-        }
+    /* Touched by Gex's body? */
+    if (clid->cld_small == 0 || (obj->gob_phaClidWith->gxha_left & 0xffff) != 1 ||
+        (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) != OB_CLD_PLAYER) {
+        return;
+    }
+    doorId = obj->cdr_doorId;
+    if (doorId <= 0) {
+        DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", obj->gob_xpos >> 16, obj->gob_ypos >> 16);
+        return;
+    }
+    /* Remember this camera as the restart point of the level */
+    if ((byte)abReachedCheckpoints[iPlayingLevel] != doorId) {
+        abReachedCheckpoints[iPlayingLevel] = (byte)doorId;
+        obj->cdr_ticks = 0;
+        obj->cdr_unused2 = 0;
+        obj->cdr_state = 1;
+        obj->gob_currentFrameGroup = 0;
+        obj->gob_currentFrameIndex = 0;
+        SND_VoicePlay(74);
     }
 }
 

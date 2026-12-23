@@ -192,7 +192,7 @@ void SND_StartMusicStream(void)
    iMusicVolume */
 uint __stdcall SND_StreamThreadProc(LPVOID lpThreadParameter)
 {
-    uint status;
+    DWORD status;
     int tStart;
     int tWait;
 
@@ -358,7 +358,6 @@ void SND_PlayMusicTrack(int bLoop)
         i++;
     }
     OutputDebugStringA("Unknown Sound Num Used %d");
-    /* WARNING: Subroutine does not return */
     exit(0);
 }
 

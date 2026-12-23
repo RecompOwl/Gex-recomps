@@ -31,14 +31,11 @@ void TallyInit(Tally *obj)
    Type 256 doit: the tally after a level. tal_step 1 health, 2 power-ups, 4-5 Gex reacts, 7 Gex runs off */
 void TallyDoit(Tally *obj)
 {
-    int points;
-    E_POWERUP *pPoints;
-    bool hasBonus;
-    int itemId;
-    E_LVF levelFlags;
-    int *pSlot;
+    bool bBoss;
+    bool bHasBonus;
+    int line;
 
-    levelFlags = aLevelInfo[iPrevLevel].flags;
+    bBoss = (aLevelInfo[iPrevLevel].flags & LVF_BOSS) != 0;
     if ((obj->tal_delay & 0xffff0000) == 0) {
         obj->tal_delay += iTallyStepSpeed;
         return;
@@ -49,109 +46,74 @@ void TallyDoit(Tally *obj)
             obj->tal_step = 2;
             obj->tal_points = 0;
             obj->tal_count = 2;
+            break;
+        }
+        if (bBoss) {
+            /* Boss level: 25000 once */
+            obj->tal_points = 25000;
         }
         else {
-            pSlot = &obj->tal_points;
-            if ((levelFlags & LVF_BOSS) == 0) {
-                if (*pSlot == 0) {
-                    /* Health points: 250, then doubled for each one left */
-                    *pSlot = 250;
-                }
-                else {
-                    *pSlot *= 2;
-                }
-            }
-            else {
-                /* Boss level: 25000 once */
-                *pSlot = 25000;
-            }
-            GOB_AddScorePopup((GXObject *)obj, *pSlot, obj->gob_xpos, obj->gob_ypos);
-            SND_PlaySound2D(114, 255);
-            obj->gob_xpos += 0xe0000;
-            TallyPrintNumber(obj->tal_step, *pSlot);
-            if ((levelFlags & LVF_BOSS) == 0) {
-                iHealthPoints--;
-                obj->tal_count--;
-            }
-            else {
-                obj->tal_count = 0;
-                obj->tal_step = 2;
-                *pSlot = 0;
-            }
+            /* Health points: 250, then doubled for each one left */
+            obj->tal_points = obj->tal_points == 0 ? 250 : obj->tal_points * 2;
+        }
+        GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+        SND_PlaySound2D(114, 255);
+        obj->gob_xpos += 0xe0000;
+        TallyPrintNumber(obj->tal_step, obj->tal_points);
+        if (bBoss) {
+            obj->tal_step = 2;
+            obj->tal_points = 0;
+            obj->tal_count = 0;
+        }
+        else {
+            iHealthPoints--;
+            obj->tal_count--;
         }
         break;
     case 2:
-        hasBonus = false;
-        if ((levelFlags & LVF_BOSS) == 0) {
-            if (obj->tal_count >= 0) {
-                pPoints = aiStoredPowerUp + obj->tal_count;
-                do {
-                    if (*pPoints > PU_NONE) {
-                        hasBonus = true;
-                    }
-                    pPoints--;
-                    pSlot = &obj->tal_count;
-                    (*pSlot)--;
-                } while (*pSlot >= 0);
-            }
-            if (!hasBonus) {
-                if (nPawContainers < 4) {
-                    obj->tal_step = 4;
-                    obj->gob_xpos = 0x640000;
-                    obj->gob_ypos = iTallyGexY;
-                    iTallyUnusedAnim = 38;
-                    obj->tal_unused4 = 0;
-                    iTallyUnused9 = 9;
-                    iTallyUnusedXVel = 0x40000;
-                }
-                else {
-                    hasBonus = true;
-                    nPawContainers--;
-                }
-                if (!hasBonus) {
-                    obj->tal_step = 4;
-                    obj->gob_xpos = 0x640000;
-                    obj->gob_ypos = iTallyGexY;
-                    iTallyUnusedAnim = 38;
-                    obj->tal_unused4 = 0;
-                    iTallyUnused9 = 9;
-                    iTallyUnusedXVel = 0x40000;
-                    break;
-                }
-            }
-            points = obj->tal_points;
-            if (points < 8000) {
-                if (points == 0) {
-                    /* Stored power-ups and extra paws: 2000, doubled up to 8000 */
-                    obj->tal_points = 2000;
-                }
-                else {
-                    obj->tal_points = points * 2;
-                }
-                GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
-                SND_PlaySound2D(114, 255);
-                points = obj->tal_points;
-                itemId = 2;
-            }
-            else {
-                GOB_AddScorePopup((GXObject *)obj, points, obj->gob_xpos, obj->gob_ypos);
-                SND_PlaySound2D(114, 255);
-                points = obj->tal_points;
-                itemId = 3;
-            }
-            TallyPrintNumber(itemId, points);
-            obj->gob_xpos -= 0xe0000;
-        }
-        else if (obj->tal_count == iHealthPoints) {
-            obj->tal_step = 4;
-        }
-        else {
+        if (bBoss) {
             /* Boss level: one life for each health point left */
+            if (obj->tal_count == iHealthPoints) {
+                obj->tal_step = 4;
+                break;
+            }
             nLives++;
             obj->tal_count++;
             SND_PlaySound2D(114, 255);
             TallyPrintNumber(3, obj->tal_count);
+            break;
         }
+        /* Stored power-ups (all together, only once), then the extra paws one by one */
+        bHasBonus = false;
+        for (; obj->tal_count >= 0; obj->tal_count--) {
+            if (aiStoredPowerUp[obj->tal_count] > PU_NONE) {
+                bHasBonus = true;
+            }
+        }
+        if (!bHasBonus && nPawContainers > 3) {
+            nPawContainers--;
+            bHasBonus = true;
+        }
+        if (!bHasBonus) {
+            obj->tal_step = 4;
+            obj->gob_xpos = 0x640000;
+            obj->gob_ypos = iTallyGexY;
+            iTallyUnusedAnim = 38;
+            obj->tal_unused4 = 0;
+            iTallyUnused9 = 9;
+            iTallyUnusedXVel = 0x40000;
+            break;
+        }
+        /* 2000, doubled up to 8000 */
+        line = 3;
+        if (obj->tal_points < 8000) {
+            line = 2;
+            obj->tal_points = obj->tal_points == 0 ? 2000 : obj->tal_points * 2;
+        }
+        GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+        SND_PlaySound2D(114, 255);
+        TallyPrintNumber(line, obj->tal_points);
+        obj->gob_xpos -= 0xe0000;
         break;
     case 4:
         pPlayer->gob_newState = PS_OldMan;
@@ -200,57 +162,36 @@ void TallyPrintNumber(int id, int value)
    Object type 256 draw: the remotes won in the level */
 void TallyDraw(Tally *obj)
 {
-    int i;
-    byte abRemoteAnim[24];
+    /* Animation of the remote per kind of level and colour */
+    static const byte abRemoteAnim[7][3] = {{0, 0, 0},   {2, 8, 14}, {1, 7, 13}, {4, 10, 16},
+                                            {5, 11, 17}, {3, 9, 15}, {0, 6, 12}};
+    uint remote;
     int savedX;
     int savedY;
-    uint remote;
-    int j;
+    int kind;
+    int colour;
+    int i;
 
-    i = 0;
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     savedX = obj->gob_xpos;
     savedY = obj->gob_ypos;
-    abRemoteAnim[0] = 0;
-    abRemoteAnim[1] = 0;
-    abRemoteAnim[3] = 2;
-    abRemoteAnim[4] = 8;
-    abRemoteAnim[5] = 14;
-    abRemoteAnim[6] = 1;
-    abRemoteAnim[7] = 7;
-    abRemoteAnim[8] = 13;
-    abRemoteAnim[9] = 4;
-    abRemoteAnim[10] = 10;
-    abRemoteAnim[11] = 0x10;
-    abRemoteAnim[12] = 5;
-    abRemoteAnim[13] = 0xb;
-    abRemoteAnim[14] = 0x11;
-    abRemoteAnim[2] = 0;
-    abRemoteAnim[18] = 0;
-    abRemoteAnim[15] = 3;
-    abRemoteAnim[16] = 9;
-    abRemoteAnim[17] = 0xf;
-    abRemoteAnim[19] = 6;
-    abRemoteAnim[20] = 0xc;
     obj->gob_xpos = iTallyRemoteX;
     obj->gob_ypos = iTallyRemoteY;
-    for (j = 0; j < 6; j++) {
-        remote = auHeldRemotes[j];
+    for (i = 0; i < 6; i++) {
+        remote = auHeldRemotes[i];
         /* 3 and 4 = empty place */
         if (remote != 4 && remote != 3) {
+            kind = aLevelInfo[(remote >> 8) & 0xffff].flags & 0xf;
+            colour = (remote >> 24) & 0xf;
             /* 38 frames = one turn; every remote is one frame ahead of the last */
-            obj->gob_currentFrameIndex = (obj->tal_remoteFrame + i) % 38 +
-                                         (uint)abRemoteAnim[(aLevelInfo[(remote & 0xffff00) >> 8].flags & 0xf) * 3 +
-                                                            ((remote & 0xf000000) >> 24)] *
-                                             38;
+            obj->gob_currentFrameIndex = abRemoteAnim[kind][colour] * 38 + (obj->tal_remoteFrame + i) % 38;
             GOB_DisplayObject((GXObject *)obj);
             obj->gob_xpos += iTallyRemoteStep;
         }
-        i++;
     }
     obj->gob_currentFrameIndex = -1;
     obj->tal_remoteFrame++;
-    if (obj->tal_remoteFrame > 37) {
+    if (obj->tal_remoteFrame >= 38) {
         obj->tal_remoteFrame = 0;
     }
     obj->gob_xpos = savedX;

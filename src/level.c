@@ -699,29 +699,31 @@ void M1_PlayLevelSequence(void)
 {
     M1Level *lev;
     E_LEVEL level;
-    int bReady;
     BOOL bContinue;
-    byte bAbort;
-    int seqIdx;
+    int bAbort;
+    int i;
 
     M1_StopLevelMusic(1);
     lev = pLevelBuffer;
-    /* All 8 Planet X levels done (progress bit 2): the 67-screen gallery, else only level 0x45 */
-    if ((abLevelProgress[28] & LVP_FINISHED) == 0 || (abLevelProgress[29] & LVP_FINISHED) == 0 ||
-        (abLevelProgress[30] & LVP_FINISHED) == 0 || (abLevelProgress[31] & LVP_FINISHED) == 0 ||
-        (abLevelProgress[62] & LVP_FINISHED) == 0 || (abLevelProgress[136] & LVP_FINISHED) == 0 ||
-        (abLevelProgress[137] & LVP_FINISHED) == 0 || (seqIdx = 0, (abLevelProgress[138] & LVP_FINISHED) == 0)) {
-        seqIdx = 68;
+    /* All 8 Planet X levels done: the 67-screen gallery, else only level 0x45 */
+    if ((abLevelProgress[28] & LVP_FINISHED) != 0 && (abLevelProgress[29] & LVP_FINISHED) != 0 &&
+        (abLevelProgress[30] & LVP_FINISHED) != 0 && (abLevelProgress[31] & LVP_FINISHED) != 0 &&
+        (abLevelProgress[62] & LVP_FINISHED) != 0 && (abLevelProgress[136] & LVP_FINISHED) != 0 &&
+        (abLevelProgress[137] & LVP_FINISHED) != 0 && (abLevelProgress[138] & LVP_FINISHED) != 0) {
+        i = 0;
+    }
+    else {
+        i = 68;
     }
     bAbort = 0;
     GOB_FreeGXData();
     M1_EndOfLevel();
     bInLevelSequence = 1;
-    while (bQuitGame == 0 && bAbort == 0) {
+    for (; bQuitGame == 0 && bAbort == 0; i++) {
         /* 0 ends the list */
-        level = (E_LEVEL)abLevelSequence[seqIdx];
+        level = abLevelSequence[i];
         iPrevLevel = iCurrentLevel;
-        if (level == LV_GRAVE1) {
+        if (level == 0) {
             break;
         }
         DRAW_CacheClear(1);
@@ -729,9 +731,8 @@ void M1_PlayLevelSequence(void)
         iCurrentLevel = level;
         M1_OpenLevelDirectories();
         M1_LoadLevel(pLevelDirectory, lev, 1);
-        do {
-            bReady = M1_LevelLoadStep(lev);
-        } while (bReady == 0);
+        while (M1_LevelLoadStep(lev) == 0) {
+        }
         M1_RelocateLevel(lev);
         M1_CloseLevelDirectories();
         /* Tall scrolling screens stream their objects; the others keep all of them */
@@ -740,8 +741,8 @@ void M1_PlayLevelSequence(void)
             iObiRemoveDistance = 0x780000;
         }
         else {
-            iObiRemoveDistance = 0x3e80000;
             iObiIntroDistance = 0;
+            iObiRemoveDistance = 0x3e80000;
         }
         iGameMode = GM_SEQUENCE;
         iAppState = APP_END_SEQUENCE;
@@ -752,17 +753,13 @@ void M1_PlayLevelSequence(void)
             bContinue = M1_PlayLevel(lev);
             bAbort = bNewGameRequested;
             /* Any action button goes to the next screen */
-            if (bContinue == 0 || abPadPressed.tongue != 0 || abPadPressed.jump != 0 || abPadPressed.tail != 0 ||
-                bQuitGame != 0) {
-                break;
-            }
-        } while (bNewGameRequested == 0);
+        } while (bContinue != 0 && abPadPressed.tongue == 0 && abPadPressed.jump == 0 && abPadPressed.tail == 0 &&
+                 bQuitGame == 0 && bAbort == 0);
         M1_ExitLevel(lev);
         GOB_ClearTexInfoTable();
         RM_ClearTexInfoTable();
         SND_UnloadLevelSounds();
         M1_UnloadLevel(lev);
-        seqIdx++;
     }
     M1_StopLevelMusic(1);
     bInLevelSequence = 0;

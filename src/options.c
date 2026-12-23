@@ -26,20 +26,122 @@ void OptionsScreenInit(OptionsScreen *obj)
     nOptionsVoiceTimer = 0;
 }
 
+/* Leaves the options: apply the buttons, restore the sound settings, back to the title */
+static void OptionsExit(void)
+{
+    OptionsApplyButtonMap();
+    iGameMode = GM_PLAY_LEVEL;
+    eExitTransition = ET_FADE;
+    iCurrentLevel = LV_TITLE;
+    SND_PlaySound2D(68, 255);
+    bSfxEnabled = bSavedSfxEnabled;
+    bVoiceEnabled = bSavedVoiceEnabled;
+    if (bMusicTestUsed != 0) {
+        M1_StopLevelMusic(1);
+    }
+    bMusicEnabled = bSavedMusicEnabled;
+}
+
+/* Left/right on Sound, Voice or Music: switch it */
+static void OptionsToggleItem(int id)
+{
+    MenuItem *item;
+
+    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+    item->mi_value = item->mi_value == 0;
+    SND_PlaySound2D(66, 255);
+    switch (item->mi_id) {
+    case 2:
+        bSavedSfxEnabled = item->mi_value;
+        break;
+    case 4:
+        if (item->mi_value != 0) {
+            /* The result is not used */
+            GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
+        }
+        bSavedMusicEnabled = item->mi_value;
+        break;
+    case 6:
+        bSavedVoiceEnabled = item->mi_value;
+    }
+}
+
+/* Music test: left/right choose the level, jump plays its music and then its respawn track */
+static void OptionsMusicTest(int id)
+{
+    MenuItem *item;
+    int level;
+    int track;
+
+    if (abPadPressed.left != 0 || abPadPressed.right != 0) {
+        item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+        item->mi_value += abPadPressed.left != 0 ? -1 : 1;
+        if (item->mi_value < 0) {
+            item->mi_value = 19;
+        }
+        else if (item->mi_value > 19) {
+            item->mi_value = 0;
+        }
+        SND_PlaySound2D(69, 255);
+    }
+    else if (abPadPressed.jump != 0) {
+        item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
+        if (iQueuedMusicTrack != 0) {
+            return;
+        }
+        level = aMusicTest[item->mi_value].level;
+        track = aLevelInfo[level].music;
+        if (bMusicTestPlaying != 0) {
+            SND_StopMusic();
+        }
+        SND_SetMusicTrack(track);
+        bMusicTestUsed = 1;
+        iQueuedMusicTrack = aLevelInfo[level].respawnMusic;
+    }
+}
+
+/* Controls: give the pressed button to this action */
+static void OptionsChooseButton(int id)
+{
+    char *glyph;
+
+    if (abPadPressed.tongue != 0) {
+        glyph = szPadTriangle;
+    }
+    else if (abPadPressed.jump != 0) {
+        glyph = szPadCircle;
+    }
+    else if (abPadPressed.tail != 0) {
+        glyph = szPadCross;
+    }
+    else if (abPadPressed.rightShift != 0) {
+        glyph = szPadR1;
+    }
+    else if (abPadPressed.run != 0) {
+        glyph = szPadL1;
+    }
+    else if (abPadPressed.extra12 != 0) {
+        glyph = szPadSquare;
+    }
+    else if (abPadPressed.extra14 != 0) {
+        glyph = szPadR2;
+    }
+    else if (abPadPressed.extra13 != 0) {
+        glyph = szPadL2;
+    }
+    else {
+        return;
+    }
+    OptionsAssignButton(id, glyph);
+    SND_PlaySound2D(66, 255);
+    nOptionsVoiceTimer = 0;
+}
+
 /* 0x40C540
    Object type 212 doit: item ids: 2 sfx, 4 music, 6 voice, 8 music test, 0xC tongue, 0xE tail, 0x10 jump, 0x12
    run, 0x15 exit, 0x70 hurl */
 void OptionsScreenDoit(OptionsScreen *obj)
 {
-    int selected;
-    MenuItem *item;
-    MenuItem *menuItem;
-    MenuItem *musicItem;
-    char *glyph;
-    int kind;
-    E_MIKIND newKind;
-    byte track;
-
     if (iQueuedMusicTrack != 0 && SND_MusicReady() != 0) {
         /* Music test: start the queued track */
         SND_SetMusicTrack(iQueuedMusicTrack);
@@ -50,154 +152,25 @@ void OptionsScreenDoit(OptionsScreen *obj)
     if (obj->opt_idAbove == 0 || obj->opt_idBelow == 0) {
         OptionsSelectItem(obj, obj->opt_selectedId);
     }
-    else {
-        selected = obj->opt_selectedId;
-        if (selected == 21 && abPadPressed.jump != 0) {
-            /* Exit: apply the buttons, restore the sound settings, back to the title */
-            OptionsApplyButtonMap();
-            iGameMode = GM_PLAY_LEVEL;
-            eExitTransition = ET_FADE;
-            iCurrentLevel = LV_TITLE;
-            SND_PlaySound2D(68, 255);
-            bSfxEnabled = bSavedSfxEnabled;
-            bVoiceEnabled = bSavedVoiceEnabled;
-            if (bMusicTestUsed != 0) {
-                M1_StopLevelMusic(1);
-            }
-            bMusicEnabled = bSavedMusicEnabled;
-            return;
+    else if (obj->opt_selectedId == 21 && abPadPressed.jump != 0) {
+        OptionsExit();
+    }
+    else if (abPadPressed.up != 0 || abPadPressed.down != 0) {
+        OptionsSelectItem(obj, abPadPressed.up != 0 ? obj->opt_idAbove : obj->opt_idBelow);
+        OptionsPickGexAnim(obj);
+        SND_PlaySound2D(69, 255);
+        nOptionsVoiceTimer = 210;
+    }
+    else if (obj->opt_selectedKind == MIK_ON_OFF) {
+        if (abPadPressed.left != 0 || abPadPressed.right != 0) {
+            OptionsToggleItem(obj->opt_selectedId);
         }
-        if (abPadPressed.up != 0) {
-            OptionsSelectItem(obj, obj->opt_idAbove);
-            OptionsPickGexAnim(obj);
-            SND_PlaySound2D(69, 255);
-            nOptionsVoiceTimer = 210;
-            return;
-        }
-        if (abPadPressed.down != 0) {
-            OptionsSelectItem(obj, obj->opt_idBelow);
-            OptionsPickGexAnim(obj);
-            SND_PlaySound2D(69, 255);
-            nOptionsVoiceTimer = 210;
-            return;
-        }
-        newKind = obj->opt_selectedKind;
-        if (newKind == MIK_ON_OFF && (abPadPressed.left != 0 || abPadPressed.right != 0)) {
-            /* Left/right on Sound, Voice or Music: switch it */
-            item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, selected);
-            selected = item->mi_value;
-            item->mi_value = 0;
-            if (selected == 0) {
-                item->mi_value = 1;
-            }
-            SND_PlaySound2D(66, 255);
-            if (item->mi_id == 2) {
-                if (item->mi_value == 1) {
-                    bSavedSfxEnabled = 1;
-                }
-                else {
-                    bSavedSfxEnabled = 0;
-                }
-            }
-            else if (item->mi_id == 6) {
-                bSavedVoiceEnabled = 1;
-                if (item->mi_value != 1) {
-                    bSavedVoiceEnabled = 0;
-                }
-            }
-            if (item->mi_id == 4) {
-                if (item->mi_value == 1) {
-                    GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
-                    bSavedMusicEnabled = 1;
-                    return;
-                }
-                bSavedMusicEnabled = 0;
-            }
-        }
-        else {
-            if (newKind == MIK_MUSIC_TEST) {
-                if (abPadPressed.left == 0) {
-                    if (abPadPressed.right == 0) {
-                        if (abPadPressed.jump == 0) {
-                            return;
-                        }
-                        musicItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
-                        track = aLevelInfo[aMusicTest[musicItem->mi_value].level].music;
-                        if (iQueuedMusicTrack != 0) {
-                            return;
-                        }
-                        if (bMusicTestPlaying != 0) {
-                            /* Jump on Music Test: play the chosen music, then its respawn track */
-                            SND_StopMusic();
-                        }
-                        SND_SetMusicTrack((uint)track);
-                        bMusicTestUsed = 1;
-                        iQueuedMusicTrack = (uint)aLevelInfo[aMusicTest[musicItem->mi_value].level].respawnMusic;
-                        return;
-                    }
-                    kind = 1;
-                }
-                else {
-                    kind = -1;
-                }
-                menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, selected);
-                kind += menuItem->mi_value;
-                menuItem->mi_value = kind;
-                if (kind < 0) {
-                    menuItem->mi_value = 19;
-                }
-                else if (kind > 19) {
-                    menuItem->mi_value = 0;
-                }
-                SND_PlaySound2D(69, 255);
-                return;
-            }
-            if (newKind != MIK_5 && newKind == MIK_BUTTON) {
-                if (abPadPressed.tongue == 0) {
-                    if (abPadPressed.jump == 0) {
-                        if (abPadPressed.tail == 0) {
-                            if (abPadPressed.rightShift == 0) {
-                                if (abPadPressed.run == 0) {
-                                    if (abPadPressed.extra12 == 0) {
-                                        if (abPadPressed.extra14 == 0) {
-                                            if (abPadPressed.extra13 == 0) {
-                                                return;
-                                            }
-                                            glyph = szPadL2;
-                                        }
-                                        else {
-                                            glyph = szPadR2;
-                                        }
-                                    }
-                                    else {
-                                        glyph = szPadSquare;
-                                    }
-                                }
-                                else {
-                                    glyph = szPadL1;
-                                }
-                            }
-                            else {
-                                glyph = szPadR1;
-                            }
-                        }
-                        else {
-                            glyph = szPadCross;
-                        }
-                    }
-                    else {
-                        glyph = szPadCircle;
-                    }
-                }
-                else {
-                    glyph = szPadTriangle;
-                }
-                /* Controls: give the pressed button to this action */
-                OptionsAssignButton(selected, glyph);
-                SND_PlaySound2D(66, 255);
-                nOptionsVoiceTimer = 0;
-            }
-        }
+    }
+    else if (obj->opt_selectedKind == MIK_MUSIC_TEST) {
+        OptionsMusicTest(obj->opt_selectedId);
+    }
+    else if (obj->opt_selectedKind == MIK_BUTTON) {
+        OptionsChooseButton(obj->opt_selectedId);
     }
 }
 
@@ -395,6 +368,7 @@ void OptionsScreenDraw(OptionsScreen *obj)
                 vsit = ((aOptionsGexAnims[obj->opt_gexAnim].frame & 0x10000) == 0) + 4;
                 break;
             default:
+                /* No other id exists; the original would use an undefined value */
                 break;
             case 0xe:
                 vsit = 3;

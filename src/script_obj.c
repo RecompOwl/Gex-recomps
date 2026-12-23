@@ -50,6 +50,18 @@ void ScriptPathObjInit(GXObject *obj, int bRemoved)
     GOB_InitPath((Platform *)obj);
 }
 
+/* Runs all scripts of an object that wait for this event */
+static void ScriptObjRunEvent(GXObject *obj, E_SEVENT event)
+{
+    int i;
+
+    for (i = 0; i < 12; i++) {
+        if (obj->gob_events[i].goe_eventType == event) {
+            SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[i].goe_eventScript, event);
+        }
+    }
+}
+
 /* 0x433690
    Script object collision: hurts Gex and runs events 1 GXHIT, 13 HITGX, 16 HITPLAT, 18 WHACKED, 19 HITMONSTER */
 void ScriptObjClid(GXObject *obj, CollideInfo *clid)
@@ -59,12 +71,9 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
     E_OB otherClidType;
     uint ownArea;
     uint otherArea;
-    int n;
+    int i;
 
-    if (clid->cld_small == 0) {
-        return;
-    }
-    if (obj->gob_flashTime > 0) {
+    if (clid->cld_small == 0 || obj->gob_flashTime > 0) {
         return;
     }
     ownArea = obj->gob_phaClid->gxha_left & 0xffff;
@@ -83,11 +92,7 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
             DEBUG_Printf("Damage To GEX\n");
         }
         PlayerTakeHit();
-        for (n = 0; n < 12; n++) {
-            if (obj->gob_events[n].goe_eventType == SEV_HITGX) {
-                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, SEV_HITGX);
-            }
-        }
+        ScriptObjRunEvent(obj, SEV_HITGX);
         return;
     }
     if (otherClidType == OB_CLD_BREATH ||
@@ -96,11 +101,11 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
         /* Hit by the tail, a stomp or something Gex spat: event 1 GXHIT, and 18 WHACKED for the tail or an
            invincible Gex */
         pScriptClidArg = clid;
-        for (n = 0; n < 12; n++) {
-            event = obj->gob_events[n].goe_eventType;
+        for (i = 0; i < 12; i++) {
+            event = obj->gob_events[i].goe_eventType;
             if (event == SEV_GXHIT || (event == SEV_WHACKED && ((otherClidType == OB_CLD_PLAYER && otherArea == 1) ||
                                                                 bInvincibilityPowerUp != 0))) {
-                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, event);
+                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[i].goe_eventScript, event);
             }
         }
         pScriptClidArg = NULL;
@@ -108,19 +113,11 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
     }
     if (ownClidType == OB_CLD_OBJECT_PLAT && otherClidType == OB_CLD_PLATFORM) {
         /* Event 16 HITPLAT: two platforms touch */
-        for (n = 0; n < 12; n++) {
-            if (obj->gob_events[n].goe_eventType == SEV_HITPLAT) {
-                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, SEV_HITPLAT);
-            }
-        }
+        ScriptObjRunEvent(obj, SEV_HITPLAT);
     }
     else if (ownClidType == OB_CLD_BREATH) {
         /* Event 19 HITMONSTER: own breath or shot hits something */
-        for (n = 0; n < 12; n++) {
-            if (obj->gob_events[n].goe_eventType == SEV_HITMONSTER) {
-                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, SEV_HITMONSTER);
-            }
-        }
+        ScriptObjRunEvent(obj, SEV_HITMONSTER);
     }
 }
 
