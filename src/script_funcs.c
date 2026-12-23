@@ -486,11 +486,11 @@ byte *SCRIPT_TrackGXDiag(byte *script, GXObject *obj)
         iScriptFuncValue = 0;
         return script;
     }
-    if (diff > -0x100000 && diff < 0x100000) {
+    if (diff > GEX_POS(-16) && diff < GEX_POS(16)) {
         iScriptFuncValue = 1;
         return script;
     }
-    if (dx < -0xfffff || dx >= 0x100000) {
+    if (dx < -0xfffff || dx >= GEX_POS(16)) {
         iScriptFuncValue = 0;
         return script;
     }
@@ -658,11 +658,11 @@ byte *SCRIPT_SnapToContour(byte *script, GXObject *obj)
         obj->gob_xpos += spotX;
         obj->gob_ypos += spotY;
         dist = GOB_GetNearestContourDist(pLevData, obj);
-        if (dist > -0x200000 && dist < 0x200000) {
+        if (dist > GEX_POS(-32) && dist < GEX_POS(32)) {
             obj->gob_ypos += dist;
         }
         obj->gob_xpos -= spotX;
-        obj->gob_oldContourDist = 0x7fff0000;
+        obj->gob_oldContourDist = SPEED_NO_LIMIT;
         obj->gob_ypos -= spotY;
     }
     return script;
@@ -747,7 +747,7 @@ byte *SCRIPT_GetTileAttribute(byte *script, GXObject *obj)
 
     dx = SCRIPT_ReadInt32(&script);
     dy = SCRIPT_ReadInt32(&script);
-    iScriptFuncValue = M1_GetAttributeAt(pLevData, obj->gob_xpos + dx * 0x10000, obj->gob_ypos + dy * 0x10000);
+    iScriptFuncValue = M1_GetAttributeAt(pLevData, obj->gob_xpos + GEX_POS(dx), obj->gob_ypos + GEX_POS(dy));
     return script;
 }
 
@@ -1273,12 +1273,12 @@ byte *SCRIPT_CheckContour(byte *script, GXObject *obj)
     dx = SCRIPT_ReadInt32(&script);
     dy = SCRIPT_ReadInt32(&script);
     self = obj;
-    block = M1_GetBlockAt(pLevData, obj->gob_xpos + dx * 0x10000, obj->gob_ypos + dy * 0x10000);
+    block = M1_GetBlockAt(pLevData, obj->gob_xpos + GEX_POS(dx), obj->gob_ypos + GEX_POS(dy));
     if ((block->blk_contourID & 0xfff) == 0) {
         iScriptFuncValue = 0;
         return script;
     }
-    dx = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, (self->gob_xpos + dx * 0x10000) & 0x1fffff);
+    dx = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, GEX_POS_IN_TILE(self->gob_xpos + GEX_POS(dx)));
     if (dx == 0) {
         iScriptFuncValue = 0;
         return script;

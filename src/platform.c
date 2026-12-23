@@ -127,7 +127,7 @@ void PlatformPathMove(Platform *plat)
     }
     /* Whole path points for this frame; plt_fraction keeps the fraction */
     plat->plt_fraction += plat->plt_speed;
-    nPoints = plat->plt_fraction >> 16;
+    nPoints = GEX_POS_PIXEL(plat->plt_fraction);
     plat->plt_fraction &= 0xffff;
     pos = plat->plt_pos;
     for (; nPoints != 0; nPoints--) {
@@ -213,11 +213,11 @@ void PlatformInitFallState(Platform *plat)
         return;
     }
     plat->gob_state = 1;
-    plat->gob_maxyVel = 0xe0000;
-    plat->gob_yAccl = 0x12000;
+    plat->gob_maxyVel = GEX_POS(14);
+    plat->gob_yAccl = GEX_POS(1.125);
     plat->gob_yVel = 0;
     plat->gob_xAccl = 0;
-    plat->gob_maxxVel = 0x50000;
+    plat->gob_maxxVel = GEX_POS(5);
     plat->gob_xVel = plat->plt_speed;
     PlatformFallState(plat);
 }
@@ -268,21 +268,21 @@ void PlatformDraw(Platform *obj)
 {
     int angle;
 
-    iPlatformSpinAngle += 0x10000;
-    if (iPlatformSpinAngle >= 0x1000000) {
-        iPlatformSpinAngle -= 0x1000000;
+    iPlatformSpinAngle += FIXED(1);
+    if (iPlatformSpinAngle >= GEX_ANGLE(360)) {
+        iPlatformSpinAngle -= GEX_ANGLE(360);
     }
     angle = iPlatformSpinAngle;
     if ((char)bSpinPlatforms == 0) {
-        obj->gob_yScale = 0x10000;
-        obj->gob_xScale = 0x10000;
+        obj->gob_yScale = FIXED(1);
+        obj->gob_xScale = FIXED(1);
         obj->gob_angle = 0;
         GOB_DisplayObject((GXObject *)obj);
         return;
     }
     /* Unused effect: every platform spins and scales */
-    obj->gob_xScale = abs(UTL_Sin(angle >> 16) * 5);
-    obj->gob_yScale = abs(UTL_Cos(angle >> 16) * 5);
+    obj->gob_xScale = abs(UTL_Sin(GEX_ANGLE_STEP(angle)) * 5);
+    obj->gob_yScale = abs(UTL_Cos(GEX_ANGLE_STEP(angle)) * 5);
     obj->gob_angle = angle;
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
@@ -342,9 +342,9 @@ void PlatformCrushPlayer(Platform *plat, GXObject *player)
 static int PlatformContourColumn(int x, int platX, E_OB platFlags, GXContour *contour)
 {
     if ((platFlags & OB_FLIPX) == 0) {
-        return (int)(x - platX - contour->gxcon_xoffset) >> 16;
+        return GEX_POS_PIXEL((int)(x - platX - contour->gxcon_xoffset));
     }
-    return (int)(platX - x - contour->gxcon_xoffset) >> 16;
+    return GEX_POS_PIXEL((int)(platX - x - contour->gxcon_xoffset));
 }
 
 /* An object beside the contour of a solid platform: pushes it out sideways. column < 0 = before the first column of the
@@ -382,10 +382,10 @@ static void PlatformPushFromContour(Platform *plat, GXObject *obj, GXObFrame *pl
     feet += obj->gob_ypos;
     /* Not if the feet are above the contour (3 pixels tolerance) */
     height = contour->gxcon_data[PlatformContourColumn(objSide, plat->gob_xpos, plat->gob_flags, contour)];
-    if (height == 0 || feet - 0x30000 <= (int)((height - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_ypos)) {
+    if (height == 0 || feet - GEX_POS(3) <= (int)(GEX_POS(height - 1) + contour->gxcon_yoffset + plat->gob_ypos)) {
         return;
     }
-    obj->gob_xpos += platSide - objSide + (objIsRight ? 0x10000 : -0x10000);
+    obj->gob_xpos += platSide - objSide + (objIsRight ? GEX_POS(1) : GEX_POS(-1));
 }
 
 /* Side of the platform that obj has hit: 0 top, 1 left, 2 right, 3 bottom. Depends on where both were in the last frame
@@ -405,14 +405,14 @@ static int PlatformFindSide(Platform *plat, GXObject *obj, CollideInfo *info)
     oldObj.fi_ypos = obj->gob_yold;
     oldObj.fi_xflip = obj->gob_oldFlags >> 31;
     oldObj.fi_yflip = (obj->gob_oldFlags & OB_FLIPY) >> 30;
-    oldObj.fi_angle = (obj->gob_angle + 0x200000) & 0xc00000;
+    oldObj.fi_angle = (obj->gob_angle + GEX_ANGLE(45)) & 0xc00000;
     CLD_ComputeAngleEdgesWithFrame(&oldObj);
     oldPlat.fi_frame = GOB_GetOldFrame((GXObject *)plat);
     oldPlat.fi_xpos = plat->gob_xold;
     oldPlat.fi_ypos = plat->gob_yold;
     oldPlat.fi_xflip = plat->gob_oldFlags >> 31;
     oldPlat.fi_yflip = (plat->gob_oldFlags & OB_FLIPY) >> 30;
-    oldPlat.fi_angle = (plat->gob_angle + 0x200000) & 0xc00000;
+    oldPlat.fi_angle = (plat->gob_angle + GEX_ANGLE(45)) & 0xc00000;
     CLD_ComputeAngleEdgesWithFrame(&oldPlat);
     left = max(info->cld_g.fi_left, info->cld_o.fi_left);
     right = min(info->cld_g.fi_right, info->cld_o.fi_right);
@@ -447,7 +447,7 @@ static void PlatformUseContourEnd(FrameInfo *fi, bool last)
         contour = fi->fi_frame->gxfrm_contour;
         height = contour->gxcon_data[last ? contour->gxcon_width - 1 : 0];
         if (height != 0) {
-            fi->fi_top = (height - 1) * 0x10000 + contour->gxcon_yoffset + fi->fi_ypos;
+            fi->fi_top = GEX_POS(height - 1) + contour->gxcon_yoffset + fi->fi_ypos;
         }
     }
 }
@@ -599,17 +599,17 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
                          column);
             return;
         }
-        surfaceY = contour->gxcon_yoffset + contour->gxcon_data[column] * 0x10000 + plat->gob_ypos;
+        surfaceY = contour->gxcon_yoffset + GEX_POS(contour->gxcon_data[column]) + plat->gob_ypos;
         /* Within 8 px of the surface */
-        if ((obj->gob_ypos >= surfaceY && obj->gob_ypos < surfaceY + 0x80000) ||
-            (obj->gob_ypos <= surfaceY && obj->gob_ypos > surfaceY - 0x80000 && obj->gob_oldContourDist == 0)) {
+        if ((obj->gob_ypos >= surfaceY && obj->gob_ypos < surfaceY + GEX_POS(8)) ||
+            (obj->gob_ypos <= surfaceY && obj->gob_ypos > surfaceY - GEX_POS(8) && obj->gob_oldContourDist == 0)) {
             obj->gob_platform = (GXObject *)plat;
         }
     }
     /* Height of the top in the last frame */
     oldFrame = GOB_GetOldFrame((GXObject *)plat);
     if (oldFrame == NULL) {
-        oldTop = surfaceY - 0x100000;
+        oldTop = surfaceY - GEX_POS(16);
     }
     else if ((oldFrame->gxfrm_left & 2) == 0) {
         oldTop = clid->cld_g.fi_top;
@@ -624,10 +624,10 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
             column = contour->gxcon_width - 1;
         }
         if (contour->gxcon_data[column] == 0) {
-            oldTop = surfaceY - 0x180000;
+            oldTop = surfaceY - GEX_POS(24);
         }
         else {
-            oldTop = (contour->gxcon_data[column] - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_yold;
+            oldTop = GEX_POS(contour->gxcon_data[column] - 1) + contour->gxcon_yoffset + plat->gob_yold;
         }
     }
     if (iDebugLevel > 2) {
@@ -636,14 +636,15 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
             msg = "---\nNew collision";
         }
         printf(szFmtLoadStatus, msg);
-        printf("otherOb->gob_ypos = %ld\n", obj->gob_ypos >> 16);
-        printf("              top = %ld\n", surfaceY >> 16);
-        printf("           topold = %ld\n", surfaceY >> 16);
-        printf("otherOb->gob_yVel = %ld\n", obj->gob_yVel >> 16);
+        printf("otherOb->gob_ypos = %ld\n", GEX_POS_PIXEL(obj->gob_ypos));
+        printf("              top = %ld\n", GEX_POS_PIXEL(surfaceY));
+        printf("           topold = %ld\n", GEX_POS_PIXEL(surfaceY));
+        printf("otherOb->gob_yVel = %ld\n", GEX_POS_PIXEL(obj->gob_yVel));
     }
     /* Land: already on it, or it came from above (2 px tolerance). Not while rising */
     if (obj->gob_yVel >= 0 &&
-        (obj->gob_platform == (GXObject *)plat || (obj->gob_ypos >= surfaceY && obj->gob_yold <= oldTop + 0x20000)) &&
+        (obj->gob_platform == (GXObject *)plat ||
+         (obj->gob_ypos >= surfaceY && obj->gob_yold <= oldTop + GEX_POS(2))) &&
         (isPlayer || (obj->gob_flags & OB_CLDTYPE_MASK) != OB_CLD_PLAYER)) {
         obj->gob_platform = (GXObject *)plat;
         plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;

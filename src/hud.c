@@ -36,47 +36,47 @@ void GOB_DrawHud(GXObject *obj)
     /* Score */
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     obj->gob_currentFrameGroup = 3;
-    obj->gob_ypos = iCameraY + 0x200000;
+    obj->gob_ypos = iCameraY + GEX_POS(32);
     if (iScore > 9999999) {
         iScore = 9999999;
     }
     sprintf(text, "%07ld", iScore);
-    HudDrawDigits(obj, text, 7, 0x1c0000);
+    HudDrawDigits(obj, text, 7, GEX_POS(28));
     /* Fly picture and number of flies, 100 flies = one life */
     if ((uTimer & 1) != 0) {
         iHudFlyFrame++;
     }
     obj->gob_currentFrameGroup = 4;
     obj->gob_currentFrameIndex = iHudFlyFrame;
-    obj->gob_xpos = iCameraX + 0xb00000;
-    obj->gob_ypos = iCameraY + 0x1f0000;
-    obj->gob_xScale = 0xa000;
-    obj->gob_yScale = 0xa000;
+    obj->gob_xpos = iCameraX + GEX_POS(176);
+    obj->gob_ypos = iCameraY + GEX_POS(31);
+    obj->gob_xScale = FIXED(0.625);
+    obj->gob_yScale = FIXED(0.625);
     obj->gob_angle = 0;
     GOB_DisplayObjectScaleAndRotate(obj);
     iHudFlyFrame = obj->gob_currentFrameIndex;
     obj->gob_currentFrameGroup = 3;
-    obj->gob_ypos = iCameraY + 0x200000;
+    obj->gob_ypos = iCameraY + GEX_POS(32);
     if (iFlies >= 100) {
         iFlies = 0;
         SND_PlaySound2D(123, 256);
         nLives++;
     }
     sprintf(text, "%02ld", iFlies);
-    HudDrawDigits(obj, text, 2, 0xbe0000);
+    HudDrawDigits(obj, text, 2, GEX_POS(190));
     /* Picture of Gex and lives */
     obj->gob_currentFrameGroup = 1;
     obj->gob_currentFrameIndex = 0;
-    obj->gob_xpos = iCameraX + 0x900000;
-    obj->gob_ypos = iCameraY + 0x1e0000;
+    obj->gob_xpos = iCameraX + GEX_POS(144);
+    obj->gob_ypos = iCameraY + GEX_POS(30);
     GOB_DisplayObject(obj);
     obj->gob_currentFrameGroup = 3;
-    obj->gob_ypos = iCameraY + 0x200000;
+    obj->gob_ypos = iCameraY + GEX_POS(32);
     if (nLives > 99) {
         nLives = 99;
     }
     sprintf(text, "%02ld", nLives);
-    HudDrawDigits(obj, text, 2, 0x900000);
+    HudDrawDigits(obj, text, 2, GEX_POS(144));
     /* Paws from x 296 to the left, closer when there are more */
     spacing = 0x110000 - nPawContainers * 0x20000;
     for (i = 0; i < 3; i++) {
@@ -87,8 +87,8 @@ void GOB_DrawHud(GXObject *obj)
     }
     obj->gob_currentFrameGroup = 2;
     obj->gob_currentFrameIndex = 1;
-    obj->gob_ypos = iCameraY + 0x200000;
-    obj->gob_xpos = iCameraX + 0x1280000;
+    obj->gob_ypos = iCameraY + GEX_POS(32);
+    obj->gob_xpos = iCameraX + GEX_POS(296);
     if (nPawContainers > 8) {
         nPawContainers = 8;
     }
@@ -107,13 +107,13 @@ void GOB_DrawHud(GXObject *obj)
     hudLoadData = obj->gob_objectLoadData;
     obj->gob_objectLoadData = pPlayerObjectLoadData;
     obj->gob_currentFrameGroup = 0;
-    obj->gob_xScale = 0x10000;
-    obj->gob_yScale = 0x10000;
+    obj->gob_xScale = FIXED(1);
+    obj->gob_yScale = FIXED(1);
     for (i = 2; i >= 0; i--) {
         if (aiStoredPowerUp[i] >= 0) {
-            aiStoredIconAngle[i] += 0x80000;
+            aiStoredIconAngle[i] += FIXED(8);
             obj->gob_currentFrameIndex = aiStoredPowerUp[i];
-            obj->gob_angle = aiStoredIconAngle[i] & 0xff0000;
+            obj->gob_angle = GEX_ANGLE_WRAP(aiStoredIconAngle[i]);
             GOB_DisplayObjectScaleAndRotate(obj);
             obj->gob_xpos -= spacing;
         }
@@ -123,18 +123,18 @@ void GOB_DrawHud(GXObject *obj)
         if (auBreathIconPixc[iBreathIconPixc] == 0) {
             iBreathIconPixc = 0;
         }
-        iBreathIconAngle += 0x80000;
+        iBreathIconAngle += FIXED(8);
         if (iBreathPowerUp == 0xb1) {
             obj->gob_currentFrameIndex = 11;
-            obj->gob_xScale = 0x8000;
-            obj->gob_yScale = 0x8000;
+            obj->gob_xScale = FIXED(0.5);
+            obj->gob_yScale = FIXED(0.5);
         }
         else {
             obj->gob_currentFrameIndex = iBreathPowerUp;
-            obj->gob_xScale = 0x10000;
-            obj->gob_yScale = 0x10000;
+            obj->gob_xScale = FIXED(1);
+            obj->gob_yScale = FIXED(1);
         }
-        obj->gob_angle = iBreathIconAngle & 0xff0000;
+        obj->gob_angle = GEX_ANGLE_WRAP(iBreathIconAngle);
         obj->gob_pixc = auBreathIconPixc[iBreathIconPixc];
         iBreathIconPixc++;
         GOB_DisplayObjectScaleAndRotate(obj);
@@ -144,7 +144,7 @@ void GOB_DrawHud(GXObject *obj)
     /* Bonus level: clock x 280, points x 30, y 210 */
     if (iBonusState != 0) {
         obj->gob_currentFrameGroup = 3;
-        obj->gob_ypos = iCameraY + 0xd20000;
+        obj->gob_ypos = iCameraY + GEX_POS(210);
         if (iBonusCountdownClock < 0) {
             iBonusCountdownClock = 0;
         }
@@ -152,14 +152,14 @@ void GOB_DrawHud(GXObject *obj)
             iBonusCountdownClock = 99;
         }
         sprintf(text, "%02ld", iBonusCountdownClock);
-        HudDrawDigits(obj, text, 2, 0x1180000);
+        HudDrawDigits(obj, text, 2, GEX_POS(280));
         obj->gob_currentFrameGroup = 1;
         obj->gob_currentFrameIndex = 0;
-        obj->gob_xpos = iCameraX + 0x140000;
-        obj->gob_ypos = iCameraY + 0xd20000;
+        obj->gob_xpos = iCameraX + GEX_POS(20);
+        obj->gob_ypos = iCameraY + GEX_POS(210);
         GOB_DisplayObject(obj);
         obj->gob_currentFrameGroup = 3;
-        obj->gob_ypos = iCameraY + 0xd20000;
+        obj->gob_ypos = iCameraY + GEX_POS(210);
         if (nBonusScore < 0) {
             nBonusScore = 0;
         }
@@ -167,7 +167,7 @@ void GOB_DrawHud(GXObject *obj)
             nBonusScore = 999;
         }
         sprintf(text, "%03ld", nBonusScore);
-        HudDrawDigits(obj, text, 3, 0x1e0000);
+        HudDrawDigits(obj, text, 3, GEX_POS(30));
     }
 }
 
@@ -221,8 +221,8 @@ void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy)
     popup = (ScorePopup *)GOB_AddObject(OBT_SCORE_POPUP, obj->gob_xpos + dx, obj->gob_ypos + dy, pPlayerObjectLoadData);
     if (popup != NULL) {
         popup->gob_flags |= OB_ALLOWYCHANGE;
-        popup->gob_maxyVel = 0x7fff0000;
-        popup->gob_yVel = -0x20000;
+        popup->gob_maxyVel = SPEED_NO_LIMIT;
+        popup->gob_yVel = GEX_POS(-2);
         popup->gob_yAccl = 0x400;
         popup->spo_score = score;
         GOB_PutObjectInfrontOfObject((GXObject *)popup, obj);
@@ -259,23 +259,23 @@ void M1_PawTrailRespawn(void)
     switch (edge & 3) {
     case 0:
         iPawTrailX = 0;
-        iPawTrailY = UTL_ReallyRandom(240) << 16;
-        iPawTrailAngle = (UTL_ReallyRandom(96) + 0x10) * 0x10000;
+        iPawTrailY = GEX_POS(UTL_ReallyRandom(240));
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) + 0x10);
         break;
     case 1:
-        iPawTrailX = 0x13f0000;
-        iPawTrailY = UTL_ReallyRandom(240) << 16;
-        iPawTrailAngle = (UTL_ReallyRandom(96) + 0x90) * 0x10000;
+        iPawTrailX = GEX_POS(319);
+        iPawTrailY = GEX_POS(UTL_ReallyRandom(240));
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) + 0x90);
         break;
     case 2:
-        iPawTrailX = UTL_ReallyRandom(320) << 16;
+        iPawTrailX = GEX_POS(UTL_ReallyRandom(320));
         iPawTrailY = 0;
-        iPawTrailAngle = (UTL_ReallyRandom(96) - 0x30) * 0x10000;
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) - 0x30);
         break;
     case 3:
-        iPawTrailX = UTL_ReallyRandom(320) << 16;
-        iPawTrailY = 0xef0000;
-        iPawTrailAngle = (UTL_ReallyRandom(96) + 0x50) * 0x10000;
+        iPawTrailX = GEX_POS(UTL_ReallyRandom(320));
+        iPawTrailY = GEX_POS(239);
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) + 0x50);
         break;
     default:;
     }

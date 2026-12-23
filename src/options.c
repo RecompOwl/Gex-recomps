@@ -267,7 +267,7 @@ void OptionsSelectItem(OptionsScreen *obj, int id)
     obj->opt_selectedId = id;
     cursorItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 22);
     if (id == 12) {
-        y -= 0x60000;
+        y -= GEX_POS(6);
     }
     cursorItem->gob_ypos = y;
     uMenuTextColorPhase = 0;
@@ -400,8 +400,8 @@ void OptionsScreenDraw(OptionsScreen *obj)
     obj->gob_objectLoadData = pPlayerObjectLoadData;
     obj->gob_currentFrameGroup = aOptionsGexAnims[obj->opt_gexAnim].group;
     anim = aOptionsGexAnims[obj->opt_gexAnim].frame;
-    obj->gob_xpos = 0xff0000;
-    obj->gob_ypos = 0xc80000;
+    obj->gob_xpos = GEX_POS(255);
+    obj->gob_ypos = GEX_POS(200);
     obj->gob_currentFrameIndex = anim >> 16;
     /* Gex shows the selected move at (255, 200) */
     GOB_DisplayObject((GXObject *)obj);

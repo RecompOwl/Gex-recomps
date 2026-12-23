@@ -17,7 +17,7 @@ void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
     int to;
     int i;
 
-    screenY = iCameraY >> 21;
+    screenY = GEX_POS_TILE(iCameraY);
     nVisible = 0;
     /* The holes are sorted by y; at most 5 on the screen are used */
     for (i = 0; i < 100 && aSunSnakeHoles[i].y <= screenY + 7; i++) {
@@ -75,8 +75,8 @@ void SunSnakeAddDebris(SunSnake *obj)
     int y;
 
     /* Up to 7 px away in both directions */
-    y = obj->gob_ypos + SunSnakeRandomOffset(8) * 0x10000;
-    x = obj->gob_xpos + SunSnakeRandomOffset(8) * 0x10000;
+    y = obj->gob_ypos + GEX_POS(SunSnakeRandomOffset(8));
+    x = obj->gob_xpos + GEX_POS(SunSnakeRandomOffset(8));
     debris = GOB_AddObject(OBT_SUN_SNAKE, x, y, obj->gob_objectLoadData);
     if (debris != NULL) {
         debris->gob_doitFunc = SunSnakeDebrisDoit;
@@ -163,7 +163,7 @@ void SunSnakeUpdatePart(SunSnake *part)
    Starts a dive */
 void SunSnakeStartDive(void)
 {
-    pSunSnakeHead->gob_angle = iSunSnakeAngle << 16;
+    pSunSnakeHead->gob_angle = FIXED(iSunSnakeAngle);
     iSunSnakeSpeed = 0;
     iSunSnakeTravelled = 0;
     iSunSnakeAccl = 0x8000;
@@ -207,9 +207,9 @@ int SunSnakeUpdate(void)
         }
         if (iSunSnakeState == 5) {
             /* Last fall: the camera follows, at most 15 pixels per tick */
-            iCameraY = pSunSnakeHead->gob_ypos - 0xa00000;
-            if (iCameraY > 0x26d00000) {
-                iCameraY = 0x26d00000;
+            iCameraY = pSunSnakeHead->gob_ypos - GEX_POS(160);
+            if (iCameraY > GEX_POS(9936)) {
+                iCameraY = GEX_POS(9936);
             }
             if (iSunSnakeSpeed > 0xf0000) {
                 iSunSnakeSpeed = 0xf0000;
@@ -259,20 +259,20 @@ int SunSnakeUpdate(void)
     if (iSunSnakeState == 5) {
         /* Last fall: swings from side to side, one wave in 256 pixels, a little less each time */
         way = head->gob_ypos - iSunSnakeStartY;
-        head->gob_xpos = iSunSnakeStartX + (15 - (way >> 24)) * UTL_Sin(way >> 16);
+        head->gob_xpos = iSunSnakeStartX + (15 - GEX_POS_SCREEN_INDEX(way)) * UTL_Sin(GEX_POS_PIXEL(way));
     }
     oldAngle = head->gob_angle;
     angle = UTL_TableAngle(head->gob_xpos - head->gob_xold, head->gob_ypos - head->gob_yold);
     head->gob_angle = UTL_AngleMinus64(angle);
     /* No sudden turns of more than 10 of 256 */
-    if (abs(pSunSnakeHead->gob_angle - oldAngle) > 0xa0000) {
+    if (abs(pSunSnakeHead->gob_angle - oldAngle) > FIXED(10)) {
         pSunSnakeHead->gob_angle = oldAngle;
     }
     for (i = 1; i < 8; i++) {
         part = apSunSnakeParts[i];
         SunSnakeUpdatePart(part);
         if (iSunSnakeState == 5 && iSunSnakeSpeed > 0xc0000) {
-            part->gob_ypos = apSunSnakeParts[i - 1]->gob_ypos - 0x180000;
+            part->gob_ypos = apSunSnakeParts[i - 1]->gob_ypos - GEX_POS(24);
         }
         stage = part->snk_stage;
         if (i == 2) {
@@ -307,7 +307,7 @@ int SunSnakeUpdate(void)
         else {
             angle = UTL_TableAngle(part->gob_xpos - part->gob_xold, part->gob_ypos - part->gob_yold);
             part->gob_angle = UTL_AngleMinus64(angle);
-            if (abs(part->gob_angle - oldAngle) > 0xa0000) {
+            if (abs(part->gob_angle - oldAngle) > FIXED(10)) {
                 part->gob_angle = oldAngle;
             }
         }
@@ -350,8 +350,8 @@ void SunSnakeCameraDoit(GXObject *obj)
     if (nSunSnakeCameraTicks % 240 == 0) {
         SND_VoicePlay(37);
     }
-    iCameraX = 0x200000;
-    iCameraXFloored = 0x200000;
+    iCameraX = GEX_POS(32);
+    iCameraXFloored = GEX_POS(32);
 }
 
 /* 0x43A240
@@ -370,7 +370,7 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         nSunSnakeTicks = 0;
         obj->gob_drawFunc = NULL;
         obj->gob_clidFunc = NULL;
-        obj->gob_removeDist = 0x30000000;
+        obj->gob_removeDist = GEX_POS(12288);
         for (ppPart = apSunSnakeParts; ppPart < apSunSnakeParts + 8; ppPart++) {
             part = (SunSnake *)GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
             if (part != NULL) {
@@ -412,7 +412,7 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
         if (newObj != NULL) {
             GOB_PutObjectBehindObject(newObj, (GXObject *)pPlayer);
-            newObj->gob_removeDist = 0x30000000;
+            newObj->gob_removeDist = GEX_POS(12288);
             newObj->gob_doitFunc = NULL;
             newObj->gob_clidFunc = NULL;
             /* The shadow */
@@ -423,7 +423,7 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
         if (newObj != NULL) {
             GOB_SetObjectDisplayPriority(newObj, 9);
-            newObj->gob_removeDist = 0x30000000;
+            newObj->gob_removeDist = GEX_POS(12288);
             /* Invisible object that moves the camera */
             newObj->gob_doitFunc = SunSnakeCameraDoit;
             newObj->gob_clidFunc = NULL;
@@ -464,7 +464,7 @@ void SunSnakeDoit(SunSnake *obj)
         SunSnakeChooseHoles(&fromX, &fromY, &toX, &toY);
         if (fromX != -1) {
             iSunSnakeDistance = UTL_TableDistance(fromX - toX, fromY - toY);
-            value = UTL_TableAngle((fromX - toX) * 0x10000, (fromY - toY) * 0x10000);
+            value = UTL_TableAngle(GEX_POS(fromX - toX), GEX_POS(fromY - toY));
             iSunSnakeAngle = UTL_AnglePlus64(value) >> 16;
             iSunSnakeStartX = fromX * 0x200000 + 0x340000;
             iSunSnakeStartY = (fromY + 1) * 0x200000;
@@ -505,7 +505,7 @@ void SunSnakeDoit(SunSnake *obj)
         toX = 8;
         toY = 309;
         iSunSnakeDistance = UTL_TableDistance(-3, 3);
-        value = UTL_TableAngle((fromX - toX) * 0x10000, (fromY - toY) * 0x10000);
+        value = UTL_TableAngle(GEX_POS(fromX - toX), GEX_POS(fromY - toY));
         iSunSnakeAngle = UTL_AnglePlus64(value) >> 16;
         iSunSnakeStartX = fromX * 0x200000 + 0x340000;
         iSunSnakeStartY = (fromY + 1) * 0x200000;
@@ -521,9 +521,9 @@ void SunSnakeDoit(SunSnake *obj)
         fromX = 4;
         toX = 4;
         iSunSnakeAngle = 0;
-        iSunSnakeStartX = 0xb40000;
-        iSunSnakeStartY = 0x19800000;
-        SunSnakeResetParts(0xb40000, 0x19800000);
+        iSunSnakeStartX = GEX_POS(180);
+        iSunSnakeStartY = GEX_POS(6528);
+        SunSnakeResetParts(GEX_POS(180), GEX_POS(6528));
         SunSnakeStartDive();
         iSunSnakeAccl = 0xa200;
         iSunSnakeState = 5;
@@ -538,7 +538,7 @@ void SunSnakeDoit(SunSnake *obj)
         break;
     case 6:
         /* 6 seconds later: tally screen */
-        iCameraY = 0x26d00000;
+        iCameraY = GEX_POS(9936);
         nSunSnakeEndTicks--;
         if (nSunSnakeEndTicks < 0) {
             iSunSnakeState = 7;

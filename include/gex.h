@@ -3,6 +3,7 @@
 #define GEX_H
 
 #include "gex_base.h"
+#include "gex_units.h"
 #include "gex_types.h"
 #include "gex_functions.h"
 #include "gex_globals.h"

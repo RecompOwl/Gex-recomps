@@ -78,12 +78,12 @@ void TurtleHeadUpdate(GXObject *headObj)
         if (iTurtleReachY == 0x640000) {
             /* Path 4 goes down, so y counts */
             headObj->gob_ypos = baseY + alongY;
-            headObj->gob_xpos = baseX + TurtleGetNeckCurve(alongY >> 16) * (bFlipped ? -0x10000 : 0x10000);
+            headObj->gob_xpos = baseX + TurtleGetNeckCurve(GEX_POS_PIXEL(alongY)) * (bFlipped ? -0x10000 : 0x10000);
         }
         else {
             /* The others go sideways */
             headObj->gob_xpos = baseX + alongX;
-            headObj->gob_ypos = baseY + TurtleGetNeckCurve((bFlipped ? -alongX : alongX) >> 16) * 0x10000;
+            headObj->gob_ypos = baseY + GEX_POS(TurtleGetNeckCurve(GEX_POS_PIXEL(bFlipped ? -alongX : alongX)));
         }
         if (headObj->gob_xpos != headObj->gob_xold) {
             /* Turn in the direction of the movement, but look forward on the way back */
@@ -133,7 +133,7 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
             obj->gob_ypos = mouthY + alongY;
             alongY >>= 16;
             if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-                obj->gob_xpos = TurtleGetNeckCurve(alongY) * 0x10000 + mouthX;
+                obj->gob_xpos = GEX_POS(TurtleGetNeckCurve(alongY)) + mouthX;
             }
             else {
                 obj->gob_xpos = mouthX + TurtleGetNeckCurve(alongY) * -0x10000;
@@ -142,10 +142,10 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
         else {
             obj->gob_xpos = mouthX + alongX;
             if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-                obj->gob_ypos = TurtleGetNeckCurve(alongX >> 16) * 0x10000 + mouthY;
+                obj->gob_ypos = GEX_POS(TurtleGetNeckCurve(alongX >> 16)) + mouthY;
             }
             else {
-                obj->gob_ypos = TurtleGetNeckCurve(-alongX >> 16) * 0x10000 + mouthY;
+                obj->gob_ypos = GEX_POS(TurtleGetNeckCurve(-alongX >> 16)) + mouthY;
             }
         }
         /* Turn the picture to the direction it moved in */
@@ -192,14 +192,14 @@ void TurtleChooseAttackDirection(GXObject *obj)
             dx -= mouthX;
             dy -= mouthY;
         }
-        if (dy > -0x200000 && dy < 0x200000) {
+        if (dy > GEX_POS(-32) && dy < GEX_POS(32)) {
             iTurtlePath = 1;
         }
-        else if (dy < -0x200000) {
+        else if (dy < GEX_POS(-32)) {
             /* Gex is more than 32 pixels higher */
             iTurtlePath = 2;
         }
-        else if (dy > 0x200000 && ((obj->gob_flags & OB_FLIPX) == 0 ? dx > 0x400000 : dx < -0x400000)) {
+        else if (dy > GEX_POS(32) && ((obj->gob_flags & OB_FLIPX) == 0 ? dx > GEX_POS(64) : dx < GEX_POS(-64))) {
             /* Lower and more than 64 pixels in front */
             iTurtlePath = 3;
         }
@@ -208,7 +208,7 @@ void TurtleChooseAttackDirection(GXObject *obj)
         }
     }
     iTurtleReachX = aiTurtleReachX[iTurtlePath] * ((obj->gob_flags & OB_FLIPX) == 0 ? 0x10000 : -0x10000);
-    iTurtleReachY = aiTurtleReachY[iTurtlePath] * 0x10000;
+    iTurtleReachY = FIXED(aiTurtleReachY[iTurtlePath]);
 }
 
 /* 0x437B20
@@ -280,8 +280,8 @@ int TurtleHeadAttack(GXObject *turtle)
         return 0;
     case KFBossState_ExtendNeck:
         /* 7 ticks out, or until the edge of the arena */
-        if (iTurtleHeadAttackTimer >= 7 || pTurtleHead->gob_xpos > 0x1960000 || pTurtleHead->gob_ypos > 0xda0000 ||
-            pTurtleHead->gob_xpos < 0x200000) {
+        if (iTurtleHeadAttackTimer >= 7 || pTurtleHead->gob_xpos > GEX_POS(406) ||
+            pTurtleHead->gob_ypos > GEX_POS(218) || pTurtleHead->gob_xpos < GEX_POS(32)) {
             eKFBossState = KFBossState_RetractNeck;
             return 0;
         }

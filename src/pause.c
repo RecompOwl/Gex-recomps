@@ -37,7 +37,8 @@ void M1_PauseScreen(GXObject *player)
         return;
     }
     /* trail head left the 320x240 screen: respawn at an edge */
-    if (iPawTrailX < 0 || iPawTrailX >= 0x1400000 || iPawTrailY < 0 || iPawTrailY >= 0xf00000) {
+    if (iPawTrailX < 0 || iPawTrailX >= GEX_POS(SCREEN_WIDTH) || iPawTrailY < 0 ||
+        iPawTrailY >= GEX_POS(SCREEN_HEIGHT)) {
         M1_PawTrailRespawn();
     }
     if (nPawTrailTimer > 0) {
@@ -46,12 +47,12 @@ void M1_PauseScreen(GXObject *player)
     else {
         nPawTrailTimer = nPawTrailStepFrames;
         /* step the trail: move forward along the heading */
-        sine = UTL_Sin(iPawTrailAngle >> 16);
-        cosine = UTL_Cos(iPawTrailAngle >> 16);
+        sine = UTL_Sin(GEX_ANGLE_STEP(iPawTrailAngle));
+        cosine = UTL_Cos(GEX_ANGLE_STEP(iPawTrailAngle));
         iPawTrailX += UTL_FixMul(cosine, 0) - UTL_FixMul(sine, -iPawTrailStep);
         iPawTrailY += UTL_FixMul(cosine, -iPawTrailStep) - UTL_FixMul(sine, 0);
         /* left and right paw in turn, a quarter turn to the side of the heading */
-        side = ((bPawTrailSide == 0 ? 0xc00000 : 0x400000) + iPawTrailAngle) >> 16;
+        side = GEX_ANGLE_STEP((bPawTrailSide == 0 ? GEX_ANGLE(270) : GEX_ANGLE(90)) + iPawTrailAngle);
         sine = UTL_Sin(side);
         cosine = UTL_Cos(side);
         iPawTrailDrawX = iPawTrailX + UTL_FixMul(cosine, 0) - UTL_FixMul(sine, -iPawTrailSideOffset);

@@ -4,7 +4,7 @@
    Length of a vector in 16.16 pixels from aiTableDistances. dx, dy are tiles between -8 and 8 */
 int UTL_TableDistance(int dx, int dy)
 {
-    return aiTableDistances[dy * 17 + dx + 0x90] << 16;
+    return FIXED(aiTableDistances[dy * 17 + dx + 0x90]);
 }
 
 /* 0x439130
@@ -13,11 +13,11 @@ int UTL_TableAngle(int dx, int dy)
 {
     int angle;
 
-    angle = aiTableAngles[(dy >> 16) * 17 + (dx >> 16) + 0x90] + 0x40;
+    angle = aiTableAngles[GEX_POS_PIXEL(dy) * 17 + GEX_POS_PIXEL(dx) + 0x90] + 0x40;
     if (angle < 0x100) {
-        return angle * 0x10000;
+        return FIXED(angle);
     }
-    return (aiTableAngles[(dy >> 16) * 17 + (dx >> 16) + 0x90] - 0xc0) * 0x10000;
+    return FIXED(aiTableAngles[GEX_POS_PIXEL(dy) * 17 + GEX_POS_PIXEL(dx) + 0x90] - 0xc0);
 }
 
 /* 0x439170

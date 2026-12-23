@@ -52,8 +52,8 @@ void PerspBlockDoit(PerspBlock *obj)
     front = obj->pbk_front;
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        dx = obj->gob_xpos - iCameraX - 0xa00000;
-        dy = obj->gob_ypos - iCameraY - 0x780000;
+        dx = obj->gob_xpos - iCameraX - GEX_POS(160);
+        dy = obj->gob_ypos - iCameraY - GEX_POS(120);
         if (back != NULL) {
             /* Back edge: half as far from the middle of the screen */
             back->gob_xpos = obj->gob_xpos - (dx >> 1);
@@ -105,7 +105,7 @@ void PerspBlockDraw(PerspBlock *obj)
     else {
         CLD_ComputeAngleEdges(front, &edgesB);
     }
-    if (relY - 0x780000 <= 0) {
+    if (relY - GEX_POS(120) <= 0) {
         angleB = edgesB.fi_bottom - iCameraY;
         relY = edgesA.fi_bottom;
     }
@@ -115,7 +115,7 @@ void PerspBlockDraw(PerspBlock *obj)
     }
     GOB_DisplayCelToQuad((GXObject *)obj, 0, edgesA.fi_left - iCameraX, relY - iCameraY, edgesA.fi_right - iCameraX,
                          relY - iCameraY, edgesB.fi_right - iCameraX, angleB, edgesB.fi_left - iCameraX, angleB);
-    if (relX - 0xa00000 <= 0) {
+    if (relX - GEX_POS(160) <= 0) {
         GOB_DisplayCelToQuad((GXObject *)obj, 1, edgesA.fi_right - iCameraX, edgesA.fi_top - iCameraY,
                              edgesB.fi_right - iCameraX, edgesB.fi_top - iCameraY, edgesB.fi_right - iCameraX,
                              edgesB.fi_bottom - iCameraY, edgesA.fi_right - iCameraX, edgesA.fi_bottom - iCameraY);
@@ -149,7 +149,7 @@ void BonusClockInit(BonusClock *obj, int bRemoved)
     if (bRemoved == 0) {
         iBonusCountdownClock = obj->bcl_seconds;
         obj->bcl_ticks = 30;
-        obj->gob_removeDist = 0x30000000;
+        obj->gob_removeDist = GEX_POS(12288);
         return;
     }
     iBonusCountdownClock = 0;
@@ -246,7 +246,7 @@ void FlameInit(GXObject *obj, int bRemoved)
 {
     if (bRemoved == 0) {
         if (pFirstFlame == NULL) {
-            obj->gob_removeDist = 0x30000000;
+            obj->gob_removeDist = GEX_POS(12288);
             pFirstFlame = obj;
         }
         obj->gob_work1 = 0;
@@ -276,7 +276,7 @@ void RedPulseInit(RedPulse *obj, int bRemove)
 {
     if (bRemove == 0) {
         if (pRedPulseController == NULL) {
-            obj->gob_removeDist = 0x30000000;
+            obj->gob_removeDist = GEX_POS(12288);
             pRedPulseController = (GXObject *)obj;
         }
         obj->rpl_bOnScreen = 0;
@@ -291,8 +291,8 @@ void RedPulseInit(RedPulse *obj, int bRemove)
 
 static bool RedPulseIsOnScreen(RedPulse *obj)
 {
-    return obj->gob_xpos >= iCameraX && obj->gob_xpos <= iCameraX + 0x1400000 && obj->gob_ypos >= iCameraY &&
-           obj->gob_ypos <= iCameraY + 0xf00000;
+    return obj->gob_xpos >= iCameraX && obj->gob_xpos <= iCameraX + GEX_POS(SCREEN_WIDTH) &&
+           obj->gob_ypos >= iCameraY && obj->gob_ypos <= iCameraY + GEX_POS(SCREEN_HEIGHT);
 }
 
 /* 0x43AF00
@@ -376,7 +376,7 @@ void RainDoit(void)
         if (abRainDropActive[i] != 0) {
             aiRainDropX[i] += aiRainDropVelX[i];
             aiRainDropY[i] += aiRainDropVelY[i];
-            if (aiRainDropX[i] < iCameraX - 0xa0000 || aiRainDropY[i] > iCameraY + 0xfa0000) {
+            if (aiRainDropX[i] < iCameraX - GEX_POS(10) || aiRainDropY[i] > iCameraY + GEX_POS(250)) {
                 abRainDropActive[i] = 0;
             }
         }
@@ -387,16 +387,16 @@ void RainDoit(void)
             abRainDropActive[i] = 1;
             if (edgePos < 320) {
                 /* Top edge */
-                aiRainDropX[i] = iCameraX + edgePos * 0x10000;
+                aiRainDropX[i] = iCameraX + GEX_POS(edgePos);
                 aiRainDropY[i] = iCameraY;
             }
             else {
                 /* Right edge */
-                aiRainDropX[i] = iCameraX + 0x1400000;
-                aiRainDropY[i] = iCameraY + (edgePos - 320) * 0x10000;
+                aiRainDropX[i] = iCameraX + GEX_POS(SCREEN_WIDTH);
+                aiRainDropY[i] = iCameraY + GEX_POS(edgePos - 320);
             }
-            aiRainDropVelX[i] = -0x100000 - speed;
-            aiRainDropVelY[i] = 0x100000 + speed;
+            aiRainDropVelX[i] = GEX_POS(-16) - speed;
+            aiRainDropVelY[i] = GEX_POS(16) + speed;
             aiRainDropFrame[i] = speed >> 17;
         }
     }

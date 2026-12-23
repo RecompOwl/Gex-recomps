@@ -230,10 +230,10 @@ void PlayerSideCrawl(GXPlayer *player)
             return;
         }
         /* 1 pixel away from the wall */
-        xAway = player->gob_xpos + (orient == 0 || orient == 12 ? 0x10000 : -0x10000);
+        xAway = player->gob_xpos + (orient == 0 || orient == 12 ? GEX_POS(1) : GEX_POS(-1));
         if (dirY <= 0) {
             beside = dirY < 0 ? M1_GetSolidFlagsAt(pLevData, xAway, probeY)
-                              : M1_GetSolidFlagsAt(pLevData, probeX, player->gob_ypos + 0x10000);
+                              : M1_GetSolidFlagsAt(pLevData, probeX, player->gob_ypos + GEX_POS(1));
             if (beside == (TIL_SOLID | TIL_CLIMB)) {
                 StartPlayerSideInside90Trans(player, 1, 1);
                 return;
@@ -261,18 +261,18 @@ void PlayerSideCrawl(GXPlayer *player)
             /* A floor below: 24 pixels ahead, or closer */
             block = M1_GetBlockAt(pLevData, xAway, probeY);
             if (block->blk_contourID != 0) {
-                height = M1_GetContourHeight(pLevData, block->blk_contourID, xAway & 0x1f0000);
-                if (height != 0 && height - 0x10000 <= (probeY & 0x1f0000)) {
+                height = M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_WHOLE_IN_TILE(xAway));
+                if (height != 0 && height - GEX_POS(1) <= GEX_POS_WHOLE_IN_TILE(probeY)) {
                     StartPlayerSideInside90TransFromFloor(player);
                     return;
                 }
             }
-            block = M1_GetBlockAt(pLevData, xAway, newY - 0x80000);
+            block = M1_GetBlockAt(pLevData, xAway, newY - GEX_POS(8));
             if (block->blk_contourID != 0) {
-                height = M1_GetContourHeight(pLevData, block->blk_contourID, xAway & 0x1f0000);
+                height = M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_WHOLE_IN_TILE(xAway));
                 if (height != 0) {
-                    dist = newY - ((newY - 0x80000) & 0xffe00000) - height + 0x190000;
-                    if (dist > 0 && dist < 0x100000) {
+                    dist = newY - GEX_POS_TILE_START((newY - GEX_POS(8))) - height + GEX_POS(25);
+                    if (dist > 0 && dist < GEX_POS(16)) {
                         StartPlayerSideInside90TransFromFloor(player);
                         return;
                     }

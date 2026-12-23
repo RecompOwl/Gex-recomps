@@ -82,9 +82,9 @@ GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
         obj->gob_oldContourDist = 0x7fffffff;
         obj->gob_flags = (aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK) | layer;
         obj->gob_type = type;
-        obj->gob_xScale = 0x10000;
-        obj->gob_yScale = 0x10000;
-        obj->gob_removeDist = 0xc00000;
+        obj->gob_xScale = FIXED(1);
+        obj->gob_yScale = FIXED(1);
+        obj->gob_removeDist = GEX_POS(192);
         obj->gob_initFunc = aObjectTypeTable[type].gdat_initFunc;
         obj->gob_clidFunc = aObjectTypeTable[type].gdat_clidFunc;
         obj->gob_doitFunc = aObjectTypeTable[type].gdat_doitFunc;
@@ -123,9 +123,9 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
         obj->gob_oldContourDist = 0x7fffffff;
         obj->gob_flags = (aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK) | playbackFlags;
         obj->gob_type = type;
-        obj->gob_xScale = 0x10000;
-        obj->gob_yScale = 0x10000;
-        obj->gob_removeDist = 0xc00000;
+        obj->gob_xScale = FIXED(1);
+        obj->gob_yScale = FIXED(1);
+        obj->gob_removeDist = GEX_POS(192);
         obj->gob_initFunc = aObjectTypeTable[type].gdat_initFunc;
         obj->gob_clidFunc = aObjectTypeTable[type].gdat_clidFunc;
         obj->gob_doitFunc = aObjectTypeTable[type].gdat_doitFunc;
@@ -194,15 +194,15 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
         obj->gob_objectLoadData = paObjectLoadDataTable[loadId - 1].gte_loadData;
     }
     /* Start position: x in the high, y in the low 16 bits */
-    obj->gob_xpos = intro->oin_InitPos & 0xffff0000;
-    obj->gob_ypos = intro->oin_InitPos << 16;
+    obj->gob_xpos = GEX_POS_WHOLE(intro->oin_InitPos);
+    obj->gob_ypos = GEX_POS(intro->oin_InitPos);
     obj->gob_xold = obj->gob_xpos;
     obj->gob_yold = obj->gob_ypos;
     obj->gob_oldContourDist = 0x7fffffff;
     obj->gob_flags =
         (intro->oin_FlagsNLoadID & (OB_FLIPX | OB_FLIPY)) | (typeData->gdat_flags & ~OB_LAYER_MASK) | layer;
-    obj->gob_xScale = 0x10000;
-    obj->gob_yScale = 0x10000;
+    obj->gob_xScale = FIXED(1);
+    obj->gob_yScale = FIXED(1);
     obj->gob_removeDist = tracker->oit_dpixRemove;
     obj->gob_initFunc = typeData->gdat_initFunc;
     obj->gob_clidFunc = typeData->gdat_clidFunc;
@@ -362,11 +362,11 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
     if ((obj->gob_flags & OB_FLIPY) != 0) {
         y = -y;
     }
-    if (obj->gob_xScale != 0x10000) {
-        x = (x >> 16) * obj->gob_xScale;
+    if (obj->gob_xScale != FIXED(1)) {
+        x = GEX_POS_PIXEL(x) * obj->gob_xScale;
     }
-    if (obj->gob_yScale != 0x10000) {
-        y = (y >> 16) * obj->gob_yScale;
+    if (obj->gob_yScale != FIXED(1)) {
+        y = GEX_POS_PIXEL(y) * obj->gob_yScale;
     }
     if (obj->gob_angle == 0) {
         *outX = x;
@@ -374,10 +374,10 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
         return 1;
     }
     /* Turn the point */
-    sine = UTL_Sin(obj->gob_angle >> 16);
-    cosine = UTL_Cos(obj->gob_angle >> 16);
-    *outX = (x >> 16) * cosine - (y >> 16) * sine;
-    *outY = (x >> 16) * sine + (y >> 16) * cosine;
+    sine = UTL_Sin(GEX_ANGLE_STEP(obj->gob_angle));
+    cosine = UTL_Cos(GEX_ANGLE_STEP(obj->gob_angle));
+    *outX = GEX_POS_PIXEL(x) * cosine - GEX_POS_PIXEL(y) * sine;
+    *outY = GEX_POS_PIXEL(x) * sine + GEX_POS_PIXEL(y) * cosine;
     return 1;
 }
 
@@ -434,11 +434,11 @@ int GOB_CheckLanding(GXObject *obj, int yOffset)
     dist = GOB_GetNearestContourDist(pLevData, obj);
     obj->gob_ypos -= yOffset;
     if (iDebugLevel > 2 && (GXObject *)pPlayer == obj) {
-        DEBUG_Printf("landeddist = %ld, old = %ld\n", dist >> 16, obj->gob_oldContourDist >> 16);
+        DEBUG_Printf("landeddist = %ld, old = %ld\n", GEX_POS_PIXEL(dist), GEX_POS_PIXEL(obj->gob_oldContourDist));
     }
     /* Lands from 16 px below the surface to 1.5 px above, if it was not under it */
-    if (dist <= 0x18000 && iMinLandingDist <= dist &&
-        (obj->gob_oldContourDist > -0x20001 || obj->gob_oldContourDist < -0x7e000000)) {
+    if (dist <= GEX_POS(1.5) && iMinLandingDist <= dist &&
+        (obj->gob_oldContourDist > -0x20001 || obj->gob_oldContourDist < GEX_POS(-32256))) {
         obj->gob_oldContourDist = 0;
         obj->gob_ypos += dist;
         return 1;
@@ -463,9 +463,9 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
     /* Nearest surface, up to 16 px away */
     dist = GOB_GetNearestContourDist(lev, obj);
     if (iDebugLevel > 2 && obj == (GXObject *)pPlayer) {
-        DEBUG_Printf("gluedist = %ld\n", dist >> 16);
+        DEBUG_Printf("gluedist = %ld\n", GEX_POS_PIXEL(dist));
     }
-    if (abs(dist) < 0x100000 && (!onPlatform || (obj->gob_oldContourDist > 0 && dist <= 0))) {
+    if (abs(dist) < GEX_POS(16) && (!onPlatform || (obj->gob_oldContourDist > 0 && dist <= 0))) {
         obj->gob_oldContourDist = 0;
         obj->gob_platform = NULL;
         obj->gob_platHitType = -1;
@@ -496,8 +496,8 @@ void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4)
     xOnScreen = obj->gob_xpos - iCameraX;
     yOnScreen = obj->gob_ypos - iCameraY;
     /* Silent when more than 96 px left, right or below or 64 px above the screen */
-    if (xOnScreen > -0x600000 && xOnScreen < 0x1a00000 && yOnScreen > -0x400000 && yOnScreen < 0x1500000) {
-        dx = (xOnScreen - 0xa00000) >> 16;
+    if (xOnScreen > GEX_POS(-96) && xOnScreen < GEX_POS(416) && yOnScreen > GEX_POS(-64) && yOnScreen < GEX_POS(336)) {
+        dx = GEX_POS_PIXEL(xOnScreen - GEX_POS(160));
         /* Off screen: 1 quieter for each pixel */
         if (dx < -159) {
             volume += dx + 160;

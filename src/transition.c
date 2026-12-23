@@ -44,19 +44,20 @@ void M1_TransitionWipe(void)
 {
     int y;
 
-    y = 0x10000;
+    y = GEX_POS(1);
     do {
         WIN_GetVblankCount();
         GFX_InitStaticNoise();
         GFX_DrawBackground(0);
         GXINP_ReadPads();
-        DrawARect(cWipeCel0, 0, 0, 0xa00000, y, uWipeColour, 0x1f001f00);
-        DrawARect(cWipeCel1, 0xa00000, 0, 0xa00000, y, uWipeColour, 0x1f001f00);
-        DrawARect(cWipeCel2, 0, 0xf00000 - y, 0xa00000, y + 0x10000, uWipeColour, 0x1f001f00);
-        DrawARect(cWipeCel3, 0xa00000, 0xf00000 - y, 0xa00000, y + 0x10000, uWipeColour, 0x1f001f00);
+        DrawARect(cWipeCel0, 0, 0, GEX_POS(160), y, uWipeColour, 0x1f001f00);
+        DrawARect(cWipeCel1, GEX_POS(160), 0, GEX_POS(160), y, uWipeColour, 0x1f001f00);
+        DrawARect(cWipeCel2, 0, GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour, 0x1f001f00);
+        DrawARect(cWipeCel3, GEX_POS(160), GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour,
+                  0x1f001f00);
         /* Bars close in on the middle, easing out */
-        y += (0x780000 - y) / iWipeEase;
-        if (y >= 0x770000) {
+        y += (GEX_POS(120) - y) / iWipeEase;
+        if (y >= GEX_POS(119)) {
             return;
         }
         GFX_PresentFrame(1);
@@ -76,14 +77,14 @@ void M1_TransitionGexAnim(void)
     bool zoomPhase;
 
     zoom = iGexZoomStart;
-    barW = 0x10000;
+    barW = GEX_POS(1);
     frames = 0;
     /* Gex is only a local object here, cleared first */
     zoomPhase = false;
     memset(&gex, 0, sizeof(gex));
     gex.gob_xScale = 1;
     gex.gob_yScale = 1;
-    gex.gob_xpos = 0xa00000;
+    gex.gob_xpos = GEX_POS(160);
     gex.gob_objectLoadData = pPlayerObjectLoadData;
     iCameraX = 0;
     iCameraY = 0;
@@ -91,8 +92,8 @@ void M1_TransitionGexAnim(void)
     i16CamHalfDX = 0;
     iCameraYFloored = 0;
     i16CamHalfDY = 0;
-    gex.gob_ypos = 0x780000;
-    gex.gob_angle = 0xe00000;
+    gex.gob_ypos = GEX_POS(120);
+    gex.gob_angle = GEX_ANGLE(315);
     /* Start in the middle of the screen */
     gex.gob_currentFrameGroup = 23;
     do {
@@ -105,17 +106,17 @@ void M1_TransitionGexAnim(void)
         }
         GFX_DrawBackground(0);
         /* Everything black, except a line in the middle */
-        DrawARect(cShrinkCel0, 0, 0, 0xa00000, 0x770000, uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel1, 0xa00000, 0, 0xa00000, 0x770000, uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel2, 0, 0x780000, 0xa00000, 0x780000, uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel3, 0xa00000, 0x780000, 0xa00000, 0x780000, uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel4, 0, 0x770000, barW, 0x10000, uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel5, 0x1410000 - barW, 0x770000, barW, 0x10000, uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel0, 0, 0, GEX_POS(160), GEX_POS(119), uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel1, GEX_POS(160), 0, GEX_POS(160), GEX_POS(119), uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel2, 0, GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel3, GEX_POS(160), GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel4, 0, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel5, GEX_POS(321) - barW, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, 0x1f001f00);
         if (zoomPhase) {
             GOB_DisplayObjectScaleAndRotate(&gex);
             /* Phase 2: Gex spins and gets bigger */
             gex.gob_xScale = iGexZoomScale / zoom;
-            gex.gob_angle = (gex.gob_angle + iGexSpinSpeed) & 0xff0000;
+            gex.gob_angle = GEX_ANGLE_WRAP(gex.gob_angle + iGexSpinSpeed);
             if (zoom <= iGexZoomEnd || frames > 72) {
                 frames = 0;
                 done = true;
@@ -125,8 +126,8 @@ void M1_TransitionGexAnim(void)
         }
         else {
             /* Phase 1: the line gets shorter from both sides, like an old TV */
-            barW += (0xa00000 - barW) / iShrinkEase;
-            if (barW >= 0x9f0000 || frames > 70) {
+            barW += (GEX_POS(160) - barW) / iShrinkEase;
+            if (barW >= GEX_POS(159) || frames > 70) {
                 zoomPhase = true;
                 frames = 0;
             }

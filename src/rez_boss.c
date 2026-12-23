@@ -11,7 +11,7 @@ void GOB_AddSpark(GXObject *obj, int bStill)
     if (spark != NULL) {
         if (bStill == 0) {
             spark->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            spark->gob_maxxVel = 0x7fff0000;
+            spark->gob_maxxVel = SPEED_NO_LIMIT;
             if (UTL_ReallyRandom(2) == 0) {
                 vel = UTL_ReallyRandom(0x30000);
                 vel = -vel;
@@ -20,7 +20,7 @@ void GOB_AddSpark(GXObject *obj, int bStill)
                 vel = UTL_ReallyRandom(0x30000);
             }
             spark->gob_xVel = vel;
-            spark->gob_maxyVel = 0x7fff0000;
+            spark->gob_maxyVel = SPEED_NO_LIMIT;
             if (UTL_ReallyRandom(2) == 0) {
                 vel = UTL_ReallyRandom(0x30000);
                 vel = -vel;
@@ -47,7 +47,7 @@ void GOB_AddSpark(GXObject *obj, int bStill)
    Thrown remote: spins and leaves sparks */
 void RezThrownRemoteDoit(GXObject *obj)
 {
-    obj->gob_angle = (obj->gob_angle + 0x1e0000U) & 0xff0000;
+    obj->gob_angle = GEX_ANGLE_WRAP(obj->gob_angle + FIXED(30));
     GOB_AddSpark(obj, 0);
     ScriptObjDoit(obj);
 }
@@ -79,7 +79,7 @@ void RezBossThrowRemote(RezBoss *rez)
             }
             remote->gob_scripts[0] = *src;
             remote->gob_flags = rez->gob_flags;
-            remote->gob_removeDist = 0x30000000;
+            remote->gob_removeDist = GEX_POS(12288);
             remote->gob_flags2 |= OB2_SCALED_DRAW;
         }
     }
@@ -107,7 +107,7 @@ void RezBossDropBomb(RezBoss *rez, int x, int y)
         bomb->gob_currentFrameIndex = 0;
         bomb->gob_doitFunc = RezBombDoit;
         bomb->gob_scripts[0] = aBossScripts[32];
-        bomb->gob_removeDist = 0x30000000;
+        bomb->gob_removeDist = GEX_POS(12288);
     }
 }
 
@@ -138,7 +138,7 @@ void RezBossShoot(RezBoss *rez)
                 src = aBossScripts + 28;
             }
             bolt->gob_scripts[0] = *src;
-            bolt->gob_removeDist = 0x30000000;
+            bolt->gob_removeDist = GEX_POS(12288);
         }
     }
 }
@@ -177,28 +177,28 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     handY = spotY + rez->gob_ypos;
     flipX = rez->gob_flags & OB_FLIPX;
     /* One pixel wide at the hand */
-    handX2 = flipX == 0 ? handX + 0x10000 : handX - 0x10000;
-    handY2 = handY + 0x10000;
+    handX2 = flipX == 0 ? handX + GEX_POS(1) : handX - GEX_POS(1);
+    handY2 = handY + GEX_POS(1);
     iRezBeamY0 = handY;
     /* Way to the side: height * tangent */
     cosine = UTL_Cos(angle) >> 8;
     if (cosine == 0) {
         cosine = 1;
     }
-    reach = (((UTL_Sin(angle) << 8) / cosine) >> 8) * ((0x2400000 - handY) >> 8);
+    reach = (((UTL_Sin(angle) << 8) / cosine) >> 8) * ((GEX_POS(576) - handY) >> 8);
     floorX = flipX == 0 ? handX - reach : handX + reach;
     /* Six pixels wide on the floor, the line for the collision is in the middle */
-    floorX2 = floorX - 0x60000;
+    floorX2 = floorX - GEX_POS(6);
     iRezBeamX0 = handX;
-    iRezBeamX1 = floorX - 0x30000;
-    iRezBeamY1 = 0x2400000;
+    iRezBeamX1 = floorX - GEX_POS(3);
+    iRezBeamY1 = GEX_POS(576);
     /* Spark where the beam meets the floor */
-    spark = (Particle *)GOB_AddObject(OBT_PARTICLE, floorX - 0x30000, 0x2400000, pPlayerObjectLoadData);
+    spark = (Particle *)GOB_AddObject(OBT_PARTICLE, floorX - GEX_POS(3), GEX_POS(576), pPlayerObjectLoadData);
     if (spark != NULL) {
         spark->gob_flags |= OB_ALLOWYCHANGE;
-        spark->gob_maxyVel = 0x7fff0000;
+        spark->gob_maxyVel = SPEED_NO_LIMIT;
         spark->gob_yVel = -UTL_ReallyRandom(0x40000);
-        spark->gob_yAccl = 0x4000;
+        spark->gob_yAccl = GEX_POS(0.25);
         spark->gob_currentFrameGroup = 27;
         spark->prt_ticksPerFrame = 6;
         spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
@@ -210,7 +210,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     invZoom >>= 8;
     screenX = iZoomCentreX + iZoomShiftX - iCameraX;
     screenY = iZoomCentreY + iZoomShiftY - iCameraY;
-    floorY = ((0x2400000 - iZoomCentreY) >> 8) * invZoom + screenY;
+    floorY = ((GEX_POS(576) - iZoomCentreY) >> 8) * invZoom + screenY;
     origIndex = rez->gob_currentFrameIndex;
     origGroup = rez->gob_currentFrameGroup;
     origY = rez->gob_ypos;
@@ -276,8 +276,8 @@ void RezBossInit(RezBoss *obj, int bRemove)
     iBossLastState = -1;
     pRezArenaPart = NULL;
     bSkipLevelFadeIn = 1;
-    iZoomMin = 0x10000;
-    iZoomMax = 0x20000;
+    iZoomMin = FIXED(1);
+    iZoomMax = FIXED(2);
     iRezUnused = 6;
     if (bFading == 0) {
         PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
@@ -357,33 +357,33 @@ void RezBossDoit(RezBoss *rez)
             switch (cmd) {
             case RC_CAM_GEX:
                 /* Camera: Gex, Rez, arena part, all; 0x69 / 0x6a = zoomed out at the left / right edge */
-                iZoomMin = 0x10000;
-                iZoomMax = 0x10000;
+                iZoomMin = FIXED(1);
+                iZoomMax = FIXED(1);
                 iZoomCamMode = RC_CAM_GEX;
                 break;
             case RC_CAM_REZ:
-                iZoomMin = 0x10000;
-                iZoomMax = 0x10000;
+                iZoomMin = FIXED(1);
+                iZoomMax = FIXED(1);
                 iZoomCamMode = RC_CAM_REZ;
                 break;
             case RC_CAM_ARENA_PART:
-                iZoomMin = 0x10000;
-                iZoomMax = 0x10000;
+                iZoomMin = FIXED(1);
+                iZoomMax = FIXED(1);
                 iZoomCamMode = RC_CAM_ARENA_PART;
                 break;
             case RC_CAM_ALL:
-                iZoomMin = 0x10000;
-                iZoomMax = 0x20000;
+                iZoomMin = FIXED(1);
+                iZoomMax = FIXED(2);
                 iZoomCamMode = RC_CAM_ALL;
                 break;
             case RC_CAM_LEFT_END:
-                iZoomMin = 0x20000;
-                iZoomMax = 0x20000;
+                iZoomMin = FIXED(2);
+                iZoomMax = FIXED(2);
                 iZoomCamMode = RC_CAM_LEFT_END;
                 break;
             case RC_CAM_RIGHT_END:
-                iZoomMin = 0x20000;
-                iZoomMax = 0x20000;
+                iZoomMin = FIXED(2);
+                iZoomMax = FIXED(2);
                 iZoomCamMode = RC_CAM_RIGHT_END;
                 break;
             case RC_FADE_IN:
@@ -430,8 +430,8 @@ void RezBossDoit(RezBoss *rez)
                 /* Move Gex by dx, dy pixels */
                 value = BOSS_ReadWord(&pRezSequence);
                 dy = BOSS_ReadWord(&pRezSequence);
-                pPlayer->gob_xpos += value * 0x10000;
-                pPlayer->gob_ypos += dy * 0x10000;
+                pPlayer->gob_xpos += GEX_POS(value);
+                pPlayer->gob_ypos += GEX_POS(dy);
                 break;
             case RC_TURRET_LEFT:
                 /* Left turret */
@@ -451,14 +451,15 @@ void RezBossDoit(RezBoss *rez)
             case RC_GOTO_IF_GEX_LOW:
                 /* Jump unless Gex is high up on the right half */
                 value = BOSS_ReadWord(&pRezSequence);
-                if ((pPlayer->gob_ypos > 0x1a00000 || pPlayer->gob_xpos < 0x1600000) && pPlayer->gob_xpos < 0x3840000) {
+                if ((pPlayer->gob_ypos > GEX_POS(416) || pPlayer->gob_xpos < GEX_POS(352)) &&
+                    pPlayer->gob_xpos < GEX_POS(900)) {
                     pRezSequence += value - 2;
                 }
                 break;
             case RC_GOTO_IF_GEX_RIGHT:
                 /* Jump if Gex is right of x = 1200 */
                 value = BOSS_ReadWord(&pRezSequence);
-                if (pPlayer->gob_xpos > 0x4b00000) {
+                if (pPlayer->gob_xpos > GEX_POS(1200)) {
                     pRezSequence += value - 2;
                 }
                 break;
@@ -511,7 +512,7 @@ void RezBossDoit(RezBoss *rez)
         RezBossThrowRemote(rez);
         break;
     case 2:
-        RezBossDropBomb(rez, rez->rez_orderValue, 0xc80000);
+        RezBossDropBomb(rez, rez->rez_orderValue, GEX_POS(200));
         break;
     case 3:
         RezBossShoot(rez);
@@ -624,15 +625,15 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
     /* Where the line crosses the four sides */
     xAtTop = ((boxTop - y0) >> 8) * (dx >> 8);
     xAtBottom = ((boxBottom - y0) >> 8) * (dx >> 8);
-    if (dy >> 16 != 0) {
-        xAtTop /= dy >> 16;
-        xAtBottom /= dy >> 16;
+    if (GEX_POS_PIXEL(dy) != 0) {
+        xAtTop /= GEX_POS_PIXEL(dy);
+        xAtBottom /= GEX_POS_PIXEL(dy);
     }
     yAtLeft = ((boxLeft - x0) >> 8) * (dy >> 8);
     yAtRight = ((boxRight - x0) >> 8) * (dy >> 8);
-    if (dx >> 16 != 0) {
-        yAtLeft /= dx >> 16;
-        yAtRight /= dx >> 16;
+    if (GEX_POS_PIXEL(dx) != 0) {
+        yAtLeft /= GEX_POS_PIXEL(dx);
+        yAtRight /= GEX_POS_PIXEL(dx);
     }
     xAtTop += x0;
     xAtBottom += x0;
@@ -770,7 +771,7 @@ void RezArenaMonitorDoit(RezMonitor *obj)
         if (obj->rmo_hoverStep == 10) {
             obj->rmo_hoverStep = 0;
         }
-        obj->gob_ypos += aiHoverOffsetY[obj->rmo_hoverStep] * 0x10000;
+        obj->gob_ypos += GEX_POS(aiHoverOffsetY[obj->rmo_hoverStep]);
     }
 }
 
@@ -817,16 +818,16 @@ void RezArenaTvDoit(RezTv *obj)
         obj->gob_yVel += obj->gob_yAccl;
         obj->gob_xpos += obj->gob_xVel;
         obj->gob_ypos += obj->gob_yVel;
-        obj->gob_angle = (obj->gob_angle + obj->rtv_spin) & 0xff0000;
+        obj->gob_angle = GEX_ANGLE_WRAP(obj->gob_angle + obj->rtv_spin);
         if (GOB_GetHotSpot((GXObject *)obj, 0, rnd % 4, &x, &y) != 0) {
             x += obj->gob_xpos;
             y += obj->gob_ypos;
             smoke = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
             if (smoke != NULL) {
                 smoke->gob_flags |= OB_ALLOWYCHANGE;
-                smoke->gob_maxyVel = 0x7fff0000;
+                smoke->gob_maxyVel = SPEED_NO_LIMIT;
                 smoke->gob_yVel = 0;
-                smoke->gob_yAccl = 0xa000;
+                smoke->gob_yAccl = GEX_POS(0.625);
                 smoke->gob_currentFrameGroup = 27;
                 smoke->prt_ticksPerFrame = 3;
                 smoke->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
@@ -834,7 +835,7 @@ void RezArenaTvDoit(RezTv *obj)
                 GOB_PutObjectInfrontOfObject((GXObject *)smoke, (GXObject *)obj);
             }
         }
-        if (obj->gob_ypos > 0x2a00000 || obj->gob_xpos > 0x5800000 || obj->gob_xpos < 0xe00000) {
+        if (obj->gob_ypos > GEX_POS(672) || obj->gob_xpos > GEX_POS(1408) || obj->gob_xpos < GEX_POS(224)) {
             GOB_RemoveMapObject((GXObject *)obj);
         }
         return;
@@ -857,17 +858,17 @@ void RezArenaTvDoit(RezTv *obj)
                 piece->gob_currentFrameIndex = spot + 1;
                 piece->rtv_part = RZP_TV_PIECE;
                 if (rnd % 2 == 0) {
-                    piece->rtv_spin = (8 - rnd % 16) * 0x10000;
+                    piece->rtv_spin = FIXED(8 - rnd % 16);
                 }
                 else {
-                    piece->rtv_spin = (8 + rnd % 16) * 0x10000;
+                    piece->rtv_spin = FIXED(8 + rnd % 16);
                 }
-                piece->gob_yAccl = 0x10000;
-                y += 0x140000 - obj->gob_ypos;
-                piece->gob_yVel = (rnd % (y >> 17) + (y >> 17)) * 0x10000;
+                piece->gob_yAccl = GEX_POS(1);
+                y += GEX_POS(20) - obj->gob_ypos;
+                piece->gob_yVel = GEX_POS(rnd % (y >> 17) + (y >> 17));
                 piece->gob_xAccl = 0;
                 x -= obj->gob_xpos;
-                piece->gob_xVel = (rnd % (x >> 18) + (x >> 18)) * 0x10000;
+                piece->gob_xVel = GEX_POS(rnd % (x >> 18) + (x >> 18));
                 piece->gob_drawFunc = (ObjectFunc *)BurningObjDraw;
                 piece->gob_flags2 |= OB2_SCALED_DRAW;
                 GOB_PutObjectInfrontOfObject((GXObject *)piece, (GXObject *)obj);
@@ -907,20 +908,20 @@ void ZoomCamInit(void)
     uint dy;
     uint dx;
 
-    iZoomCentreX = 0x3300000;
-    dx = iCameraX - 0x3300000;
-    dy = iCameraY - 0x1900000;
-    iZoomCentreY = 0x1900000;
+    iZoomCentreX = GEX_POS(816);
+    dx = iCameraX - GEX_POS(816);
+    dy = iCameraY - GEX_POS(400);
+    iZoomCentreY = GEX_POS(400);
     for (n = 0; n < 8; n++) {
-        aZoomHistory[n] = 0x10000;
+        aZoomHistory[n] = FIXED(1);
     }
     for (n = 0; n < 8; n++) {
-        aiOldZoomYHistory[n] = (dy & 0xffffff00) + 0x1900000;
+        aiOldZoomYHistory[n] = (dy & 0xffffff00) + GEX_POS(400);
     }
     for (n = 0; n < 8; n++) {
-        aiOldZoomXHistory[n] = (dx & 0xffffff00) + 0x3300000;
+        aiOldZoomXHistory[n] = (dx & 0xffffff00) + GEX_POS(816);
     }
-    iZoom = 0x10000;
+    iZoom = FIXED(1);
 }
 
 /* 0x431300
@@ -1014,7 +1015,7 @@ void RezArenaTurretDoit(RezTurret *obj)
             if (obj->rtu_hoverStep == 10) {
                 obj->rtu_hoverStep = 0;
             }
-            obj->gob_ypos += aiHoverOffsetY[obj->rtu_hoverStep] * 0x10000;
+            obj->gob_ypos += GEX_POS(aiHoverOffsetY[obj->rtu_hoverStep]);
         }
         if ((bRezTurretRightAsked != 0 && obj->rtu_side == 0 && bRezTurretRightNext != 0) ||
             (bRezTurretLeftAsked != 0 && obj->rtu_side == 2 && bRezTurretLeftNext != 0)) {

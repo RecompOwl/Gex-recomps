@@ -46,22 +46,22 @@ void SkullWheelDoit(SkullWheel *obj)
             else if (iWheelSpin < -iWheelSpinMax) {
                 iWheelSpin = -iWheelSpinMax;
             }
-            if (iCameraX < 0x1400000) {
-                iWheelSpinAccl = 0x8000;
+            if (iCameraX < GEX_POS(SCREEN_WIDTH)) {
+                iWheelSpinAccl = GEX_POS(0.5);
             }
-            else if (iCameraX > 0x6400000) {
-                iWheelSpinAccl = -0x8000;
+            else if (iCameraX > GEX_POS(1600)) {
+                iWheelSpinAccl = GEX_POS(-0.5);
             }
         }
     }
     else {
         if (iWheelSpin <= 0) {
-            iWheelSpin += 0x8000;
+            iWheelSpin += GEX_POS(0.5);
         }
         else {
-            iWheelSpin -= 0x8000;
+            iWheelSpin -= GEX_POS(0.5);
         }
-        if (iWheelSpin >= 0 && iWheelSpin < 0x8000) {
+        if (iWheelSpin >= 0 && iWheelSpin < GEX_POS(0.5)) {
             bCameraFollowEnabled = 0;
             iWheelSpin = 1;
             bWheelStopping = 0;
@@ -103,8 +103,8 @@ void SkullWheelDoit(SkullWheel *obj)
    The wheel stays at the middle of the screen */
 void SkullWheelDraw(SkullWheel *obj)
 {
-    pSkullWheel->gob_xpos = iCameraX + 0xa00000;
-    pSkullWheel->gob_ypos = 0xe10000;
+    pSkullWheel->gob_xpos = iCameraX + GEX_POS(160);
+    pSkullWheel->gob_ypos = GEX_POS(225);
     GOB_DisplayObject((GXObject *)obj);
 }
 
@@ -185,7 +185,7 @@ void CyanSkullDoit(CyanSkull *obj)
         if ((uTimer & 0xf) == 0) {
             SND_PlaySound2D(274, 160);
         }
-        iSkullOffsetY -= 0x20000;
+        iSkullOffsetY -= GEX_POS(2);
         if (iSkullOffsetY <= 0) {
             iSkullOffsetY = 0;
             bSkullsOrbit = 1;
@@ -202,11 +202,11 @@ void CyanSkullDoit(CyanSkull *obj)
     if (bSkullsFall != 0) {
         iSkullFallVel += iSkullFallAccl;
         iSkullOffsetY += iSkullFallVel;
-        if (iSkullOffsetY > 0xdc0000) {
+        if (iSkullOffsetY > GEX_POS(220)) {
             for (n = 0; n < 6; n++) {
                 apCyanSkulls[n]->gob_currentFrameIndex = 0;
             }
-            iSkullOffsetY = 0xdc0000;
+            iSkullOffsetY = GEX_POS(220);
             bSkullsFall = 0;
             pMorphina->mor_answer = 201;
         }
@@ -331,7 +331,7 @@ void CyanSkullDraw(CyanSkull *obj)
     depth = ((UTL_Sin(angle) >> 8) * radius) >> 8;
     /* Distance to the viewer from the tilt: size */
     dist = 0x10000 - (((UTL_Cos(iSkullTilt) >> 8) * depth) >> 7);
-    scale = dist < 16 ? 0x10000000 : 0x10000000 / (dist >> 4);
+    scale = dist < 16 ? FIXED(4096) : 0x10000000 / (dist >> 4);
     obj->gob_xScale = scale;
     obj->gob_yScale = scale;
     obj->gob_xpos = pMorphina->gob_xpos + (UTL_Cos(angle) >> 8) * radius;

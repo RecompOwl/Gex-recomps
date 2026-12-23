@@ -7,7 +7,7 @@ static byte M1_GetContourColumn(M1Contour *contour, uint contourID, int x)
     int column;
     byte surface;
 
-    column = (x >> 16) & 0x1f;
+    column = GEX_POS_PIXEL(x) & 0x1f;
     if ((contourID & 0x4000) != 0) {
         column = 31 - column;
     }
@@ -39,7 +39,7 @@ int M1_GetContourDistAt(M1Level *lev, int x, int y)
     if (surface == 0) {
         return NO_CONTOUR;
     }
-    return (surface - 1) * 0x10000 - (y & 0x1f0000);
+    return GEX_POS(surface - 1) - GEX_POS_WHOLE_IN_TILE(y);
 }
 
 /* 0x40F100
@@ -52,7 +52,7 @@ int M1_GetContourHeight(M1Level *lev, uint contourID, int x)
     if (contour == NULL) {
         return 0;
     }
-    return M1_GetContourColumn(contour, contourID, x) << 16;
+    return GEX_POS(M1_GetContourColumn(contour, contourID, x));
 }
 
 /* 0x40F170
@@ -86,11 +86,11 @@ int GOB_GetNearestContourDist(M1Level *lev, GXObject *obj)
 
     /* Own tile, tile above, tile below: the smallest distance wins */
     best = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos);
-    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos - 0x200000) - 0x200000;
+    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos - GEX_POS(32)) - GEX_POS(32);
     if (abs(dist) < abs(best)) {
         best = dist;
     }
-    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos + 0x200000) + 0x200000;
+    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos + GEX_POS(32)) + GEX_POS(32);
     if (abs(dist) < abs(best)) {
         best = dist;
     }

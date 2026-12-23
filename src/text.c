@@ -67,8 +67,10 @@ void TXT_DrawPrint(char *str)
     halfDx = 0;
     halfDy = 0;
     if (pGobToDrawPrint != NULL && pGobToDrawPrint->gob_lastShown == uTimer - 1) {
-        halfDx = (short)((short)(((pGobToDrawPrint->gob_xpos - pGobToDrawPrint->gob_last_x) >> 16) / 2) - i16CamHalfDX);
-        halfDy = (short)((short)(((pGobToDrawPrint->gob_ypos - pGobToDrawPrint->gob_last_y) >> 16) / 2) - i16CamHalfDY);
+        halfDx =
+            (short)((short)(GEX_POS_PIXEL(pGobToDrawPrint->gob_xpos - pGobToDrawPrint->gob_last_x) / 2) - i16CamHalfDX);
+        halfDy =
+            (short)((short)(GEX_POS_PIXEL(pGobToDrawPrint->gob_ypos - pGobToDrawPrint->gob_last_y) / 2) - i16CamHalfDY);
         /* Moved more than 100 px in total: a jump, do not interpolate */
         if (abs(halfDx) + abs(halfDy) > 100) {
             halfDx = 0;
@@ -153,5 +155,5 @@ int TXT_PixelLength(char *text)
             width += font->data->fnt_glyphs[ch - font->firstChar].fgl_width + font->charXAdjust;
         }
     }
-    return width << 16;
+    return FIXED(width);
 }

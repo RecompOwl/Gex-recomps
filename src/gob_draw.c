@@ -11,8 +11,8 @@ typedef struct CelPoint {
 static __inline void GOB_GetHalfStep(GXObject *obj, short *dx, short *dy)
 {
     if ((obj->gob_flags2 & OB2_NO_INTERPOLATION) == 0 && obj->gob_lastShown - uTimer == -1) {
-        *dx = ((obj->gob_xpos - obj->gob_last_x) >> 16) / 2 - i16CamHalfDX;
-        *dy = ((obj->gob_ypos - obj->gob_last_y) >> 16) / 2 - i16CamHalfDY;
+        *dx = GEX_POS_PIXEL(obj->gob_xpos - obj->gob_last_x) / 2 - i16CamHalfDX;
+        *dy = GEX_POS_PIXEL(obj->gob_ypos - obj->gob_last_y) / 2 - i16CamHalfDY;
         if (abs(*dx) + abs(*dy) <= 100) {
             return;
         }
@@ -129,7 +129,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     objX = obj->gob_xpos - iCameraXFloored;
     objY = obj->gob_ypos - iCameraYFloored;
     /* Pre-cull: 256 px around the 320x240 screen */
-    if (objX < -0xffffff || objX >= 0x2400000 || objY < -0xffffff || objY >= 0x1f00000) {
+    if (objX < -0xffffff || objX >= GEX_POS(576) || objY < -0xffffff || objY >= GEX_POS(496)) {
         return;
     }
     objPlut = obj->gob_plut;
@@ -149,8 +149,8 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         flags = (obj->gob_flags >> 2) | img->gximg_flags;
         offX = (flags & 0x80000000) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
         offY = (flags & 0x40000000) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
-        offX += img->gximg_offset & 0xffff0000;
-        offY += img->gximg_offset << 16;
+        offX += GEX_POS_WHOLE(img->gximg_offset);
+        offY += GEX_POS(img->gximg_offset);
         left = (flags & 0x20000000) == 0 ? objX + offX : objX - offX;
         top = (flags & 0x10000000) == 0 ? objY + offY : objY - offY;
         flip = flags ^ (flags << 2);
@@ -176,14 +176,14 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         for (i = 0; i < 4; i++) {
             UTL_RotatePoint(&corners[i].x, &corners[i].y, angle);
             /* Scale after turning */
-            if (xScale != 0x10000) {
+            if (xScale != FIXED(1)) {
                 corners[i].x = UTL_FixedMul(corners[i].x, xScale);
             }
-            if (yScale != 0x10000) {
+            if (yScale != FIXED(1)) {
                 corners[i].y = UTL_FixedMul(corners[i].y, yScale);
             }
-            quad[i ^ swap].x = (short)((corners[i].x + objX) >> 16);
-            quad[i ^ swap].y = (short)((corners[i].y + objY) >> 16);
+            quad[i ^ swap].x = (short)GEX_POS_PIXEL(corners[i].x + objX);
+            quad[i ^ swap].y = (short)GEX_POS_PIXEL(corners[i].y + objY);
         }
         /* Bounding box of the quad against the 320x240 screen */
         minX = maxX = quad[0].x;
@@ -312,8 +312,8 @@ void UTL_RotatePoint(int *x, int *y, int angle)
     int oldX;
     int oldY;
 
-    sin = UTL_Sin(angle >> 16);
-    cos = UTL_Cos(angle >> 16);
+    sin = UTL_Sin(GEX_ANGLE_STEP(angle));
+    cos = UTL_Cos(GEX_ANGLE_STEP(angle));
     oldX = *x;
     oldY = *y;
     *x = UTL_FixedMul(oldX, cos) - UTL_FixedMul(oldY, sin);
@@ -360,7 +360,7 @@ void GOB_DisplayObjectScaled(GXObject *obj)
 
     xScale = obj->gob_xScale;
     yScale = obj->gob_yScale;
-    if (xScale == 0x10000 && yScale == 0x10000) {
+    if (xScale == FIXED(1) && yScale == FIXED(1)) {
         GOB_DisplayObject(obj);
         return;
     }
@@ -387,8 +387,8 @@ void GOB_DisplayObjectScaled(GXObject *obj)
         flags = (obj->gob_flags >> 2) | img->gximg_flags;
         offX = (flags & 0x80000000) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
         offY = (flags & 0x40000000) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
-        offX += img->gximg_offset & 0xffff0000;
-        offY += img->gximg_offset << 16;
+        offX += GEX_POS_WHOLE(img->gximg_offset);
+        offY += GEX_POS(img->gximg_offset);
         left = (flags & 0x20000000) == 0 ? objX + offX : objX - offX;
         top = (flags & 0x10000000) == 0 ? objY + offY : objY - offY;
         flip = flags ^ (flags << 2);
@@ -401,11 +401,11 @@ void GOB_DisplayObjectScaled(GXObject *obj)
         right = left + width;
         bottom = top + height;
         /* Scale around the position of the object */
-        if (xScale != 0x10000) {
+        if (xScale != FIXED(1)) {
             left = objX + UTL_FixedMul(left - objX, xScale);
             right = objX + UTL_FixedMul(right - objX, xScale);
         }
-        if (yScale != 0x10000) {
+        if (yScale != FIXED(1)) {
             top = objY + UTL_FixedMul(top - objY, yScale);
             bottom = objY + UTL_FixedMul(bottom - objY, yScale);
         }
@@ -564,14 +564,14 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
         clut = DRAW_CacheClut(plut != NULL ? plut : img->gximg_plut);
     }
     /* Corners in whole pixels: top left, top right, bottom left, bottom right */
-    quad[0].x = (short)(x0 >> 16);
-    quad[0].y = (short)(y0 >> 16);
-    quad[1].x = (short)(x1 >> 16);
-    quad[1].y = (short)(y1 >> 16);
-    quad[2].x = (short)(x3 >> 16);
-    quad[2].y = (short)(y3 >> 16);
-    quad[3].x = (short)(x2 >> 16);
-    quad[3].y = (short)(y2 >> 16);
+    quad[0].x = (short)GEX_POS_PIXEL(x0);
+    quad[0].y = (short)GEX_POS_PIXEL(y0);
+    quad[1].x = (short)GEX_POS_PIXEL(x1);
+    quad[1].y = (short)GEX_POS_PIXEL(y1);
+    quad[2].x = (short)GEX_POS_PIXEL(x3);
+    quad[2].y = (short)GEX_POS_PIXEL(y3);
+    quad[3].x = (short)GEX_POS_PIXEL(x2);
+    quad[3].y = (short)GEX_POS_PIXEL(y2);
     rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
     /* One textured quad per image part */
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
@@ -742,19 +742,20 @@ void GOB_DisplayObject(GXObject *obj)
         imgFlags = img->gximg_flags;
         flipFlags = gobFlags ^ imgFlags;
         x = (imgFlags & OB_FLIPX) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
-        x += img->gximg_offset & 0xffff0000;
+        x += GEX_POS_WHOLE(img->gximg_offset);
         x = (gobFlags & OB_FLIPX) == 0 ? objX + x : objX - x;
         y = (imgFlags & OB_FLIPY) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
-        y += img->gximg_offset << 16;
+        y += GEX_POS(img->gximg_offset);
         y = (gobFlags & OB_FLIPY) == 0 ? objY + y : objY - y;
         left = (flipFlags & OB_FLIPX) == 0 ? x : x - width;
         top = (flipFlags & OB_FLIPY) == 0 ? y : y - height;
         /* Cull against the 320x240 screen (hard-coded 0x1400000 / 0xf00000) */
-        if (left + width < 0 || left >= 0x1400000 || top + height < 0 || top >= 0xf00000) {
+        if (left + width < 0 || left >= GEX_POS(SCREEN_WIDTH) || top + height < 0 || top >= GEX_POS(SCREEN_HEIGHT)) {
             continue;
         }
-        DRAW_AddImageCels(image, (short)(x >> 16), (short)(y >> 16), objPlut != NULL ? objPlut : img->gximg_plut,
-                          objPixc != 0 ? objPixc : img->gximg_pixc, flipFlags, interpDx, interpDy);
+        DRAW_AddImageCels(image, (short)GEX_POS_PIXEL(x), (short)GEX_POS_PIXEL(y),
+                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? objPixc : img->gximg_pixc,
+                          flipFlags, interpDx, interpDy);
     }
 }
 
@@ -779,10 +780,10 @@ void DrawARect(void *cel, int x, int y, int w, int h, uint rgb555, uint pixc)
     SetDrawMode(mode, 1, 1, 0);
     u16LastTPage = 0;
     tile->code = 0x60;
-    tile->x0 = (short)(x >> 16);
-    tile->y0 = (short)(y >> 16);
-    tile->w = (short)(w >> 16);
-    tile->h = (short)(h >> 16);
+    tile->x0 = (short)GEX_POS_PIXEL(x);
+    tile->y0 = (short)GEX_POS_PIXEL(y);
+    tile->w = (short)GEX_POS_PIXEL(w);
+    tile->h = (short)GEX_POS_PIXEL(h);
     tile->r0 = (rgb555 >> 7) & 0xf8;
     tile->g0 = (rgb555 >> 2) & 0xf8;
     tile->b0 = (uchar)(rgb555 << 3);

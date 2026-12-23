@@ -210,13 +210,13 @@ static void MapTvPictureSetState(MapTvPicture *obj, uint state)
 /* mtp_frameRange: first frame in the lower, last frame in the upper half */
 static void MapTvPictureSetFrames(MapTvPicture *obj, int first, int nFrames)
 {
-    obj->mtp_frameRange = ((first + nFrames - 1) << 16) | (first & 0xffff);
+    obj->mtp_frameRange = ((first + nFrames - 1) << 16) | FIXED_FRACTION(first);
 }
 
 /* Time until the next burst of static */
 static void MapTvPictureChooseBurst(MapTvPicture *obj)
 {
-    obj->mtp_burstTime = (UTL_ReallyRandom32() & 0x5f) << 16;
+    obj->mtp_burstTime = FIXED(UTL_ReallyRandom32() & 0x5f);
 }
 
 /* State 0: the bar is closed */
@@ -231,16 +231,16 @@ static void RemoteBarIdle(RemoteBar *bar)
         /* No new remote: wait for tail-whip/Tab to open the bar */
         if (abPadPressed.tail != 0 || cLastKey == VK_TAB) {
             bRemoteBarBusy = 1;
-            bar->rba_targetY = 0x180000;
+            bar->rba_targetY = GEX_POS(24);
             bar->gob_state = 1;
             SND_PlaySound2D(72, 255);
             return;
         }
         RemoteBarSlide(bar);
         bRemoteBarBusy = 0;
-        if (bar->rba_nRemotes != 0 && bar->rba_y == -0x400000 && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
+        if (bar->rba_nRemotes != 0 && bar->rba_y == GEX_POS(-64) && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
             bGuideTurnOnTvShown = 1;
-            MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideTurnOnTV, 1);
+            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideTurnOnTV, 1);
         }
         if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(21) != 0) {
             abLevelProgress[52] |= LVP_OPEN;
@@ -251,21 +251,21 @@ static void RemoteBarIdle(RemoteBar *bar)
         if (bProgressCheatUsed != 0) {
             return;
         }
-        bar->rba_targetY = -0x400000;
+        bar->rba_targetY = GEX_POS(-64);
         bar->gob_state = 6;
         SND_PlaySound2D(72, 255);
         tv = M1_FindMarkedTv();
         if (tv == NULL) {
             bar->rba_pieceXStep = 0;
-            bar->rba_pieceYStep = 0x20000;
+            bar->rba_pieceYStep = GEX_POS(2);
         }
         else {
             bar->rba_pieceXStep = (tv->gob_xpos - 0x9fffed) / 20;
             bar->rba_pieceYStep = (tv->gob_ypos - 0x4fffed) / 20;
         }
-        bar->rba_pieceX = 0xa00000;
-        bar->rba_pieceY = 0x500000;
-        bar->rba_pieceScale = 0x10000;
+        bar->rba_pieceX = GEX_POS(160);
+        bar->rba_pieceY = GEX_POS(80);
+        bar->rba_pieceScale = FIXED(1);
         bar->rba_pieceTicks = 50;
     }
     else {
@@ -278,7 +278,7 @@ static void RemoteBarIdle(RemoteBar *bar)
         bar->rba_flyLevel = (remote >> 8) & 0xffff;
         abBarRemote[bar->rba_flyLevel] = ((remote >> 24) & 0xf) + 1;
         abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[remote & 0xff];
-        bar->rba_targetY = 0x180000;
+        bar->rba_targetY = GEX_POS(24);
         bar->rba_nRemotes = M1_CountBarRemotes();
         bRemoteBarBusy = 1;
         bar->gob_state = 7;
@@ -289,7 +289,7 @@ static void RemoteBarIdle(RemoteBar *bar)
         bar->rba_flyX = player->gob_xpos;
         bar->rba_flyY = player->gob_ypos;
         bar->rba_slotX = RemoteBarSlotX(bar, bar->rba_flyLevel);
-        bar->rba_flyScale = 0x4000;
+        bar->rba_flyScale = FIXED(0.25);
         bar->rba_flyTicks = 20;
         bar->rba_flyXStep = (bar->rba_slotX - bar->rba_flyX + 19) / 20;
         bar->rba_flyYStep = (0x360013 - bar->rba_flyY) / 20;
@@ -321,7 +321,7 @@ static int RemoteBarFire(RemoteBar *bar)
     }
     SND_PlaySound2D(99, 255);
     bar->rba_firedLevel = level;
-    bar->rba_targetY = -0x400000;
+    bar->rba_targetY = GEX_POS(-64);
     bar->rba_targetTv = tv;
     bar->gob_state = 4;
     SND_PlaySound2D(72, 255);
@@ -335,7 +335,7 @@ static void RemoteBarChoose(RemoteBar *bar)
     GXObject *obj;
 
     if (abPadPressed.tail != 0 || cLastKey == VK_TAB || cLastKey == VK_ESCAPE) {
-        bar->rba_targetY = -0x400000;
+        bar->rba_targetY = GEX_POS(-64);
         SND_PlaySound2D(72, 255);
         bar->gob_state = 3;
     }
@@ -347,7 +347,7 @@ static void RemoteBarChoose(RemoteBar *bar)
     }
     else if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
         if (bar->rba_selected == 0) {
-            MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideControls, 2);
+            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
         }
         else if (bar->rba_nRemotes != 0 && RemoteBarFire(bar) == 0) {
             return;
@@ -365,7 +365,7 @@ static void RemoteBarChoose(RemoteBar *bar)
         while ((obj = M1_FindObjectByType(~OBT_SCENERY)) != NULL) {
             obj->gob_type = OBT_MAP_TV;
         }
-        bar->rba_targetY = -0x400000;
+        bar->rba_targetY = GEX_POS(-64);
         bar->gob_state = 3;
         SND_PlaySound2D(72, 255);
         bProgressCheatUsed = 1;
@@ -397,7 +397,7 @@ static void RemoteBarOpenLevel(RemoteBar *bar)
         picture->mtp_kind = (picture->mtp_kind & 0xffff0000) | world;
         MapTvPictureSetFrames(picture, aiTvPicFirstFrame[world], anTvPicFrames[world]);
         picture->gob_currentFrameIndex = aiTvPicFirstFrame[world];
-        picture->mtp_frameClock = picture->gob_currentFrameIndex << 16;
+        picture->mtp_frameClock = FIXED(picture->gob_currentFrameIndex);
         bar->rba_targetTv->mtv_level = level;
     }
     bar->rba_targetTv = NULL;
@@ -421,7 +421,7 @@ void RemoteBarDoit(RemoteBar *bar)
         if (RemoteBarSlide(bar) != 0) {
             if (bar->rba_nRemotes != 0 && bGuideControlsShown == 0 && bShowGuideBoxes != 0) {
                 bGuideControlsShown = 1;
-                MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideControls, 2);
+                MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
             }
             bar->gob_state = 2;
         }
@@ -457,7 +457,7 @@ void RemoteBarDoit(RemoteBar *bar)
             break;
         }
         if (bar->rba_pieceTicks == 25) {
-            MNU_InGameDialogBox(bar->gob_xpos, bar->gob_ypos - 0x180000, pszPressAnyKey, 0);
+            MNU_InGameDialogBox(bar->gob_xpos, bar->gob_ypos - GEX_POS(24), pszPressAnyKey, 0);
         }
         bar->rba_pieceTicks--;
         if (bar->rba_pieceTicks <= 20) {
@@ -482,7 +482,7 @@ void RemoteBarDoit(RemoteBar *bar)
             bar->rba_flyScale += 2458;
         }
         else {
-            bar->rba_targetY = -0x400000;
+            bar->rba_targetY = GEX_POS(-64);
             bar->rba_flyLevel = -1;
             bar->gob_state = 0;
         }
@@ -533,8 +533,8 @@ int RemoteBarSlide(RemoteBar *bar)
     target = bar->rba_targetY;
     y = bar->rba_y;
     if (y < target) {
-        bar->rba_y = y + 0x40000;
-        if (target <= y + 0x40000) {
+        bar->rba_y = y + GEX_POS(4);
+        if (target <= y + GEX_POS(4)) {
             bar->rba_y = target;
             return 1;
         }
@@ -543,8 +543,8 @@ int RemoteBarSlide(RemoteBar *bar)
         if (y <= target) {
             return 1;
         }
-        bar->rba_y = y - 0x40000;
-        if (y - 0x40000 <= target) {
+        bar->rba_y = y - GEX_POS(4);
+        if (y - GEX_POS(4) <= target) {
             bar->rba_y = target;
             return 1;
         }
@@ -584,7 +584,7 @@ void RemoteBarDraw(RemoteBar *bar)
         if (x != 0) {
             tvX = bar->rba_targetTv->gob_xpos;
             tvY = bar->rba_targetTv->gob_ypos;
-            angle = UTL_CoarseAngle(x, 0x360000, tvX, tvY);
+            angle = UTL_CoarseAngle(x, GEX_POS(54), tvX, tvY);
             bar->gob_pixc = auLaserPixc[iLaserPixcIndex];
             iLaserPixcIndex++;
             if (auLaserPixc[iLaserPixcIndex] == 0) {
@@ -594,13 +594,13 @@ void RemoteBarDraw(RemoteBar *bar)
             bar->gob_currentFrameIndex = 0;
             halfW = aLaserHalfWidth[angle >> 21].x;
             halfH = aLaserHalfWidth[angle >> 21].y;
-            GOB_DisplayCelToQuad((GXObject *)bar, 0, x + halfW, 0x360000 + halfH, x - halfW, 0x360000 - halfH,
+            GOB_DisplayCelToQuad((GXObject *)bar, 0, x + halfW, GEX_POS(54) + halfH, x - halfW, GEX_POS(54) - halfH,
                                  tvX - halfW, tvY - halfH, tvX + halfW, tvY + halfH);
             bar->gob_xpos = tvX;
             bar->gob_ypos = tvY;
             bar->gob_currentFrameGroup = 30;
             bar->gob_currentFrameIndex = 0;
-            bar->gob_angle = (UTL_ReallyRandom32() & 0xff) << 16;
+            bar->gob_angle = FIXED(UTL_ReallyRandom32() & 0xff);
             GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
             bar->gob_angle = 0;
             bar->gob_pixc = 0;
@@ -608,12 +608,12 @@ void RemoteBarDraw(RemoteBar *bar)
     }
     /* Left end of the bar, or an arrow if there are more remotes on this side */
     x = (4 - bar->rba_selected) * 0x280000;
-    if (bar->rba_y > -0x400000) {
-        bar->gob_ypos = bar->rba_y + 0x280000;
-        if (x <= 0x280000) {
+    if (bar->rba_y > GEX_POS(-64)) {
+        bar->gob_ypos = bar->rba_y + GEX_POS(40);
+        if (x <= GEX_POS(40)) {
             bar->gob_currentFrameGroup = 21;
             bar->gob_currentFrameIndex = 0;
-            bar->gob_xpos = 0x280000;
+            bar->gob_xpos = GEX_POS(40);
             GOB_DisplayObject((GXObject *)bar);
         }
         else {
@@ -628,16 +628,16 @@ void RemoteBarDraw(RemoteBar *bar)
         /* The remotes, 40 pixels each */
         level = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + 1);
         for (i = 0; i < bar->rba_nRemotes; i++) {
-            x += 0x280000;
+            x += GEX_POS(40);
             if (bar->rba_flyLevel != level) {
-                if (bar->rba_y > -0x400000 && x >= 0x1180000) {
+                if (bar->rba_y > GEX_POS(-64) && x >= GEX_POS(280)) {
                     /* No more room: right end of the bar */
                     xScale = bar->gob_xScale;
                     bar->gob_xScale = -xScale;
                     bar->gob_currentFrameGroup = 21;
                     bar->gob_currentFrameIndex = 0;
-                    bar->gob_xpos = 0x1180000;
-                    bar->gob_ypos = bar->rba_y + 0x280000;
+                    bar->gob_xpos = GEX_POS(280);
+                    bar->gob_ypos = bar->rba_y + GEX_POS(40);
                     GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
                     bar->gob_xScale = xScale;
                     break;
@@ -652,10 +652,10 @@ void RemoteBarDraw(RemoteBar *bar)
                 bar->gob_currentFrameIndex = abBarRemoteFrame[level];
                 bar->gob_xpos = x;
                 if (bar->rba_targetTv != NULL && bar->rba_firedLevel == level) {
-                    bar->gob_ypos = 0x360000;
+                    bar->gob_ypos = GEX_POS(54);
                 }
                 else {
-                    bar->gob_ypos = bar->rba_y + 0x1e0000;
+                    bar->gob_ypos = bar->rba_y + GEX_POS(30);
                 }
                 GOB_DisplayObject((GXObject *)bar);
                 abBarRemoteFrame[level] = (byte)bar->gob_currentFrameIndex;
@@ -673,19 +673,19 @@ void RemoteBarDraw(RemoteBar *bar)
         bar->gob_xScale = bar->rba_flyScale;
         bar->gob_yScale = bar->rba_flyScale;
         GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
-        bar->gob_xScale = 0x10000;
-        bar->gob_yScale = 0x10000;
+        bar->gob_xScale = FIXED(1);
+        bar->gob_yScale = FIXED(1);
     }
-    else if (bar->rba_nRemotes != 0 || bar->rba_y > -0x400000) {
+    else if (bar->rba_nRemotes != 0 || bar->rba_y > GEX_POS(-64)) {
         /* Frame around the selected remote */
         bar->gob_currentFrameGroup = 19;
         bar->gob_currentFrameIndex = 0;
-        bar->gob_xpos = 0xa00000;
+        bar->gob_xpos = GEX_POS(160);
         if (bar->rba_nRemotes != 0 && bar->rba_targetTv != NULL) {
-            bar->gob_ypos = 0x400000;
+            bar->gob_ypos = GEX_POS(64);
         }
         else {
-            bar->gob_ypos = bar->rba_y + 0x280000;
+            bar->gob_ypos = bar->rba_y + GEX_POS(40);
         }
         GOB_DisplayObject((GXObject *)bar);
     }
@@ -698,15 +698,15 @@ void RemoteBarDraw(RemoteBar *bar)
         bar->gob_currentFrameGroup = 29;
         bar->gob_currentFrameIndex = 0;
         GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
-        if (bar->rba_pieceScale == 0x10000) {
+        if (bar->rba_pieceScale == FIXED(1)) {
             M1_MakePassword(text);
             width = TXT_PixelLength(text);
-            DrawARect(NULL, bar->gob_xpos + (-0x80000 - width) / 2 + 0x60000, bar->gob_ypos - 0x90000, width + 0x80000,
-                      0xd0000, 0, 0x1f81);
-            TXT_DrawPrintFP(bar->gob_xpos - width / 2 + 0x60000, bar->gob_ypos - 0x60000, text);
+            DrawARect(NULL, bar->gob_xpos + (GEX_POS(-8) - width) / 2 + GEX_POS(6), bar->gob_ypos - GEX_POS(9),
+                      width + GEX_POS(8), GEX_POS(13), 0, 0x1f81);
+            TXT_DrawPrintFP(bar->gob_xpos - width / 2 + GEX_POS(6), bar->gob_ypos - GEX_POS(6), text);
         }
-        bar->gob_xScale = 0x10000;
-        bar->gob_yScale = 0x10000;
+        bar->gob_xScale = FIXED(1);
+        bar->gob_yScale = FIXED(1);
     }
 }
 
@@ -849,7 +849,7 @@ static void MapTvPictureSetup(MapTvPicture *obj)
     }
     obj->mtp_tvAndLevel = (obj->mtp_tvAndLevel & 0xffff) | (level << 16);
     obj->mtp_kind = (obj->mtp_kind & 0xffff0000) | kind;
-    obj->mtp_frameClock = obj->gob_currentFrameIndex << 16;
+    obj->mtp_frameClock = FIXED(obj->gob_currentFrameIndex);
 }
 
 /* 0x42AD40
@@ -879,7 +879,7 @@ void MapTvPictureDoit(MapTvPicture *obj)
             }
             MapTvPictureSetState(obj, 2);
             MapTvPictureSetFrames(obj, obj->gob_currentFrameIndex, anTvPicFrames[9]);
-            obj->mtp_frameClock = obj->gob_currentFrameIndex << 16;
+            obj->mtp_frameClock = FIXED(obj->gob_currentFrameIndex);
             obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x8000;
         }
         obj->mtp_kind &= 0xffff;
@@ -895,7 +895,7 @@ void MapTvPictureDoit(MapTvPicture *obj)
             MapTvPictureSetState(obj, 4);
             obj->gob_currentFrameIndex = aiTvPicFirstFrame[10];
             MapTvPictureSetFrames(obj, aiTvPicFirstFrame[10], anTvPicFrames[10]);
-            obj->mtp_frameClock = aiTvPicFirstFrame[10] << 16;
+            obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[10]);
             obj->mtp_burstTime = 0;
             obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x4000;
         }
@@ -913,13 +913,13 @@ static void MapTvPictureAnimEnd(MapTvPicture *obj)
         MapTvPictureSetState(obj, 3);
         kind = obj->mtp_kind & 0xf;
         MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
-        obj->mtp_frameClock = aiTvPicFirstFrame[kind] << 16;
+        obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[kind]);
         MapTvPictureChooseBurst(obj);
         break;
     case 4:
         MapTvPictureSetState(obj, 5);
         MapTvPictureSetFrames(obj, aiTvPicFirstFrame[8], anTvPicFrames[8]);
-        obj->mtp_frameClock = aiTvPicFirstFrame[8] << 16;
+        obj->mtp_frameClock = FIXED(aiTvPicFirstFrame[8]);
         break;
     case 6:
         /* End of the static: back to the state before it (bits 8-11), at the same frame */
@@ -936,7 +936,7 @@ static void MapTvPictureAnimEnd(MapTvPicture *obj)
         MapTvPictureChooseBurst(obj);
         break;
     default:
-        obj->mtp_frameClock = obj->mtp_frameRange << 16;
+        obj->mtp_frameClock = FIXED(obj->mtp_frameRange);
     }
 }
 
@@ -996,11 +996,11 @@ void MapTvPictureDraw(MapTvPicture *obj)
             kind = obj->mtp_kind & 0xf;
             if (obj->mtp_bBig == 1) {
                 MapTvPictureSetFrames(obj, aiTvBurstFirstFrameBig[kind], anTvBurstFramesBig[kind]);
-                obj->mtp_frameClock = aiTvBurstFirstFrameBig[kind] << 16;
+                obj->mtp_frameClock = FIXED(aiTvBurstFirstFrameBig[kind]);
             }
             else {
                 MapTvPictureSetFrames(obj, aiTvBurstFirstFrameSmall[kind], anTvBurstFramesSmall[kind]);
-                obj->mtp_frameClock = aiTvBurstFirstFrameSmall[kind] << 16;
+                obj->mtp_frameClock = FIXED(aiTvBurstFirstFrameSmall[kind]);
             }
         }
     }
@@ -1070,8 +1070,8 @@ void MapPlayerInit(MapPlayer *player)
     bar->gob_doitFunc = (ObjectFunc *)RemoteBarDoit;
     bar->gob_drawFunc = (ObjectFunc *)RemoteBarDraw;
     GOB_SetObjectDisplayPriority((GXObject *)bar, 9);
-    bar->rba_y = -0x400000;
-    bar->rba_targetY = -0x400000;
+    bar->rba_y = GEX_POS(-64);
+    bar->rba_targetY = GEX_POS(-64);
     bar->rba_nRemotes = M1_CountBarRemotes();
     bar->rba_flyLevel = -1;
     for (i = 0; i < 144; i++) {
@@ -1093,7 +1093,7 @@ void MapPlayerInit(MapPlayer *player)
     /* First map of a new game: explains how to enter a level */
     if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0 && bShowGuideBoxes != 0) {
         bGuideEnterLevelShown = 1;
-        MNU_InGameDialogBox(0xa00000, 0x640000, pszGuideEnterLevel, 3);
+        MNU_InGameDialogBox(GEX_POS(160), GEX_POS(100), pszGuideEnterLevel, 3);
     }
     MNU_SaveAndResetPadMap();
 }
@@ -1128,7 +1128,7 @@ static void MapPlayerStartPath(MapPlayer *obj, MapNode *node)
     oMapPath.plt_accl = 0;
     oMapPath.plt_path = node->plt_path;
     oMapPath.plt_fraction = 0;
-    oMapPath.plt_speed = 0x18000;
+    oMapPath.plt_speed = GEX_POS(1.5);
     oMapPath.plt_maxSpeed = 0;
     oMapPath.plt_flags = node->plt_flags;
     iMapPathStartX = node->gob_xpos;
@@ -1172,11 +1172,11 @@ static void MapPlayerEnterTv(MapPlayer *obj)
     /* A TV with another level: jump in */
     if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
         obj->mpl_move = -6;
-        iMapJumpYVel = -0x20000;
+        iMapJumpYVel = GEX_POS(-2);
     }
     else {
         obj->mpl_move = -25;
-        iMapJumpYVel = -0x8000;
+        iMapJumpYVel = GEX_POS(-0.5);
     }
     nMapJumpTicks = 2 - obj->mpl_move;
     iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
@@ -1209,11 +1209,11 @@ void MapPlayerDoit(MapPlayer *obj)
         bMapJumpingIn = 1;
         if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
             obj->mpl_move = -16;
-            iMapJumpYVel = 0x20000;
+            iMapJumpYVel = GEX_POS(2);
         }
         else {
             obj->mpl_move = -35;
-            iMapJumpYVel = 0x8000;
+            iMapJumpYVel = GEX_POS(0.5);
         }
         nMapJumpTicks = 2 - obj->mpl_move;
         iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
@@ -1224,8 +1224,8 @@ void MapPlayerDoit(MapPlayer *obj)
     /* He has landed */
     if (bMapJumpingIn != 0 && obj->mpl_move == -2) {
         bMapJumpingIn = 0;
-        obj->gob_xScale = 0x10000;
-        obj->gob_yScale = 0x10000;
+        obj->gob_xScale = FIXED(1);
+        obj->gob_yScale = FIXED(1);
         obj->mpl_move = 0;
         return;
     }
@@ -1512,8 +1512,8 @@ void MapPlayerDraw(MapPlayer *obj)
         /* He is out of the TV */
         bMapJumpingIn = 0;
         obj->mpl_move = 0;
-        obj->gob_xScale = 0x10000;
-        obj->gob_yScale = 0x10000;
+        obj->gob_xScale = FIXED(1);
+        obj->gob_yScale = FIXED(1);
     }
     bInJump = obj->mpl_move <= -2;
     if (bInJump) {

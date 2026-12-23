@@ -111,9 +111,9 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
         apObjIntroLists = RIMP_Malloc(nObjIntroListsCnt * sizeof(*apObjIntroLists));
         for (i = 0; introLists[i] != NULL; i++) {
             /* A list = number of objects, then the entries */
-            apObjIntroLists[i] =
-                OBI_NewObjectIntroTracker((ObjectIntro *)(introLists[i] + 1), introLists[i][0], GOB_AddMapObject,
-                                          0x1400000, 0xf00000, 0, 0, iObiIntroDistance, iObiRemoveDistance);
+            apObjIntroLists[i] = OBI_NewObjectIntroTracker(
+                (ObjectIntro *)(introLists[i] + 1), introLists[i][0], GOB_AddMapObject, GEX_POS(SCREEN_WIDTH),
+                GEX_POS(SCREEN_HEIGHT), 0, 0, iObiIntroDistance, iObiRemoveDistance);
         }
     }
     /* First pass over objects marked 0x4000: creates Gex and finds the start door (CameraDoorInit, PortalDoorInit) */
@@ -168,11 +168,11 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
             iPreservedPlayerY = pPlayer->gob_ypos;
             camX = max(iPreservedPlayerX - 0xa00000, 0);
             camY = max(iPreservedPlayerY - 0xa80000, 0);
-            if (camX >= pLevData->lvl_map->rmp_width - 0x1400000) {
-                camX = pLevData->lvl_map->rmp_width - 0x1410000;
+            if (camX >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
+                camX = pLevData->lvl_map->rmp_width - GEX_POS(321);
             }
-            if (camY >= pLevData->lvl_map->rmp_height - 0xf00000) {
-                camY = pLevData->lvl_map->rmp_height - 0xf10000;
+            if (camY >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
+                camY = pLevData->lvl_map->rmp_height - GEX_POS(241);
             }
             iCameraX = camX;
             iCameraY = camY;
@@ -342,19 +342,19 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
         CAM_Clamp();
     }
     /* Snap the camera to whole pixels inside the map */
-    prevCamX = iCameraXFloored >> 16;
-    prevCamY = iCameraYFloored >> 16;
+    prevCamX = GEX_POS_PIXEL(iCameraXFloored);
+    prevCamY = GEX_POS_PIXEL(iCameraYFloored);
     iCameraXFloored = max((int)(iCameraX & 0xffff0000), 0);
     iCameraYFloored = max((int)(iCameraY & 0xffff0000), 0);
-    if (iCameraXFloored >= pLevData->lvl_map->rmp_width - 0x1400000) {
-        iCameraXFloored = pLevData->lvl_map->rmp_width - 0x1410000;
+    if (iCameraXFloored >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
+        iCameraXFloored = pLevData->lvl_map->rmp_width - GEX_POS(321);
     }
-    if (iCameraYFloored >= pLevData->lvl_map->rmp_height - 0xf00000) {
-        iCameraYFloored = pLevData->lvl_map->rmp_height - 0xf10000;
+    if (iCameraYFloored >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
+        iCameraYFloored = pLevData->lvl_map->rmp_height - GEX_POS(241);
     }
     /* Half the movement scrolls the parallax */
-    i16CamHalfDX = (short)(((iCameraXFloored >> 16) - prevCamX) / 2);
-    i16CamHalfDY = (short)(((iCameraYFloored >> 16) - prevCamY) / 2);
+    i16CamHalfDX = (short)((GEX_POS_PIXEL(iCameraXFloored) - prevCamX) / 2);
+    i16CamHalfDY = (short)((GEX_POS_PIXEL(iCameraYFloored) - prevCamY) / 2);
     if (bParallaxFollowsCamera != 0) {
         iParallaxX = iCameraXFloored;
         iParallaxY = iCameraYFloored;
@@ -605,8 +605,8 @@ void M1_EndOfLevel(void)
 void M1_RunLevel(void)
 {
     /* Objects spawn 160 px and despawn 192 px outside the screen */
-    iObiIntroDistance = 0xa00000;
-    iObiRemoveDistance = 0xc00000;
+    iObiIntroDistance = GEX_POS(160);
+    iObiRemoveDistance = GEX_POS(192);
     M1_ResetCameraAndPlayerState(pLevelBuffer);
     GFX_ClearFrame();
     do {
@@ -665,8 +665,8 @@ void GAME_ModeLoadScene(void)
     /* Start loading the real level into pLevelBuffer */
     M1_BeginLoadingLevel();
     if (bPlayingLoadScene != 0) {
-        iObiIntroDistance = 0xa00000;
-        iObiRemoveDistance = 0xc00000;
+        iObiIntroDistance = GEX_POS(160);
+        iObiRemoveDistance = GEX_POS(192);
         M1_ResetCameraAndPlayerState(pLevel);
         /* TV static behind the scene */
         bBackgroundStatic = 1;
@@ -737,12 +737,12 @@ void M1_PlayLevelSequence(void)
         M1_CloseLevelDirectories();
         /* Tall scrolling screens stream their objects; the others keep all of them */
         if (iCurrentLevel == LV_CREDITS || iCurrentLevel == LV_SCREEN_134 || iCurrentLevel == LV_SCREEN_139) {
-            iObiIntroDistance = 0x780000;
-            iObiRemoveDistance = 0x780000;
+            iObiIntroDistance = GEX_POS(120);
+            iObiRemoveDistance = GEX_POS(120);
         }
         else {
             iObiIntroDistance = 0;
-            iObiRemoveDistance = 0x3e80000;
+            iObiRemoveDistance = GEX_POS(1000);
         }
         iGameMode = GM_SEQUENCE;
         iAppState = APP_END_SEQUENCE;

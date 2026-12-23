@@ -43,12 +43,12 @@ void MnuZoomTransitionInit(MnuZoom *obj)
     eExitTransition = ET_FADE;
     obj->mz_width = 64;
     obj->mz_height = 64;
-    obj->gob_xScale = 0x50000;
-    obj->gob_yScale = 0x50000;
+    obj->gob_xScale = FIXED(5);
+    obj->gob_yScale = FIXED(5);
     obj->gob_currentFrameIndex = 0;
     obj->mz_frame = 0;
-    obj->gob_xpos = 0x9f0000;
-    obj->gob_ypos = 0x5b0000;
+    obj->gob_xpos = GEX_POS(159);
+    obj->gob_ypos = GEX_POS(91);
     obj->mz_bLastPart = 0;
 }
 

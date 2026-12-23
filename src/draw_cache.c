@@ -185,7 +185,7 @@ uint DRAW_PixcToRGB(uint pixc)
         rgb = aPixcBrightness[(pixc & 0x1f00) >> 8];
         if (uFadeRgb != 0x808080) {
             rgb &= 0xff;
-            rgb = (((u8FadeG * rgb) & 0x7f80) >> 7) * 256 + (((u8FadeB * rgb) & 0x7f80) >> 7) * 0x10000 +
+            rgb = (((u8FadeG * rgb) & 0x7f80) >> 7) * 256 + FIXED(((u8FadeB * rgb) & 0x7f80) >> 7) +
                   (((u8FadeR * rgb) & 0x7f80) >> 7);
         }
         return rgb;

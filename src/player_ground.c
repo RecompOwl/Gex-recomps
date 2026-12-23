@@ -139,11 +139,11 @@ void PlayerStand(GXPlayer *player)
         PlayerMoveX(player);
         PlayerCheckWalls(pLevData, player);
         /* Ground 6 px ahead missing: teeter on the ledge (group 0x41) and say so */
-        value = PlayerContourDistAt(pLevData, player, player->gob_xpos + 0x60000, player->gob_ypos);
-        distBehind = PlayerContourDistAt(pLevData, player, player->gob_xpos - 0x60000, player->gob_ypos);
+        value = PlayerContourDistAt(pLevData, player, player->gob_xpos + GEX_POS(6), player->gob_ypos);
+        distBehind = PlayerContourDistAt(pLevData, player, player->gob_xpos - GEX_POS(6), player->gob_ypos);
         if (player->gob_platform == NULL &&
             (((value > 0x110000 || value < -0x27100000) && (player->gob_flags & OB_FLIPX) != 0) ||
-             ((distBehind > 0x110000 || distBehind < -0x27100000) && (player->gob_flags & OB_FLIPX) == 0))) {
+             ((distBehind > GEX_POS(17) || distBehind < GEX_POS(-10000)) && (player->gob_flags & OB_FLIPX) == 0))) {
             SND_VoicePlay(24);
             player->gob_currentFrameGroup = 65;
             if (player->gob_currentFrameIndex > 29) {
@@ -255,14 +255,14 @@ void PlayerSlide45(GXPlayer *player)
             if ((slope & (TIL_SLOPE_UP_L | TIL_SLIDE_UP_L)) != 0) {
                 player->gob_flags |= OB_FLIPX;
                 if (player->gob_work1 == 0) {
-                    player->gob_xAccl = 0x10000;
+                    player->gob_xAccl = GEX_POS(1);
                 }
             }
         }
         else {
             player->gob_flags &= ~OB_FLIPX;
             if (player->gob_work1 == 0) {
-                player->gob_xAccl = -0x10000;
+                player->gob_xAccl = GEX_POS(-1);
             }
         }
         player->gob_work0++;
@@ -289,7 +289,7 @@ void InitPlayerSlide45(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_Slide45;
     player->gob_currentFrameGroup = 49;
-    player->gob_maxxVel = 0x80000;
+    player->gob_maxxVel = GEX_POS(8);
     /* work1 = frames until the slope speeds Gex up */
     player->gob_work1 = 2;
     PlayerSlide45(player);
@@ -354,9 +354,9 @@ void PlayerPush(GXPlayer *player)
             return;
         }
         /* Probe 2 px into the wall: still there? */
-        player->gob_xpos += abPadHeld.right == 0 ? -0x20000 : 0x20000;
+        player->gob_xpos += abPadHeld.right == 0 ? GEX_POS(-2) : GEX_POS(2);
         bWallAhead = 0;
-        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
+        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
         if (bWallAhead == 0) {
             InitPlayerWalk(player);
             return;
@@ -416,12 +416,12 @@ void PlayerAirSteer(GXPlayer *player, int accel)
         player->gob_flags |= OB_FLIPX;
         return;
     }
-    if (xVel > 0x10000) {
-        player->gob_xAccl = -0x4000;
+    if (xVel > GEX_POS(1)) {
+        player->gob_xAccl = GEX_POS(-0.25);
         return;
     }
-    if (xVel < -0x10000) {
-        player->gob_xAccl = 0x4000;
+    if (xVel < GEX_POS(-1)) {
+        player->gob_xAccl = GEX_POS(0.25);
         return;
     }
     player->gob_xAccl = 0;
@@ -495,7 +495,7 @@ int PlayerWalkOrRun(GXPlayer *player, int accel)
     }
     bWalkGroundChecked = 1;
     bWallAhead = 0;
-    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
+    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
     if (bWallAhead != 0) {
         InitPlayerPush(player);
         return 0;
@@ -555,7 +555,7 @@ void PlayerWalk(GXPlayer *player)
             player->gob_work1 = 0;
         }
     }
-    PlayerWalkOrRun(player, 0x3000);
+    PlayerWalkOrRun(player, GEX_POS(0.1875));
 }
 
 /* 0x4248E0
@@ -568,7 +568,7 @@ void StartPlayerWalk(GXPlayer *player)
     /* work1 = distance to the next animation frame */
     player->gob_work1 = 0;
     player->gob_currentFrameGroup = 37;
-    player->gob_maxxVel = 0x60000;
+    player->gob_maxxVel = GEX_POS(6);
     player->gob_work0 = 2;
     /* work2 = direction right was held at the start */
     player->gob_work2 = (uint)(byte)abPadHeld.right;
@@ -580,7 +580,7 @@ void StartPlayerWalk(GXPlayer *player)
 void InitPlayerWalk(GXPlayer *player)
 {
     PlayerBeginState(player);
-    player->gob_xVel = abPadHeld.left == 0 ? 0x30000 : -0x30000;
+    player->gob_xVel = abPadHeld.left == 0 ? GEX_POS(3) : GEX_POS(-3);
     StartPlayerWalk(player);
 }
 
@@ -635,7 +635,7 @@ void PlayerRun(GXPlayer *player)
         }
     }
     player->gob_work0 = 0;
-    PlayerWalkOrRun(player, 0x8000);
+    PlayerWalkOrRun(player, GEX_POS(0.5));
 }
 
 /* 0x424AA0
@@ -647,7 +647,7 @@ void InitPlayerRun(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_Run;
     player->gob_currentFrameGroup = 38;
-    player->gob_maxxVel = 0x90000;
+    player->gob_maxxVel = GEX_POS(9);
     PlayerRun(player);
 }
 
@@ -727,11 +727,11 @@ void PlayerStandJump(GXPlayer *player)
         return;
     }
     /* Top of the jump: fall */
-    if (player->gob_yVel > (PlayerInWater(player) != 0 ? -0x40000 : -0x20000)) {
+    if (player->gob_yVel > (PlayerInWater(player) != 0 ? GEX_POS(-4) : GEX_POS(-2))) {
         InitPlayerFall(player);
         return;
     }
-    PlayerAirSteer(player, 0x10000);
+    PlayerAirSteer(player, GEX_POS(1));
     PlayerMoveX(player);
     iWallHitPoints = 0;
     PlayerCheckWalls(pLevData, player);
@@ -774,8 +774,8 @@ void StartPlayerStandJump(GXPlayer *player)
     player->gob_work2 = 0;
     /* 12.2 pixels per tick up, 14 with the jump power-up */
     platform = player->gob_platform;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     jumpVel = (-(uint)bNormal & 0x1cccd) - 0xe0000;
     player->gob_yVel = jumpVel;
     if (platform != NULL) {
@@ -819,7 +819,7 @@ void PlayerFall(GXPlayer *player)
             GOB_KeepOutOfTiles((GXObject *)player);
         }
     }
-    if (player->gob_work0 != 0 && player->gob_yVel > 0x20000) {
+    if (player->gob_work0 != 0 && player->gob_yVel > GEX_POS(2)) {
         /* End of the slow part at the top: falling frame */
         player->gob_work0 = 0;
         player->gob_work1 = 0;
@@ -831,7 +831,7 @@ void PlayerFall(GXPlayer *player)
     if (player->gob_work0 == 0 && PlayerCheckBounceDive(player) != 0) {
         return;
     }
-    PlayerAirSteer(player, 0x10000);
+    PlayerAirSteer(player, GEX_POS(1));
     PlayerMoveX(player);
     iWallHitPoints = 0;
     PlayerCheckWalls(pLevData, player);
@@ -862,11 +862,11 @@ void StartPlayerFall(GXPlayer *player)
     /* work1 = frames until the falling picture; work0 = 1: first frame */
     player->gob_work1 = 2;
     maxXVel = iAirMaxXVel;
-    player->gob_yAccl = 0x14000;
+    player->gob_yAccl = GEX_POS(1.25);
     player->gob_maxxVel = maxXVel;
     player->gob_work0 = 1;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     GOB_KeepOutOfTiles((GXObject *)player);
     abPadPressed.jump = 0;
     if (bPlayingDemo != 0) {
@@ -907,7 +907,7 @@ void PlayerFalling(GXPlayer *player)
                 player->gob_work0 = value - 0xaaaa;
                 player->gob_currentFrameIndex++;
             }
-            PlayerAirSteer(player, 0x10000);
+            PlayerAirSteer(player, GEX_POS(1));
             PlayerMoveX(player);
             iWallHitPoints = 0;
             PlayerCheckWalls(pLevData, player);
@@ -951,8 +951,8 @@ void StartPlayerFalling(GXPlayer *player)
     /* work1 = frames until the scream; below 0 = hard landing */
     player->gob_work1 = 20;
     maxXVel = iAirMaxXVel;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     player->gob_maxxVel = maxXVel;
     GOB_KeepOutOfTiles((GXObject *)player);
 }
@@ -998,7 +998,7 @@ void PlayerJumpSwallow(GXPlayer *player)
             player->gob_currentFrameIndex++;
             GOB_KeepOutOfTiles((GXObject *)player);
         }
-        PlayerAirSteer(player, 0x10000);
+        PlayerAirSteer(player, GEX_POS(1));
         PlayerMoveX(player);
         iWallHitPoints = 0;
         PlayerCheckWalls(pLevData, player);
@@ -1070,7 +1070,7 @@ void PlayerJumpTongueLash(GXPlayer *player)
             GOB_KeepOutOfTiles((GXObject *)player);
             PlayerBreatheOrSpit(player);
         }
-        PlayerAirSteer(player, 0x10000);
+        PlayerAirSteer(player, GEX_POS(1));
         PlayerMoveX(player);
         iWallHitPoints = 0;
         PlayerCheckWalls(pLevData, player);
@@ -1136,8 +1136,8 @@ void PlayerJumpTongueLashUp(GXPlayer *player)
     PlayerEaseUpright(player);
     /* Tongue tip inside a solid tile: stop */
     bStop = CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0 &&
-            (M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top) != 0 ||
-             M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top) != 0);
+            (M1_IsInsideSolidAt(player->gob_xpos - GEX_POS(12), fi.fi_top) != 0 ||
+             M1_IsInsideSolidAt(player->gob_xpos + GEX_POS(12), fi.fi_top) != 0);
     if (!bStop && PlayerTryGrabFaceWall(player) == 0 && PlayerCheckAirTail(player) == 0 &&
         PlayerCheckBounceDive(player) == 0) {
         player->gob_work0++;
@@ -1153,7 +1153,7 @@ void PlayerJumpTongueLashUp(GXPlayer *player)
             }
         }
         if (!bStop) {
-            PlayerAirSteer(player, 0x10000);
+            PlayerAirSteer(player, GEX_POS(1));
             PlayerMoveX(player);
             iWallHitPoints = 0;
             PlayerCheckWalls(pLevData, player);
@@ -1233,7 +1233,7 @@ void PlayerJumpTailWhack(GXPlayer *player)
             GOB_KeepOutOfTiles((GXObject *)player);
             PlayerBreakTilesAtHotspots(player);
         }
-        PlayerAirSteer(player, 0x10000);
+        PlayerAirSteer(player, GEX_POS(1));
         PlayerMoveX(player);
         iWallHitPoints = 0;
         PlayerCheckWalls(pLevData, player);
@@ -1256,8 +1256,8 @@ void InitPlayerJumpTailWhack(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_JumpTailWhack;
     player->gob_currentFrameGroup = 59;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     if (SND_VoicePlayIfEnabled(71) == 0) {
         iPlayerSoundRequest = 102;
     }
@@ -1300,14 +1300,14 @@ void InitPlayerStopFall(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_StopFall;
-    player->gob_maxxVel = 0x90000;
+    player->gob_maxxVel = GEX_POS(9);
     player->gob_work0 = 0;
     PlayerResetAngleAndScale(player);
     bPlayerLanded = 1;
     if (player->gob_currentFrameGroup == 39) {
-        EFECT_AddPuff(player->gob_xpos + 0xa0000, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+        EFECT_AddPuff(player->gob_xpos + GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                       player->gob_flags & OB_LAYER_MASK);
-        EFECT_AddPuff(player->gob_xpos - 0xa0000, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+        EFECT_AddPuff(player->gob_xpos - GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                       player->gob_flags & OB_LAYER_MASK);
     }
     player->gob_currentFrameGroup = 39;
@@ -1353,15 +1353,15 @@ void InitPlayerStopFalling(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_StopFalling;
     player->gob_currentFrameGroup = 47;
-    player->gob_maxxVel = 0x90000;
+    player->gob_maxxVel = GEX_POS(9);
     PlayerResetAngleAndScale(player);
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     bPlayerLanded = 1;
     PlayerFollowGround(pLevData, player);
-    EFECT_AddPuff(player->gob_xpos + 0xa0000, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+    EFECT_AddPuff(player->gob_xpos + GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                   player->gob_flags & OB_LAYER_MASK);
-    EFECT_AddPuff(player->gob_xpos - 0xa0000, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+    EFECT_AddPuff(player->gob_xpos - GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                   player->gob_flags & OB_LAYER_MASK);
     SND_VoicePlay(15);
     PlayerStopFalling(player);
@@ -1397,7 +1397,7 @@ void InitPlayerRunJumpStart(GXPlayer *player)
     player->gob_state = PS_RunJumpStart;
     player->gob_currentFrameGroup = 40;
     player->gob_currentFrameIndex = 0;
-    player->gob_maxxVel = 0x90000;
+    player->gob_maxxVel = GEX_POS(9);
     player->gob_work0 = 2;
     player->gob_yVel = -1;
     PlayerRunJumpStart(player);
@@ -1432,7 +1432,7 @@ void PlayerRunJump(GXPlayer *player)
         }
         if (noDive) {
             value = PlayerInWater(player);
-            if ((value == 0 ? -0x20000 : -0x40000) < player->gob_yVel) {
+            if ((value == 0 ? GEX_POS(-2) : GEX_POS(-4)) < player->gob_yVel) {
                 /* Slower than 2 px per tick (4 in water): start to fall */
                 InitPlayerRunFall(player);
                 return;
@@ -1442,7 +1442,7 @@ void PlayerRunJump(GXPlayer *player)
                 InitPlayerRunJump(player);
                 return;
             }
-            PlayerAirSteer(player, 0x10000);
+            PlayerAirSteer(player, GEX_POS(1));
             PlayerMoveX(player);
             iWallHitPoints = 0;
             PlayerCheckWalls(pLevData, player);
@@ -1482,10 +1482,10 @@ void InitPlayerRunJump(GXPlayer *player)
     /* work0 = frames the speed in work1 is held while jump is held; work3 is never counted down */
     player->gob_work0 = bJumpPowerUp == 0 ? 7 : 10;
     value = bJumpPowerUp;
-    player->gob_yAccl = 0x14000;
+    player->gob_yAccl = GEX_POS(1.25);
     player->gob_work3 = 2;
-    player->gob_maxyVel = 0xe0000;
-    player->gob_yVel = value == 0 ? -0xc8000 : -0xe0000;
+    player->gob_maxyVel = GEX_POS(14);
+    player->gob_yVel = value == 0 ? GEX_POS(-12.5) : GEX_POS(-14);
     player->gob_work1 = player->gob_yVel;
     platform = player->gob_platform;
     if (platform != NULL) {
@@ -1511,7 +1511,7 @@ void PlayerRunFall(GXPlayer *player)
     if (PlayerCheckAirActions(player) != 0) {
         return;
     }
-    if (player->gob_work0 != 0 && player->gob_yVel > 0x20000) {
+    if (player->gob_work0 != 0 && player->gob_yVel > GEX_POS(2)) {
         /* End of the slow part at the top */
         player->gob_work0 = 0;
         player->gob_currentFrameIndex = 4;
@@ -1521,7 +1521,7 @@ void PlayerRunFall(GXPlayer *player)
     if (player->gob_work0 == 0 && PlayerCheckBounceDive(player) != 0) {
         return;
     }
-    PlayerAirSteer(player, 0x10000);
+    PlayerAirSteer(player, GEX_POS(1));
     PlayerMoveX(player);
     iWallHitPoints = 0;
     PlayerCheckWalls(pLevData, player);
@@ -1549,11 +1549,11 @@ void InitPlayerRunFall(GXPlayer *player)
     player->gob_currentFrameGroup = 40;
     player->gob_currentFrameIndex = 3;
     maxXVel = iRunAirMaxXVel;
-    player->gob_yAccl = 0x14000;
+    player->gob_yAccl = GEX_POS(1.25);
     player->gob_maxxVel = maxXVel;
     player->gob_work0 = 1;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     GOB_KeepOutOfTiles((GXObject *)player);
     PlayerRunFall(player);
 }
@@ -1591,7 +1591,7 @@ void InitPlayerRunStopFall(GXPlayer *player)
     player->gob_currentFrameGroup = 40;
     player->gob_yVel = 0;
     player->gob_currentFrameIndex = 5;
-    player->gob_maxxVel = 0x90000;
+    player->gob_maxxVel = GEX_POS(9);
     player->gob_work0 = 3;
     PlayerResetAngleAndScale(player);
     if (abPadHeld.left == 0 && abPadHeld.right == 0) {
@@ -1600,9 +1600,9 @@ void InitPlayerRunStopFall(GXPlayer *player)
     }
     bPlayerLanded = 1;
     PlayerFollowGround(pLevData, player);
-    EFECT_AddPuff(player->gob_xpos + 0xa0000, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+    EFECT_AddPuff(player->gob_xpos + GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                   player->gob_flags & OB_LAYER_MASK);
-    EFECT_AddPuff(player->gob_xpos - 0xa0000, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+    EFECT_AddPuff(player->gob_xpos - GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                   player->gob_flags & OB_LAYER_MASK);
     PlayerRunStopFall(player);
 }
@@ -1638,26 +1638,26 @@ void PlayerFaceTurn(GXPlayer *player)
                     }
                 }
                 else {
-                    iFaceTurnTarget = 0x800000;
+                    iFaceTurnTarget = GEX_ANGLE(180);
                 }
             }
             else {
-                iFaceTurnTarget = 0xc00000;
+                iFaceTurnTarget = GEX_ANGLE(270);
             }
         }
         else {
-            iFaceTurnTarget = 0x400000;
+            iFaceTurnTarget = GEX_ANGLE(90);
         }
     }
     value = player->gob_angle;
     /* Turn the short way, at most 0x10 of 0x100 per tick */
     diff = iFaceTurnTarget - value;
     step = abs(diff);
-    if (step > 0x800000) {
+    if (step > GEX_ANGLE(180)) {
         diff = -diff;
     }
-    if (step >= 0x100000) {
-        step = 0x100000;
+    if (step >= GEX_ANGLE(22.5)) {
+        step = GEX_ANGLE(22.5);
     }
     if (diff <= 0) {
         player->gob_angle = value - step;
@@ -1668,16 +1668,16 @@ void PlayerFaceTurn(GXPlayer *player)
     player->gob_angle &= 0xff0000;
     /* A side hangs over the edge of the wall: move 4 px back */
     if (PlayerFaceLeftCovered(player) == 0) {
-        player->gob_xpos += 0x40000;
+        player->gob_xpos += GEX_POS(4);
     }
     if (PlayerFaceRightCovered(player) == 0) {
-        player->gob_xpos -= 0x40000;
+        player->gob_xpos -= GEX_POS(4);
     }
     if (PlayerFaceTopCovered(player) == 0) {
-        player->gob_ypos += 0x40000;
+        player->gob_ypos += GEX_POS(4);
     }
     if (PlayerFaceBottomCovered(player) == 0) {
-        player->gob_ypos -= 0x40000;
+        player->gob_ypos -= GEX_POS(4);
     }
     /* At every quarter turn: is he still on the wall? */
     if ((player->gob_angle & 0x3f0000) == 0) {
@@ -1700,7 +1700,7 @@ void InitPlayerFaceTurn(GXPlayer *player)
     player->gob_state = PS_FaceTurn;
     player->gob_work0 = 0;
     if (abPadHeld.left == 0 && abPadHeld.right == 0 && abPadHeld.up == 0 && abPadHeld.down == 0) {
-        iFaceTurnTarget = (player->gob_angle + 0x200000U) & 0xff0000;
+        iFaceTurnTarget = GEX_ANGLE_WRAP(player->gob_angle + GEX_ANGLE(45));
     }
     PlayerFaceTurn(player);
 }
@@ -1738,7 +1738,7 @@ void PlayerFaceStick(GXPlayer *player)
         InitPlayerFaceSpin(player);
         return;
     }
-    speed = abPadHeld.run == 0 ? 0x50000 : 0x70000;
+    speed = abPadHeld.run == 0 ? GEX_POS(5) : GEX_POS(7);
     diagonalSpeed = speed * 2 / 3;
     frameRate = abPadHeld.run == 0 ? 0xb000 : 0xd000;
     /* Forward = facing, also diagonally; backward without turning; sideways alone turns */
@@ -1985,7 +1985,7 @@ void PlayerRunSkidding(GXPlayer *player)
                 return;
             }
             bWallAhead = 0;
-            TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
+            TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
             if (bWallAhead != 0) {
                 InitPlayerStand(player);
                 return;
@@ -1993,7 +1993,7 @@ void PlayerRunSkidding(GXPlayer *player)
             EFECT_AddPuff(player->gob_xpos, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                           player->gob_flags & OB_LAYER_MASK);
             xVel = player->gob_xVel;
-            if (abs(xVel) < 0x10000 || (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
+            if (abs(xVel) < GEX_POS(1) || (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
                 InitPlayerRunSkidStop(player);
             }
         }
@@ -2019,9 +2019,9 @@ void InitPlayerRunSkidding(GXPlayer *player)
     player->gob_currentFrameGroup = 50;
     player->gob_currentFrameIndex = 2;
     player->gob_work0 = 0;
-    brake = -0x30000;
+    brake = GEX_POS(-3);
     if (player->gob_xVel < 0) {
-        brake = 0x30000;
+        brake = GEX_POS(3);
     }
     player->gob_xAccl = brake;
     PlayerRunSkidding(player);
@@ -2055,7 +2055,7 @@ void PlayerRunSkid(GXPlayer *player)
             return;
         }
         bWallAhead = 0;
-        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
+        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
         if (bWallAhead != 0) {
             InitPlayerStand(player);
         }
@@ -2143,7 +2143,7 @@ void PlayerRunTurn(GXPlayer *player)
     }
     /* Wall 24 px behind: stop */
     bWallAhead = 0;
-    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
+    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
     if (bWallAhead != 0) {
         InitPlayerRunTurnStop(player);
         return;
@@ -2152,7 +2152,7 @@ void PlayerRunTurn(GXPlayer *player)
                   player->gob_flags & OB_LAYER_MASK);
     /* Slower than 1 px per tick, or already moving the new way (gob_work1 = old direction): finished */
     xVel = player->gob_xVel;
-    if (abs(xVel) < 0x10000 || (xVel > 0) - (xVel < 0) != player->gob_work1) {
+    if (abs(xVel) < GEX_POS(1) || (xVel > 0) - (xVel < 0) != player->gob_work1) {
         InitPlayerRunTurnStop(player);
     }
 }
@@ -2166,7 +2166,7 @@ void InitPlayerRunTurn(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_RunTurn;
     player->gob_currentFrameGroup = 62;
-    player->gob_xAccl = (player->gob_flags & OB_FLIPX) == 0 ? 0x28000 : -0x28000;
+    player->gob_xAccl = (player->gob_flags & OB_FLIPX) == 0 ? GEX_POS(2.5) : GEX_POS(-2.5);
     PlayerRunTurn(player);
 }
 
@@ -2308,7 +2308,7 @@ void PlayerTailSlash(GXPlayer *player)
         }
         PlayerBreakTilesAtHotspots(player);
     }
-    PlayerTailSlashSteer(player, 0x8000);
+    PlayerTailSlashSteer(player, GEX_POS(0.5));
     PlayerMoveX(player);
     PlayerCheckWalls(pLevData, player);
     if (PlayerFollowGround(pLevData, player) == 0) {

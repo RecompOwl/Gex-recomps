@@ -20,12 +20,12 @@ static const int aiNextCornerB[4] = {2, 0, 3, 1};
 static void GPU_StartEdge(QuadEdge *edge, QuadVertex *from, QuadVertex *to)
 {
     edge->rows = to->qv_y - from->qv_y;
-    edge->x = from->qv_x << 16;
-    edge->u = from->qv_u << 16;
-    edge->v = from->qv_v << 16;
-    edge->xStep = (to->qv_x - from->qv_x) * 0x10000 / edge->rows;
-    edge->uStep = (to->qv_u - from->qv_u) * 0x10000 / edge->rows;
-    edge->vStep = (to->qv_v - from->qv_v) * 0x10000 / edge->rows;
+    edge->x = FIXED(from->qv_x);
+    edge->u = FIXED(from->qv_u);
+    edge->v = FIXED(from->qv_v);
+    edge->xStep = FIXED(to->qv_x - from->qv_x) / edge->rows;
+    edge->uStep = FIXED(to->qv_u - from->qv_u) / edge->rows;
+    edge->vStep = FIXED(to->qv_v - from->qv_v) / edge->rows;
 }
 
 static void GPU_StepEdge(QuadEdge *edge)
@@ -83,7 +83,7 @@ static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFun
     if (corners[aiNextCornerA[iA]].qv_y == corners[iA].qv_y) {
         return;
     }
-    y = corners[iA].qv_y << 16;
+    y = FIXED(corners[iA].qv_y);
     GPU_StartEdge(&edgeA, &corners[iA], &corners[aiNextCornerA[iA]]);
     GPU_StartEdge(&edgeB, &corners[iB], &corners[aiNextCornerB[iB]]);
     if (nColours != 0) {
@@ -114,7 +114,7 @@ static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFun
             if (corners[aiNextCornerA[iA]].qv_y == corners[iA].qv_y) {
                 return;
             }
-            y = corners[iA].qv_y << 16;
+            y = FIXED(corners[iA].qv_y);
             GPU_StartEdge(&edgeA, &corners[iA], &corners[aiNextCornerA[iA]]);
         }
         if (edgeB.rows == 0) {
@@ -145,8 +145,8 @@ static void GPU_DrawUprightQuad(POLY_FT4 *prim, int bSemi, int nColours, TexelFu
     int y;
 
     /* u and v are bytes: 0 on the right or bottom side means 256 */
-    uStep = ((prim->u3 != 0 ? prim->u3 : 256) - prim->u0) * 0x10000 / nDrawW;
-    vStep = ((prim->v3 != 0 ? prim->v3 : 256) - prim->v0) * 0x10000 / nDrawH;
+    uStep = FIXED((prim->u3 != 0 ? prim->u3 : 256) - prim->u0) / nDrawW;
+    vStep = FIXED((prim->v3 != 0 ? prim->v3 : 256) - prim->v0) / nDrawH;
     clipU = 0;
     clipV = 0;
     xStep = 1;
@@ -225,10 +225,10 @@ static void GPU_DrawUprightQuad(POLY_FT4 *prim, int bSemi, int nColours, TexelFu
     if (nColours != 0) {
         pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, prim->clut, nColours);
     }
-    v = iDrawV * 0x10000 + clipV * vStep;
+    v = FIXED(iDrawV) + clipV * vStep;
     for (y = 0; y < nDrawH; y++) {
         dst = pVram + (iDrawY + y * yStep) * 1024 + iDrawX;
-        u = iDrawU * 0x10000 + clipU * uStep;
+        u = FIXED(iDrawU) + clipU * uStep;
         for (x = 0; x < nDrawW; x++) {
             pixel = getTexel(u >> 16, v >> 16);
             if (pixel != 0) {

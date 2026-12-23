@@ -39,21 +39,21 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
         if ((img->gximg_flags & 0x80000000) != 0) {
             imgX = width - imgX;
         }
-        imgX += img->gximg_offset & 0xffff0000;
+        imgX += GEX_POS_WHOLE(img->gximg_offset);
         imgX = (obj->gdo_flags & 0x80000000) != 0 ? x - imgX : x + imgX;
         imgY = image->cdu_image.cdi_yOffset;
         if ((img->gximg_flags & 0x40000000) != 0) {
             imgY = height - imgY;
         }
-        imgY += img->gximg_offset << 16;
+        imgY += GEX_POS(img->gximg_offset);
         imgY = (obj->gdo_flags & 0x40000000) != 0 ? y - imgY : y + imgY;
         /* Skip pictures outside the 320 x 240 screen. A flipped one extends to the left / upwards */
         flipFlags = obj->gdo_flags ^ img->gximg_flags;
         left = (flipFlags & 0x80000000) != 0 ? imgX - width : imgX;
         top = (flipFlags & 0x40000000) != 0 ? imgY - height : imgY;
-        if (left + width >= 0 && left < 0x1400000 && top + height >= 0 && top < 0xf00000) {
-            DRAW_AddImageCels(image, (short)(imgX >> 16), (short)(imgY >> 16), img->gximg_plut, img->gximg_pixc,
-                              flipFlags, i16ParInterpDx, i16ParInterpDy);
+        if (left + width >= 0 && left < GEX_POS(SCREEN_WIDTH) && top + height >= 0 && top < GEX_POS(SCREEN_HEIGHT)) {
+            DRAW_AddImageCels(image, (short)GEX_POS_PIXEL(imgX), (short)GEX_POS_PIXEL(imgY), img->gximg_plut,
+                              img->gximg_pixc, flipFlags, i16ParInterpDx, i16ParInterpDy);
         }
     }
 }

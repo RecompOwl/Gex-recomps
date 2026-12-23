@@ -9,7 +9,7 @@ void MorphinaInit(Morphina *obj, int bRemoved)
     /* The controller makes Morphina and resets the skulls */
     if (obj->mor_part == 64) {
         if (bRemoved == 0) {
-            obj->gob_removeDist = 0x30000000;
+            obj->gob_removeDist = GEX_POS(12288);
             obj->gob_currentFrameGroup = 0;
             obj->gob_currentFrameIndex = 0;
             pMorphina = (Morphina *)GOB_AddObject(OBT_MORPHINA, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
@@ -19,7 +19,7 @@ void MorphinaInit(Morphina *obj, int bRemoved)
                 pMorphina->gob_doitFunc = NULL;
                 obj->gob_drawFunc = NULL;
                 obj->gob_clidFunc = NULL;
-                pMorphina->gob_removeDist = 0x30000000;
+                pMorphina->gob_removeDist = GEX_POS(12288);
             }
             if (pSkullWheel != NULL && pMorphina != NULL) {
                 GOB_PutObjectInfrontOfObject(pSkullWheel, (GXObject *)pMorphina);
@@ -122,7 +122,7 @@ void MorphinaDoit(Morphina *obj)
     int i;
 
     if (pMorphinaRemote != NULL) {
-        pMorphinaRemote->gob_xpos = iCameraX + 0xa00000;
+        pMorphinaRemote->gob_xpos = iCameraX + GEX_POS(160);
     }
     /* 30 ticks after her defeat nothing more happens */
     nMorphinaEndTicks--;
@@ -161,7 +161,7 @@ void MorphinaDoit(Morphina *obj)
                     angle += 43;
                     skull->gob_flashTime = 100;
                 }
-                iSkullOffsetY = 0xdc0000;
+                iSkullOffsetY = GEX_POS(220);
                 bSkullsRise = 1;
                 iSkullTilt = 16;
                 iSkullRadius = 0x180000;
@@ -174,7 +174,7 @@ void MorphinaDoit(Morphina *obj)
                 for (i = 0; i < 6; i++) {
                     apCyanSkulls[i]->gob_flashTime = 100;
                 }
-                iSkullFallAccl = 0xa000;
+                iSkullFallAccl = GEX_POS(0.625);
                 bSkullsFall = 1;
                 iSkullFallVel = 0;
                 bSkullsOrbit = 0;

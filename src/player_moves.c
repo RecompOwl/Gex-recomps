@@ -76,8 +76,8 @@ void PlayerTongueUp(GXPlayer *player)
     }
     /* Tongue tip inside a solid tile: stop */
     bStop = CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0 &&
-            (M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top) != 0 ||
-             M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top) != 0);
+            (M1_IsInsideSolidAt(player->gob_xpos - GEX_POS(12), fi.fi_top) != 0 ||
+             M1_IsInsideSolidAt(player->gob_xpos + GEX_POS(12), fi.fi_top) != 0);
     if (!bStop) {
         player->gob_work0++;
         if (player->gob_work0 > 0) {
@@ -367,7 +367,7 @@ void InitPlayerDuckSpinAround(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_currentFrameGroup = 85;
     player->gob_currentFrameIndex = 3;
-    player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? 0xc00000 : 0x400000;
+    player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? GEX_ANGLE(270) : GEX_ANGLE(90);
     iPlayerSoundRequest = 103;
     PlayerDuckSpinAround(player);
 }
@@ -735,8 +735,8 @@ void InitPlayerLaunch(GXPlayer *player)
     /* work2 = the same without the jump button */
     player->gob_work2 = iLaunchHoldFrames;
     xVel = iLaunchXVel;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     player->gob_xVel = xVel;
     player->gob_maxxVel = iAirMaxXVel;
     PlayerLaunch(player);
@@ -765,8 +765,8 @@ void InitPlayerLaunchTailBounce(GXPlayer *player)
     player->gob_work0 = iLaunchHoldFrames;
     player->gob_work1 = iLaunchYVel;
     player->gob_yVel = iLaunchYVel;
-    player->gob_yAccl = 0x14000;
-    player->gob_maxyVel = 0xe0000;
+    player->gob_yAccl = GEX_POS(1.25);
+    player->gob_maxyVel = GEX_POS(14);
     player->gob_maxxVel = iAirMaxXVel;
     PlayerLaunchTailBounce(player);
 }
@@ -778,8 +778,8 @@ void PlayerShrinkToTube(GXPlayer *player)
     if (player->gob_work0 == 0) {
         player->gob_xpos = iSuctionX;
         player->gob_ypos = iSuctionY;
-        player->gob_xScale = 0xc000;
-        player->gob_yScale = 0xc000;
+        player->gob_xScale = FIXED(0.75);
+        player->gob_yScale = FIXED(0.75);
         player->gob_work0 = 1;
         return;
     }
@@ -812,15 +812,15 @@ void PlayerGoThruTube(GXPlayer *player)
     bool leaving;
 
     /* Camera window shrunk to the screen centre */
-    aCamWindowX[0] = 0x9f0000;
+    aCamWindowX[0] = GEX_POS(159);
     leaving = false;
-    aCamWindowX[1] = 0xa10000;
-    aCamWindowXMovingRight[0] = 0x9f0000;
-    aCamWindowXMovingRight[1] = 0xa10000;
-    aCamWindowXMovingLeft[0] = 0x9f0000;
-    aCamWindowXMovingLeft[1] = 0xa10000;
-    aCamWindowY[0] = 0x770000;
-    aCamWindowY[1] = 0x790000;
+    aCamWindowX[1] = GEX_POS(161);
+    aCamWindowXMovingRight[0] = GEX_POS(159);
+    aCamWindowXMovingRight[1] = GEX_POS(161);
+    aCamWindowXMovingLeft[0] = GEX_POS(159);
+    aCamWindowXMovingLeft[1] = GEX_POS(161);
+    aCamWindowY[0] = GEX_POS(119);
+    aCamWindowY[1] = GEX_POS(121);
     SND_VoicePlay(73);
     if (player->gob_work0 == 0) {
         player->gob_work0 = 1;
@@ -844,19 +844,19 @@ void PlayerGoThruTube(GXPlayer *player)
                 if (abPadHeld.right == 0 || player->gob_work1 == 0) {
                     if (abPadHeld.up == 0 || player->gob_work1 == 3) {
                         if (abPadHeld.down != 0 && player->gob_work1 != 2 &&
-                            M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + 0x200000) == 0x5b) {
+                            M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + GEX_POS(32)) == 0x5b) {
                             dir = 3;
                         }
                     }
-                    else if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - 0x200000) == 0x5a) {
+                    else if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - GEX_POS(32)) == 0x5a) {
                         dir = 2;
                     }
                 }
-                else if (M1_GetAttributeAt(pLevData, player->gob_xpos + 0x200000, player->gob_ypos) == 0x59) {
+                else if (M1_GetAttributeAt(pLevData, player->gob_xpos + GEX_POS(32), player->gob_ypos) == 0x59) {
                     dir = 1;
                 }
             }
-            else if (M1_GetAttributeAt(pLevData, player->gob_xpos - 0x200000, player->gob_ypos) == 0x58) {
+            else if (M1_GetAttributeAt(pLevData, player->gob_xpos - GEX_POS(32), player->gob_ypos) == 0x58) {
                 dir = 0;
             }
             break;
@@ -885,9 +885,9 @@ void PlayerGoThruTube(GXPlayer *player)
     }
     value = player->gob_work1;
     if (value != dir) {
-        xInCell = player->gob_xpos & 0x1f0000;
-        yInCell = player->gob_ypos & 0x1f0000;
-        if (xInCell < 0xc0000 || xInCell > 0x140000 || yInCell < 0xc0000 || yInCell > 0x140000) {
+        xInCell = GEX_POS_WHOLE_IN_TILE(player->gob_xpos);
+        yInCell = GEX_POS_WHOLE_IN_TILE(player->gob_ypos);
+        if (xInCell < GEX_POS(12) || xInCell > GEX_POS(20) || yInCell < GEX_POS(12) || yInCell > GEX_POS(20)) {
             dir = value;
         }
     }

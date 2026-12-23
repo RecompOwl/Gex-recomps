@@ -26,18 +26,18 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     pTileHiTailB = &u32TileHiListB;
     u32TileLoListB = 0xffffff;
     u32TileHiListB = 0xffffff;
-    firstCol = (camX - marginX) >> 24;
-    firstRow = (camY - marginY) >> 24;
+    firstCol = GEX_POS_SCREEN_INDEX(camX - marginX);
+    firstRow = GEX_POS_SCREEN_INDEX(camY - marginY);
     nCols = min(map->rmp_screensAcross - firstCol, 3);
-    nRows = map->rmp_screensDown - (camY >> 24) == 1 ? 1 : 2;
+    nRows = map->rmp_screensDown - GEX_POS_SCREEN_INDEX(camY) == 1 ? 1 : 2;
     /* Position of the first screen in the picture */
     x = -(camX & 0xff0000);
     y = -(camY & 0xff0000);
     if (marginX + x > 0) {
-        x -= 0x1000000;
+        x -= GEX_POS(256);
     }
     if (marginY + y > 0) {
-        y -= 0x1000000;
+        y -= GEX_POS(256);
     }
     for (row = 0; row < nRows; row++) {
         for (col = 0; col < nCols; col++) {
@@ -105,7 +105,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
     marginX = abs(i16CamHalfDX) * 0x20000;
     marginY = abs(i16CamHalfDY) * 0x20000;
     /* Screen visible? 320x240 view, hard-coded */
-    if (x >= marginX + 0x1400000 || y >= marginY + 0xf00000) {
+    if (x >= marginX + GEX_POS(SCREEN_WIDTH) || y >= marginY + GEX_POS(SCREEN_HEIGHT)) {
         return;
     }
     /* Only the blocks inside the view */
@@ -114,16 +114,16 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
     endCol = 8;
     endRow = 8;
     if (x < -marginX) {
-        firstCol = -((marginX + x + 0x1f0000) >> 21);
+        firstCol = -GEX_POS_TILE(marginX + x + GEX_POS(31));
     }
-    if (x >= marginX + 0x400000) {
-        endCol -= (x - marginX - 0x400000) >> 21;
+    if (x >= marginX + GEX_POS(64)) {
+        endCol -= GEX_POS_TILE(x - marginX - GEX_POS(64));
     }
     if (y < -marginY) {
-        firstRow = -((marginY + y + 0x1f0000) >> 21);
+        firstRow = -GEX_POS_TILE(marginY + y + GEX_POS(31));
     }
-    if (y >= marginY - 0x100000) {
-        endRow -= (y - marginY + 0x100000) >> 21;
+    if (y >= marginY - GEX_POS(16)) {
+        endRow -= GEX_POS_TILE(y - marginY + GEX_POS(16));
     }
     for (row = firstRow; row < endRow; row++) {
         for (col = firstCol; col < endCol; col++) {
@@ -133,8 +133,8 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 continue;
             }
             block = &pDrawBlockList[blockRef >> 5][blockRef & 0x1f];
-            sx = (short)((x + col * 0x200000) >> 16);
-            sy = (short)((y + row * 0x200000) >> 16);
+            sx = (short)GEX_POS_PIXEL(x + col * 0x200000);
+            sy = (short)GEX_POS_PIXEL(y + row * 0x200000);
             for (layer = 0; layer < 2; layer++) {
                 /* Tile number in the low 12 bits, 0x2000 = high list, 0x4000 = flipped in x, 0x8000 = in y */
                 tileRef = layer == 0 ? block->blk_tileID : block->blk_tile2ID;
@@ -256,12 +256,12 @@ M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
     ushort blockRef;
 
     /* Screens of 256 x 256 pixels, 8 x 8 blocks each */
-    screen = map->rmp_screens[(y >> 24) * map->rmp_screensAcross + (x >> 24)];
+    screen = map->rmp_screens[GEX_POS_SCREEN_INDEX(y) * map->rmp_screensAcross + GEX_POS_SCREEN_INDEX(x)];
     if (screen == NULL) {
         return blocks[0];
     }
     /* Block number: bits 5-15 = block list, bits 0-4 = entry */
-    blockRef = screen->rms_Rows[(y >> 21) & 7].rmr_plots[(x >> 21) & 7];
+    blockRef = screen->rms_Rows[GEX_POS_SCREEN_ROW_INDEX(y)].rmr_plots[GEX_POS_SCREEN_ROW_INDEX(x)];
     return &blocks[blockRef >> 5][blockRef & 0x1f];
 }
 
@@ -271,11 +271,11 @@ ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
 {
     RM_Screen *screen;
 
-    screen = map->rmp_screens[((int)y >> 24) * map->rmp_screensAcross + ((int)x >> 24)];
+    screen = map->rmp_screens[GEX_POS_SCREEN_INDEX((int)y) * map->rmp_screensAcross + GEX_POS_SCREEN_INDEX((int)x)];
     if (screen == NULL) {
         return NULL;
     }
-    return &screen->rms_Rows[(y >> 21) & 7].rmr_plots[(x >> 21) & 7];
+    return &screen->rms_Rows[GEX_POS_SCREEN_ROW_INDEX(y)].rmr_plots[GEX_POS_SCREEN_ROW_INDEX(x)];
 }
 
 /* 0x440510

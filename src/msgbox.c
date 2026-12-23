@@ -130,8 +130,8 @@ void MsgBoxOpen(MsgBox *obj)
     }
     obj->mb_fullSize = boxW | (boxH << 16);
     /* The box grows to this size in nMsgBoxGrowTicks */
-    obj->mb_growW = (int)(boxW << 16) / nMsgBoxGrowTicks;
-    obj->mb_growH = (boxH << 16) / nMsgBoxGrowTicks;
+    obj->mb_growW = (int)FIXED(boxW) / nMsgBoxGrowTicks;
+    obj->mb_growH = FIXED(boxH) / nMsgBoxGrowTicks;
 }
 
 /* 0x40D890
@@ -200,7 +200,7 @@ void MsgBoxDraw(MsgBox *obj)
     int boxY;
     int textX;
 
-    fullWidth = obj->mb_fullSize << 16;
+    fullWidth = FIXED(obj->mb_fullSize);
     fullHeight = obj->mb_fullSize & 0xffff0000;
     if ((obj->mb_state & 0xf) == 3) {
         /* Open: closes at once, or when any button or key is pressed */
@@ -279,21 +279,21 @@ void MsgBoxDraw(MsgBox *obj)
     if (obj->mb_picture != NULL && iMsgBoxStyle == 4) {
         /* Picture at the screen centre (160, 120) */
         memset(&picture, 0, sizeof(picture));
-        picture.gob_xpos = iCameraX + 0xa00000;
-        picture.gob_ypos = iCameraY + 0x780000;
+        picture.gob_xpos = iCameraX + GEX_POS(160);
+        picture.gob_ypos = iCameraY + GEX_POS(120);
         picture.gob_objectLoadData = obj->mb_picture;
         GOB_DisplayObject(&picture);
         return;
     }
     /* mb_margins: x in the lower, y in the upper half. The upper half of mb_state is the height of a line */
-    boxX += obj->mb_margins << 16;
+    boxX += FIXED(obj->mb_margins);
     boxY += obj->mb_margins & 0xffff0000;
     for (text = obj->mb_text; *text != '\0'; text = nextLine) {
         nextLine = MsgBoxSplitLine(text, &lineFlags);
         textX = boxX;
         if ((lineFlags & 4) != 0) {
             /* Centred in the box */
-            textX += ((int)(fullWidth - TXT_PixelLength(text)) >> 1) - (int)(obj->mb_margins << 16);
+            textX += ((int)(fullWidth - TXT_PixelLength(text)) >> 1) - (int)FIXED(obj->mb_margins);
         }
         TXT_DrawPrintFP(textX, boxY, text);
         if ((lineFlags & 1) == 0) {

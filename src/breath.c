@@ -72,7 +72,7 @@ void BreathSpawnPuffs(Breath *obj, int bIce)
     int dir;
     int n;
 
-    angle = obj->gob_angle >> 16;
+    angle = GEX_ANGLE_STEP(obj->gob_angle);
     flags = obj->gob_flags;
     breathSpeed = abs(obj->gob_xVel) + abs(obj->gob_yVel);
     for (n = 0; n < 6; n++) {
@@ -83,21 +83,21 @@ void BreathSpawnPuffs(Breath *obj, int bIce)
             dir = (angle & 0xe0) + ((flags & OB_FLIPX) == 0 ? 0x40 : 0xc0) - 0x20 + (dir & 0x3f);
             /* Speed of the breath + up to 3 px */
             speed = UTL_ReallyRandom(4);
-            speed = ((speed << 16) >> 8) + (breathSpeed >> 8);
+            speed = (FIXED(speed) >> 8) + (breathSpeed >> 8);
             puff->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            puff->gob_maxxVel = 0x7fff0000;
+            puff->gob_maxxVel = SPEED_NO_LIMIT;
             puff->gob_xVel = ((UTL_Sin(dir) >> 8) * speed) >> 2;
-            puff->gob_maxyVel = 0x7fff0000;
+            puff->gob_maxyVel = SPEED_NO_LIMIT;
             puff->gob_yVel = -((UTL_Cos(dir) >> 8) * speed) >> 2;
-            puff->gob_yAccl = 0x4000;
+            puff->gob_yAccl = GEX_POS(0.25);
             puff->gob_currentFrameGroup = bIce == 0 ? 27 : 32;
             puff->prt_ticksPerFrame = 6;
             puff->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED | PTF_YSCALE | PTF_XSCALE;
             /* Starts at double size and shrinks */
-            puff->gob_xScale = 0x20000;
-            puff->prt_xScaleVel = -0x4000;
-            puff->gob_yScale = 0x20000;
-            puff->prt_yScaleVel = -0x4000;
+            puff->gob_xScale = FIXED(2);
+            puff->prt_xScaleVel = FIXED(-0.25);
+            puff->gob_yScale = FIXED(2);
+            puff->prt_yScaleVel = FIXED(-0.25);
             GOB_PutObjectInfrontOfObject((GXObject *)puff, (GXObject *)obj);
         }
     }
@@ -112,8 +112,8 @@ void FireBreathInit(Breath *obj)
     obj->gob_currentFrameGroup = 26;
     random = UTL_ReallyRandom(5);
     obj->brt_nLookBack = 2;
-    obj->gob_removeDist = 0x200000;
-    obj->gob_oldContourDist = -0xa0000;
+    obj->gob_removeDist = GEX_POS(32);
+    obj->gob_oldContourDist = GEX_POS(-10);
     obj->brt_puffTimer = random + 1;
 }
 
@@ -146,10 +146,10 @@ void FireBreathDoit(Breath *obj)
             puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
             if (puff != NULL) {
                 puff->gob_flags |= OB_ALLOWYCHANGE;
-                puff->gob_maxyVel = 0x7fff0000;
+                puff->gob_maxyVel = SPEED_NO_LIMIT;
                 /* The puff rises and slows down */
                 puff->gob_yVel = -UTL_ReallyRandom(0x40000);
-                puff->gob_yAccl = 0x4000;
+                puff->gob_yAccl = GEX_POS(0.25);
                 puff->gob_currentFrameGroup = 27;
                 puff->prt_ticksPerFrame = 6;
                 puff->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
@@ -195,16 +195,16 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         obj->brn_nColours++;
     }
     if (paletteSet == 0 && (UTL_ReallyRandom32() & 7) == 0) {
-        y = obj->gob_ypos + obj->brn_centreY + 0x70000 - (UTL_ReallyRandom32() & 0xf) * 0x10000;
-        x = obj->gob_xpos + obj->brn_centreX + 0x70000 - (UTL_ReallyRandom32() & 0xf) * 0x10000;
+        y = obj->gob_ypos + obj->brn_centreY + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 0xf);
+        x = obj->gob_xpos + obj->brn_centreX + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 0xf);
         ember = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
         if (ember != NULL) {
             ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            ember->gob_maxxVel = 0x7fff0000;
+            ember->gob_maxxVel = SPEED_NO_LIMIT;
             ember->gob_xVel = (UTL_ReallyRandom32() & 0xf) * 0x8000 - 0x38000;
-            ember->gob_maxyVel = 0x7fff0000;
+            ember->gob_maxyVel = SPEED_NO_LIMIT;
             ember->gob_yVel = -UTL_ReallyRandom(0x40000);
-            ember->gob_yAccl = 0x4000;
+            ember->gob_yAccl = GEX_POS(0.25);
             ember->gob_currentFrameGroup = 27;
             ember->prt_ticksPerFrame = 6;
             ember->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
@@ -349,18 +349,18 @@ static void FireBreathAddFlames(BurningObj *victim, GXHitArea *area)
         top = -area->gxha_bottom;
         bottom = -area->gxha_top;
     }
-    width = (right - left + 1) >> 16;
-    height = (bottom - top + 1) >> 16;
+    width = GEX_POS_PIXEL(right - left + 1);
+    height = GEX_POS_PIXEL(bottom - top + 1);
     nFlames = min((height + 8) * (width + 8) / 64, 3);
     for (; nFlames > 0; nFlames--) {
-        y = victim->gob_ypos + top + (UTL_ReallyRandom(height) + 5) * 0x10000;
-        x = victim->gob_xpos + left + UTL_ReallyRandom(width) * 0x10000;
+        y = victim->gob_ypos + top + GEX_POS(UTL_ReallyRandom(height) + 5);
+        x = victim->gob_xpos + left + GEX_POS(UTL_ReallyRandom(width));
         flame = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
         if (flame != NULL) {
             flame->gob_flags |= OB_ALLOWYCHANGE;
             flame->gob_maxxVel = victim->gob_maxxVel;
             flame->gob_maxyVel = 0x7fffffff;
-            flame->gob_yVel = -0x3000;
+            flame->gob_yVel = GEX_POS(-0.1875);
             flame->gob_currentFrameGroup = 28;
             flame->gob_currentFrameIndex = UTL_ReallyRandom32() & 7;
             flame->prt_ticksPerFrame = 3;
@@ -391,7 +391,7 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
         victim->gob_flags2 |= OB2_EVENT_FLAMED;
         if ((victim->gob_flags & OB_BREATH_KILLS) != 0 && (victim->gob_flags2 & OB2_NOT_BURNED) == 0) {
             /* Direction of the flight, in steps of 1/8 turn */
-            angle = ((obj->gob_angle >> 16) + ((obj->gob_flags & OB_FLIPX) != 0 ? 192 : 64)) & 0xe0;
+            angle = (GEX_ANGLE_STEP(obj->gob_angle) + ((obj->gob_flags & OB_FLIPX) != 0 ? 192 : 64)) & 0xe0;
             GOB_MakeSoundDefault((GXObject *)obj, 127);
             GOB_AddObjectScore((GXObject *)victim, 0, 0);
             BurnObjectTree(victim, angle);
@@ -415,8 +415,8 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
 void ElectricBreathInit(Breath *obj)
 {
     obj->gob_currentFrameGroup = 29;
-    obj->gob_removeDist = 0x200000;
-    obj->gob_oldContourDist = -0xa0000;
+    obj->gob_removeDist = GEX_POS(32);
+    obj->gob_oldContourDist = GEX_POS(-10);
     obj->brt_nLookBack = 2;
 }
 
@@ -436,11 +436,11 @@ void ElectricBreathDoit(Breath *obj)
             if (spark != NULL) {
                 spark->gob_currentFrameGroup = 30;
                 spark->prt_ticksLeft = 6;
-                spark->prt_spin = 0x320000;
+                spark->prt_spin = FIXED(50);
                 spark->prt_effects = PTF_40 | PTF_SPIN;
-                spark->gob_xScale = 0x8000;
-                spark->gob_yScale = 0x8000;
-                spark->gob_angle = 0x10000;
+                spark->gob_xScale = FIXED(0.5);
+                spark->gob_yScale = FIXED(0.5);
+                spark->gob_angle = FIXED(1);
                 spark->gob_pixc = 0x1f801f00;
                 GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);
             }
@@ -485,8 +485,8 @@ void ShockedObjDraw(ShockedObj *obj)
     spark.gob_objectLoadData = pPlayerObjectLoadData;
     spark.gob_pixc = 0x1f801f00;
     spark.gob_plut = oShockPlutWhite.colours;
-    spark.gob_xScale = 0x10000;
-    spark.gob_yScale = 0x10000;
+    spark.gob_xScale = FIXED(1);
+    spark.gob_yScale = FIXED(1);
     if (obj->shk_bInvert == 0) {
         spark.gob_plut = oShockPlutBlack.colours;
     }
@@ -578,8 +578,8 @@ void IceBreathInit(Breath *obj)
 
     obj->gob_currentFrameGroup = 31;
     random = UTL_ReallyRandom(4);
-    obj->gob_removeDist = 0x200000;
-    obj->gob_oldContourDist = -0xa0000;
+    obj->gob_removeDist = GEX_POS(32);
+    obj->gob_oldContourDist = GEX_POS(-10);
     obj->brt_nLookBack = 2;
     obj->brt_puffTimer = random + 2;
 }
@@ -610,15 +610,15 @@ void IceBreathDoit(Breath *obj)
         obj->brt_puffTimer--;
         if (obj->brt_puffTimer == 0) {
             obj->brt_puffTimer = UTL_ReallyRandom(4) + 2;
-            y = obj->gob_ypos - obj->gob_yVel * 2 + (UTL_ReallyRandom(7) - 3) * 0x10000;
-            x = obj->gob_xpos - obj->gob_xVel * 2 + (UTL_ReallyRandom(7) - 3) * 0x10000;
+            y = obj->gob_ypos - obj->gob_yVel * 2 + GEX_POS(UTL_ReallyRandom(7) - 3);
+            x = obj->gob_xpos - obj->gob_xVel * 2 + GEX_POS(UTL_ReallyRandom(7) - 3);
             puff = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
             if (puff != NULL) {
                 /* The puff drifts on with 1/8 of the speed */
                 puff->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                puff->gob_maxxVel = 0x7fff0000;
+                puff->gob_maxxVel = SPEED_NO_LIMIT;
                 puff->gob_xVel = obj->gob_xVel >> 3;
-                puff->gob_maxyVel = 0x7fff0000;
+                puff->gob_maxyVel = SPEED_NO_LIMIT;
                 puff->gob_yVel = obj->gob_yVel >> 3;
                 puff->gob_currentFrameGroup = 32;
                 puff->prt_ticksPerFrame = 3;
@@ -686,7 +686,7 @@ void IceBlockDoit(IceBlock *obj)
         framesLeft = obj->ibl_ticksLeft - 1;
         obj->ibl_ticksLeft = framesLeft;
         if (framesLeft < 20) {
-            obj->ibl_pFrozen->gob_xpos += (framesLeft & 1) == 0 ? -0x10000 : 0x10000;
+            obj->ibl_pFrozen->gob_xpos += (framesLeft & 1) == 0 ? GEX_POS(-1) : GEX_POS(1);
             if (obj->ibl_bCrackSound != 0) {
                 obj->ibl_bCrackSound = 0;
                 GOB_MakeSoundDefault((GXObject *)obj, 126);
@@ -711,11 +711,11 @@ void IceBlockSpawnShards(IceBlock *obj)
         shard = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
         if (shard != NULL) {
             shard->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            shard->gob_maxxVel = 0x7fff0000;
+            shard->gob_maxxVel = SPEED_NO_LIMIT;
             shard->gob_xVel = aIceShardVel[n].x;
-            shard->gob_maxyVel = 0x7fff0000;
+            shard->gob_maxyVel = SPEED_NO_LIMIT;
             shard->gob_yVel = aIceShardVel[n].y;
-            shard->gob_yAccl = 0x6000;
+            shard->gob_yAccl = GEX_POS(0.375);
             shard->gob_currentFrameGroup = 33;
             shard->gob_currentFrameIndex = n + 1;
             shard->gob_pixc = obj->gob_pixc;
@@ -861,7 +861,7 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         FreezeWholeObject(victim);
         /* The breath object becomes the ice block, in the middle of the target */
         obj->gob_xpos = victim->gob_xpos;
-        obj->gob_ypos = victim->gob_ypos - 0x2d0000;
+        obj->gob_ypos = victim->gob_ypos - GEX_POS(45);
         if (CLD_ComputeAngleEdges(victim, &fi) != 0) {
             obj->gob_xpos = fi.fi_left + (fi.fi_right - fi.fi_left + 1) / 2;
             obj->gob_ypos = fi.fi_top + (fi.fi_bottom - fi.fi_top + 1) / 2;
@@ -871,8 +871,8 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         obj->gob_clidFunc = (ObjectClidFunc *)IceBlockClid;
         obj->gob_currentFrameGroup = 33;
         obj->gob_currentFrameIndex = 0;
-        obj->gob_xScale = 0x10000;
-        obj->gob_yScale = 0x10000;
+        obj->gob_xScale = FIXED(1);
+        obj->gob_yScale = FIXED(1);
         obj->gob_angle = 0;
         obj->gob_plut = NULL;
         obj->gob_pixc = 0x90c090c1;
@@ -895,9 +895,9 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
                                              obj->gob_ypos + aIcePieces[i].y, pPlayerObjectLoadData);
         if (splinter != NULL) {
             splinter->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            splinter->gob_maxxVel = 0x7fff0000;
+            splinter->gob_maxxVel = SPEED_NO_LIMIT;
             splinter->gob_xVel = aIcePieces[i].xVel;
-            splinter->gob_maxyVel = 0x7fff0000;
+            splinter->gob_maxyVel = SPEED_NO_LIMIT;
             splinter->gob_yVel = aIcePieces[i].yVel;
             splinter->gob_currentFrameGroup = 32;
             splinter->prt_ticksPerFrame = 3;
@@ -925,7 +925,7 @@ void Breath369Init(Breath *obj)
     obj->gob_currentFrameGroup = 26;
     random = UTL_ReallyRandom(5);
     obj->brt_nLookBack = 2;
-    obj->gob_removeDist = 0x30000000;
+    obj->gob_removeDist = GEX_POS(12288);
     obj->brt_puffTimer = random + 1;
 }
 
@@ -933,7 +933,6 @@ void Breath369Init(Breath *obj)
    Breath type 369: flies on, disappears at a wall or on the ground */
 void Breath369Doit(Breath *obj)
 {
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);

@@ -12,8 +12,8 @@ void TallyInit(Tally *obj)
     obj->tal_delay = 0;
     obj->tal_step = 1;
     obj->tal_count = iHealthPoints;
-    obj->gob_ypos = iTallyTopOffset + iCameraY + 0x200000;
-    obj->gob_xpos = iCameraX + 0xc60000;
+    obj->gob_ypos = iTallyTopOffset + iCameraY + GEX_POS(32);
+    obj->gob_xpos = iCameraX + GEX_POS(198);
     obj->tal_unused6 = 0x640000;
     obj->gob_currentFrameIndex = -1;
     obj->tal_remoteFrame = 0;
@@ -23,7 +23,7 @@ void TallyInit(Tally *obj)
     iTallyUnused9 = 9;
     obj->tal_unused4 = 0;
     iTallyStepSpeed = 0x1999;
-    GOB_AddObject(OBT_PLAYER, 0x640000, iTallyGexY, pPlayerObjectLoadData);
+    GOB_AddObject(OBT_PLAYER, GEX_POS(100), iTallyGexY, pPlayerObjectLoadData);
     pPlayer->gob_flags |= OB_FLIPX;
 }
 
@@ -58,7 +58,7 @@ void TallyDoit(Tally *obj)
         }
         GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
         SND_PlaySound2D(114, 255);
-        obj->gob_xpos += 0xe0000;
+        obj->gob_xpos += GEX_POS(14);
         TallyPrintNumber(obj->tal_step, obj->tal_points);
         if (bBoss) {
             obj->tal_step = 2;
@@ -96,7 +96,7 @@ void TallyDoit(Tally *obj)
         }
         if (!bHasBonus) {
             obj->tal_step = 4;
-            obj->gob_xpos = 0x640000;
+            obj->gob_xpos = GEX_POS(100);
             obj->gob_ypos = iTallyGexY;
             iTallyUnusedAnim = 38;
             obj->tal_unused4 = 0;
@@ -113,7 +113,7 @@ void TallyDoit(Tally *obj)
         GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
         SND_PlaySound2D(114, 255);
         TallyPrintNumber(line, obj->tal_points);
-        obj->gob_xpos -= 0xe0000;
+        obj->gob_xpos -= GEX_POS(14);
         break;
     case 4:
         pPlayer->gob_newState = PS_OldMan;
@@ -126,7 +126,7 @@ void TallyDoit(Tally *obj)
         }
         break;
     case 7:
-        if ((iMusicPlaying == 0 || SND_MusicFinished() != 0) && pPlayer->gob_xpos >= 0x1540000) {
+        if ((iMusicPlaying == 0 || SND_MusicFinished() != 0) && pPlayer->gob_xpos >= GEX_POS(340)) {
             bPlayerAutoWalk = 0;
             iGameMode = GM_PLAY_LEVEL;
             eExitTransition = ET_FADE;

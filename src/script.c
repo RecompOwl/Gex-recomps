@@ -105,8 +105,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_SETPOS:
         case SOP_SETPOS_B:
             /* x, y in pixels. Unused */
-            obj->gob_xpos = *(ushort *)args << 16;
-            obj->gob_ypos = *(ushort *)(args + 2) << 16;
+            obj->gob_xpos = GEX_POS(*(ushort *)args);
+            obj->gob_ypos = GEX_POS(*(ushort *)(args + 2));
             next = args + 4;
             break;
         case SOP_CREATE:

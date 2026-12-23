@@ -15,8 +15,8 @@ void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved)
     bPassScreenDrawn = 0;
     strncpy(szPasswordEntry, "AAAAAAAA", 9);
     PlayerInitData();
-    obj->gob_xpos = -0xa0000;
-    obj->gob_ypos = 0x1e00000;
+    obj->gob_xpos = GEX_POS(-10);
+    obj->gob_ypos = GEX_POS(480);
     obj->tit_startTime = uTimer;
     iTitleBlink = 0xa0000;
     obj->tit_selectedId = 0;
@@ -54,12 +54,12 @@ static void MNU_TitleAnimate(TitleScreen *obj)
     switch (obj->gob_state) {
     case 0:
         if (obj->tit_startTime + 15 <= (int)uTimer) {
-            obj->tit_logoY = 0x12c0000;
-            obj->tit_gexY = 0xf00000;
-            obj->tit_gexX = 0xfe0000;
-            obj->tit_gexSlide = 0xc90000;
+            obj->tit_logoY = GEX_POS(300);
+            obj->tit_gexY = GEX_POS(SCREEN_HEIGHT);
+            obj->tit_gexX = GEX_POS(254);
+            obj->tit_gexSlide = GEX_POS(201);
             obj->gob_yAccl = 0;
-            obj->gob_xVel = 0x10000;
+            obj->gob_xVel = GEX_POS(1);
             obj->gob_state = 1;
         }
         break;
@@ -231,10 +231,10 @@ void MNU_TitleDrawGex(TitleScreen *obj)
     if (obj->tit_gexSlide <= 0) {
         if (iTitleBlink != 0) {
             if (iTitleBlink <= 0x20000) {
-                obj->gob_xpos = obj->tit_gexX - 0xc0000;
+                obj->gob_xpos = obj->tit_gexX - GEX_POS(12);
                 obj->gob_last_x = obj->gob_xpos;
                 obj->gob_currentFrameIndex = 6;
-                obj->gob_ypos = obj->tit_gexY - 0x940000;
+                obj->gob_ypos = obj->tit_gexY - GEX_POS(148);
                 obj->gob_last_y = obj->gob_ypos;
                 GOB_DisplayObject((GXObject *)obj);
             }
@@ -275,11 +275,11 @@ void MNU_TitleDrawLogo(TitleScreen *obj)
     logoY = obj->tit_logoY;
     obj->gob_ypos = logoY;
     obj->gob_last_y = logoY;
-    obj->gob_xpos = 0x7d0000;
-    obj->gob_last_x = 0x7d0000;
+    obj->gob_xpos = GEX_POS(125);
+    obj->gob_last_x = GEX_POS(125);
     obj->gob_currentFrameIndex = 4;
     /* The logo has arrived: show the menu */
-    if (logoY <= 0x550000) {
+    if (logoY <= GEX_POS(85)) {
         item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 1);
         if (bTitleMenuShown == 0) {
             bTitleMenuShown = 1;
@@ -297,8 +297,8 @@ void MNU_TitleDrawLogo(TitleScreen *obj)
     }
     else {
         /* Moves up by 8 px per tick */
-        obj->tit_logoY = logoY - 0x80000;
-        obj->gob_ypos = logoY - 0x80000;
+        obj->tit_logoY = logoY - GEX_POS(8);
+        obj->gob_ypos = logoY - GEX_POS(8);
     }
     GOB_DisplayObject((GXObject *)obj);
     obj->gob_xpos = savedX;
@@ -374,12 +374,12 @@ void StaticPanelDraw(StaticPanel *obj)
     savedFrame = obj->gob_currentFrameIndex;
     obj->gob_plut = obj->gob_workPLUT;
     newY = savedY - obj->sp_scroll;
-    obj->gob_ypos = newY - 0x80000;
+    obj->gob_ypos = newY - GEX_POS(8);
     if (iCurrentLevel == LV_SCREEN_134) {
-        obj->gob_ypos = newY - 0x180000;
+        obj->gob_ypos = newY - GEX_POS(24);
     }
     obj->gob_currentFrameIndex = 0;
-    obj->gob_xpos = 0x9f0000;
+    obj->gob_xpos = GEX_POS(159);
     GOB_DisplayObject((GXObject *)obj);
     obj->gob_ypos = savedY;
     obj->gob_currentFrameIndex = savedFrame;
@@ -388,7 +388,7 @@ void StaticPanelDraw(StaticPanel *obj)
         obj->gob_ypos = obj->sp_moveY + savedY;
     }
     /* 7 px per tick, starts again after 64 px */
-    scroll = obj->sp_scroll + 0x70000;
+    scroll = obj->sp_scroll + GEX_POS(7);
     obj->sp_scroll = scroll;
     obj->sp_scroll = scroll & 0x3f0000;
 }
@@ -414,8 +414,8 @@ static void PasswordLeaveEntry(MenuItem *item)
 {
     MenuItem *helpItem;
 
-    item->gob_xpos = 0x280000;
-    item->gob_ypos = 0x500000;
+    item->gob_xpos = GEX_POS(40);
+    item->gob_ypos = GEX_POS(80);
     item->mi_text = szPasswordEntry;
     item->gob_currentFrameIndex = 0;
     MNU_DrawTextObject(item);
@@ -511,8 +511,8 @@ void MNU_DrawPasswordEntry(MenuItem *item)
         bWrongPassword = 0;
         PasswordHandleKeys(item);
     }
-    item->gob_xpos = 0x280000;
-    item->gob_ypos = 0x500000;
+    item->gob_xpos = GEX_POS(40);
+    item->gob_ypos = GEX_POS(80);
     if (bWrongPassword != 0) {
         item->gob_currentFrameIndex = 0;
         item->mi_text = pszWRONG;
@@ -526,7 +526,7 @@ void MNU_DrawPasswordEntry(MenuItem *item)
             item->gob_currentFrameIndex = i == iPasswordCursor ? 0 : -1;
             szLetter[0] = szPasswordEntry[i];
             MNU_DrawTextObject(item);
-            item->gob_xpos += 0x120000;
+            item->gob_xpos += GEX_POS(18);
         }
     }
     item->mi_text = savedText;
@@ -542,33 +542,33 @@ void MNU_DrawPasswordHelp(MenuItem *obj)
     char *text;
 
     text = pszUpDown;
-    obj->gob_xpos = 0x1e0000;
-    obj->gob_ypos = 0x780000;
+    obj->gob_xpos = GEX_POS(30);
+    obj->gob_ypos = GEX_POS(120);
     obj->mi_text = text;
     MNU_DrawTextObject(obj);
     text = pszEnterPassword;
-    obj->gob_xpos = 0x820000;
+    obj->gob_xpos = GEX_POS(130);
     obj->mi_text = text;
-    obj->gob_ypos = 0x780000;
+    obj->gob_ypos = GEX_POS(120);
     MNU_DrawTextObject(obj);
     text = pszEnter;
-    obj->gob_xpos = 0x1e0000;
+    obj->gob_xpos = GEX_POS(30);
     obj->mi_text = text;
-    obj->gob_ypos = 0x910000;
+    obj->gob_ypos = GEX_POS(145);
     MNU_DrawTextObject(obj);
     text = pszUsePassword;
-    obj->gob_xpos = 0x820000;
+    obj->gob_xpos = GEX_POS(130);
     obj->mi_text = text;
-    obj->gob_ypos = 0x910000;
+    obj->gob_ypos = GEX_POS(145);
     MNU_DrawTextObject(obj);
     text = pszEsc;
-    obj->gob_xpos = 0x1e0000;
+    obj->gob_xpos = GEX_POS(30);
     obj->mi_text = text;
-    obj->gob_ypos = 0xaa0000;
+    obj->gob_ypos = GEX_POS(170);
     MNU_DrawTextObject(obj);
     text = pszCancel;
-    obj->gob_xpos = 0x820000;
+    obj->gob_xpos = GEX_POS(130);
     obj->mi_text = text;
-    obj->gob_ypos = 0xaa0000;
+    obj->gob_ypos = GEX_POS(170);
     MNU_DrawTextObject(obj);
 }

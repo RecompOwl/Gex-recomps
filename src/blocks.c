@@ -42,7 +42,7 @@ int M1_BreakTilesAt(int x, int y)
     /* Above the contour: missed */
     if (block->blk_contourID != 0) {
         surface = M1_GetContourHeight(pLevData, block->blk_contourID, x);
-        if (surface != 0 && (y & 0x1f0000) < surface - 0x10000) {
+        if (surface != 0 && GEX_POS_WHOLE_IN_TILE(y) < surface - GEX_POS(1)) {
             return 0;
         }
     }
@@ -53,16 +53,16 @@ int M1_BreakTilesAt(int x, int y)
     corner = block->blk_attributeID - 0x40;
     if (corner > 11) {
         /* 0x78-0x7a: only the lower half can be hit */
-        if ((y & 0x1f0000) < 0x100000) {
+        if (GEX_POS_WHOLE_IN_TILE(y) < GEX_POS(16)) {
             return 0;
         }
         corner = block->blk_attributeID - 0x78;
     }
     /* Top left tile of the 3x3 block */
-    left = (x & 0xffe00000) + aBreakCornerOffset[corner].x;
-    top = (y & 0xffe00000) + aBreakCornerOffset[corner].y;
+    left = GEX_POS_TILE_START(x) + aBreakCornerOffset[corner].x;
+    top = GEX_POS_TILE_START(y) + aBreakCornerOffset[corner].y;
     /* The centre tile (0x48-0x4b) says which graphics the pieces use */
-    kind = M1_GetAttributeAt(pLevData, left + 0x200000, top + 0x200000) - 0x48;
+    kind = M1_GetAttributeAt(pLevData, left + GEX_POS(32), top + GEX_POS(32)) - 0x48;
     if (kind < 0 || kind > 3) {
         DEBUG_PrintToDebugger("Error: Breakable center not found at (%ld, %ld)\n", left / 0x200000 + 1,
                               top / 0x200000 + 1);
@@ -80,13 +80,14 @@ int M1_BreakTilesAt(int x, int y)
             x = left + col * 0x200000;
             /* Every tile becomes its alternate block and throws a piece */
             M1_SwapToAlternateBlock(x, y);
-            piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x + 0x100000, y + 0x100000, apBreakableLoadData[kind]);
+            piece =
+                (Particle *)GOB_AddObject(OBT_PARTICLE, x + GEX_POS(16), y + GEX_POS(16), apBreakableLoadData[kind]);
             if (piece != NULL) {
                 piece->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                piece->gob_maxxVel = 0x7fff0000;
+                piece->gob_maxxVel = SPEED_NO_LIMIT;
                 piece->gob_xVel = aiBreakPieceXVel[i];
                 piece->gob_xAccl = 0;
-                piece->gob_maxyVel = 0x7fff0000;
+                piece->gob_maxyVel = SPEED_NO_LIMIT;
                 piece->gob_yVel = aiBreakPieceYVel[i];
                 piece->gob_yAccl = iBreakPieceYAccl;
                 piece->prt_ticksPerFrame = iBreakPieceWork0;

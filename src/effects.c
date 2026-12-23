@@ -27,7 +27,7 @@ void ParticleDraw(Particle *obj)
             obj->prt_spin += obj->prt_spinAccl;
             angle = obj->prt_spin + obj->gob_angle;
             obj->gob_angle = angle;
-            obj->gob_angle = angle & 0xff0000;
+            obj->gob_angle = GEX_ANGLE_WRAP(angle);
         }
         if ((effects & PTF_XSCALE) != 0) {
             obj->prt_xScaleVel += obj->prt_xScaleAccl;
@@ -92,11 +92,11 @@ void EFECT_AddPuff(int x, int y, int direction, int angle, int priority)
     node = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
     if (node != NULL) {
         node->gob_flags = node->gob_flags | direction | (OB_ALLOWYCHANGE | OB_ALLOWXCHANGE);
-        node->gob_maxxVel = 0x7fff0000;
-        node->gob_xVel = (direction & 0x80000000) == 0 ? 0x10000 : -0x10000;
+        node->gob_maxxVel = SPEED_NO_LIMIT;
+        node->gob_xVel = (direction & 0x80000000) == 0 ? GEX_POS(1) : GEX_POS(-1);
         node->gob_xAccl = 0;
-        node->gob_maxyVel = 0x7fff0000;
-        node->gob_yVel = -0x8000;
+        node->gob_maxyVel = SPEED_NO_LIMIT;
+        node->gob_yVel = GEX_POS(-0.5);
         node->gob_yAccl = 0;
         node->gob_angle = angle;
         node->gob_currentFrameGroup = 24;

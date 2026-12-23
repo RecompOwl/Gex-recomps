@@ -89,7 +89,7 @@ void PlatformScriptedInit(Platform *obj, int bRemoved)
         obj->plt_frameSpeed = 0;
     }
     else if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = 0x4000;
+        obj->plt_frameSpeed = GEX_POS(0.25);
     }
     GOB_InitPath(obj);
 }
@@ -166,7 +166,7 @@ void HazardScriptedInit(Platform *obj, int bRemoved)
         obj->plt_frameSpeed = 0;
     }
     else if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = 0x4000;
+        obj->plt_frameSpeed = GEX_POS(0.25);
     }
     GOB_InitPath(obj);
 }
@@ -237,7 +237,7 @@ void PlatformPathInit(Platform *obj, int bRemoved)
         obj->plt_path = (ObjPath *)frame->gxfrm_path;
     }
     if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = 0x4000;
+        obj->plt_frameSpeed = GEX_POS(0.25);
     }
     GOB_InitPath(obj);
 }
@@ -309,7 +309,7 @@ void HazardPathInit(Platform *obj, int bRemoved)
         obj->plt_frameSpeed = 0;
     }
     else if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = 0x4000;
+        obj->plt_frameSpeed = GEX_POS(0.25);
     }
     GOB_InitPath(obj);
 }
@@ -388,11 +388,11 @@ void PortalDoorInit(PortalDoor *obj)
         iStartDoorX = obj->gob_xpos;
         iStartDoorY = obj->gob_ypos;
         iDoorPosX = obj->gob_xpos;
-        obj->gob_ypos += 0x200000;
+        obj->gob_ypos += GEX_POS(32);
         iDoorPosY = obj->gob_ypos;
         iStartDoorType = 0;
         dist = GOB_GetNearestContourDist(pLevData, (GXObject *)obj);
-        if (abs(dist) < 0x5a0000) {
+        if (abs(dist) < GEX_POS(90)) {
             iDoorPosY += dist;
         }
     }

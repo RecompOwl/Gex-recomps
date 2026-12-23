@@ -24,12 +24,12 @@ void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker)
 /* x and y of a map object (oin_InitPos: x pixel in the high word, y pixel in the low word) in 16.16 */
 static int OBI_IntroX(ObjectIntro *intro)
 {
-    return (int)(intro->oin_InitPos & 0xffff0000);
+    return (int)GEX_POS_WHOLE(intro->oin_InitPos);
 }
 
 static int OBI_IntroY(ObjectIntro *intro)
 {
-    return (int)(intro->oin_InitPos << 16);
+    return (int)GEX_POS(intro->oin_InitPos);
 }
 
 /* Entry i of the list in y order (its order is in the high words of oin_IndexByYNType) */
@@ -173,8 +173,8 @@ int OBI_CheckRemoveObject(GXObject *obj)
         return 1;
     }
     /* Farther than gob_removeDist outside the screen: remove; its map entry may spawn again */
-    if (obj->gob_xpos < iCameraX - dist || iCameraX + dist + 0x1400000 < obj->gob_xpos ||
-        obj->gob_ypos < iCameraY - dist || iCameraY + dist + 0xf00000 < obj->gob_ypos) {
+    if (obj->gob_xpos < iCameraX - dist || iCameraX + dist + GEX_POS(SCREEN_WIDTH) < obj->gob_xpos ||
+        obj->gob_ypos < iCameraY - dist || iCameraY + dist + GEX_POS(SCREEN_HEIGHT) < obj->gob_ypos) {
         GOB_RemoveMapObject(obj);
         return 1;
     }

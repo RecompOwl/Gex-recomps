@@ -122,11 +122,11 @@ void CameraDoorInit(CameraDoor *obj)
             iStartDoorX = obj->gob_xpos;
             iStartDoorY = obj->gob_ypos;
             iDoorPosX = obj->gob_xpos;
-            obj->gob_ypos += 0x200000;
+            obj->gob_ypos += GEX_POS(32);
             iDoorPosY = obj->gob_ypos;
             iStartDoorType = 1;
             dist = GOB_GetNearestContourDist(pLevData, (GXObject *)obj);
-            if (abs(dist) < 0x5a0000) {
+            if (abs(dist) < GEX_POS(90)) {
                 iDoorPosY += dist;
             }
         }
@@ -285,7 +285,8 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
     }
     doorId = obj->cdr_doorId;
     if (doorId <= 0) {
-        DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", obj->gob_xpos >> 16, obj->gob_ypos >> 16);
+        DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", GEX_POS_PIXEL(obj->gob_xpos),
+                              GEX_POS_PIXEL(obj->gob_ypos));
         return;
     }
     /* Remember this camera as the restart point of the level */
@@ -307,14 +308,14 @@ void RemoteInit(Remote *obj)
     int value;
 
     if (obj->rem_level < 0) {
-        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad level id #%ld\n", obj->gob_xpos >> 16,
-                              obj->gob_ypos >> 16, obj->rem_level);
+        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad level id #%ld\n", GEX_POS_PIXEL(obj->gob_xpos),
+                              GEX_POS_PIXEL(obj->gob_ypos), obj->rem_level);
         return;
     }
     value = obj->rem_kind;
     if (value < 0 || value > 2) {
-        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad remote id #%ld\n", obj->gob_xpos >> 16,
-                              obj->gob_ypos >> 16, value);
+        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad remote id #%ld\n", GEX_POS_PIXEL(obj->gob_xpos),
+                              GEX_POS_PIXEL(obj->gob_ypos), value);
     }
     else {
         /* Low nibble: remotes that exist in the level, high nibble: remotes already taken */
@@ -339,10 +340,10 @@ void RemoteDoit(Remote *obj)
         /* Drop: fall and land */
         switch (obj->rem_dropState) {
         case 1:
-            obj->gob_yVel = -0x30000;
-            obj->gob_yAccl = 0xa000;
-            obj->gob_xScale = 0xa000;
-            obj->gob_yScale = 0xa000;
+            obj->gob_yVel = GEX_POS(-3);
+            obj->gob_yAccl = GEX_POS(0.625);
+            obj->gob_xScale = FIXED(0.625);
+            obj->gob_yScale = FIXED(0.625);
             obj->rem_dropState = 2;
             break;
         case 2:
@@ -350,7 +351,7 @@ void RemoteDoit(Remote *obj)
             obj->gob_ypos += obj->gob_yVel;
             obj->gob_xScale = 0x10000 - max((0x30000 - obj->gob_yVel) >> 4, 0);
             obj->gob_yScale = obj->gob_xScale;
-            if (GOB_CheckLanding((GXObject *)obj, 0xc0000) != 0) {
+            if (GOB_CheckLanding((GXObject *)obj, GEX_POS(12)) != 0) {
                 obj->gob_yVel = 0;
                 obj->gob_yAccl = 0;
                 obj->rem_dropState = 255;
@@ -400,16 +401,16 @@ void RemoteClid(Remote *obj, CollideInfo *clid)
         objLoadData = pPlayerObjectLoadData;
         /* 20 sparks around it */
         value = UTL_ReallyRandom(nRemoteSparkSpread);
-        value = (value - 16) * 0x10000 + obj->gob_ypos;
+        value = GEX_POS(value - 16) + obj->gob_ypos;
         rnd = UTL_ReallyRandom(nRemoteSparkSpread);
-        spark = (Particle *)GOB_AddObject(OBT_PARTICLE, rnd * 0x10000 + obj->gob_xpos, value, objLoadData);
+        spark = (Particle *)GOB_AddObject(OBT_PARTICLE, GEX_POS(rnd) + obj->gob_xpos, value, objLoadData);
         if (spark != NULL) {
             spark->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            spark->gob_maxxVel = 0x7fff0000;
+            spark->gob_maxxVel = SPEED_NO_LIMIT;
             value = UTL_ReallyRandom(iRemoteSparkXVel);
             value += iRemoteSparkXVel;
             spark->gob_xVel = value * (UTL_ReallyRandom(2) == 0 ? 1 : -1);
-            spark->gob_maxyVel = 0x7fff0000;
+            spark->gob_maxyVel = SPEED_NO_LIMIT;
             value = UTL_ReallyRandom(2);
             rnd = UTL_ReallyRandom(iRemoteSparkYVel);
             spark->gob_yVel = (value == 0 ? 1 : -1) * (iRemoteSparkYVel + rnd);

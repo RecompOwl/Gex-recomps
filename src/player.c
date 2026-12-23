@@ -288,7 +288,7 @@ static void PlayerDrawPowerUpSphere(GXObject *playerObj, int group, ushort *plut
     effect.gob_plut = plut;
     effect.gob_pixc = pixc;
     if (aiPlayerStateYOffset[playerObj->gob_state] == 0) {
-        effect.gob_ypos -= 0x180000;
+        effect.gob_ypos -= GEX_POS(24);
     }
     frame = GOB_GetFrameNoFallback(&effect);
     if (frame != NULL && frame->gxfrm_images != NULL) {
@@ -506,7 +506,7 @@ void PlayerDisplay(GXObject *playerObj)
             origX = playerObj->gob_xpos;
             origY = playerObj->gob_ypos;
             origPixc = playerObj->gob_pixc;
-            playerObj->gob_ypos += 0x40000;
+            playerObj->gob_ypos += GEX_POS(4);
             playerObj->gob_pixc = 0x810081;
             GOB_DisplayObjectScaleAndRotate(playerObj);
             playerObj->gob_xpos = origX;
@@ -531,7 +531,7 @@ void PlayerDisplay(GXObject *playerObj)
             bRecolour = 1;
             if (bShake != 0) {
                 /* Shaking effect, never used */
-                if (aiCircleOffsets[iBreathSparkPos] == 0x80000000) {
+                if (aiCircleOffsets[iBreathSparkPos] == GEX_POS(-32768)) {
                     iBreathSparkPos = 0;
                 }
                 playerObj->gob_xpos += aiCircleOffsets[iBreathSparkPos];
@@ -600,16 +600,16 @@ void PlayerDisplay(GXObject *playerObj)
             if (nJumpSparkleTimer <= 0) {
                 nJumpSparkleTimer = UTL_ReallyRandom(2) + 2;
                 random = UTL_ReallyRandom32();
-                sparkle = (Particle *)GOB_AddObject(OBT_PARTICLE,
-                                                    playerObj->gob_xpos + ((random & 1) == 0 ? 0x40000 : -0x40000),
-                                                    playerObj->gob_ypos, pPlayerObjectLoadData);
+                sparkle = (Particle *)GOB_AddObject(
+                    OBT_PARTICLE, playerObj->gob_xpos + ((random & 1) == 0 ? GEX_POS(4) : GEX_POS(-4)),
+                    playerObj->gob_ypos, pPlayerObjectLoadData);
                 if (sparkle != NULL) {
                     sparkle->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                    sparkle->gob_maxxVel = 0x7fff0000;
-                    sparkle->gob_xVel = ((3 - UTL_ReallyRandom(6)) * 0x10000) >> 1;
-                    sparkle->gob_maxyVel = 0x7fff0000;
+                    sparkle->gob_maxxVel = SPEED_NO_LIMIT;
+                    sparkle->gob_xVel = FIXED(3 - UTL_ReallyRandom(6)) >> 1;
+                    sparkle->gob_maxyVel = SPEED_NO_LIMIT;
                     sparkle->gob_yVel = -UTL_ReallyRandom(0x20000);
-                    sparkle->gob_yAccl = 0x1000;
+                    sparkle->gob_yAccl = GEX_POS(0.0625);
                     sparkle->gob_currentFrameGroup = 34;
                     sparkle->prt_ticksPerFrame = 6;
                     sparkle->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
@@ -770,10 +770,10 @@ static void PlayerAddBubbles(GXObject *obj)
         bubble->gob_pixc = uBubblePixc;
         bubble->gob_flags |= OB_INIT_ON_REMOVE;
         if ((stateFlags & PSF_BUBBLES_FAST) == 0) {
-            speed = UTL_ReallyRandom(nBubbleSpeedRange + nBubbleSpeedMin) * 0x10000;
+            speed = GEX_POS(UTL_ReallyRandom(nBubbleSpeedRange + nBubbleSpeedMin));
         }
         else {
-            speed = UTL_ReallyRandom(nBubbleSpeedRangeFast + nBubbleSpeedMinFast) * 0x10000;
+            speed = GEX_POS(UTL_ReallyRandom(nBubbleSpeedRangeFast + nBubbleSpeedMinFast));
         }
         if ((stateFlags & PSF_BUBBLES_UP) != 0) {
             bubble->gob_yVel = -speed;
@@ -867,8 +867,8 @@ void PlayerInit(GXObject *obj)
     bSuctionPull = 0;
     iPlayerSoundRequest = -1;
     /* Default movement values (5 and 8 px, 16.16 fixed point) read by the movement states */
-    iAirMaxXVel = 0x50000;
-    iRunAirMaxXVel = 0x80000;
+    iAirMaxXVel = GEX_POS(5);
+    iRunAirMaxXVel = GEX_POS(8);
     /* Normal level with idle anims loaded: flag cleared (with the voice situation) when Gex first lands */
     if (bInBonusLev == 0 && bPlayingDemo == 0 && pIdleAnims != NULL) {
         bIdleAfterRezIn = 1;
@@ -957,7 +957,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                                 top = clid->cld_g.fi_top;
                                 if (oldFrame == NULL) {
                                     /* Never reached: oldFrame was checked above */
-                                    oldTop = top - 0x100000;
+                                    oldTop = top - GEX_POS(16);
                                 }
                                 else {
                                     oldTop = top;
@@ -999,8 +999,8 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                             oldTop = -oldFrame->gxfrm_bottom;
                         }
                         /* Bounce only if Gex came down through that top edge this frame */
-                        if (obj->gob_ypos + (top >> 16) * obj->gob_yScale <= player->gob_ypos &&
-                            player->gob_yold < obj->gob_yold + (oldTop >> 16) * obj->gob_yScale) {
+                        if (obj->gob_ypos + GEX_POS_PIXEL(top) * obj->gob_yScale <= player->gob_ypos &&
+                            player->gob_yold < obj->gob_yold + GEX_POS_PIXEL(oldTop) * obj->gob_yScale) {
                             bBouncedOffObject = 1;
                             player->gob_newState = PS_TailBounce;
                             EFECT_AddWhackBetween((GXObject *)player, clid);

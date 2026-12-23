@@ -89,22 +89,22 @@ void ZOOM_CentreCameraX(int a, int b, int c, int order)
 {
     switch (order) {
     case 1:
-        iCameraX = a - ((a - c + 0x1400000) >> 1);
+        iCameraX = a - ((a - c + GEX_POS(SCREEN_WIDTH)) >> 1);
         return;
     case 2:
-        iCameraX = a - ((a - b + 0x1400000) >> 1);
+        iCameraX = a - ((a - b + GEX_POS(SCREEN_WIDTH)) >> 1);
         return;
     case 3:
-        iCameraX = b - ((b - c + 0x1400000) >> 1);
+        iCameraX = b - ((b - c + GEX_POS(SCREEN_WIDTH)) >> 1);
         return;
     case 4:
-        iCameraX = b - ((b - a + 0x1400000) >> 1);
+        iCameraX = b - ((b - a + GEX_POS(SCREEN_WIDTH)) >> 1);
         return;
     case 5:
-        iCameraX = c - ((c - b + 0x1400000) >> 1);
+        iCameraX = c - ((c - b + GEX_POS(SCREEN_WIDTH)) >> 1);
         return;
     case 6:
-        iCameraX = c - ((c - a + 0x1400000) >> 1);
+        iCameraX = c - ((c - a + GEX_POS(SCREEN_WIDTH)) >> 1);
     }
 }
 
@@ -115,22 +115,22 @@ void ZOOM_CentreCameraY(int a, int b, int c, int order)
 {
     switch (order) {
     case 1:
-        iCameraY = a - ((a - c + 0xf00000) >> 1);
+        iCameraY = a - ((a - c + GEX_POS(SCREEN_HEIGHT)) >> 1);
         return;
     case 2:
-        iCameraY = a - ((a - b + 0xf00000) >> 1);
+        iCameraY = a - ((a - b + GEX_POS(SCREEN_HEIGHT)) >> 1);
         return;
     case 3:
-        iCameraY = b - ((b - c + 0xf00000) >> 1);
+        iCameraY = b - ((b - c + GEX_POS(SCREEN_HEIGHT)) >> 1);
         return;
     case 4:
-        iCameraY = b - ((b - a + 0xf00000) >> 1);
+        iCameraY = b - ((b - a + GEX_POS(SCREEN_HEIGHT)) >> 1);
         return;
     case 5:
-        iCameraY = c - ((c - b + 0xf00000) >> 1);
+        iCameraY = c - ((c - b + GEX_POS(SCREEN_HEIGHT)) >> 1);
         return;
     case 6:
-        iCameraY = c - ((c - a + 0xf00000) >> 1);
+        iCameraY = c - ((c - a + GEX_POS(SCREEN_HEIGHT)) >> 1);
     }
 }
 
@@ -194,7 +194,7 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     int i;
 
     /* Positions of a, b, c at zoom 1.0 */
-    iZoom = 0x10000;
+    iZoom = FIXED(1);
     ZOOM_GetPosition(a, &aX, &aY);
     if (b == NULL) {
         bX = aX;
@@ -268,7 +268,7 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         zoomAxis = 2;
         iZoom = spanY / 112;
     }
-    if (iZoom < 0x10000) {
+    if (iZoom < FIXED(1)) {
         zoomAxis = 0;
     }
     /* Zoom range of the fight plan */
@@ -312,26 +312,26 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         switch (orderX) {
         case 1:
         case 2:
-            iCameraX = aX - 0x400000;
+            iCameraX = aX - GEX_POS(64);
             break;
         case 3:
-            if (cX - bX <= 0xc00000 || aX - bX <= 0xc00000) {
-                iCameraX = bX - 0x400000;
+            if (cX - bX <= GEX_POS(192) || aX - bX <= GEX_POS(192)) {
+                iCameraX = bX - GEX_POS(64);
             }
             else {
-                iCameraX = aX - 0x1000000;
+                iCameraX = aX - GEX_POS(256);
             }
             break;
         case 4:
         case 6:
-            iCameraX = aX - 0x1000000;
+            iCameraX = aX - GEX_POS(256);
             break;
         case 5:
-            if (bX - cX <= 0xc00000 || aX - cX <= 0xc00000) {
-                iCameraX = cX - 0x400000;
+            if (bX - cX <= GEX_POS(192) || aX - cX <= GEX_POS(192)) {
+                iCameraX = cX - GEX_POS(64);
             }
             else {
-                iCameraX = aX - 0x1000000;
+                iCameraX = aX - GEX_POS(256);
             }
         }
         ZOOM_CentreCameraY(aY, bY, cY, orderY);
@@ -340,26 +340,26 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         switch (orderY) {
         case 1:
         case 2:
-            iCameraY = aY - 0x400000;
+            iCameraY = aY - GEX_POS(64);
             break;
         case 3:
-            if (cY - bY <= 0x700000 || aY - bY <= 0x700000) {
-                iCameraY = bY - 0x400000;
+            if (cY - bY <= GEX_POS(112) || aY - bY <= GEX_POS(112)) {
+                iCameraY = bY - GEX_POS(64);
             }
             else {
-                iCameraY = aY - 0xb00000;
+                iCameraY = aY - GEX_POS(176);
             }
             break;
         case 4:
         case 6:
-            iCameraY = aY - 0xb00000;
+            iCameraY = aY - GEX_POS(176);
             break;
         case 5:
-            if (bY - cY <= 0x700000 || aY - cY <= 0x700000) {
-                iCameraY = cY - 0x400000;
+            if (bY - cY <= GEX_POS(112) || aY - cY <= GEX_POS(112)) {
+                iCameraY = cY - GEX_POS(64);
             }
             else {
-                iCameraY = aY - 0xb00000;
+                iCameraY = aY - GEX_POS(176);
             }
         }
         ZOOM_CentreCameraX(aX, bX, cX, orderX);
@@ -376,10 +376,10 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     }
     invZoom8 = invZoom >> 8;
     /* Keep the camera inside the arena; it is told to be at the left or right end in some parts of the fight */
-    minX = ((0x1200000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
-    maxX = ((0x5400000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX - 0x1400000;
-    minY = ((0xa00000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
-    maxY = ((0x2800000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY - 0xf00000;
+    minX = ((GEX_POS(288) - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
+    maxX = ((GEX_POS(1344) - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX - GEX_POS(SCREEN_WIDTH);
+    minY = ((GEX_POS(160) - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
+    maxY = ((GEX_POS(640) - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY - GEX_POS(SCREEN_HEIGHT);
     if (iCameraX < minX || iZoomCamMode == RC_CAM_LEFT_END) {
         iCameraX = minX;
     }
@@ -393,8 +393,8 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         iCameraY = maxY;
     }
     /* New zoom centre = middle of the screen, average over 16 frames */
-    iZoomCentreX = ZOOM_UnscaleX(iCameraX + 0xa00000, invZoom);
-    iZoomCentreY = ZOOM_UnscaleY(iCameraY + 0x780000, invZoom);
+    iZoomCentreX = ZOOM_UnscaleX(iCameraX + GEX_POS(160), invZoom);
+    iZoomCentreY = ZOOM_UnscaleY(iCameraY + GEX_POS(120), invZoom);
     for (i = 0; i < 15; i++) {
         aiZoomCentreXHistory[i] = aiZoomCentreXHistory[i + 1];
         aiZoomCentreYHistory[i] = aiZoomCentreYHistory[i + 1];
@@ -409,34 +409,34 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     }
     iZoomCentreX >>= 4;
     iZoomCentreY >>= 4;
-    iCameraX = iZoomCentreX - 0xa00000;
-    iCameraY = iZoomCentreY - 0x780000;
+    iCameraX = iZoomCentreX - GEX_POS(160);
+    iCameraY = iZoomCentreY - GEX_POS(120);
     /* Shift, so that the walls and the floor of the arena stay where the tiles are */
-    leftWallX = ((0x1600000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
-    rightWallX = ((0x5000000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
-    if (leftWallX >= iCameraX && leftWallX < iCameraX + 0x1400000) {
-        iZoomShiftX = 0x1600000 - leftWallX;
+    leftWallX = ((GEX_POS(352) - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
+    rightWallX = ((GEX_POS(1280) - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
+    if (leftWallX >= iCameraX && leftWallX < iCameraX + GEX_POS(SCREEN_WIDTH)) {
+        iZoomShiftX = GEX_POS(352) - leftWallX;
     }
-    else if (rightWallX >= iCameraX && rightWallX < iCameraX + 0x1400000) {
-        iZoomShiftX = 0x3200000 - rightWallX;
+    else if (rightWallX >= iCameraX && rightWallX < iCameraX + GEX_POS(SCREEN_WIDTH)) {
+        iZoomShiftX = GEX_POS(800) - rightWallX;
     }
     else {
         /* Between the walls */
         frac = iCameraX - leftWallX;
-        range = (rightWallX - iCameraX + frac - 0x1400000) >> 16;
+        range = GEX_POS_PIXEL(rightWallX - iCameraX + frac - GEX_POS(SCREEN_WIDTH));
         if (range != 0) {
             frac /= range;
         }
         iZoomShiftX = (frac >> 8) * 0x8000 + 0x1600000 - iCameraX;
     }
-    topY = ((0xa00000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
-    floorY = ((0x2400000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
-    if (floorY >= iCameraY && floorY < iCameraY + 0xf00000) {
-        iZoomShiftY = 0x2400000 - floorY;
+    topY = ((GEX_POS(160) - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
+    floorY = ((GEX_POS(576) - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
+    if (floorY >= iCameraY && floorY < iCameraY + GEX_POS(SCREEN_HEIGHT)) {
+        iZoomShiftY = GEX_POS(576) - floorY;
     }
     else {
         frac = iCameraY - topY;
-        range = (floorY - iCameraY + frac - 0xf00000) >> 16;
+        range = GEX_POS_PIXEL(floorY - iCameraY + frac - GEX_POS(SCREEN_HEIGHT));
         if (range != 0) {
             frac /= range;
         }
@@ -444,20 +444,20 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     }
     iCameraX += iZoomShiftX;
     iCameraY += iZoomShiftY;
-    if (iCameraX < 0x1000000) {
-        iCameraX = 0x1000000;
+    if (iCameraX < GEX_POS(256)) {
+        iCameraX = GEX_POS(256);
     }
-    else if (iCameraX > 0x2400000) {
-        iCameraX = 0x2400000;
+    else if (iCameraX > GEX_POS(576)) {
+        iCameraX = GEX_POS(576);
     }
-    if (iCameraY < 0x1000000) {
-        iCameraY = 0x1000000;
+    if (iCameraY < GEX_POS(256)) {
+        iCameraY = GEX_POS(256);
     }
-    else if (iCameraY > 0x1800000) {
-        iCameraY = 0x1800000;
+    else if (iCameraY > GEX_POS(384)) {
+        iCameraY = GEX_POS(384);
     }
     iZoomViewLeft = iCameraX;
-    iZoomViewRight = iCameraX + 0x1400000;
+    iZoomViewRight = iCameraX + GEX_POS(SCREEN_WIDTH);
     iZoomViewTop = iCameraY;
-    iZoomViewBottom = iCameraY + 0xf00000;
+    iZoomViewBottom = iCameraY + GEX_POS(SCREEN_HEIGHT);
 }

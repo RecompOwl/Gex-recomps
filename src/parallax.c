@@ -83,7 +83,7 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
     drawY = windowY;
     for (s = 0; (strip = par->par_strips[s]) != NULL; s++) {
         /* Scroll in y, wrapped by the height of the set */
-        step = strip->prs_ySpeed * ((camY >> 16) - (oldCamY >> 16)) + strip->prs_yVel;
+        step = strip->prs_ySpeed * (GEX_POS_PIXEL(camY) - GEX_POS_PIXEL(oldCamY)) + strip->prs_yVel;
         strip->prs_yPos -= step;
         strip->prs_yPos2 -= step;
         while (strip->prs_yPos < 0) {
@@ -96,11 +96,11 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
         }
         /* Strip visible in the 240-line window, or in the one above it? */
         bVisible = true;
-        if (strip->prs_yPos2 >= windowY && strip->prs_yPos <= windowY + 0xf00000) {
+        if (strip->prs_yPos2 >= windowY && strip->prs_yPos <= windowY + GEX_POS(SCREEN_HEIGHT)) {
             drawY = windowY;
         }
         else if (strip->prs_yPos2 >= windowY + par->par_height &&
-                 strip->prs_yPos <= windowY + par->par_height + 0xf00000) {
+                 strip->prs_yPos <= windowY + par->par_height + GEX_POS(SCREEN_HEIGHT)) {
             drawY = windowY - par->par_height;
         }
         else {
@@ -113,7 +113,7 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
             continue;
         }
         /* Scroll in x: prs_firstImageNdx = object at the left edge, prs_xOffset = how far it is outside */
-        step = strip->prs_xSpeed * ((camX >> 16) - (strip->prs_xold >> 16)) + strip->prs_xVel;
+        step = strip->prs_xSpeed * (GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold)) + strip->prs_xVel;
         strip->prs_xold = camX;
         strip->prs_xOffset += step;
         i16ParInterpDx = (short)(-step >> 17);
@@ -130,7 +130,7 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
         /* Draw objects across the strip until the right screen edge (320) */
         i = strip->prs_firstImageNdx;
         bFirstRound = true;
-        for (x = -strip->prs_xOffset; x < 0x1400000; x += obj->gdo_dist) {
+        for (x = -strip->prs_xOffset; x < GEX_POS(SCREEN_WIDTH); x += obj->gdo_dist) {
             obj = strip->prs_objects[i];
             if (bFirstRound) {
                 /* Animate every object once */
