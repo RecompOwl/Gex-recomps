@@ -289,39 +289,29 @@ void RedPulseInit(RedPulse *obj, int bRemove)
     }
 }
 
+static bool RedPulseIsOnScreen(RedPulse *obj)
+{
+    return obj->gob_xpos >= iCameraX && obj->gob_xpos <= iCameraX + 0x1400000 && obj->gob_ypos >= iCameraY &&
+           obj->gob_ypos <= iCameraY + 0xf00000;
+}
+
 /* 0x43AF00
    Object type 307 doit: counts instances on screen; the controller pulses the screen red (PAL_StartFade),
    stronger with more instances visible. Widescreen: hard-coded 320x240 screen. */
 void RedPulseDoit(RedPulse *obj)
 {
-    int level;
+    int strength;
 
-    if (obj->rpl_bOnScreen != 0) {
-        if (obj->gob_xpos < iCameraX || iCameraX + 0x1400000 < obj->gob_xpos || obj->gob_ypos < iCameraY ||
-            iCameraY + 0xf00000 < obj->gob_ypos) {
-            nRedPulsesOnScreen--;
-            goto LAB_0043af82;
-        }
-        if (obj->rpl_bOnScreen != 0) {
-            goto LAB_0043af82;
-        }
+    if (obj->rpl_bOnScreen != 0 && !RedPulseIsOnScreen(obj)) {
+        nRedPulsesOnScreen--;
     }
-    if (iCameraX <= obj->gob_xpos && obj->gob_xpos <= iCameraX + 0x1400000 && iCameraY <= obj->gob_ypos &&
-        obj->gob_ypos <= iCameraY + 0xf00000) {
+    else if (obj->rpl_bOnScreen == 0 && RedPulseIsOnScreen(obj)) {
         nRedPulsesOnScreen++;
     }
-LAB_0043af82:
     if (pRedPulseController == (GXObject *)obj && bFading == 0 && bPortalEffect == 0) {
-        level = nRedPulsesOnScreen << 7;
-        if (level <= 0) {
-            level = 0;
-        }
-        level = 255 - level;
-        if (level <= 0) {
-            level = 0;
-        }
+        strength = max(min(nRedPulsesOnScreen * 128, 255), 0);
         if (bRedPulseUp == 0) {
-            PAL_StartFade(18, 255 - level, 255, 0, 255, 0, 255);
+            PAL_StartFade(18, strength, 255, 0, 255, 0, 255);
             bRedPulseUp = 1;
         }
         else {
@@ -329,12 +319,7 @@ LAB_0043af82:
             bRedPulseUp = 0;
         }
     }
-    if (obj->gob_xpos < iCameraX || iCameraX + 0x1400000 < obj->gob_xpos || obj->gob_ypos < iCameraY ||
-        iCameraY + 0xf00000 < obj->gob_ypos) {
-        obj->rpl_bOnScreen = 0;
-        return;
-    }
-    obj->rpl_bOnScreen = 1;
+    obj->rpl_bOnScreen = RedPulseIsOnScreen(obj);
 }
 
 /* 0x43B050

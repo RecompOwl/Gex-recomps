@@ -327,35 +327,31 @@ int MNU_TextCommand(int id, uint uCommands)
    Type 123 init: one line of a menu. Fields mi_id .. mi_flags; mi_kind 1 on/off, 2 music test, 3 button */
 void MenuItemInit(MenuItem *item)
 {
-    int enabled;
-    int id;
-    E_MIKIND kind;
-
     eExitTransition = ET_FADE;
     bBackgroundStatic = 0;
-    kind = item->mi_kind;
-    if (kind == MIK_ON_OFF) {
-        id = item->mi_id;
-        enabled = bSavedSfxEnabled;
-        if ((id != 2 && (enabled = bSavedMusicEnabled, id != 4) && (enabled = bSavedVoiceEnabled, id != 6)) ||
-            enabled != 0) {
+    item->mi_value = 0;
+    if (item->mi_kind == MIK_ON_OFF) {
+        switch (item->mi_id) {
+        case 2:
+            item->mi_value = bSavedSfxEnabled != 0;
+            break;
+        case 4:
+            item->mi_value = bSavedMusicEnabled != 0;
+            break;
+        case 6:
+            item->mi_value = bSavedVoiceEnabled != 0;
+            break;
+        default:
             item->mi_value = 1;
-            goto LAB_0040c287;
         }
     }
-    else if (kind != MIK_MUSIC_TEST) {
-        item->mi_value = 0;
-        goto LAB_0040c287;
-    }
-    item->mi_value = 0;
-LAB_0040c287:
     if (iCurrentLevel == LV_GLUE3 && (item->mi_id == 2 || item->mi_id == 1)) {
         item->gob_currentFrameIndex = 0;
     }
     else {
         item->gob_currentFrameIndex = -1;
     }
-    if (kind == MIK_BUTTON) {
+    if (item->mi_kind == MIK_BUTTON) {
         MenuItemInitButton(item);
     }
 }
@@ -393,82 +389,58 @@ void MenuItemDoit(void)
    Type 123 draw: one line of a menu with its value. mi_flags 1 hidden, 2 fade in, 4 and 8 colour speed (E_MIF) */
 void MNU_DrawTextObject(MenuItem *obj)
 {
-    E_MIF speedBits;
-    int wavePhase;
-    int phaseStep;
-    int y;
-    E_MIF flags;
+    char *text;
     int fontId;
     int savedFrame;
-    int x;
-    int itemId;
-    char *text;
+    int wavePhase;
+    int phaseStep;
 
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
         return;
     }
-    flags = obj->mi_flags;
-    if ((flags & MIF_HIDDEN) != 0) {
+    if ((obj->mi_flags & MIF_HIDDEN) != 0) {
         return;
     }
-    /* Not after a boss level / only after a boss level */
-    if ((flags & MIF_NOT_AFTER_BOSS) != 0 && (aLevelInfo[iPrevLevel].flags & LVF_BOSS) != 0) {
+    if ((obj->mi_flags & MIF_NOT_AFTER_BOSS) != 0 && (aLevelInfo[iPrevLevel].flags & LVF_BOSS) != 0) {
         return;
     }
-    if ((flags & MIF_ONLY_AFTER_BOSS) != 0 && (aLevelInfo[iPrevLevel].flags & LVF_BOSS) == 0) {
+    if ((obj->mi_flags & MIF_ONLY_AFTER_BOSS) != 0 && (aLevelInfo[iPrevLevel].flags & LVF_BOSS) == 0) {
         return;
     }
     savedFrame = obj->gob_currentFrameIndex;
-    wavePhase = -1;
-    if (savedFrame == 0) {
-        wavePhase = uMenuTextColorPhase;
-    }
-    /* mi_kind: 1 off/on, 2 music test name, 4 picture, 6 large font, others small font */
-    switch (obj->mi_kind) {
-    case MIK_ON_OFF:
-        text = apszOffOn[obj->mi_value];
-        y = obj->gob_ypos;
-        itemId = obj->mi_id;
-        x = obj->gob_xpos;
-        fontId = 91;
-        break;
-    case MIK_MUSIC_TEST:
-        text = aMusicTest[obj->mi_value].name;
-        y = obj->gob_ypos;
-        itemId = obj->mi_id;
-        x = obj->gob_xpos;
-        fontId = 91;
-        break;
-    default:
-        text = obj->mi_text;
-        itemId = obj->mi_id;
-        fontId = 91;
-        goto LAB_0040c45d;
-    case MIK_PICTURE:
+    wavePhase = savedFrame == 0 ? uMenuTextColorPhase : -1;
+    if (obj->mi_kind == MIK_PICTURE) {
         obj->gob_currentFrameIndex = 0;
         GOB_DisplayObject((GXObject *)obj);
-        goto LAB_0040c46d;
-    case MIK_LARGE_TEXT:
-        text = obj->mi_text;
-        itemId = obj->mi_id;
-        fontId = 90;
-    LAB_0040c45d:
-        y = obj->gob_ypos;
-        x = obj->gob_xpos;
     }
-    TXT_DrawObjectFontString(x, y, fontId, itemId, OBT_MENU_FONT, wavePhase, text, NULL);
-LAB_0040c46d:
+    else {
+        /* 90 = large font, 91 = small font */
+        fontId = 91;
+        switch (obj->mi_kind) {
+        case MIK_ON_OFF:
+            text = apszOffOn[obj->mi_value];
+            break;
+        case MIK_MUSIC_TEST:
+            text = aMusicTest[obj->mi_value].name;
+            break;
+        case MIK_LARGE_TEXT:
+            text = obj->mi_text;
+            fontId = 90;
+            break;
+        default:
+            text = obj->mi_text;
+        }
+        TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, fontId, obj->mi_id, OBT_MENU_FONT, wavePhase, text,
+                                 NULL);
+    }
     obj->gob_currentFrameIndex = savedFrame;
     if (savedFrame == 0) {
-        speedBits = obj->mi_flags & (MIF_COLOUR_SPEED3 | MIF_COLOUR_SPEED2);
-        if (speedBits == 0) {
-            phaseStep = 0x10000;
-        }
-        else if (speedBits == MIF_COLOUR_SPEED2) {
+        phaseStep = 0x10000;
+        if ((obj->mi_flags & MIF_COLOUR_SPEED2) != 0) {
             phaseStep = 0x8000;
         }
-        else if (speedBits == MIF_COLOUR_SPEED3) {
+        else if ((obj->mi_flags & MIF_COLOUR_SPEED3) != 0) {
             phaseStep = 0x5555;
         }
         MNU_AdvanceTextColor(phaseStep);

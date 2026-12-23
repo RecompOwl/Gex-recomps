@@ -432,85 +432,75 @@ void PlayerAirSteer(GXPlayer *player, int accel)
    ahead; 1 = keep going */
 int PlayerWalkOrRun(GXPlayer *player, int accel)
 {
-    E_OB flags;
-    PlayerState state;
+    bool bRight;
 
     if (abPadHeld.right == 0 && abPadHeld.left == 0 && bPlayerAutoWalk == 0) {
+        /* No direction held: stop */
         if (player->gob_state == PS_Run) {
-            /* No direction held: stop */
             InitPlayerRunSkid(player);
-            return 0;
         }
-        InitPlayerSkid(player);
+        else {
+            InitPlayerSkid(player);
+        }
         return 0;
     }
-    state = player->gob_state;
-    if (state == PS_Run && abPadHeld.run == 0 && bPlayerAutoWalk == 0) {
-        /* Run button let go / pressed */
+    /* Run button let go / pressed */
+    if (player->gob_state == PS_Run && abPadHeld.run == 0 && bPlayerAutoWalk == 0) {
         InitPlayerWalk(player);
         return 0;
     }
-    if (state == PS_Walk && abPadHeld.run != 0) {
+    if (player->gob_state == PS_Walk && abPadHeld.run != 0) {
         InitPlayerRun(player);
         return 0;
     }
-    if (abPadHeld.right == 0 && bPlayerAutoWalk == 0) {
-        if (abPadHeld.left != 0) {
-            if (player->gob_xAccl > 0) {
-                if (state == PS_Run) {
-                    InitPlayerRunSkid(player);
-                    return 0;
-                }
-                InitPlayerTurn(player);
-                return 0;
-            }
-            player->gob_flags &= ~OB_FLIPX;
-            player->gob_xAccl = -accel;
-            goto LAB_0042470a;
-        }
-        player->gob_work0--;
-        flags = player->gob_flags;
-        if (player->gob_work2 == 0) {
-            player->gob_flags = flags & ~OB_FLIPX;
-            player->gob_xAccl = -accel;
-            goto LAB_0042470a;
-        }
+    if (abPadHeld.right != 0 || bPlayerAutoWalk != 0) {
+        bRight = true;
+    }
+    else if (abPadHeld.left != 0) {
+        bRight = false;
     }
     else {
-        if (player->gob_xAccl < 0) {
-            if (state == PS_Run) {
-                InitPlayerRunSkid(player);
-                return 0;
-            }
-            InitPlayerTurn(player);
-            return 0;
-        }
-        flags = player->gob_flags;
+        /* Never reached: without a direction he has stopped above */
+        player->gob_work0--;
+        bRight = player->gob_work2 != 0;
     }
-    player->gob_flags = flags | OB_FLIPX;
-    player->gob_xAccl = accel;
-LAB_0042470a:
+    if (bRight ? player->gob_xAccl < 0 : player->gob_xAccl > 0) {
+        /* The other direction: turn round */
+        if (player->gob_state == PS_Run) {
+            InitPlayerRunSkid(player);
+        }
+        else {
+            InitPlayerTurn(player);
+        }
+        return 0;
+    }
+    if (bRight) {
+        player->gob_flags |= OB_FLIPX;
+        player->gob_xAccl = accel;
+    }
+    else {
+        player->gob_flags &= ~OB_FLIPX;
+        player->gob_xAccl = -accel;
+    }
     /* Move, then walls, ground and a wall 24 pixels ahead (Push) */
     PlayerMoveX(player);
     if (bPlayerAutoWalk != 0) {
         return 1;
     }
     PlayerCheckWalls(pLevData, player);
-    if (bWalkGroundChecked == 0) {
-        if (PlayerFollowGround(pLevData, player) == 0) {
-            bWalkGroundChecked = 1;
-            InitPlayerFall(player);
-            return 0;
-        }
+    if (bWalkGroundChecked == 0 && PlayerFollowGround(pLevData, player) == 0) {
+        bWalkGroundChecked = 1;
+        InitPlayerFall(player);
+        return 0;
     }
     bWalkGroundChecked = 1;
     bWallAhead = 0;
     TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
-    if (bWallAhead == 0) {
-        return 1;
+    if (bWallAhead != 0) {
+        InitPlayerPush(player);
+        return 0;
     }
-    InitPlayerPush(player);
-    return 0;
+    return 1;
 }
 
 /* 0x4247B0
@@ -2157,62 +2147,42 @@ void InitPlayerRunTurnStop(GXPlayer *player)
    RunTurn (0x07): running turn: dust puffs while braking; stops (RunTurnStop) when slow, reversed or at a wall */
 void PlayerRunTurn(GXPlayer *player)
 {
-    E_OB facing;
     int xVel;
+    bool bRight;
 
-    facing = player->gob_flags & OB_FLIPX;
-    if (facing == 0 && abPadHeld.left != 0) {
+    bRight = (player->gob_flags & OB_FLIPX) != 0;
+    if (bRight ? abPadHeld.right != 0 : abPadHeld.left != 0) {
         /* Turned round again: skid */
         InitPlayerRunSkidding(player);
         return;
     }
-    if (facing == 0) {
-        if (facing != 0) {
-            goto LAB_00427249;
-        }
-    }
-    else {
-        if (abPadHeld.right != 0) {
-            InitPlayerRunSkidding(player);
-            return;
-        }
-        if (facing != 0) {
-            if (player->gob_xVel < 0) {
-                InitPlayerRunSkidStop(player);
-                return;
-            }
-            if (facing != 0) {
-                goto LAB_00427249;
-            }
-        }
-    }
-    if (player->gob_xVel > 0) {
+    if (bRight ? player->gob_xVel < 0 : player->gob_xVel > 0) {
         InitPlayerRunSkidStop(player);
         return;
     }
-LAB_00427249:
-    if (PlayerCheckGroundActions(player) == 0) {
-        PlayerMoveX(player);
-        PlayerCheckWalls(pLevData, player);
-        if (PlayerFollowGround(pLevData, player) == 0) {
-            player->gob_flags ^= OB_FLIPX;
-            InitPlayerFalling(player);
-            return;
-        }
-        /* Wall 24 px behind: stop */
-        bWallAhead = 0;
-        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
-        if (bWallAhead != 0) {
-            InitPlayerRunTurnStop(player);
-            return;
-        }
-        EFECT_AddPuff(player->gob_xpos, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
-                      player->gob_flags & OB_LAYER_MASK);
-        xVel = player->gob_xVel;
-        /* Slower than 1 px per tick, or already moving the new way: finished */
-        if (abs(xVel) < 0x10000 || (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
-            InitPlayerRunTurnStop(player);
-        }
+    if (PlayerCheckGroundActions(player) != 0) {
+        return;
+    }
+    PlayerMoveX(player);
+    PlayerCheckWalls(pLevData, player);
+    if (PlayerFollowGround(pLevData, player) == 0) {
+        player->gob_flags ^= OB_FLIPX;
+        InitPlayerFalling(player);
+        return;
+    }
+    /* Wall 24 px behind: stop */
+    bWallAhead = 0;
+    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, -0x180000);
+    if (bWallAhead != 0) {
+        InitPlayerRunTurnStop(player);
+        return;
+    }
+    EFECT_AddPuff(player->gob_xpos, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
+                  player->gob_flags & OB_LAYER_MASK);
+    /* Slower than 1 px per tick, or already moving the new way (gob_work1 = old direction): finished */
+    xVel = player->gob_xVel;
+    if (abs(xVel) < 0x10000 || (xVel > 0) - (xVel < 0) != player->gob_work1) {
+        InitPlayerRunTurnStop(player);
     }
 }
 

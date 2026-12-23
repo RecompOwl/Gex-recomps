@@ -321,8 +321,6 @@ void BubbleDraw(Bubble *obj)
    Draw func of a conveyor sand grain: animates, rides conveyor tiles 0x54/0x55, removed when it leaves them */
 void SandDraw(SandGrain *obj)
 {
-    int attribute;
-    int newX;
     bool bRemove;
     int savedY;
 
@@ -336,31 +334,26 @@ void SandDraw(SandGrain *obj)
             bRemove = true;
         }
     }
-    /* Conveyor tiles 0x54 / 0x55 carry it 2 pixels left / right */
-    attribute = M1_GetAttributeAt(pLevData, obj->gob_xpos, obj->gob_ypos);
-    if (attribute == 84) {
-        newX = obj->gob_xpos - 0x20000;
+    /* Conveyor tiles carry it 2 pixels left / right */
+    switch (M1_GetAttributeAt(pLevData, obj->gob_xpos, obj->gob_ypos)) {
+    case 0x54:
+        obj->gob_xpos -= 0x20000;
+        break;
+    case 0x55:
+        obj->gob_xpos += 0x20000;
+        break;
+    default:
+        bRemove = true;
     }
-    else {
-        if (attribute != 85) {
-            bRemove = true;
-            goto LAB_00420ed6;
-        }
-        newX = obj->gob_xpos + 0x20000;
+    if (bRemove || GOB_GlueToContour(pLevData, (GXObject *)obj) == 0) {
+        GOB_RemoveObject((GXObject *)obj);
+        return;
     }
-    obj->gob_xpos = newX;
-LAB_00420ed6:
-    if (!bRemove) {
-        if (GOB_GlueToContour(pLevData, (GXObject *)obj) != 0) {
-            /* Drawn 8 pixels higher, 1 more in every second 4 ticks */
-            savedY = obj->gob_ypos;
-            obj->gob_ypos = (((int)(uTimer << 29) >> 31) & 0xffff0000U) + savedY - 0x80000;
-            GOB_DisplayObject((GXObject *)obj);
-            obj->gob_ypos = savedY;
-            return;
-        }
-    }
-    GOB_RemoveObject((GXObject *)obj);
+    /* Drawn 8 pixels higher, 1 more in every second 4 ticks */
+    savedY = obj->gob_ypos;
+    obj->gob_ypos -= (uTimer & 4) != 0 ? 0x90000 : 0x80000;
+    GOB_DisplayObject((GXObject *)obj);
+    obj->gob_ypos = savedY;
 }
 
 /* 0x420F30
@@ -434,38 +427,21 @@ int PlayerApplyConveyors(GXPlayer *player)
 void PlayerApplySuctionX(GXPlayer *player)
 {
     int distance;
-    int dist;
-    int x;
 
-    if (bSuction != 0) {
-        x = player->gob_xpos;
-        distance = iSuctionX - x;
-        /* Within 48 pixels */
-        dist = distance;
-        if (distance >= 0x300000) {
-            dist = 0x300000;
-        }
-        if (dist < -0x2fffff) {
-            dist = -0x300000;
-        }
-        dist >>= 16;
-        if (dist != 0) {
-            if (bSuctionPull != 0) {
-                if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) == 0) {
-                    /* Pull: 5 / distance pixels per tick, in the air as speed */
-                    player->gob_xpos = 0x50000 / dist + x;
-                    return;
-                }
-                player->gob_xVel += (int)(0x50000 / (__int64)dist);
-                return;
-            }
-            if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) != 0) {
-                player->gob_xVel += (int)(-0x20000 / (__int64)dist);
-                return;
-            }
-            /* Push away */
-            player->gob_xpos = (int)(-0x50000 / (__int64)dist) + x;
-        }
+    if (bSuction == 0) {
+        return;
+    }
+    /* In pixels, at most 48 */
+    distance = max(min(iSuctionX - player->gob_xpos, 0x300000), -0x300000) >> 16;
+    if (distance == 0) {
+        return;
+    }
+    if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) != 0) {
+        /* In the air as speed */
+        player->gob_xVel += (bSuctionPull != 0 ? 0x50000 : -0x20000) / distance;
+    }
+    else {
+        player->gob_xpos += (bSuctionPull != 0 ? 0x50000 : -0x50000) / distance;
     }
 }
 
@@ -473,65 +449,37 @@ void PlayerApplySuctionX(GXPlayer *player)
    Tube suction on y towards iSuctionY */
 void PlayerApplySuctionY(GXPlayer *player)
 {
-    int xDiff;
     int xDistance;
-    int yDiff;
-    int dist;
-    int divisor;
-    int damping;
-    int yVel;
-    int y;
+    int distance;
+    int force;
 
-    if (bSuction != 0) {
-        xDiff = iSuctionX - player->gob_xpos;
-        /* More than 10 pixels beside the tube: weaker */
-        xDistance = abs((int)xDiff) - 0xa0000;
-        if (xDistance <= 0) {
-            xDistance = 0;
-        }
-        y = player->gob_ypos;
-        yDiff = iSuctionY - y;
-        if (yDiff < 0) {
-            dist = yDiff - xDistance;
-            if (dist > -2) {
-                dist = -1;
-            }
-        }
-        else {
-            dist = yDiff + xDistance;
-            if (dist < 2) {
-                dist = 1;
-            }
-        }
-        if (dist >= 0x300000) {
-            dist = 0x300000;
-        }
-        if (dist < -0x2fffff) {
-            dist = -0x300000;
-        }
-        dist >>= 16;
-        divisor = dist;
-        if (dist == 0) {
-            divisor = 1;
-        }
-        yVel = player->gob_yVel;
+    if (bSuction == 0) {
+        return;
+    }
+    /* More than 10 pixels beside the tube: weaker */
+    xDistance = max(abs(iSuctionX - player->gob_xpos) - 0xa0000, 0);
+    distance = iSuctionY - player->gob_ypos;
+    if (distance < 0) {
+        distance = min(distance - xDistance, -1);
+    }
+    else {
+        distance = max(distance + xDistance, 1);
+    }
+    /* In pixels, at most 48 */
+    distance = max(min(distance, 0x300000), -0x300000) >> 16;
+    if (distance == 0) {
+        distance = 1;
+    }
+    force = 0x280000 / distance;
+    if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) != 0) {
         /* Fast vertical speed is changed by 1/16 as well */
-        if (yVel >= 0x40000 || (damping = 0, yVel <= 0)) {
-            damping = (int)(yVel & 0xffffff0f) >> 4;
+        if (player->gob_yVel >= 0x40000 || player->gob_yVel <= 0) {
+            force += (player->gob_yVel >> 8) * 16;
         }
-        if (bSuctionPull != 0) {
-            if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) == 0) {
-                player->gob_ypos = 0x280000 / divisor + y;
-                return;
-            }
-            player->gob_yVel = (int)(0x280000 / (__int64)divisor) + damping + yVel;
-            return;
-        }
-        if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) != 0) {
-            player->gob_yVel = (int)(-0x280000 / (__int64)divisor) - damping + yVel;
-            return;
-        }
-        player->gob_ypos = (int)(-0x280000 / (__int64)divisor) + y;
+        player->gob_yVel += bSuctionPull != 0 ? force : -force;
+    }
+    else {
+        player->gob_ypos += bSuctionPull != 0 ? force : -force;
     }
 }
 

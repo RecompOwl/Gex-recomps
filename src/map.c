@@ -1149,27 +1149,84 @@ void MapPlayerDrawWarp(int x, int y)
     GOB_DisplayObjectScaleAndRotate(&spark);
 }
 
+/* Start of the walk to the next TV: copies the whole node object to oMapPath */
+static void MapPlayerStartPath(MapPlayer *obj, MapNode *node)
+{
+    memcpy(&oMapPath, node, sizeof(oMapPath));
+    GOB_InitPath(&oMapPath);
+    oMapPath.gob_yVel = 0;
+    oMapPath.plt_frameSpeed = 0;
+    oMapPath.plt_accl = 0;
+    oMapPath.plt_path = node->plt_path;
+    oMapPath.plt_fraction = 0;
+    oMapPath.plt_speed = 0x18000;
+    oMapPath.plt_maxSpeed = 0;
+    oMapPath.plt_flags = node->plt_flags;
+    iMapPathStartX = node->gob_xpos;
+    iMapPathStartY = node->gob_ypos;
+    oMapPath.gob_xpos = iMapPathStartX;
+    oMapPath.gob_ypos = iMapPathStartY;
+    obj->gob_currentFrameIndex = 0;
+    obj->mpl_frameClock = 0;
+    obj->mpl_move = 1;
+}
+
+/* Jump button: into the TV he stands at */
+static void MapPlayerEnterTv(MapPlayer *obj)
+{
+    MapTv *tv;
+    E_LEVEL level;
+
+    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+    if (tv == NULL) {
+        return;
+    }
+    level = tv->mtv_level;
+    if (level < LV_GRAVE1) {
+        return;
+    }
+    if ((aLevelInfo[level].flags & LVF_BOSS) != 0 && (abLevelProgress[level] & LVP_FINISHED) != 0) {
+        return;
+    }
+    if (level == iCurrentLevel) {
+        /* A TV with this same level and flag 1: warps to the TV mtv_door of it (Planet X) */
+        if ((tv->mtv_flags & 0xff) == 1) {
+            iMapWarpTv = tv->mtv_door;
+            iMapWarpState = 1;
+            nMapWarpTimer = 0;
+        }
+        return;
+    }
+    if ((abLevelProgress[level] & LVP_OPEN) == 0) {
+        return;
+    }
+    /* A TV with another level: jump in */
+    if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
+        obj->mpl_move = -6;
+        iMapJumpYVel = -0x20000;
+    }
+    else {
+        obj->mpl_move = -25;
+        iMapJumpYVel = -0x8000;
+    }
+    nMapJumpTicks = 2 - obj->mpl_move;
+    iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
+    obj->gob_currentFrameGroup = 24;
+    obj->mpl_nFrames = 8;
+    obj->mpl_dir = obj->mpl_wantedDir;
+    obj->mpl_wantedDir = 0;
+    MapPlayerChooseTurn(obj);
+}
+
 /* 0x42B7F0
    Walks from TV to TV on the map and enters levels */
 void MapPlayerDoit(MapPlayer *obj)
 {
-    uint packed;
-    MapTv *found;
-    int move;
-    MapTv *enteredTv;
     MapTv *tv;
-    MapTv *tvL;
-    MapTv *tvR;
-    MapTv *tvU;
-    MapTv *tvD;
     MapNode *node;
-    MapTv *destTv;
-    MapNode *nextNode;
-    int oldNewState;
-    int vsit;
-    int oldDir;
     int nodeId;
-    E_LEVEL level;
+    int voice;
+    int oldNewState;
 
     /* Warping: MapPlayerDraw does it all */
     if (iMapWarpState != 0) {
@@ -1178,22 +1235,19 @@ void MapPlayerDoit(MapPlayer *obj)
     /* First tick: he falls out of the TV of the last level */
     if (bMapPlayerPlaced == 0) {
         bMapPlayerPlaced = 1;
-        packed = MapPlayerPlaceAtTv(obj, 0);
-        obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000U) | packed;
+        obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000) | MapPlayerPlaceAtTv(obj, 0);
         SND_PlaySound2D(154, 255);
-        found = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
         bMapJumpingIn = 1;
-        obj->mpl_move = -6;
-        if ((found->mtv_flags & MTV_SLOW_JUMP) == 0) {
+        if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
+            obj->mpl_move = -16;
             iMapJumpYVel = 0x20000;
         }
         else {
-            obj->mpl_move = -25;
+            obj->mpl_move = -35;
             iMapJumpYVel = 0x8000;
         }
-        move = obj->mpl_move - 10;
-        nMapJumpTicks = 2 - move;
-        obj->mpl_move = move;
+        nMapJumpTicks = 2 - obj->mpl_move;
         iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
         obj->gob_xScale = 0;
         obj->gob_yScale = 0;
@@ -1218,130 +1272,75 @@ void MapPlayerDoit(MapPlayer *obj)
     if (obj->mpl_move < -2) {
         return;
     }
-    packed = obj->mpl_packed;
-    /* 400 ticks without a new situation: Gex says something */
-    if ((packed & 0xfff0) < 0x1900) {
-        packed ^= ((packed + 0x10) ^ packed) & 0xfff0;
+    /* mpl_packed: bits 0-3 = situation, bits 4-15 = ticks. After 400 ticks without a new one Gex says something */
+    if ((obj->mpl_packed & 0xfff0) < 0x1900) {
+        obj->mpl_packed = (obj->mpl_packed & 0xffff000f) | ((obj->mpl_packed + 0x10) & 0xfff0);
     }
     else {
-        switch (packed & 0xf) {
+        switch (obj->mpl_packed & 0xf) {
         case 1:
-            SND_VoiceAddSituation(8);
-            vsit = 8;
+            voice = 8;
             break;
         case 2:
-            SND_VoiceAddSituation(46);
-            vsit = 46;
+            voice = 46;
             break;
         case 3:
-            SND_VoiceAddSituation(30);
-            vsit = 30;
+            voice = 30;
             break;
         case 4:
         case 7:
-            SND_VoiceAddSituation(57);
-            vsit = 57;
+            voice = 57;
+            break;
+        case 6:
+            voice = 39;
             break;
         default:
-            goto sw_caseD_5;
-        case 6:
-            SND_VoiceAddSituation(39);
-            vsit = 39;
+            voice = 0;
         }
-        SND_VoicePlay(vsit);
-    sw_caseD_5:
-        packed = obj->mpl_packed & 0xffff000f;
+        if (voice != 0) {
+            SND_VoiceAddSituation(voice);
+            SND_VoicePlay(voice);
+        }
+        obj->mpl_packed &= 0xffff000f;
     }
-    obj->mpl_packed = packed;
     /* The jump into the TV is over: load the level */
     if (obj->mpl_move == -2) {
         SND_PlaySound2D(153, 255);
-        enteredTv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-        iExitDestLevel = enteredTv->mtv_level;
-        iDoorIdx = enteredTv->mtv_door;
-        iCurrentLevel = enteredTv->mtv_level;
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+        iExitDestLevel = tv->mtv_level;
+        iDoorIdx = tv->mtv_door;
+        iCurrentLevel = tv->mtv_level;
         iGameMode = GM_LOAD_SCENE;
         eExitTransition = ET_FADE;
         MNU_RestorePadMap();
         return;
     }
     if (obj->mpl_steps == 0) {
-        if (abPadPressed.pause == 0) {
-            if (bRemoteBarBusy != 0) {
-                return;
-            }
-            if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
-                tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-                if (tv == NULL) {
-                    return;
-                }
-                level = tv->mtv_level;
-                if (level < LV_GRAVE1) {
-                    return;
-                }
-                if ((aLevelInfo[level].flags & LVF_BOSS) != 0 && (abLevelProgress[level] & LVP_FINISHED) != 0) {
-                    return;
-                }
-                /* A TV with another level: jump in. Flag 0x10000000 = slow jump */
-                if (iCurrentLevel != level) {
-                    if ((abLevelProgress[level] & LVP_OPEN) == 0) {
-                        return;
-                    }
-                    obj->mpl_move = -6;
-                    if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
-                        iMapJumpYVel = -0x20000;
-                    }
-                    else {
-                        obj->mpl_move = -25;
-                        iMapJumpYVel = -0x8000;
-                    }
-                    nMapJumpTicks = 2 - obj->mpl_move;
-                    iMapJumpScaleStep = (int)(0x10000 / (__int64)nMapJumpTicks);
-                    obj->gob_currentFrameGroup = 24;
-                    obj->mpl_nFrames = 8;
-                    oldDir = obj->mpl_wantedDir;
-                    obj->mpl_wantedDir = 0;
-                    obj->mpl_dir = oldDir;
-                    MapPlayerChooseTurn(obj);
-                    return;
-                }
-                /* A TV with this same level and flag 1: warps to the TV mtv_door of it (Planet X) */
-                if ((char)tv->mtv_flags == 1) {
-                    iMapWarpTv = tv->mtv_door;
-                    iMapWarpState = 1;
-                    nMapWarpTimer = 0;
-                    return;
-                }
-                return;
-            }
-        }
+        /* He stands at a TV */
         if (bRemoteBarBusy != 0) {
             return;
         }
-        if (abPadPressed.left == 0) {
-            if (abPadPressed.right == 0) {
-                if (abPadPressed.up == 0) {
-                    if (abPadPressed.down == 0) {
-                        return;
-                    }
-                    tvD = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-                    nodeId = tvD->mtv_pathDown;
-                }
-                else {
-                    tvU = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-                    nodeId = tvU->mtv_pathUp;
-                }
-            }
-            else {
-                tvR = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-                nodeId = tvR->mtv_pathRight;
-            }
+        if (abPadPressed.pause == 0 && (abPadPressed.jump != 0 || cLastKey == VK_RETURN)) {
+            MapPlayerEnterTv(obj);
+            return;
+        }
+        if (abPadPressed.left == 0 && abPadPressed.right == 0 && abPadPressed.up == 0 && abPadPressed.down == 0) {
+            return;
+        }
+        /* The path to the neighbour on this side */
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
+        if (abPadPressed.left != 0) {
+            nodeId = tv->mtv_pathLeft;
+        }
+        else if (abPadPressed.right != 0) {
+            nodeId = tv->mtv_pathRight;
+        }
+        else if (abPadPressed.up != 0) {
+            nodeId = tv->mtv_pathUp;
         }
         else {
-            tvL = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-            nodeId = tvL->mtv_pathLeft;
+            nodeId = tv->mtv_pathDown;
         }
-        /* mtv_pathLeft/Right/Up/Down of the TV = the paths to its neighbours */
         if (nodeId <= 0) {
             return;
         }
@@ -1350,75 +1349,37 @@ void MapPlayerDoit(MapPlayer *obj)
             DEBUG_Printf("TV %ld's path %ld does not exist\n", obj->mpl_tvAndNextPath & 0xffff, nodeId);
             return;
         }
-        destTv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, node->mnd_destTv);
-        if (destTv == NULL) {
+        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, node->mnd_destTv);
+        if (tv == NULL) {
             DEBUG_Printf("Path %ld's destination TV %ld does not exist\n", nodeId, node->mnd_destTv);
             return;
         }
-        /* Flag 0x100: only a corner, go on without stopping */
-        if ((destTv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (abLevelProgress[destTv->mtv_level] & LVP_OPEN) == 0) {
+        if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (abLevelProgress[tv->mtv_level] & LVP_OPEN) == 0) {
             return;
         }
-        if ((destTv->mtv_flags & MTV_CORNER) != 0) {
-            MapPlayerFindNextPath(obj, destTv, obj->mpl_tvAndNextPath & 0xffff);
+        if ((tv->mtv_flags & MTV_CORNER) != 0) {
+            /* Only a corner, go on without stopping */
+            MapPlayerFindNextPath(obj, tv, obj->mpl_tvAndNextPath & 0xffff);
         }
-        /* Copies the whole node object to oMapPath */
-        memcpy(&oMapPath, node, sizeof(oMapPath));
-        GOB_InitPath(&oMapPath);
-        oMapPath.gob_yVel = 0;
-        oMapPath.plt_frameSpeed = 0;
-        oMapPath.plt_accl = 0;
-        oMapPath.plt_path = node->plt_path;
-        oMapPath.plt_fraction = 0;
-        oMapPath.plt_speed = 0x18000;
-        oMapPath.plt_maxSpeed = 0;
-        oMapPath.plt_flags = node->plt_flags;
-        iMapPathStartX = node->gob_xpos;
-        iMapPathStartY = node->gob_ypos;
-        oMapPath.gob_xpos = iMapPathStartX;
-        oMapPath.gob_ypos = iMapPathStartY;
+        MapPlayerStartPath(obj, node);
         obj->mpl_steps = 1;
-        packed = node->mnd_destTv;
-        obj->gob_currentFrameIndex = 0;
-        obj->mpl_frameClock = 0;
-        obj->mpl_move = 1;
-        obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000U) | packed;
+        obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000) | node->mnd_destTv;
         /* He is drawn 4 ticks behind the path, so the trail starts empty */
         nMapTrailFilled = 0;
     }
-    oldNewState = oMapPath.gob_newState;
-    /* Same bookkeeping that every object gets in its doit: last position, flags and frame */
     if (obj->mpl_move >= 0) {
+        oldNewState = oMapPath.gob_newState;
         GOB_SaveOldState((GXObject *)&oMapPath);
         PlatformPathSkip(&oMapPath, nMapPathPointsPerTick);
-        /* End of the path: arrive, or go on with the next one */
-        if (oldNewState != oMapPath.gob_newState) {
+        if (oMapPath.gob_newState != oldNewState) {
+            /* End of the path: arrive, or go on with the next one */
             if ((obj->mpl_tvAndNextPath & 0xffff0000) == 0) {
                 obj->mpl_move = -1;
             }
             else {
-                nextNode = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, (uint)obj->mpl_tvAndNextPath >> 16);
-                /* Copies the next node to oMapPath */
-                memcpy(&oMapPath, nextNode, sizeof(oMapPath));
-                GOB_InitPath(&oMapPath);
-                oMapPath.gob_yVel = 0;
-                oMapPath.plt_frameSpeed = 0;
-                oMapPath.plt_accl = 0;
-                oMapPath.plt_path = nextNode->plt_path;
-                oMapPath.plt_fraction = 0;
-                oMapPath.plt_speed = 0x18000;
-                oMapPath.plt_maxSpeed = 0;
-                oMapPath.plt_flags = nextNode->plt_flags;
-                iMapPathStartX = nextNode->gob_xpos;
-                iMapPathStartY = nextNode->gob_ypos;
-                packed = nextNode->mnd_destTv;
-                oMapPath.gob_xpos = iMapPathStartX;
-                oMapPath.gob_ypos = iMapPathStartY;
-                obj->gob_currentFrameIndex = 0;
-                obj->mpl_frameClock = 0;
-                obj->mpl_move = 1;
-                obj->mpl_tvAndNextPath = packed | (obj->mpl_tvAndNextPath & 0xffff0000U);
-                obj->mpl_tvAndNextPath = packed & 0xffff;
+                node = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, (uint)obj->mpl_tvAndNextPath >> 16);
+                MapPlayerStartPath(obj, node);
+                obj->mpl_tvAndNextPath = node->mnd_destTv & 0xffff;
             }
         }
         GOB_ResetPlatformHit((GXObject *)&oMapPath);

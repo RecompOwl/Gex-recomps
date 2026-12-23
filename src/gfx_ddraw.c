@@ -66,61 +66,48 @@ int GFX_FreeDirectDrawIfNull(void)
    bits; reselects the DIB matching the colour mode */
 int GFX_SetDisplayMode(int modeCode, int want16bit)
 {
-    int hr;
-    HBITMAP hBitmap;
-    uint bpp;
     E_ColorMode oldMode;
+    HBITMAP hBitmap;
+    int hr;
 
     /* Already there */
-    if (modeCode == iDisplayModeCode) {
-        if (want16bit == 0) {
-            if (iVideoMode == ColorMode_Palette8) {
-                return 1;
-            }
-        }
-        else if (iVideoMode > 8) {
-            return 1;
-        }
+    if (modeCode == iDisplayModeCode &&
+        (want16bit != 0 ? iVideoMode > ColorMode_Palette8 : iVideoMode == ColorMode_Palette8)) {
+        return 1;
     }
-    /* Exclusive + fullscreen + ModeX */
-    hr = (*pDirectDraw->lpVtbl->SetCooperativeLevel)(pDirectDraw, hMainWindow, 19);
-    if (hr != 0) {
+    hr = pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow,
+                                                  DDSCL_EXCLUSIVE | DDSCL_ALLOWREBOOT | DDSCL_FULLSCREEN);
+    if (hr != DD_OK) {
         return 0;
     }
-    hr = 0;
-    if (want16bit == 0) {
-        if (modeCode != 0x640480 && modeCode != 0x320240) {
-            goto LAB_004011d1;
+    if (want16bit != 0) {
+        /* 320 x 240, else 640 x 480 */
+        if (modeCode == 0x320240 && iDisplayModeCode != 0x320240) {
+            hr = pDirectDraw->lpVtbl->SetDisplayMode(pDirectDraw, 320, 240, 16);
+            if (hr != DD_OK) {
+                modeCode = 0x640480;
+            }
         }
+        if (modeCode == 0x640480) {
+            hr = pDirectDraw->lpVtbl->SetDisplayMode(pDirectDraw, 640, 480, 16);
+        }
+    }
+    else if (modeCode == 0x640480 || modeCode == 0x320240) {
         /* No 320 x 240 in 8 bits */
         modeCode = 0x640480;
-        bpp = 8;
+        hr = pDirectDraw->lpVtbl->SetDisplayMode(pDirectDraw, 640, 480, 8);
     }
-    else {
-        /* 320 x 240, else 640 x 480 */
-        if (modeCode == 0x320240 && iDisplayModeCode != 0x320240 &&
-            (hr = (*pDirectDraw->lpVtbl->SetDisplayMode)(pDirectDraw, 320, 240, 16)) != 0) {
-            modeCode = 0x640480;
-        }
-        if (modeCode != 0x640480) {
-            goto LAB_004011d1;
-        }
-        bpp = 16;
-    }
-    hr = (*pDirectDraw->lpVtbl->SetDisplayMode)(pDirectDraw, 640, 480, bpp);
-LAB_004011d1:
     if (modeCode == 0) {
         /* Back to the desktop */
-        hr = (*pDirectDraw->lpVtbl->RestoreDisplayMode)(pDirectDraw);
+        hr = pDirectDraw->lpVtbl->RestoreDisplayMode(pDirectDraw);
     }
-    /* DDSCL_NORMAL */
-    (*pDirectDraw->lpVtbl->SetCooperativeLevel)(pDirectDraw, hMainWindow, 8);
+    pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow, DDSCL_NORMAL);
     oldMode = iVideoMode;
     iVideoMode = GFX_DetectColorMode();
     if (iVideoMode != oldMode) {
+        /* Picture buffer in the format of the new mode */
         if (iVideoMode == ColorMode_RGB565) {
             hBitmap = hDispBitmap16bit565;
-            /* Picture buffer in the format of the new mode */
         }
         else if (iVideoMode == ColorMode_Palette8) {
             hBitmap = hDispBitmap8bit;
@@ -133,11 +120,11 @@ LAB_004011d1:
     if (modeCode == 0) {
         eDesktopColorMode = iVideoMode;
     }
-    if (hr == 0) {
-        iDisplayModeCode = modeCode;
-        return 1;
+    if (hr != DD_OK) {
+        return 0;
     }
-    return 0;
+    iDisplayModeCode = modeCode;
+    return 1;
 }
 
 /* 0x401270

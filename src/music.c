@@ -60,37 +60,23 @@ void SND_FillMusicHalf(int half)
    Every 100 ms: refills the music buffer, frees it when the music is over */
 void SND_UpdateMusicBuffer(void)
 {
-    HRESULT result;
     uint playPos;
     uint writePos;
-    bool bRefill;
 
     if (pMusicBuffer == NULL) {
         return;
     }
-    result = (*pMusicBuffer->lpVtbl->GetCurrentPosition)(pMusicBuffer, &playPos, &writePos);
-    if (result != DS_OK) {
+    if (pMusicBuffer->lpVtbl->GetCurrentPosition(pMusicBuffer, &playPos, &writePos) != DS_OK) {
         OutputDebugStringA("DS GetCurrentPosition failed\n");
         return;
     }
-    bRefill = false;
     /* Refill a half only while the other one plays */
-    if (iMusicHalfToFill == 0) {
-        if (playPos < MUSIC_HALF) {
-            goto LAB_00402723;
-        }
-    }
-    else if (MUSIC_HALF - 1 < playPos) {
-        goto LAB_00402723;
-    }
-    bRefill = true;
-LAB_00402723:
-    if (!bRefill) {
+    if (iMusicHalfToFill == 0 ? playPos < MUSIC_HALF : playPos >= MUSIC_HALF) {
         return;
     }
     /* File ended and everything played: the music is over */
     if (nMusicRingBytes == 0 && hMusicFile == NULL) {
-        (*pMusicBuffer->lpVtbl->Release)(pMusicBuffer);
+        pMusicBuffer->lpVtbl->Release(pMusicBuffer);
         pMusicBuffer = NULL;
         return;
     }

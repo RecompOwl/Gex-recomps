@@ -50,106 +50,75 @@ void BLOC_Loaded(uint (*ioReq)[7])
    3DO retail (LaunchMe) address: 0x07D14 */
 int BLOC_BlockLoader(void)
 {
-    uint nBlocks;
-    int nLeft;
-    int nRoom;
-    void *block;
-    int iLoad;
-    int iRead;
     BlockLoad *load;
     BlockRead *read;
+    void *block;
+    int nRoom;
+    int n;
 
     /* Close the files of finished loads */
-    if (iBlockLoadCur != iBlockLoadClose) {
-        do {
-            if (aBlockLoads[iBlockLoadClose].bld_nLoaded != aBlockLoads[iBlockLoadClose].bld_nBlocks) {
-                break;
-            }
-            CDIO_LevFileClose(&aBlockLoads[iBlockLoadClose].bld_file);
-            iBlockLoadClose++;
-            if (iBlockLoadClose == 10) {
-                iBlockLoadClose = 0;
-            }
-            nBlockLoads--;
-        } while (iBlockLoadCur != iBlockLoadClose);
+    while (iBlockLoadClose != iBlockLoadCur &&
+           aBlockLoads[iBlockLoadClose].bld_nLoaded == aBlockLoads[iBlockLoadClose].bld_nBlocks) {
+        CDIO_LevFileClose(&aBlockLoads[iBlockLoadClose].bld_file);
+        iBlockLoadClose++;
+        if (iBlockLoadClose == 10) {
+            iBlockLoadClose = 0;
+        }
+        nBlockLoads--;
     }
     /* At most 8 reads at a time (3DO); a started part is read completely anyway */
-    nRoom = 8 - nBlockReads;
-    iLoad = iBlockLoadCur;
-    if (nFreeBlocks <= nRoom) {
-        nRoom = nFreeBlocks;
-    }
-joined_r0x0040b4fa:
-    while (true) {
-        if (nRoom == 0) {
-            iBlockLoadCur = iLoad;
-            return 0;
+    nRoom = min(8 - nBlockReads, nFreeBlocks);
+    while (nRoom != 0 && iBlockLoadCur != iBlockLoadTail) {
+        load = &aBlockLoads[iBlockLoadCur];
+        if (load->bld_bOpened == 0) {
+            /* New load: open the part and count its blocks */
+            load->bld_bOpened = 1;
+            CDIO_LevFileOpen(load->bld_dir, &load->bld_file, load->bld_fileNo);
+            load->bld_nBlocks = (load->bld_file.size + 0x1fff) >> 13;
+            load->bld_nToRead = load->bld_nBlocks;
+            load->bld_nLoaded = 0;
+            /* Not enough free blocks: the game ends with exit code 10 */
+            if (nFreeBlocks < load->bld_nBlocks) {
+                DEBUG_PrintToDebugger("Error: Out Of Memory!!!: Blocks Free %ld, Needed %ld\n", nFreeBlocks,
+                                      load->bld_nBlocks);
+                exit(10);
+            }
         }
-        if (iLoad != iBlockLoadTail) {
-            break;
+        nRoom -= load->bld_nToRead;
+        for (n = load->bld_nToRead; n != 0; n--) {
+            /* Take a free block and read 0x2000 bytes into it */
+            block = apFreeBlocks[iFreeBlockHead];
+            DEBUG_Printf("load block %d to $%08lx\n", iBlockReadTail, block);
+            read = &aBlockReads[iBlockReadTail];
+            read->brd_request.arq_owner.read = read;
+            read->brd_block = block;
+            read->brd_index = load->bld_nBlocks - load->bld_nToRead;
+            read->brd_bBusy = 1;
+            read->brd_load = load;
+            DEBUG_Printf("(%08lx) BlockLoad #%ld\n", block, iFreeBlockHead);
+            load->bld_nToRead--;
+            iBlockReadTail++;
+            if (iBlockReadTail == 9) {
+                iBlockReadTail = 0;
+            }
+            nBlockReads++;
+            iFreeBlockHead++;
+            if (iFreeBlockHead == nBlockMemSize / 0x2000 + 1) {
+                iFreeBlockHead = 0;
+            }
+            nFreeBlocks--;
+            /* Read now, then call BLOC_Loaded directly */
+            CDIO_AsyncRead(&load->bld_file, &read->brd_request, block, 0x2000, NULL);
+            BLOC_Loaded((void *)read->brd_request.arq_ioReq);
         }
-        nRoom = 0;
-    }
-    /* New load: open the part and count its blocks */
-    iBlockLoadCur = iLoad;
-    if (aBlockLoads[iLoad].bld_bOpened == 0) {
-        aBlockLoads[iLoad].bld_bOpened = 1;
-        CDIO_LevFileOpen(aBlockLoads[iLoad].bld_dir, &aBlockLoads[iLoad].bld_file, aBlockLoads[iLoad].bld_fileNo);
-        nBlocks = (aBlockLoads[iLoad].bld_file.size + 0x1fff) >> 13;
-        aBlockLoads[iLoad].bld_nToRead = nBlocks;
-        aBlockLoads[iLoad].bld_nBlocks = nBlocks;
-        aBlockLoads[iLoad].bld_nLoaded = 0;
-        /* Not enough free blocks: the game ends with exit code 10 */
-        if (nFreeBlocks < aBlockLoads[iLoad].bld_nBlocks) {
-            DEBUG_PrintToDebugger("Error: Out Of Memory!!!: Blocks Free %ld, Needed %ld\n", nFreeBlocks,
-                                  aBlockLoads[iLoad].bld_nBlocks);
-            /* WARNING: Subroutine does not return */
-            exit(10);
-        }
-    }
-    nLeft = aBlockLoads[iLoad].bld_nToRead;
-    if (nLeft == 0) {
-        goto LAB_0040b68e;
-    }
-    nRoom -= nLeft;
-    for (; nLeft != 0; nLeft--) {
-        /* Take a free block and read 0x2000 bytes into it */
-        block = apFreeBlocks[iFreeBlockHead];
-        DEBUG_Printf("load block %d to $%08lx\n", iBlockReadTail, block);
-        iRead = iBlockReadTail;
-        read = aBlockReads + iBlockReadTail;
-        aBlockReads[iBlockReadTail].brd_request.arq_owner.read = read;
-        aBlockReads[iRead].brd_block = block;
-        aBlockReads[iRead].brd_index = aBlockLoads[iLoad].bld_nBlocks - aBlockLoads[iLoad].bld_nToRead;
-        aBlockReads[iRead].brd_bBusy = 1;
-        read->brd_load = aBlockLoads + iLoad;
-        DEBUG_Printf("(%08lx) BlockLoad #%ld\n", block, iFreeBlockHead);
-        aBlockLoads[iLoad].bld_nToRead--;
-        iBlockReadTail++;
-        if (iBlockReadTail == 9) {
-            iBlockReadTail = 0;
-        }
-        nBlockReads++;
-        iFreeBlockHead++;
-        if (nBlockMemSize / 0x2000 - iFreeBlockHead == -1) {
-            iFreeBlockHead = 0;
-        }
-        nFreeBlocks--;
-        /* Read now, then call BLOC_Loaded directly */
-        CDIO_AsyncRead(&aBlockLoads[iLoad].bld_file, &aBlockReads[iRead].brd_request, block, 0x2000, NULL);
-        BLOC_Loaded((void *)aBlockReads[iRead].brd_request.arq_ioReq);
-    }
-    load = aBlockLoads + iLoad;
-    iLoad = iBlockLoadCur;
-    if (load->bld_nToRead == 0) {
-    LAB_0040b68e:
-        iLoad = iBlockLoadCur + 1;
-        if (iBlockLoadCur + 1 == 10) {
-            iBlockLoadCur = 0;
-            iLoad = iBlockLoadCur;
+        if (load->bld_nToRead == 0) {
+            iBlockLoadCur++;
+            if (iBlockLoadCur == 10) {
+                iBlockLoadCur = 0;
+            }
         }
     }
-    goto joined_r0x0040b4fa;
+    return 0;
 }
 
 /* 0x40B6D0

@@ -733,6 +733,60 @@ void PlayerDisplay(GXObject *playerObj)
     }
 }
 
+/* In water: up to 2 bubbles at the hot spots of kind 2 when the frame changes */
+static void PlayerAddBubbles(GXObject *obj)
+{
+    Particle *bubble;
+    E_PSF stateFlags;
+    int spotX;
+    int spotY;
+    int speed;
+    int i;
+
+    stateFlags = auPlayerStateFlags[obj->gob_state];
+    if (obj->gob_currentFrameIndex == iBubbleFrameIndex && obj->gob_currentFrameGroup == iBubbleFrameGroup) {
+        return;
+    }
+    if ((stateFlags & PSF_BUBBLES_RARE) != 0 && (UTL_ReallyRandom32() & 3) != 0) {
+        return;
+    }
+    iBubbleFrameIndex = obj->gob_currentFrameIndex;
+    iBubbleFrameGroup = obj->gob_currentFrameGroup;
+    for (i = 0; i < 2; i++) {
+        if (GOB_GetHotSpot(obj, 2, i, &spotX, &spotY) == 0) {
+            return;
+        }
+        if (nPlayerBubbles >= 10) {
+            continue;
+        }
+        bubble = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos + spotX, obj->gob_ypos + spotY, pSandLoadData);
+        if (bubble == NULL) {
+            continue;
+        }
+        bubble->gob_initFunc = PlayerBubbleInit;
+        bubble->gob_drawFunc = (ObjectFunc *)BubbleDraw;
+        bubble->gob_currentFrameIndex = iBubbleFrame;
+        bubble->gob_pixc = uBubblePixc;
+        bubble->gob_flags |= OB_INIT_ON_REMOVE;
+        if ((stateFlags & PSF_BUBBLES_FAST) == 0) {
+            speed = UTL_ReallyRandom(nBubbleSpeedRange + nBubbleSpeedMin) * 0x10000;
+        }
+        else {
+            speed = UTL_ReallyRandom(nBubbleSpeedRangeFast + nBubbleSpeedMinFast) * 0x10000;
+        }
+        if ((stateFlags & PSF_BUBBLES_UP) != 0) {
+            bubble->gob_yVel = -speed;
+        }
+        else {
+            /* Away from him */
+            bubble->gob_xVel = bubble->gob_xpos > obj->gob_xpos ? speed : -speed;
+        }
+        GOB_MakeSoundDefault(obj, 220);
+        GOB_PutObjectInfrontOfObject((GXObject *)bubble, obj);
+        nPlayerBubbles++;
+    }
+}
+
 /* 0x417500
    Draw function of Gex: plays the waiting sound, draws him (with zoom if needed), counts the hurt freeze and
    draws the breath sparkles
@@ -741,20 +795,10 @@ void PlayerDisplay(GXObject *playerObj)
    3DO retail (LaunchMe) address: 0x40190 */
 void PlayerDraw(GXObject *obj)
 {
-    uint random;
-    Particle *bubble;
-    int speed;
-    int bubbleXVel;
-    int iSpot;
-    int spotY;
-    int spotX;
-    int savedY;
-    int speedMin;
-    int savedXScale;
-    int speedRange;
     int savedX;
-    int bEndHurtFreeze;
-    E_PSF stateFlags;
+    int savedY;
+    int savedXScale;
+    int savedYScale;
 
     if (iPlayerSoundRequest >= 0) {
         GOB_MakeSound(obj, iPlayerSoundRequest, 128, 96);
@@ -770,87 +814,24 @@ void PlayerDraw(GXObject *obj)
         savedX = obj->gob_xpos;
         savedY = obj->gob_ypos;
         savedXScale = obj->gob_xScale;
-        spotY = obj->gob_yScale;
+        savedYScale = obj->gob_yScale;
         ZOOM_ApplyToObjectShifted(obj);
         PlayerDisplay(obj);
         obj->gob_xpos = savedX;
         obj->gob_ypos = savedY;
         obj->gob_xScale = savedXScale;
-        obj->gob_yScale = spotY;
+        obj->gob_yScale = savedYScale;
     }
-    bEndHurtFreeze = bHurtFreeze;
-    if (iFreezeTime == 1) {
-        if (nHurtFreezeTimer != 0) {
-            /* Short stop of the game after a hit */
-            nHurtFreezeTimer--;
-            if (nHurtFreezeTimer == 0) {
-                bHurtFreeze = 0;
-                iFreezeTime = 1 - bEndHurtFreeze;
-            }
-            if (nHurtFreezeTimer == 0) {
-                goto LAB_004175f7;
-            }
-            if (bPowerUpAnimRunning == 0) {
-                return;
-            }
-        }
-    }
-    else {
+    if (iFreezeTime == 1 && nHurtFreezeTimer != 0) {
+        /* Short stop of the game after a hit */
+        nHurtFreezeTimer--;
         if (nHurtFreezeTimer == 0) {
-            goto LAB_004175f7;
-        }
-        if (bPowerUpAnimRunning == 0) {
-            return;
+            iFreezeTime -= bHurtFreeze;
+            bHurtFreeze = 0;
         }
     }
-    if (nHurtFreezeTimer != 0) {
-        return;
-    }
-LAB_004175f7:
-    if (pSandLoadData != NULL && (obj->gob_flags2 & OB2_IN_WATER) != 0) {
-        stateFlags = auPlayerStateFlags[obj->gob_state];
-        if ((obj->gob_currentFrameIndex != iBubbleFrameIndex || obj->gob_currentFrameGroup != iBubbleFrameGroup) &&
-            ((stateFlags & PSF_BUBBLES_RARE) == 0 || (random = UTL_ReallyRandom32(), (random & 3) == 0))) {
-            iBubbleFrameIndex = obj->gob_currentFrameIndex;
-            iBubbleFrameGroup = obj->gob_currentFrameGroup;
-            for (iSpot = 0; iSpot < 2; iSpot++) {
-                /* In water: up to 2 bubbles at the hot spots of kind 2 when the frame changes */
-                if (GOB_GetHotSpot(obj, 2, iSpot, &spotX, &spotY) == 0) {
-                    return;
-                }
-                if (nPlayerBubbles < 10 &&
-                    (bubble = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos + spotX, obj->gob_ypos + spotY,
-                                                        pSandLoadData)) != NULL) {
-                    bubble->gob_initFunc = PlayerBubbleInit;
-                    bubble->gob_drawFunc = (ObjectFunc *)BubbleDraw;
-                    bubble->gob_currentFrameIndex = iBubbleFrame;
-                    bubble->gob_pixc = uBubblePixc;
-                    bubble->gob_flags |= OB_INIT_ON_REMOVE;
-                    if ((stateFlags & PSF_BUBBLES_FAST) == 0) {
-                        speedRange = nBubbleSpeedRange;
-                        speedMin = nBubbleSpeedMin;
-                    }
-                    else {
-                        speedRange = nBubbleSpeedRangeFast;
-                        speedMin = nBubbleSpeedMinFast;
-                    }
-                    speed = UTL_ReallyRandom(speedRange + speedMin);
-                    bubbleXVel = speed * 0x10000;
-                    if ((stateFlags & PSF_BUBBLES_UP) == 0) {
-                        if (bubble->gob_xpos <= obj->gob_xpos) {
-                            bubbleXVel = speed * -0x10000;
-                        }
-                        bubble->gob_xVel = bubbleXVel;
-                    }
-                    else {
-                        bubble->gob_yVel = speed * -0x10000;
-                    }
-                    GOB_MakeSoundDefault(obj, 220);
-                    GOB_PutObjectInfrontOfObject((GXObject *)bubble, obj);
-                    nPlayerBubbles++;
-                }
-            }
-        }
+    if (nHurtFreezeTimer == 0 && pSandLoadData != NULL && (obj->gob_flags2 & OB2_IN_WATER) != 0) {
+        PlayerAddBubbles(obj);
     }
 }
 

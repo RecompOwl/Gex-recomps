@@ -26,14 +26,14 @@ int UTL_ReallyRandom(int range)
 
     /* One step of the generator per bit of the range. Same start value = same numbers */
     for (bits = (ushort)range; bits != 0; bits >>= 1) {
-        if ((int)uRandomSeed <= 0) {
-            uRandomSeed = (uRandomSeed * 2) ^ 0x1d872b41;
-        }
-        else {
+        if ((int)uRandomSeed > 0) {
             uRandomSeed *= 2;
         }
+        else {
+            uRandomSeed = (uRandomSeed * 2) ^ 0x1d872b41;
+        }
     }
-    return (int)((__int64)(unsigned __int64)(uRandomSeed & 0x7fffffff) % (__int64)range);
+    return (int)(uRandomSeed & 0x7fffffff) % range;
 }
 
 /* 0x428CC0
@@ -50,103 +50,44 @@ void DrawRect(int x, int y, int w, int h, uint rgb555, uint pixc)
    Color[0..2] = r, g, b (0-255) to color[3..5] = hue 0-359, saturation, value. A grey keeps the old hue */
 void PAL_RgbToHsv(int *color)
 {
-    int min;
+    int r;
+    int g;
+    int b;
+    int lowest;
+    int highest;
     int range;
+    int saturation;
     int rPart;
     int gPart;
     int bPart;
-    int sector;
-    int g;
-    int b;
-    int max;
-    int r;
-    int saturation;
-    int hue6;
     int hue;
 
-    r = *color;
-    if (r < 0) {
-        r = 0;
-    }
-    else if (r > 254) {
-        r = 255;
-    }
-    g = color[1];
-    if (g < 0) {
-        g = 0;
-    }
-    else if (g > 254) {
-        g = 255;
-    }
-    b = color[2];
-    if (b < 0) {
-        b = 0;
-    }
-    else if (b > 254) {
-        b = 255;
-    }
-    max = b;
-    if (b <= g) {
-        max = g;
-    }
-    if (max <= r) {
-        max = r;
-    }
-    min = b;
-    if (g <= b) {
-        min = g;
-    }
-    if (r <= min) {
-        min = r;
-    }
-    range = max - min;
-    if (max == 0) {
-        saturation = 0;
-    }
-    else {
-        saturation = range * 255 / max;
-    }
-    if (saturation == 0) {
-        hue = color[3];
-    }
-    else {
+    r = max(min(color[0], 255), 0);
+    g = max(min(color[1], 255), 0);
+    b = max(min(color[2], 255), 0);
+    highest = max(max(r, g), b);
+    lowest = min(min(r, g), b);
+    range = highest - lowest;
+    saturation = highest == 0 ? 0 : range * 255 / highest;
+    if (saturation != 0) {
         /* Distance of each colour from the strongest one */
-        rPart = (max - r) * 256 / range;
-        gPart = (max - g) * 256 / range;
-        bPart = (max - b) * 256 / range;
-        if (r == max) {
-            if (g != min) {
-                sector = 0x100;
-                goto LAB_00428e1d;
-            }
-            hue6 = bPart + 0x500;
+        rPart = (highest - r) * 256 / range;
+        gPart = (highest - g) * 256 / range;
+        bPart = (highest - b) * 256 / range;
+        /* Circle of 6 x 256 */
+        if (r == highest) {
+            hue = g == lowest ? 0x500 + bPart : 0x100 - gPart;
         }
-        else if (g == max) {
-            if (b == min) {
-                hue6 = rPart + 0x100;
-            }
-            else {
-                sector = 0x300;
-                gPart = bPart;
-            LAB_00428e1d:
-                sector -= gPart;
-                hue6 = sector;
-            }
+        else if (g == highest) {
+            hue = b == lowest ? 0x100 + rPart : 0x300 - bPart;
         }
         else {
-            if (r != min) {
-                sector = 0x500;
-                gPart = rPart;
-                goto LAB_00428e1d;
-            }
-            hue6 = gPart + 0x300;
+            hue = r == lowest ? 0x300 + gPart : 0x500 - rPart;
         }
-        /* Circle of 6 x 256 to 360 degrees */
-        hue = hue6 * 360 / 0x600;
+        color[3] = hue * 360 / 0x600;
     }
-    color[3] = hue;
-    color[5] = max;
     color[4] = saturation;
+    color[5] = highest;
 }
 
 /* 0x428E50

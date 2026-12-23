@@ -234,56 +234,53 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
    the same type */
 void RezBossInit(RezBoss *obj, int bRemove)
 {
-    int offset;
-    GXLoadObject *load;
-    byte *script;
-    byte ***scripts;
+    byte **labels;
+    int i;
 
-    if (obj->rez_part == RZP_BOSS) {
-        if (bRemove != 0) {
-            pRezThrownRemote = NULL;
-            return;
-        }
-        load = obj->gob_objectLoadData;
-        scripts = load->gxlob_scripts;
-        if (scripts != NULL && *scripts != NULL) {
-            /* Labels 0-39 of his script are the states 6-45 */
-            for (offset = 0; offset < 40; offset++) {
-                script = (*load->gxlob_scripts)[offset];
-                if (script != NULL) {
-                    aBossScripts[offset + 6].gas_scriptPtr = script;
-                }
+    if (obj->rez_part != RZP_BOSS) {
+        return;
+    }
+    if (bRemove != 0) {
+        pRezThrownRemote = NULL;
+        return;
+    }
+    if (obj->gob_objectLoadData->gxlob_scripts != NULL && obj->gob_objectLoadData->gxlob_scripts[0] != NULL) {
+        /* Labels 0-39 of his script are the states 6-45 */
+        labels = obj->gob_objectLoadData->gxlob_scripts[0];
+        for (i = 0; i < 40; i++) {
+            if (labels[i] != NULL) {
+                aBossScripts[i + 6].gas_scriptPtr = labels[i];
             }
         }
-        pPlayer->gob_flags2 |= OB2_SCALED_DRAW;
-        obj->gob_flags2 |= OB2_SCALED_DRAW;
-        bCameraFollowEnabled = 0;
-        obj->gob_scripts[0] = aBossScripts[0];
-        obj->gob_flags |= OB_FLIPX;
-        pRezBoss = (GXObject *)obj;
-        bScriptVar2Counts = 0;
-        bScriptVar1Counts = 0;
-        iScriptVar3 = 0;
-        iScriptVar2 = 0;
-        iScriptVar1 = 0;
-        pRezNextPhase = NULL;
-        pRezOnHit = NULL;
-        pRezThrownRemote = NULL;
-        bRezTurretRightAsked = 1;
-        bRezTurretRightNext = 1;
-        bRezTurretLeftAsked = 0;
-        bRezTurretLeftNext = 0;
-        bRezPadLocked = 0;
-        iZoomCamMode = RC_NONE;
-        iBossLastState = -1;
-        pRezArenaPart = NULL;
-        bSkipLevelFadeIn = 1;
-        iZoomMin = 0x10000;
-        iZoomMax = 0x20000;
-        iRezUnused = 6;
-        if (bFading == 0) {
-            PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
-        }
+    }
+    pPlayer->gob_flags2 |= OB2_SCALED_DRAW;
+    obj->gob_flags2 |= OB2_SCALED_DRAW;
+    bCameraFollowEnabled = 0;
+    obj->gob_scripts[0] = aBossScripts[0];
+    obj->gob_flags |= OB_FLIPX;
+    pRezBoss = (GXObject *)obj;
+    bScriptVar2Counts = 0;
+    bScriptVar1Counts = 0;
+    iScriptVar3 = 0;
+    iScriptVar2 = 0;
+    iScriptVar1 = 0;
+    pRezNextPhase = NULL;
+    pRezOnHit = NULL;
+    pRezThrownRemote = NULL;
+    bRezTurretRightAsked = 1;
+    bRezTurretRightNext = 1;
+    bRezTurretLeftAsked = 0;
+    bRezTurretLeftNext = 0;
+    bRezPadLocked = 0;
+    iZoomCamMode = RC_NONE;
+    iBossLastState = -1;
+    pRezArenaPart = NULL;
+    bSkipLevelFadeIn = 1;
+    iZoomMin = 0x10000;
+    iZoomMax = 0x20000;
+    iRezUnused = 6;
+    if (bFading == 0) {
+        PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
     }
 }
 
@@ -1019,37 +1016,30 @@ void ZoomCamDoit(void)
    of states 0-5; RZP_TURRET: turret with something to eat (side 2 = left) */
 void RezArenaTurretInit(RezTurret *obj, int bRemoved)
 {
-    int offset;
     byte **labels;
-    GXLoadObject *load;
-    byte *script;
-    byte ***scripts;
+    int i;
 
-    if (obj->rtu_part != RZP_ENERGY) {
-        if (obj->rtu_part == RZP_TURRET) {
-            obj->gob_currentFrameGroup = 0;
-            obj->gob_currentFrameIndex = 1;
-            obj->gob_flags2 |= OB2_REZ_KEEP;
-        }
-        return;
+    if (obj->rtu_part == RZP_TURRET) {
+        obj->gob_currentFrameGroup = 0;
+        obj->gob_currentFrameIndex = 1;
+        obj->gob_flags2 |= OB2_REZ_KEEP;
     }
-    ScriptObjInit((GXObject *)obj, 0);
-    load = obj->gob_objectLoadData;
-    scripts = load->gxlob_scripts;
-    if (scripts != NULL && (labels = *scripts) != NULL) {
-        /* Label 1 = fight plan, labels 2-7 = states 0-5 */
-        pRezSequence = labels[1];
-        /* offset = label * 4 (labels 2-7) */
-        for (offset = 2; offset < 8; offset++) {
-            script = (*load->gxlob_scripts)[offset];
-            if (script != NULL) {
-                aBossScripts[offset - 2].gas_scriptPtr = script;
+    else if (obj->rtu_part == RZP_ENERGY) {
+        ScriptObjInit((GXObject *)obj, 0);
+        if (obj->gob_objectLoadData->gxlob_scripts != NULL && obj->gob_objectLoadData->gxlob_scripts[0] != NULL) {
+            /* Label 1 = fight plan, labels 2-7 = states 0-5 */
+            labels = obj->gob_objectLoadData->gxlob_scripts[0];
+            pRezSequence = labels[1];
+            for (i = 0; i < 6; i++) {
+                if (labels[i + 2] != NULL) {
+                    aBossScripts[i].gas_scriptPtr = labels[i + 2];
+                }
             }
         }
+        pRezArenaPart = (GXObject *)obj;
+        obj->gob_flags2 |= OB2_SCALED_DRAW;
+        bRezTurretHit = 0;
     }
-    pRezArenaPart = (GXObject *)obj;
-    obj->gob_flags2 |= OB2_SCALED_DRAW;
-    bRezTurretHit = 0;
 }
 
 /* 0x431470

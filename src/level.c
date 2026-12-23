@@ -34,17 +34,9 @@ void M1_StopLevelMusic(int bForce)
 void OBI_SetIntroDistance(int distance)
 {
     int i;
-    int offset;
 
-    i = 0;
-    if (nObjIntroListsCnt > 0) {
-        offset = 0;
-        do {
-            i++;
-            /* oit_dpixIntro */
-            *(int *)(*(int *)((int)apObjIntroLists + offset) + 52) = distance;
-            offset += 4;
-        } while (i < nObjIntroListsCnt);
+    for (i = 0; i < nObjIntroListsCnt; i++) {
+        apObjIntroLists[i]->oit_dpixIntro = distance;
     }
 }
 
@@ -53,13 +45,10 @@ void OBI_SetIntroDistance(int distance)
    or the last checkpoint */
 void M1_ResetCameraAndPlayerState(M1Level *lev)
 {
-    ObjectIntroTracker *tracker;
+    int **introLists;
     int camX;
-    void **ppList;
     int camY;
     int i;
-    int n;
-    int *introList;
 
     camX = 0;
     camY = 0;
@@ -112,38 +101,24 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     if (iDoorIdx <= 0 && abReachedCheckpoints[iCurrentLevel] != 0) {
         iDoorIdx = (int)(byte)abReachedCheckpoints[iCurrentLevel];
     }
-    nObjIntroListsCnt = 0;
     /* One spawn tracker per object list of the map */
-    ppList = pLevData->lvl_map->rmp_objIntroLists;
-    while (*ppList != NULL) {
-        ppList++;
+    introLists = (int **)pLevData->lvl_map->rmp_objIntroLists;
+    nObjIntroListsCnt = 0;
+    while (introLists[nObjIntroListsCnt] != NULL) {
         nObjIntroListsCnt++;
     }
     if (nObjIntroListsCnt != 0) {
-        apObjIntroLists = RIMP_Malloc(nObjIntroListsCnt << 2);
-        ppList = pLevData->lvl_map->rmp_objIntroLists;
-        if (*ppList != NULL) {
-            /* i counts in bytes: list number * 4 */
-            i = 0;
-            for (; *ppList != NULL; ppList++) {
-                introList = *ppList;
-                tracker = OBI_NewObjectIntroTracker((ObjectIntro *)(introList + 1), *introList, GOB_AddMapObject,
-                                                    0x1400000, 0xf00000, 0, 0, iObiIntroDistance, iObiRemoveDistance);
-                *(ObjectIntroTracker **)((int)apObjIntroLists + i) = tracker;
-                i += 4;
-            }
+        apObjIntroLists = RIMP_Malloc(nObjIntroListsCnt * sizeof(*apObjIntroLists));
+        for (i = 0; introLists[i] != NULL; i++) {
+            /* A list = number of objects, then the entries */
+            apObjIntroLists[i] =
+                OBI_NewObjectIntroTracker((ObjectIntro *)(introLists[i] + 1), introLists[i][0], GOB_AddMapObject,
+                                          0x1400000, 0xf00000, 0, 0, iObiIntroDistance, iObiRemoveDistance);
         }
     }
-    i = 0;
-    if (nObjIntroListsCnt > 0) {
-        n = 0;
-        do {
-            i++;
-            /* First pass over objects marked 0x4000: creates Gex and finds the start door (CameraDoorInit,
-   PortalDoorInit) */
-            OBI_IntroduceAllImmediate(*(ObjectIntroTracker **)((int)apObjIntroLists + n));
-            n += 4;
-        } while (i < nObjIntroListsCnt);
+    /* First pass over objects marked 0x4000: creates Gex and finds the start door (CameraDoorInit, PortalDoorInit) */
+    for (i = 0; i < nObjIntroListsCnt; i++) {
+        OBI_IntroduceAllImmediate(apObjIntroLists[i]);
     }
     GOB_FreeAllRemovedObjects();
     DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
@@ -190,25 +165,17 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
             iScriptExitType = -1;
             /* Put Gex near the screen centre, clamp to the map, then let the camera settle for 16 steps */
             iPreservedPlayerX = pPlayer->gob_xpos;
-            camY = pPlayer->gob_ypos - 0xa80000;
-            camX = iPreservedPlayerX - 0xa00000;
             iPreservedPlayerY = pPlayer->gob_ypos;
-            if (camX < 0) {
-                camX = 0;
+            camX = max(iPreservedPlayerX - 0xa00000, 0);
+            camY = max(iPreservedPlayerY - 0xa80000, 0);
+            if (camX >= pLevData->lvl_map->rmp_width - 0x1400000) {
+                camX = pLevData->lvl_map->rmp_width - 0x1410000;
             }
-            if (camY < 0) {
-                camY = 0;
+            if (camY >= pLevData->lvl_map->rmp_height - 0xf00000) {
+                camY = pLevData->lvl_map->rmp_height - 0xf10000;
             }
-            i = pLevData->lvl_map->rmp_width;
-            if (i - 0x1400000 <= camX) {
-                camX = i - 0x1410000;
-            }
-            i = pLevData->lvl_map->rmp_height;
-            if (i - 0xf00000 <= camY) {
-                camY = i - 0xf10000;
-            }
-            iCameraY = camY;
             iCameraX = camX;
+            iCameraY = camY;
             for (i = 0; i < 16; i++) {
                 CAM_FollowPlayer();
             }
@@ -219,16 +186,10 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     i16CamHalfDX = 0;
     iCameraYFloored = iCameraY;
     if (bIntroducingObjectsDisabled == 0) {
-        n = 0;
-        bIntroducingObjectsLock = 1;
         /* Spawn what is around the camera */
-        i = 0;
-        if (nObjIntroListsCnt > 0) {
-            do {
-                n++;
-                OBI_IntroduceObjects(*(ObjectIntroTracker **)((int)apObjIntroLists + i), camX, camY, 1);
-                i += 4;
-            } while (n < nObjIntroListsCnt);
+        bIntroducingObjectsLock = 1;
+        for (i = 0; i < nObjIntroListsCnt; i++) {
+            OBI_IntroduceObjects(apObjIntroLists[i], camX, camY, 1);
         }
         bIntroducingObjectsLock = 0;
     }

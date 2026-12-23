@@ -59,44 +59,47 @@ void InitPlayerLookup(GXPlayer *player)
 void PlayerTongueUp(GXPlayer *player)
 {
     FrameInfo fi;
+    bool bStop;
 
     if ((abPadPressed.jump != 0 || abPadPressed.tail != 0) && abPadPressed.tongue == 0) {
         PlayerClearMouthFull();
         if (pEatenObject != NULL) {
             InitPlayerSwallow(player);
-            return;
         }
-        if (abPadPressed.jump == 0) {
+        else if (abPadPressed.jump == 0) {
             InitPlayerTailSlash(player);
-            return;
         }
-        InitPlayerStandJumpStart(player);
+        else {
+            InitPlayerStandJumpStart(player);
+        }
         return;
     }
     /* Tongue tip inside a solid tile: stop */
-    if (CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0) {
-        if (M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top) != 0) {
-            goto LAB_00414858;
-        }
-        if (M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top) != 0) {
-            goto LAB_00414858;
+    bStop = CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0 &&
+            (M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top) != 0 ||
+             M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top) != 0);
+    if (!bStop) {
+        player->gob_work0++;
+        if (player->gob_work0 > 0) {
+            player->gob_work0 = 0;
+            player->gob_currentFrameIndex++;
+            if (player->gob_currentFrameIndex > 10) {
+                bStop = true;
+            }
+            else {
+                PlayerBreatheOrSpit(player);
+            }
         }
     }
-    player->gob_work0++;
-    if (player->gob_work0 > 0) {
-        player->gob_work0 = 0;
-        player->gob_currentFrameIndex++;
-        if (player->gob_currentFrameIndex > 10) {
-        LAB_00414858:
-            PlayerClearMouthFull();
-            if (pEatenObject == NULL) {
-                InitPlayerLookup(player);
-                return;
-            }
-            InitPlayerSwallow(player);
-            return;
+    if (bStop) {
+        PlayerClearMouthFull();
+        if (pEatenObject == NULL) {
+            InitPlayerLookup(player);
         }
-        PlayerBreatheOrSpit(player);
+        else {
+            InitPlayerSwallow(player);
+        }
+        return;
     }
     PlayerMoveX(player);
     PlayerCheckWalls(pLevData, player);

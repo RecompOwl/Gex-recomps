@@ -178,48 +178,37 @@ void GOB_LoadTextures(void **blockList, uint rootPtr)
    [OFFICIAL_STRING] function prints its own name in the PC build */
 void GOB_ExtraResolve(CD_UIMAGE *image)
 {
-    ushort depth;
-    byte u;
     CD_IMAGEPART *part;
-    uchar v;
     DrawTexInfo *info;
-    ushort x;
-    uint xy;
-    ushort y;
+    int depth;
 
-    if (image->cdu_image.cdi_cacheSlot < 0 && (image->cdu_image.cdi_flags & 0x40) != 0) {
-        DEBUG_Printf("GOB_ExtraResolve on %x\n", image);
-        /* The slot number is now an index into pObjTexInfo */
-        image->cdu_image.cdi_cacheSlot = (short)nObjTexInfo;
-        part = image->cdu_parts;
-        depth = image->cdu_image.cdi_flags & 3;
-        for (; part->cdp_dataOffset != 0; part++) {
-            DEBUG_Printf("Setting up ot %d prefix %x, header %x, offset %x\n", nObjTexInfo, image, part,
-                         (int)(short)part->cdp_dataOffset);
-            /* Crashes here for levels 23-26, 38, 40 and 45: no part 3, so no table */
-            x = pObjTexInfo[nObjTexInfo].dti_x;
-            info = pObjTexInfo + nObjTexInfo;
-            y = info->dti_y;
-            DEBUG_Printf("At position %d,%d\n", (uint)x, (uint)y);
-            WORD_AT(xy, 0) = info->dti_x;
-            WORD_AT(xy, 2) = info->dti_y;
-            v = (uchar)y;
-            info->dti_tpage = (((ushort)WORD_AT(xy, 2) >> 4) & 0x10) | ((ushort)(xy >> 6) & 0xf) | (depth << 7);
-            info->dti_v = v;
-            /* u in texels: 8-bit, 16-bit or 4-bit image */
-            u = (byte)x;
-            if (depth == 1) {
-                u = (u & 0x3f) * 2;
-            }
-            else if (depth == 2) {
-                u &= 0x3f;
-            }
-            else {
-                u <<= 2;
-            }
-            info->dti_u = u;
-            nObjTexInfo++;
+    if (image->cdu_image.cdi_cacheSlot >= 0 || (image->cdu_image.cdi_flags & 0x40) == 0) {
+        return;
+    }
+    DEBUG_Printf("GOB_ExtraResolve on %x\n", image);
+    /* The slot number is now an index into pObjTexInfo */
+    image->cdu_image.cdi_cacheSlot = (short)nObjTexInfo;
+    depth = image->cdu_image.cdi_flags & 3;
+    for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
+        DEBUG_Printf("Setting up ot %d prefix %x, header %x, offset %x\n", nObjTexInfo, image, part,
+                     (short)part->cdp_dataOffset);
+        /* Crashes here for levels 23-26, 38, 40 and 45: no part 3, so no table */
+        info = &pObjTexInfo[nObjTexInfo];
+        DEBUG_Printf("At position %d,%d\n", (ushort)info->dti_x, (ushort)info->dti_y);
+        /* Texture page: x / 64, y / 256, colour depth */
+        info->dti_tpage = ((info->dti_x >> 6) & 0xf) | ((info->dti_y >> 4) & 0x10) | (depth << 7);
+        info->dti_v = (uchar)info->dti_y;
+        /* u in texels: 8-bit, 16-bit or 4-bit image */
+        if (depth == 1) {
+            info->dti_u = (info->dti_x & 0x3f) * 2;
         }
+        else if (depth == 2) {
+            info->dti_u = info->dti_x & 0x3f;
+        }
+        else {
+            info->dti_u = (uchar)(info->dti_x * 4);
+        }
+        nObjTexInfo++;
     }
 }
 
