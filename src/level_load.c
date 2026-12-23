@@ -390,40 +390,22 @@ void M1_UnloadLevel(M1Level *lev)
    3DO alpha (gex_alpha) address: 0x09868 */
 void M1_ProcessBlockAnims(M1Level *lev)
 {
-    int clock;
     M1BlockAnim *anim;
-    M1Block *frame;
-    M1Block *dst;
-    ushort id2;
+    int i;
 
-    for (anim = lev->lvl_blockAnims; anim->ban_blocks != NULL; anim++) {
-        clock = anim->ban_speed + anim->ban_timer;
-        anim->ban_timer = clock;
-        if (clock > 0x10000) {
-            anim->ban_timer = clock - 0x10000;
+    for (i = 0; lev->lvl_blockAnims[i].ban_blocks != NULL; i++) {
+        anim = &lev->lvl_blockAnims[i];
+        anim->ban_timer += anim->ban_speed;
+        if (anim->ban_timer > 0x10000) {
+            anim->ban_timer -= 0x10000;
             anim->ban_index++;
-            frame = anim->ban_blocks + anim->ban_index;
             /* 0xffff ends the list: wrap */
-            if (frame->blk_tileID == 0xffff) {
+            if (anim->ban_blocks[anim->ban_index].blk_tileID == 0xffff) {
                 anim->ban_index = 0;
-                frame = anim->ban_blocks;
             }
-            /* Copy the frame over the block in the block table, so every use of it changes */
-            id2 = frame->blk_contourID;
-            /* ban_blockID: bits 5 and up = list of 32 blocks, bits 0-4 = block in it */
-            dst = (M1Block *)(*(int *)(((int)(anim->ban_blockID & 0xffffffe7U) >> 3) + (int)lev->lvl_blocks) +
-                              (anim->ban_blockID & 0x1fU) * 16);
-            dst->blk_tileID = frame->blk_tileID;
-            dst->blk_contourID = id2;
-            id2 = frame->blk_attributeID;
-            dst->blk_contour2ID = frame->blk_contour2ID;
-            dst->blk_attributeID = id2;
-            id2 = frame->blk_alternateID;
-            dst->blk_tile2ID = frame->blk_tile2ID;
-            dst->blk_alternateID = id2;
-            id2 = frame->blk_junk1;
-            dst->blk_junk0 = frame->blk_junk0;
-            dst->blk_junk1 = id2;
+            /* Copy the frame over the block in the block table, so every use of it changes. ban_blockID: bits 5 and
+               up = list of 32 blocks, bits 0-4 = block in it */
+            lev->lvl_blocks[anim->ban_blockID >> 5][anim->ban_blockID & 0x1f] = anim->ban_blocks[anim->ban_index];
         }
     }
 }

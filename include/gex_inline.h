@@ -110,4 +110,12 @@ static __inline ushort GPU_Blend(ushort pixel, ushort background)
     return pixel;
 }
 
+static __inline void SND_ReleaseBuffer(IDirectSoundBuffer **ppBuffer)
+{
+    if (*ppBuffer != NULL) {
+        (*ppBuffer)->lpVtbl->Release(*ppBuffer);
+        *ppBuffer = NULL;
+    }
+}
+
 #endif

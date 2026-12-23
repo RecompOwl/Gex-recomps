@@ -5,7 +5,7 @@
    yet */
 void *BLOC_ResolvePtr(void **blockList, uint blockPtr)
 {
-    return (void *)(*(int *)(((blockPtr & 0x7ff00000) >> 18) + (int)blockList) + (blockPtr & 0xffffe));
+    return (byte *)blockList[(blockPtr >> 20) & 0x7ff] + (blockPtr & 0xffffe);
 }
 
 /* 0x40B3B0

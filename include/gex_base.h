@@ -91,6 +91,10 @@
 #define MUSIC_HALF 11025
 #define MUSIC_RING_SIZE 65536
 
+/* CDIO_Directory.cdd_hFile when it is no open file: the root (loose LEV files) or the idle animation file in memory */
+#define CDIO_ROOT ((HANDLE)1)
+#define CDIO_IN_MEMORY ((HANDLE)2)
+
 typedef unsigned char uchar;
 typedef unsigned short ushort;
 typedef unsigned int uint;

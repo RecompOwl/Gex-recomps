@@ -320,58 +320,46 @@ void RM_LinkHiPriCels(void)
    Uploads the tile textures (level part 2) to VRAM and frees the part. List of sets, each a list of TexCell */
 void RM_LoadTextures(void **blockList, uint rootPtr)
 {
-    uint *ppCell;
-    void *ptr;
-    DrawTexInfo *texInfo;
-    DrawTexInfo *nextInfo;
-    uint *ppSet;
-    TexCell **pCells;
-    uint *ppFirstSet;
-    int nCells;
-    RectT rect;
+    TexCell ***sets;
     TexCell *cell;
-    uint value;
+    RectT rect;
+    int nCells;
+    int nUploaded;
+    int set;
+    int i;
 
     nCells = 0;
     DEBUG_Printf("Loaded Tile Texture data... Transferring...\n");
-    /* Resolve all pointers */
-    ppFirstSet = BLOC_ResolvePtr(blockList, rootPtr);
-    ppSet = ppFirstSet;
-    for (value = *ppFirstSet; value != 0; value = *ppSet) {
-        DEBUG_Printf("Resolving tl %x to", *ppSet);
-        ppCell = BLOC_ResolvePtr(blockList, *ppSet);
-        *ppSet = (uint)ppCell;
-        DEBUG_Printf(szFmtResolvedTo, ppCell);
-        for (; *ppCell != 0; ppCell++) {
-            DEBUG_Printf("Resolving tile image %x to", *ppCell);
-            ptr = BLOC_ResolvePtr(blockList, *ppCell);
-            *ppCell = (uint)ptr;
-            DEBUG_Printf(szFmtResolvedTo, ptr);
-            if (*(short *)*ppCell != 0) {
+    /* Turn all block pointers into addresses */
+    sets = BLOC_ResolvePtr(blockList, rootPtr);
+    for (set = 0; sets[set] != NULL; set++) {
+        DEBUG_Printf("Resolving tl %x to", sets[set]);
+        sets[set] = BLOC_ResolvePtr(blockList, (uint)sets[set]);
+        DEBUG_Printf(szFmtResolvedTo, sets[set]);
+        for (i = 0; sets[set][i] != NULL; i++) {
+            DEBUG_Printf("Resolving tile image %x to", sets[set][i]);
+            sets[set][i] = BLOC_ResolvePtr(blockList, (uint)sets[set][i]);
+            DEBUG_Printf(szFmtResolvedTo, sets[set][i]);
+            if (sets[set][i]->txc_width != 0) {
                 nCells++;
             }
         }
-        ppSet++;
     }
     /* Upload each cell and store its place; empty cells (width 0) get no entry */
-    texInfo = aTileTexInfo;
+    nUploaded = 0;
     pTileTexInfo = aTileTexInfo;
-    while ((pCells = (TexCell **)*ppFirstSet) != NULL) {
-        ppFirstSet++;
-        while ((cell = *pCells) != NULL) {
-            pCells++;
-            nextInfo = texInfo;
+    for (set = 0; sets[set] != NULL; set++) {
+        for (i = 0; (cell = sets[set][i]) != NULL; i++) {
             if (cell->txc_width != 0) {
                 rect.width = cell->txc_width;
                 rect.height = cell->txc_height;
-                nextInfo = texInfo + 1;
                 DRAW_AllocStaticVram(&rect);
-                DEBUG_Printf("Transferring cell %x to %d,%d\n", cell, (int)rect.x, (int)rect.y);
+                DEBUG_Printf("Transferring cell %x to %d,%d\n", cell, rect.x, rect.y);
                 GFX_CopyBlockToVram(&rect, cell->txc_pixels);
-                texInfo->dti_x = rect.x;
-                texInfo->dti_y = rect.y;
+                aTileTexInfo[nUploaded].dti_x = rect.x;
+                aTileTexInfo[nUploaded].dti_y = rect.y;
+                nUploaded++;
             }
-            texInfo = nextInfo;
         }
     }
     DEBUG_Printf("All texture data transferred. %d cells.\n", nCells);

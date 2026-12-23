@@ -419,53 +419,46 @@ byte *SCRIPT_SetDrawRoutine(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0D3DC */
 byte *SCRIPT_SwitchBlocks(byte *script, GXObject *obj)
 {
-    int nScreens;
-    int nCells;
-    RM_Screen **screens;
-    M1Block *block;
-    RM_SRow *row;
-    int switchNo;
     RM_Map *map;
     RM_Screen *screen;
-    bool valid;
+    M1Block *block;
+    ushort *plot;
+    int switchNo;
+    int s;
+    int row;
+    int column;
 
     switchNo = iScriptFuncValue;
-    if (iScriptFuncValue == 1) {
-        valid = true;
+    switch (switchNo) {
+    case 1:
         bBlockSwitch1 = bBlockSwitch1 == 0;
         nBlockSwitch1Flips++;
-    }
-    else if (iScriptFuncValue == 2) {
-        valid = true;
+        break;
+    case 2:
         bBlockSwitch2 = bBlockSwitch2 == 0;
         nBlockSwitch2Flips++;
-    }
-    else if (iScriptFuncValue == 3) {
-        valid = true;
+        break;
+    case 3:
         bBlockSwitch3 = bBlockSwitch3 == 0;
         nBlockSwitch3Flips++;
+        break;
+    default:
+        DEBUG_PrintToDebugger("ERROR:Bad Switch Number #%ld\n", switchNo);
+        return script;
     }
-    else {
-        valid = false;
-        DEBUG_PrintToDebugger("ERROR:Bad Switch Number #%ld\n", iScriptFuncValue);
-    }
-    if (valid) {
-        /* All 64 cells of every map screen */
-        map = pLevData->lvl_map;
-        screens = map->rmp_screens;
-        for (nScreens = map->rmp_screensAcross * map->rmp_screensDown; nScreens != 0; nScreens--) {
-            screen = *screens;
-            screens++;
-            if (screen != NULL) {
-                row = screen->rms_Rows;
-                for (nCells = 0; nCells < 64; nCells++) {
-                    block = (M1Block *)((row->rmr_plots[0] & 0x1f) * 16 +
-                                        *(int *)(((row->rmr_plots[0] & 0xffffffe7) >> 3) + (int)pLevData->lvl_blocks));
-                    if ((aTileAttributes[block->blk_attributeID].til_flags & TIL_SWITCH_MASK) >> 20 == switchNo) {
-                        /* Block = lvl_blocks[id >> 5][id & 0x1f] */
-                        row->rmr_plots[0] = block->blk_alternateID;
-                    }
-                    row = (RM_SRow *)(row->rmr_plots + 1);
+    /* All 64 cells of every map screen */
+    map = pLevData->lvl_map;
+    for (s = 0; s < map->rmp_screensAcross * map->rmp_screensDown; s++) {
+        screen = map->rmp_screens[s];
+        if (screen == NULL) {
+            continue;
+        }
+        for (row = 0; row < 8; row++) {
+            for (column = 0; column < 8; column++) {
+                plot = &screen->rms_Rows[row].rmr_plots[column];
+                block = &pLevData->lvl_blocks[*plot >> 5][*plot & 0x1f];
+                if ((aTileAttributes[block->blk_attributeID].til_flags & TIL_SWITCH_MASK) >> 20 == switchNo) {
+                    *plot = block->blk_alternateID;
                 }
             }
         }
@@ -1070,18 +1063,13 @@ byte *SCRIPT_SetFrameIndex(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E93C */
 byte *SCRIPT_SetLinkField(byte *script, GXObject *obj)
 {
-    byte *pField;
-    int value;
-    uint field;
-    byte linkField;
+    GXObject *linked;
+    int field;
 
-    pField = script + 1;
-    /* = linked object->gob_field[field] (0x68 = start of the fields) */
-    linkField = *script;
+    linked = (GXObject *)obj->gob_field[script[0]];
+    field = script[1];
     script += 2;
-    field = (uint)*pField;
-    value = SCRIPT_ReadInt32(&script);
-    *(int *)(obj->gob_field[linkField] + 104 + field * 4) = value;
+    linked->gob_field[field] = SCRIPT_ReadInt32(&script);
     return script;
 }
 
@@ -1091,8 +1079,7 @@ byte *SCRIPT_SetLinkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E9B4 */
 byte *SCRIPT_GetLinkField(byte *script, GXObject *obj)
 {
-    /* = linked object->gob_field[...] (0x68 = start of the fields) */
-    iScriptFuncValue = *(int *)(obj->gob_field[*script] + 104 + (uint)script[1] * 4);
+    iScriptFuncValue = ((GXObject *)obj->gob_field[script[0]])->gob_field[script[1]];
     return script + 2;
 }
 
@@ -1102,8 +1089,7 @@ byte *SCRIPT_GetLinkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0EA10 */
 byte *SCRIPT_PutLinkField(byte *script, GXObject *obj)
 {
-    /* linked object->gob_field[...] (0x68 = start of the fields) */
-    *(int *)(obj->gob_field[*script] + 104 + (uint)script[1] * 4) = iScriptFuncValue;
+    ((GXObject *)obj->gob_field[script[0]])->gob_field[script[1]] = iScriptFuncValue;
     return script + 2;
 }
 

@@ -4,47 +4,40 @@
    Colour mode of the desktop from DirectDraw GetDisplayMode: 8 = 256 colours, 0x555 or 0x565 */
 E_ColorMode GFX_DetectColorMode(void)
 {
-    int hr;
-    E_ColorMode mode;
     DDSURFACEDESC ddsd;
+    DDPIXELFORMAT *format;
 
-    /* Also used for every other depth */
-    mode = ColorMode_RGB555;
     memset(&ddsd, 0, sizeof(ddsd));
-    ddsd.dwSize = 108;
-    hr = pDirectDraw->lpVtbl->GetDisplayMode(pDirectDraw, &ddsd);
-    if (hr == 0) {
-        /* DDPF_PALETTEINDEXED8 */
-        if ((ddsd.ddpfPixelFormat.dwFlags & 0x20) != 0) {
-            mode = ColorMode_Palette8;
+    ddsd.dwSize = sizeof(ddsd);
+    if (pDirectDraw->lpVtbl->GetDisplayMode(pDirectDraw, &ddsd) == DD_OK) {
+        format = &ddsd.ddpfPixelFormat;
+        if ((format->dwFlags & DDPF_RGB) != 0 && format->dwRGBBitCount == 16) {
+            if (format->dwRBitMask == 0xf800 && format->dwGBitMask == 0x7e0) {
+                return ColorMode_RGB565;
+            }
+            if (format->dwRBitMask == 0x7c00 && format->dwGBitMask == 0x3e0) {
+                return ColorMode_RGB555;
+            }
         }
-        /* DDPF_RGB */
-        if ((ddsd.ddpfPixelFormat.dwFlags & 0x40) != 0 && ddsd.ddpfPixelFormat.dwRGBBitCount == 0x10) {
-            if (ddsd.ddpfPixelFormat.dwRBitMask == 0xf800 && ddsd.ddpfPixelFormat.dwGBitMask == 0x7e0) {
-                mode = ColorMode_RGB565;
-            }
-            if (ddsd.ddpfPixelFormat.dwRBitMask == 0x7c00 && ddsd.ddpfPixelFormat.dwGBitMask == 0x3e0) {
-                mode = ColorMode_RGB555;
-            }
+        if ((format->dwFlags & DDPF_PALETTEINDEXED8) != 0) {
+            return ColorMode_Palette8;
         }
     }
-    return mode;
+    /* Also used for every other depth */
+    return ColorMode_RGB555;
 }
 
 /* 0x4010A0
    Creates the DirectDraw object (normal cooperative level) and notes the colour mode of the desktop; 1 = ok */
 int GFX_MakeDirectDrawInterface(void)
 {
-    int hr;
-
-    hr = DirectDrawCreate(NULL, &pDirectDraw, NULL);
-    if (hr == 0) {
-        pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow, 8);
-        iVideoMode = GFX_DetectColorMode();
-        eDesktopColorMode = iVideoMode;
-        return 1;
+    if (DirectDrawCreate(NULL, &pDirectDraw, NULL) != DD_OK) {
+        return 0;
     }
-    return 0;
+    pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow, DDSCL_NORMAL);
+    iVideoMode = GFX_DetectColorMode();
+    eDesktopColorMode = iVideoMode;
+    return 1;
 }
 
 /* 0x4010E0
@@ -131,21 +124,17 @@ int GFX_SetDisplayMode(int modeCode, int want16bit)
    Strips the window frame (and menu), then GFX_SetDisplayMode; restores the window on failure */
 int GFX_EnterFullscreen(int modeCode, int hideMenu, int want16bit)
 {
-    uint style;
-
-    wndplBeforeFullscreen.length = 44;
     /* Remember the window */
+    wndplBeforeFullscreen.length = sizeof(wndplBeforeFullscreen);
     GetWindowPlacement(hMainWindow, &wndplBeforeFullscreen);
-    style = GetWindowLongA(hMainWindow, -16);
     /* No frame, title or buttons */
-    SetWindowLongA(hMainWindow, -16, style & 0xff30ffff);
+    SetWindowLongA(hMainWindow, GWL_STYLE, GetWindowLongA(hMainWindow, GWL_STYLE) & ~WS_OVERLAPPEDWINDOW);
     if (hideMenu != 0) {
         SetMenu(hMainWindow, NULL);
     }
     if (GFX_SetDisplayMode(modeCode, want16bit) == 0) {
-        style = GetWindowLongA(hMainWindow, -16);
         /* Failed: put the window back */
-        SetWindowLongA(hMainWindow, -16, style | 0xcf0000);
+        SetWindowLongA(hMainWindow, GWL_STYLE, GetWindowLongA(hMainWindow, GWL_STYLE) | WS_OVERLAPPEDWINDOW);
         SetMenu(hMainWindow, hMainMenu);
         SetWindowPlacement(hMainWindow, &wndplBeforeFullscreen);
         return 0;
@@ -158,37 +147,24 @@ int GFX_EnterFullscreen(int modeCode, int hideMenu, int want16bit)
    client size */
 void GFX_GetOutputRect(RECT *rect)
 {
-    int cyMenu;
-    uint menuH;
-
     rect->left = 0;
     rect->top = 0;
-    rect->right = 0;
-    rect->bottom = 0;
-    if (iScreenMode == 1) {
-        cyMenu = GetSystemMetrics(15);
-        menuH = (cyMenu + 1U) & 0xfffffffe;
-        if (iDisplayModeCode == 0x320240) {
-            rect->right = 320;
-            rect->bottom = 240 - menuH;
-            return;
-        }
-        rect->right = 640;
-        rect->bottom = 480 - menuH;
-        return;
-    }
-    if (iScreenMode != 2) {
+    if (iScreenMode != 1 && iScreenMode != 2) {
         rect->right = iWindowClientW;
         rect->bottom = iWindowClientH;
         return;
     }
     if (iDisplayModeCode == 0x320240) {
-        rect->bottom = 240;
         rect->right = 320;
-        return;
+        rect->bottom = 240;
     }
-    rect->bottom = 480;
-    rect->right = 640;
+    else {
+        rect->right = 640;
+        rect->bottom = 480;
+    }
+    if (iScreenMode == 1) {
+        rect->bottom -= (GetSystemMetrics(SM_CYMENU) + 1) & ~1;
+    }
 }
 
 /* 0x4013E0
@@ -197,102 +173,80 @@ void GFX_GetOutputRect(RECT *rect)
 void GFX_SetScreenMode(uint mode)
 {
     HWND hForeground;
-    uint style;
-    BOOL iconic;
-    int want16bit;
-    uint newMode;
     RECT rect;
+    uint newMode;
+    int want16bit;
 
-    /* Old mode, new mode */
     /* Always a window while an error box is open */
-    newMode = 0;
-    if (bShowingErrorBox == 0) {
-        newMode = mode;
-    }
-    if (bAviPlaying == 0 || (want16bit = 0, eDesktopColorMode != ColorMode_Palette8)) {
-        want16bit = 1;
-    }
+    newMode = bShowingErrorBox == 0 ? mode : 0;
+    want16bit = bAviPlaying == 0 || eDesktopColorMode != ColorMode_Palette8;
     if (newMode == iScreenMode) {
-        if (newMode != 0) {
-            if (want16bit == 0) {
-                if (iVideoMode != ColorMode_Palette8) {
-                    if (hAviWindow != NULL) {
-                        ShowWindow(hAviWindow, 0);
-                    }
-                    GFX_SetDisplayMode(iDisplayModeCode, 0);
-                    if (hAviWindow != NULL) {
-                        ShowWindow(hAviWindow, 5);
-                    }
-                }
+        /* Only the number of colours can be wrong */
+        if (newMode != 0 && (want16bit != 0) == (iVideoMode == ColorMode_Palette8)) {
+            if (hAviWindow != NULL) {
+                ShowWindow(hAviWindow, SW_HIDE);
             }
-            else if (iVideoMode == ColorMode_Palette8) {
-                if (hAviWindow != NULL) {
-                    ShowWindow(hAviWindow, 0);
-                }
-                GFX_SetDisplayMode(iDisplayModeCode, want16bit);
-                if (hAviWindow != NULL) {
-                    ShowWindow(hAviWindow, 5);
-                }
+            GFX_SetDisplayMode(iDisplayModeCode, want16bit);
+            if (hAviWindow != NULL) {
+                ShowWindow(hAviWindow, SW_SHOW);
             }
         }
+        return;
     }
-    else {
-        hForeground = GetForegroundWindow();
-        if (hAviWindow != NULL) {
-            ShowWindow(hAviWindow, 0);
+    hForeground = GetForegroundWindow();
+    if (hAviWindow != NULL) {
+        ShowWindow(hAviWindow, SW_HIDE);
+    }
+    bChangingScreenMode = 1;
+    /* Old mode << 4 | new mode */
+    switch ((iScreenMode << 4) | newMode) {
+    case 0x01:
+        if (GFX_EnterFullscreen(0x640480, 0, want16bit) == 0) {
+            newMode = 0;
         }
-        bChangingScreenMode = 1;
-        switch ((iScreenMode << 4) | newMode) {
-        case 1:
-            if (GFX_EnterFullscreen(0x640480, 0, want16bit) == 0) {
-                newMode = 0;
-            }
-            break;
-        case 2:
-            if (GFX_EnterFullscreen(0x320240, 1, want16bit) == 0) {
-                newMode = 0;
-            }
-            break;
-        case 0x10:
-        case 0x20:
-            GFX_SetDisplayMode(0, 1);
-            style = GetWindowLongA(hMainWindow, -16);
-            SetWindowLongA(hMainWindow, -16, style | 0xcf0000);
+        break;
+    case 0x02:
+        if (GFX_EnterFullscreen(0x320240, 1, want16bit) == 0) {
+            newMode = 0;
+        }
+        break;
+    case 0x10:
+    case 0x20:
+        GFX_SetDisplayMode(0, 1);
+        SetWindowLongA(hMainWindow, GWL_STYLE, GetWindowLongA(hMainWindow, GWL_STYLE) | WS_OVERLAPPEDWINDOW);
+        SetMenu(hMainWindow, hMainMenu);
+        if (IsIconic(hMainWindow)) {
+            wndplBeforeFullscreen.showCmd = SW_SHOWMINNOACTIVE;
+        }
+        SetWindowPlacement(hMainWindow, &wndplBeforeFullscreen);
+        if (iVideoMode == ColorMode_Palette8 && hMainWindowDC != NULL && hPalette != NULL) {
+            SelectPalette(hMainWindowDC, hPalette, FALSE);
+            RealizePalette(hMainWindowDC);
+        }
+        break;
+    case 0x12:
+        SetMenu(hMainWindow, NULL);
+        if (GFX_SetDisplayMode(0x320240, want16bit) == 0) {
             SetMenu(hMainWindow, hMainMenu);
-            iconic = IsIconic(hMainWindow);
-            if (iconic != 0) {
-                wndplBeforeFullscreen.showCmd = 7;
-            }
-            SetWindowPlacement(hMainWindow, &wndplBeforeFullscreen);
-            if (iVideoMode == ColorMode_Palette8 && hMainWindowDC != NULL && hPalette != NULL) {
-                SelectPalette(hMainWindowDC, hPalette, 0);
-                RealizePalette(hMainWindowDC);
-            }
-            break;
-        case 0x12:
-            SetMenu(hMainWindow, NULL);
-            if (GFX_SetDisplayMode(0x320240, want16bit) == 0) {
-                SetMenu(hMainWindow, hMainMenu);
-                newMode = iScreenMode;
-            }
-            break;
-        case 0x21:
-            if (GFX_SetDisplayMode(0x640480, want16bit) == 0) {
-                newMode = iScreenMode;
-            }
-            else {
-                SetMenu(hMainWindow, hMainMenu);
-            }
+            newMode = iScreenMode;
         }
-        bChangingScreenMode = 0;
-        iScreenMode = newMode;
-        if (hAviWindow != NULL) {
-            WIN_RealizeAviPalette();
-            GFX_GetOutputRect(&rect);
-            MoveWindow(hAviWindow, rect.left, rect.top, rect.right, rect.bottom, 0);
-            ShowWindow(hAviWindow, 5);
+        break;
+    case 0x21:
+        if (GFX_SetDisplayMode(0x640480, want16bit) == 0) {
+            newMode = iScreenMode;
         }
-        /* The mode change may have moved another window to the front */
-        SetForegroundWindow(hForeground);
+        else {
+            SetMenu(hMainWindow, hMainMenu);
+        }
     }
+    bChangingScreenMode = 0;
+    iScreenMode = newMode;
+    if (hAviWindow != NULL) {
+        WIN_RealizeAviPalette();
+        GFX_GetOutputRect(&rect);
+        MoveWindow(hAviWindow, rect.left, rect.top, rect.right, rect.bottom, FALSE);
+        ShowWindow(hAviWindow, SW_SHOW);
+    }
+    /* The mode change may have moved another window to the front */
+    SetForegroundWindow(hForeground);
 }

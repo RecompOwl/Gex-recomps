@@ -173,150 +173,95 @@ void FireBreathDraw(Breath *obj)
 int BurningObjUpdate(BurningObj *obj, int paletteSet)
 {
     GXObFrame *frame;
-    uint random;
-    Particle *ember;
-    int nRampRow;
-    int nCopy256;
-    int nCopy16;
-    int nRamp;
-    int iRow;
-    ushort *src;
-    ushort *origPlut;
-    int yEmber;
-    ushort *dst;
-    ushort *dst16;
-    int iColour;
-    int centreY;
-    int centreX;
-    int nBurned;
-    int origX;
-    int origXScale;
-    ushort *ramp;
-    int iFirst;
-    int origY;
-    ushort color;
     GXObImage *image;
-    GXLoadObject *loadData;
-    int yScale;
+    Particle *ember;
+    ushort *ramp;
+    int nBurned;
+    int x;
+    int y;
+    int row;
+    int savedX;
+    int savedY;
+    int savedXScale;
+    int savedYScale;
+    int i;
 
     frame = GOB_GetFrame((GXObject *)obj);
-    if (frame != NULL) {
-        obj->gob_plut = obj->gob_workPLUT;
-        obj->gob_yScale -= 0x100;
-        if (obj->brn_nColours != 0x20) {
-            obj->brn_nColours++;
-        }
-        if (paletteSet == 0) {
-            random = UTL_ReallyRandom32();
-            if ((random & 7) == 0) {
-                centreY = obj->brn_centreY;
-                loadData = pPlayerObjectLoadData;
-                random = UTL_ReallyRandom32();
-                yEmber = centreY + (random & 0xf) * -0x10000 + obj->gob_ypos + 0x70000;
-                centreX = obj->brn_centreX;
-                random = UTL_ReallyRandom32();
-                ember = (Particle *)GOB_AddObject(
-                    OBT_PARTICLE, centreX + (random & 0xf) * -0x10000 + obj->gob_xpos + 0x70000, yEmber, loadData);
-                if (ember != NULL) {
-                    ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                    ember->gob_maxxVel = 0x7fff0000;
-                    random = UTL_ReallyRandom32();
-                    ember->gob_xVel = (random & 0xf) * 0x8000 - 0x38000;
-                    ember->gob_maxyVel = 0x7fff0000;
-                    ember->gob_yVel = -UTL_ReallyRandom(0x40000);
-                    ember->gob_yAccl = 0x4000;
-                    ember->gob_currentFrameGroup = 27;
-                    ember->prt_ticksPerFrame = 6;
-                    ember->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                    if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-                        ember->gob_flags2 |= OB2_SCALED_DRAW;
-                    }
-                    GOB_PutObjectInfrontOfObject((GXObject *)ember, (GXObject *)obj);
-                }
-            }
-        }
-        if (frame->gxfrm_images != NULL && (image = *frame->gxfrm_images) != NULL) {
-            nBurned = obj->brn_nColours;
-            ramp = apBurnPalettes[paletteSet] + obj->brn_step + 2;
-            /* The ramp is used up: the object is gone */
-            if (ramp[nBurned] == 0xffff) {
-                if ((obj->gob_flags2 & OB2_KEEP_BURNED) == 0) {
-                    GOB_RemoveAnyObject((GXObject *)obj);
-                }
-                return 1;
-            }
-            /* Low byte of the 4-byte header before the palette: 0 = 16 colours, 1 = 256 colours */
-            if ((char)image->gximg_plut[-2] == 0) {
-                dst16 = obj->gob_workPLUT + 1;
-                obj->gob_dummy_for_pluts = -0x100;
-                obj->gob_workPLUT[0] = 0;
-                iFirst = 1;
-                if (nBurned > 1) {
-                    for (nRamp = nBurned - 1; nRamp != 0; nRamp--) {
-                        color = *ramp;
-                        ramp++;
-                        *dst16 = color;
-                        dst16++;
-                        iFirst = nBurned;
-                    }
-                }
-                origPlut = image->gximg_plut + iFirst;
-                if (iFirst < 16) {
-                    for (nCopy16 = 16 - iFirst; nCopy16 != 0; nCopy16--) {
-                        color = *origPlut;
-                        origPlut++;
-                        *dst16 = color;
-                        dst16++;
-                    }
-                }
-            }
-            else {
-                /* 256 colours: 8 rows of 32, the first colours of each row burn */
-                dst = auBurnPlut;
-                obj->gob_plut = auBurnPlut;
-                uBurnPlutHeader = 0xffffff01;
-                for (iRow = 0; iRow < 256; iRow += 32) {
-                    iColour = 0;
-                    if (nBurned > 0) {
-                        src = ramp;
-                        for (nRampRow = 0; nRampRow < nBurned; nRampRow++) {
-                            color = *src;
-                            src++;
-                            *dst = color;
-                            dst++;
-                            iColour = nBurned;
-                        }
-                    }
-                    src = image->gximg_plut + iColour + iRow;
-                    if (iColour < 0x20) {
-                        for (nCopy256 = 0x20 - iColour; nCopy256 != 0; nCopy256--) {
-                            color = *src;
-                            src++;
-                            *dst = color;
-                            dst++;
-                        }
-                    }
-                }
-                *(ushort *)obj->gob_plut = 0;
-            }
-            if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
-                GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-            }
-            else {
-                origX = obj->gob_xpos;
-                origY = obj->gob_ypos;
-                origXScale = obj->gob_xScale;
-                yScale = obj->gob_yScale;
-                ZOOM_ApplyToObjectShifted((GXObject *)obj);
-                GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-                obj->gob_xpos = origX;
-                obj->gob_ypos = origY;
-                obj->gob_xScale = origXScale;
-                obj->gob_yScale = yScale;
-            }
-        }
-        obj->brn_step++;
+    if (frame == NULL) {
+        return 0;
     }
+    obj->gob_plut = obj->gob_workPLUT;
+    obj->gob_yScale -= 0x100;
+    if (obj->brn_nColours != 32) {
+        obj->brn_nColours++;
+    }
+    if (paletteSet == 0 && (UTL_ReallyRandom32() & 7) == 0) {
+        y = obj->gob_ypos + obj->brn_centreY + 0x70000 - (UTL_ReallyRandom32() & 0xf) * 0x10000;
+        x = obj->gob_xpos + obj->brn_centreX + 0x70000 - (UTL_ReallyRandom32() & 0xf) * 0x10000;
+        ember = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
+        if (ember != NULL) {
+            ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
+            ember->gob_maxxVel = 0x7fff0000;
+            ember->gob_xVel = (UTL_ReallyRandom32() & 0xf) * 0x8000 - 0x38000;
+            ember->gob_maxyVel = 0x7fff0000;
+            ember->gob_yVel = -UTL_ReallyRandom(0x40000);
+            ember->gob_yAccl = 0x4000;
+            ember->gob_currentFrameGroup = 27;
+            ember->prt_ticksPerFrame = 6;
+            ember->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+            if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
+                ember->gob_flags2 |= OB2_SCALED_DRAW;
+            }
+            GOB_PutObjectInfrontOfObject((GXObject *)ember, (GXObject *)obj);
+        }
+    }
+    if (frame->gxfrm_images != NULL && frame->gxfrm_images[0] != NULL) {
+        image = frame->gxfrm_images[0];
+        nBurned = obj->brn_nColours;
+        ramp = apBurnPalettes[paletteSet] + obj->brn_step + 2;
+        if (ramp[nBurned] == 0xffff) {
+            /* The ramp is used up: the object is gone */
+            if ((obj->gob_flags2 & OB2_KEEP_BURNED) == 0) {
+                GOB_RemoveAnyObject((GXObject *)obj);
+            }
+            return 1;
+        }
+        /* Low byte of the 4-byte header before the palette: 0 = 16 colours, 1 = 256 colours */
+        if ((byte)image->gximg_plut[-2] == 0) {
+            obj->gob_dummy_for_pluts = 0xffffff00;
+            obj->gob_workPLUT[0] = 0;
+            for (i = 1; i < max(nBurned, 16); i++) {
+                obj->gob_workPLUT[i] = i < nBurned ? ramp[i - 1] : image->gximg_plut[i];
+            }
+        }
+        else {
+            /* 256 colours: 8 rows of 32, the first colours of each row burn */
+            obj->gob_plut = auBurnPlut;
+            uBurnPlutHeader = 0xffffff01;
+            for (row = 0; row < 256; row += 32) {
+                for (i = 0; i < 32; i++) {
+                    auBurnPlut[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
+                }
+            }
+            auBurnPlut[0] = 0;
+        }
+        if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
+            GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+        }
+        else {
+            savedX = obj->gob_xpos;
+            savedY = obj->gob_ypos;
+            savedXScale = obj->gob_xScale;
+            savedYScale = obj->gob_yScale;
+            ZOOM_ApplyToObjectShifted((GXObject *)obj);
+            GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+            obj->gob_xpos = savedX;
+            obj->gob_ypos = savedY;
+            obj->gob_xScale = savedXScale;
+            obj->gob_yScale = savedYScale;
+        }
+    }
+    obj->brn_step++;
     return 0;
 }
 

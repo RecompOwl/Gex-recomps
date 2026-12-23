@@ -4,55 +4,38 @@
    Copies the next half second from abMusicRing into one half of the music buffer */
 void SND_FillMusicHalf(int half)
 {
-    HRESULT result;
-    uint n;
-    uint nChunk;
-    byte *dst;
-    byte *p;
-    byte *q;
-    byte *part1;
-    uint nPart2;
+    void *part1;
     void *part2;
-    uint nPart1;
+    DWORD nPart1;
+    DWORD nPart2;
+    byte *dst;
     uint nLeft;
+    uint nChunk;
 
-    if (half == 0) {
-        nLeft = 0;
-    }
-    else {
-        nLeft = MUSIC_HALF;
-    }
-    result = pMusicBuffer->lpVtbl->Lock(pMusicBuffer, nLeft, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0);
-    if (result != DS_OK) {
+    if (pMusicBuffer->lpVtbl->Lock(pMusicBuffer, half == 0 ? 0 : MUSIC_HALF, MUSIC_HALF, &part1, &nPart1, &part2,
+                                   &nPart2, 0) != DS_OK) {
         OutputDebugStringA("DS lock failed\n");
         return;
     }
-    nLeft = MUSIC_HALF;
     dst = part1;
-    do {
-        n = nMusicRingRead;
-        /* Nothing left to play: silence */
-        nChunk = nLeft;
+    nLeft = MUSIC_HALF;
+    while (nLeft != 0) {
         if (nMusicRingBytes == 0) {
-            memset(dst, 128, nLeft);
+            /* Nothing left to play: silence */
+            memset(dst, 0x80, nLeft);
+            break;
         }
-        else {
-            p = abMusicRing + nMusicRingRead;
-            if (nMusicRingBytes < nLeft) {
-                nChunk = nMusicRingBytes;
-            }
-            nMusicRingRead += nChunk;
-            if (MUSIC_RING_SIZE - 1 < nMusicRingRead) {
-                nMusicRingRead = 0;
-                nChunk = MUSIC_RING_SIZE - n;
-            }
-            nMusicRingBytes -= nChunk;
-            q = dst;
-            memcpy(q, p, nChunk);
+        /* At the end of the ring go on at its start */
+        nChunk = min(min(nLeft, nMusicRingBytes), MUSIC_RING_SIZE - nMusicRingRead);
+        memcpy(dst, abMusicRing + nMusicRingRead, nChunk);
+        nMusicRingRead += nChunk;
+        if (nMusicRingRead == MUSIC_RING_SIZE) {
+            nMusicRingRead = 0;
         }
+        nMusicRingBytes -= nChunk;
         dst += nChunk;
         nLeft -= nChunk;
-    } while (nLeft != 0);
+    }
     pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
 }
 
@@ -60,8 +43,8 @@ void SND_FillMusicHalf(int half)
    Every 100 ms: refills the music buffer, frees it when the music is over */
 void SND_UpdateMusicBuffer(void)
 {
-    uint playPos;
-    uint writePos;
+    DWORD playPos;
+    DWORD writePos;
 
     if (pMusicBuffer == NULL) {
         return;
@@ -74,10 +57,9 @@ void SND_UpdateMusicBuffer(void)
     if (iMusicHalfToFill == 0 ? playPos < MUSIC_HALF : playPos >= MUSIC_HALF) {
         return;
     }
-    /* File ended and everything played: the music is over */
     if (nMusicRingBytes == 0 && hMusicFile == NULL) {
-        pMusicBuffer->lpVtbl->Release(pMusicBuffer);
-        pMusicBuffer = NULL;
+        /* File ended and everything played: the music is over */
+        SND_ReleaseBuffer(&pMusicBuffer);
         return;
     }
     SND_FillMusicHalf(iMusicHalfToFill);
@@ -88,46 +70,39 @@ void SND_UpdateMusicBuffer(void)
    Keeps about 56 KB of the music file in abMusicRing, 8 KB per call */
 void SND_ReadMusicAhead(void)
 {
-    BOOL bRead;
     DWORD nChunk;
     DWORD nLeft;
     DWORD nRead;
 
-    if (hMusicFile != NULL && nMusicRingBytes < 0xe000) {
-        nLeft = 0x2000;
-        while (true) {
-            nChunk = nLeft;
-            if (MUSIC_RING_SIZE - 1 < nLeft + nMusicRingWrite) {
-                nChunk = MUSIC_RING_SIZE - nMusicRingWrite;
-            }
-            bRead = ReadFile(hMusicFile, abMusicRing + nMusicRingWrite, nChunk, &nRead, NULL);
+    if (hMusicFile == NULL || nMusicRingBytes >= 0xe000) {
+        return;
+    }
+    nLeft = 0x2000;
+    while (nLeft != 0) {
+        nChunk = min(nLeft, MUSIC_RING_SIZE - nMusicRingWrite);
+        if (ReadFile(hMusicFile, abMusicRing + nMusicRingWrite, nChunk, &nRead, NULL) == 0) {
+            OutputDebugStringA("DS ReadFile failed\n");
+            CloseHandle(hMusicFile);
+            hMusicFile = NULL;
+            return;
+        }
+        if (nRead != nChunk) {
             /* End of file: stop reading, or go on at the loop point */
-            if (bRead == 0) {
-                break;
+            if (iMusicLoopOffset == -1) {
+                CloseHandle(hMusicFile);
+                hMusicFile = NULL;
+                nLeft = nRead;
             }
-            if (nRead != nChunk) {
-                if (iMusicLoopOffset == -1) {
-                    CloseHandle(hMusicFile);
-                    hMusicFile = NULL;
-                    nLeft = nRead;
-                }
-                else {
-                    SetFilePointer(hMusicFile, iMusicLoopOffset, (PLONG)0, 0);
-                }
-            }
-            nLeft -= nRead;
-            nMusicRingWrite += nRead;
-            nMusicRingBytes += nRead;
-            if (nMusicRingWrite == MUSIC_RING_SIZE) {
-                nMusicRingWrite = 0;
-            }
-            if (nLeft == 0) {
-                return;
+            else {
+                SetFilePointer(hMusicFile, iMusicLoopOffset, NULL, FILE_BEGIN);
             }
         }
-        OutputDebugStringA("DS ReadFile failed\n");
-        CloseHandle(hMusicFile);
-        hMusicFile = NULL;
+        nLeft -= nRead;
+        nMusicRingWrite += nRead;
+        nMusicRingBytes += nRead;
+        if (nMusicRingWrite == MUSIC_RING_SIZE) {
+            nMusicRingWrite = 0;
+        }
     }
 }
 
@@ -135,20 +110,16 @@ void SND_ReadMusicAhead(void)
    Fills part of the music buffer with silence (0x80) */
 void SND_SilenceMusicBuffer(uint offset, uint nBytes)
 {
-    HRESULT result;
-    uint *dst;
-    uint *part1;
-    uint nPart2;
+    void *part1;
     void *part2;
-    uint nPart1;
+    DWORD nPart1;
+    DWORD nPart2;
 
-    result = pMusicBuffer->lpVtbl->Lock(pMusicBuffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
-    if (result != DS_OK) {
+    if (pMusicBuffer->lpVtbl->Lock(pMusicBuffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0) != DS_OK) {
         OutputDebugStringA("DS Lock 2 failed\n");
         return;
     }
-    dst = part1;
-    memset(dst, 128, nBytes);
+    memset(part1, 0x80, nBytes);
     pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
 }
 
@@ -156,93 +127,64 @@ void SND_SilenceMusicBuffer(uint offset, uint nBytes)
    Music buffer of 1 second, refilled in two halves */
 int SND_CreateMusicBuffer(void)
 {
-    HRESULT result;
-    PCMWAVEFORMAT format;
-    DSBUFFERDESC desc;
-
-    desc.lpwfxFormat = (LPWAVEFORMATEX)&format;
-    format.wf.nSamplesPerSec = STREAM_RATE;
-    format.wf.nAvgBytesPerSec = STREAM_RATE;
-    format.wf.wFormatTag = 1;
-    format.wf.nChannels = 1;
-    format.wf.nBlockAlign = 1;
-    format.wBitsPerSample = 8;
-    desc.dwReserved = 0;
-    desc.dwSize = 20;
-    desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_LOCSOFTWARE;
-    desc.dwBufferBytes = STREAM_RATE;
-    result = pDirectSound->lpVtbl->CreateSoundBuffer(pDirectSound, &desc, &pMusicBuffer, NULL);
-    if (result == DS_OK) {
-        SND_SilenceMusicBuffer(0, STREAM_RATE);
-        return 1;
+    if (SND_CreateBuffer(pDirectSound, &pMusicBuffer, STREAM_RATE, STREAM_RATE) == 0) {
+        return 0;
     }
-    pMusicBuffer = NULL;
-    return 0;
+    SND_SilenceMusicBuffer(0, STREAM_RATE);
+    return 1;
 }
 
 /* 0x402A00
    Opens MUS\GEX%03d.MUS (8-bit mono, 22050 Hz), track iStreamMusicRequest, and starts it */
 void SND_StartMusicStream(void)
 {
-    int n;
-    BOOL bRead;
-    HRESULT result;
-    byte *src;
-    byte *dst;
-    byte *part1;
-    uint nPart2;
+    char szPath[256];
+    void *part1;
     void *part2;
-    uint nPart1;
+    DWORD nPart1;
+    DWORD nPart2;
     DWORD nRead;
-    CHAR szPath[256];
 
-    if (pMusicBuffer != NULL || SND_CreateMusicBuffer() != 0) {
-        if (hMusicFile != NULL) {
-            CloseHandle(hMusicFile);
-            hMusicFile = NULL;
-        }
-        pMusicBuffer->lpVtbl->Stop(pMusicBuffer);
-        pMusicBuffer->lpVtbl->SetCurrentPosition(pMusicBuffer, 0);
-        /* Also gets here with -1 when music is stopped twice: no such file, no harm */
-        wsprintfA(szPath, "MUS\\GEX%.3d.MUS", iStreamMusicRequest);
-        hMusicFile = CreateFileA(szPath, 0x80000000, 1, NULL, 3, 0x8000000, NULL);
-        if (hMusicFile == (HANDLE)0xffffffff) {
-            wsprintfA(szPath, "DS FileOpen failed %d\n", iStreamMusicRequest);
-            OutputDebugStringA(szPath);
-            hMusicFile = NULL;
-            return;
-        }
-        bRead = ReadFile(hMusicFile, abMusicRing, 0xe000, &nRead, NULL);
-        if (bRead == 0) {
-            OutputDebugStringA("DS Read 2 failed\n");
-            CloseHandle(hMusicFile);
-            hMusicFile = NULL;
-            return;
-        }
-        result = pMusicBuffer->lpVtbl->Lock(pMusicBuffer, 0, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0);
-        if (result != DS_OK) {
-            OutputDebugStringA("DS Lock 3 failed\n");
-            CloseHandle(hMusicFile);
-            hMusicFile = NULL;
-            return;
-        }
-        src = abMusicRing;
-        dst = part1;
-        for (n = 0; n < 2756; n++) {
-            *(uint *)dst = *(uint *)src;
-            src += 4;
-            dst += 4;
-        }
-        *dst = *src;
-        pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
-        /* 56 KB are read, the first half second is in the buffer */
-        nMusicRingWrite = 0xe000;
-        nMusicRingRead = MUSIC_HALF;
-        iMusicHalfToFill = 1;
-        nMusicRingBytes = 0xb4ef;
-        pMusicBuffer->lpVtbl->SetVolume(pMusicBuffer, iMusicVolumeSet);
-        pMusicBuffer->lpVtbl->Play(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
+    if (pMusicBuffer == NULL && SND_CreateMusicBuffer() == 0) {
+        return;
     }
+    if (hMusicFile != NULL) {
+        CloseHandle(hMusicFile);
+        hMusicFile = NULL;
+    }
+    pMusicBuffer->lpVtbl->Stop(pMusicBuffer);
+    pMusicBuffer->lpVtbl->SetCurrentPosition(pMusicBuffer, 0);
+    /* Also gets here with -1 when music is stopped twice: no such file, no harm */
+    wsprintfA(szPath, "MUS\\GEX%.3d.MUS", iStreamMusicRequest);
+    hMusicFile =
+        CreateFileA(szPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (hMusicFile == INVALID_HANDLE_VALUE) {
+        wsprintfA(szPath, "DS FileOpen failed %d\n", iStreamMusicRequest);
+        OutputDebugStringA(szPath);
+        hMusicFile = NULL;
+        return;
+    }
+    if (ReadFile(hMusicFile, abMusicRing, 0xe000, &nRead, NULL) == 0) {
+        OutputDebugStringA("DS Read 2 failed\n");
+        CloseHandle(hMusicFile);
+        hMusicFile = NULL;
+        return;
+    }
+    if (pMusicBuffer->lpVtbl->Lock(pMusicBuffer, 0, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0) != DS_OK) {
+        OutputDebugStringA("DS Lock 3 failed\n");
+        CloseHandle(hMusicFile);
+        hMusicFile = NULL;
+        return;
+    }
+    memcpy(part1, abMusicRing, MUSIC_HALF);
+    pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
+    /* 56 KB are read, the first half second is in the buffer */
+    nMusicRingWrite = 0xe000;
+    nMusicRingRead = MUSIC_HALF;
+    iMusicHalfToFill = 1;
+    nMusicRingBytes = 0xe000 - MUSIC_HALF;
+    pMusicBuffer->lpVtbl->SetVolume(pMusicBuffer, iMusicVolumeSet);
+    pMusicBuffer->lpVtbl->Play(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
 }
 
 /* 0x402C00

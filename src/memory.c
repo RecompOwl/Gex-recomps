@@ -4,34 +4,24 @@
    Allocates zeroed memory; at most 32 pieces at once */
 void *RIMP_Malloc(SIZE_T dwBytes)
 {
-    HGLOBAL mem;
-    uint *pListCur;
+    void *mem;
     int slot;
 
-    do {
-        mem = GlobalAlloc(64, dwBytes);
-        if (mem == (HGLOBAL)0) {
-            ERR_SpawnErrorBox(1, szErrMsgBuffer);
-        }
-        else {
-            if (nRIMPAllocCnt == 32) {
-                OutputDebugStringA(szErrAllocsOutOfBounds);
-                /* Breakpoint (int 3): stops in the debugger, else the program ends */
-                __debugbreak();
-                return 0;
-            }
-            nRIMPAllocCnt++;
-            slot = 0;
-            if (apRimpAllocs[0] != NULL) {
-                pListCur = (uint *)apRimpAllocs;
-                do {
-                    pListCur++;
-                    slot++;
-                } while (*pListCur != 0);
-            }
-            apRimpAllocs[slot] = mem;
-        }
-    } while (mem == (HGLOBAL)0);
+    while ((mem = GlobalAlloc(GPTR, dwBytes)) == NULL) {
+        ERR_SpawnErrorBox(1, szErrMsgBuffer);
+    }
+    if (nRIMPAllocCnt == 32) {
+        OutputDebugStringA(szErrAllocsOutOfBounds);
+        /* Breakpoint (int 3): stops in the debugger, else the program ends */
+        __debugbreak();
+        return NULL;
+    }
+    nRIMPAllocCnt++;
+    slot = 0;
+    while (apRimpAllocs[slot] != NULL) {
+        slot++;
+    }
+    apRimpAllocs[slot] = mem;
     return mem;
 }
 
@@ -68,9 +58,9 @@ void RIMP_FreeAll(void)
     int i;
 
     for (i = 0; i < 32; i++) {
-        if (apRimpAllocs[i] != (HGLOBAL)0) {
+        if (apRimpAllocs[i] != NULL) {
             GlobalFree(apRimpAllocs[i]);
-            apRimpAllocs[i] = (HGLOBAL)0;
+            apRimpAllocs[i] = NULL;
         }
     }
     nRIMPAllocCnt = 0;

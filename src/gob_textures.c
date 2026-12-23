@@ -62,73 +62,57 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
    Uploads the object textures (level part 3) to VRAM and frees the part. Two lists of sets, each ended by 0 */
 void GOB_LoadTextures(void **blockList, uint rootPtr)
 {
-    uint *ppCell;
-    short *ptr;
-    uint *ppSet;
-    TexCell **pCells;
-    int nEnds;
-    DrawTexInfo *texInfo;
-    DrawTexInfo *nextInfo;
-    uint *ppFirstSet;
-    int nEnds2;
-    int nCells;
-    RectT rect;
+    TexCell ***sets;
     TexCell *cell;
+    RectT rect;
+    int nCells;
+    int nUploaded;
+    int nEnds;
+    int set;
+    int i;
 
-    nEnds = 0;
     nCells = 0;
     DEBUG_Printf("Loaded Object Texture data... Transferring...\n");
-    /* Resolve all pointers; the sets end after two zeros */
-    ppFirstSet = BLOC_ResolvePtr(blockList, rootPtr);
-    ppSet = ppFirstSet;
-    do {
-        if (*ppSet == 0) {
+    /* Turn all block pointers into addresses; the sets end after two zeros */
+    sets = BLOC_ResolvePtr(blockList, rootPtr);
+    nEnds = 0;
+    for (set = 0; nEnds < 2; set++) {
+        if (sets[set] == NULL) {
             nEnds++;
+            continue;
         }
-        else {
-            ppCell = BLOC_ResolvePtr(blockList, *ppSet);
-            *ppSet = (uint)ppCell;
-            for (; *ppCell != 0; ppCell++) {
-                ptr = BLOC_ResolvePtr(blockList, *ppCell);
-                *ppCell = (uint)ptr;
-                if (*ptr != 0) {
-                    nCells++;
-                }
+        sets[set] = BLOC_ResolvePtr(blockList, (uint)sets[set]);
+        for (i = 0; sets[set][i] != NULL; i++) {
+            sets[set][i] = BLOC_ResolvePtr(blockList, (uint)sets[set][i]);
+            if (sets[set][i]->txc_width != 0) {
+                nCells++;
             }
         }
-        ppSet++;
-    } while (nEnds < 2);
-    texInfo = aObjTexInfo;
+    }
     /* The only place that sets the table: without part 3 in the level file it stays null */
     pObjTexInfo = aObjTexInfo;
     /* Upload each cell and store its place; empty cells (width 0) get no entry */
-    nEnds2 = 0;
-    do {
-        pCells = (TexCell **)*ppFirstSet;
-        if (pCells == NULL) {
-            nEnds2++;
+    nUploaded = 0;
+    nEnds = 0;
+    for (set = 0; nEnds < 2; set++) {
+        if (sets[set] == NULL) {
+            nEnds++;
+            continue;
         }
-        else {
-            while ((cell = *pCells) != NULL) {
-                pCells++;
-                nextInfo = texInfo;
-                if (cell->txc_width != 0) {
-                    rect.width = cell->txc_width;
-                    rect.height = cell->txc_height;
-                    DRAW_AllocStaticVram(&rect);
-                    nextInfo = texInfo + 1;
-                    DEBUG_Printf("Transferring object cell %x (%d) to %d,%d\n", cell,
-                                 ((int)texInfo - (int)pObjTexInfo) >> 3, (int)rect.x, (int)rect.y);
-                    DEBUG_Printf("\tw = %d, h = %d\n", (uint)(ushort)cell->txc_width, (uint)(ushort)cell->txc_height);
-                    GFX_CopyBlockToVram(&rect, cell->txc_pixels);
-                    texInfo->dti_x = rect.x;
-                    texInfo->dti_y = rect.y;
-                }
-                texInfo = nextInfo;
+        for (i = 0; (cell = sets[set][i]) != NULL; i++) {
+            if (cell->txc_width != 0) {
+                rect.width = cell->txc_width;
+                rect.height = cell->txc_height;
+                DRAW_AllocStaticVram(&rect);
+                DEBUG_Printf("Transferring object cell %x (%d) to %d,%d\n", cell, nUploaded, rect.x, rect.y);
+                DEBUG_Printf("\tw = %d, h = %d\n", (ushort)cell->txc_width, (ushort)cell->txc_height);
+                GFX_CopyBlockToVram(&rect, cell->txc_pixels);
+                aObjTexInfo[nUploaded].dti_x = rect.x;
+                aObjTexInfo[nUploaded].dti_y = rect.y;
+                nUploaded++;
             }
         }
-        ppFirstSet++;
-    } while (nEnds2 < 2);
+    }
     DEBUG_Printf("All texture data transferred. %d object cells.\n", nCells);
     BLOC_FreeBlocks(blockList);
     DEBUG_Printf("After GOB_LoadTextures, freeblocks = %ld\n", nFreeBlocks);

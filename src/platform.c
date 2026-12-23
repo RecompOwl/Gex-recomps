@@ -47,60 +47,45 @@ void GOB_DrawWithParentOffset(GXObject *obj)
    Jumps nPoints along the path without changing the speed */
 void PlatformPathSkip(Platform *plat, int nPoints)
 {
-    PathPoint *first;
     PathPoint *pos;
-    int dxFixed;
-    E_PLAT backwards;
-    int dyFixed;
-    ObjPath *path;
-    char dxByte;
-    char dy;
+    PathPoint *first;
+    bool bBackwards;
+    int dx;
+    int dy;
 
     pos = plat->plt_pos;
-    if (nPoints != 0) {
-        backwards = plat->plt_flags & PLAT_BACKWARDS;
-        for (; nPoints != 0; nPoints--) {
-            dxByte = pos->pp_dx;
-            if (backwards == 0) {
-                /* One point = 2 signed bytes (dx, dy) in pixels, 0x81 = end of the path */
-                dy = pos->pp_dy;
-                pos++;
+    bBackwards = (plat->plt_flags & PLAT_BACKWARDS) != 0;
+    for (; nPoints != 0; nPoints--) {
+        dx = pos->pp_dx;
+        dy = pos->pp_dy;
+        pos += bBackwards ? -1 : 1;
+        if (dx == -127) {
+            /* End of the path: start over */
+            plat->gob_flags2 |= OB2_EVENT_ENDPATH;
+            if (!bBackwards) {
+                first = plat->plt_path->pth_points;
+                pos = first + 1;
             }
             else {
-                dy = pos->pp_dy;
-                pos--;
+                /* The offset of the last point counts from the start of the path */
+                first = (PathPoint *)((byte *)plat->plt_path + plat->plt_path->pth_lastPointOffset);
+                pos = first - 1;
             }
-            if (dxByte == -127) {
-                plat->gob_flags2 |= OB2_EVENT_ENDPATH;
-                path = plat->plt_path;
-                if (backwards == 0) {
-                    dxByte = path->pth_points[0].pp_dx;
-                    dy = path->pth_points[0].pp_dy;
-                    first = path->pth_points;
-                    pos = (PathPoint *)(path + 1);
-                }
-                else {
-                    first = (PathPoint *)((int)&((ObjPath *)(path->pth_points - 2))->pth_lastPointOffset +
-                                          (uint)path->pth_lastPointOffset);
-                    dxByte = first->pp_dx;
-                    dy = first->pp_dy;
-                    pos = first - 1;
-                }
-                if ((plat->plt_flags & PLAT_STOP_AT_END) != 0) {
-                    plat->plt_pos = first;
-                    plat->gob_newState = plat->gob_state + 1;
-                    return;
-                }
+            dx = first->pp_dx;
+            dy = first->pp_dy;
+            if ((plat->plt_flags & PLAT_STOP_AT_END) != 0) {
+                plat->plt_pos = first;
+                plat->gob_newState = plat->gob_state + 1;
+                return;
             }
-            dxFixed = dxByte * 0x2000000;
-            dyFixed = dy * 0x2000000;
-            if (backwards != 0) {
-                dxFixed = dxByte * -0x2000000;
-                dyFixed = dy * -0x2000000;
-            }
-            plat->gob_xpos += dxFixed >> 9;
-            plat->gob_ypos += dyFixed >> 9;
         }
+        if (bBackwards) {
+            dx = -dx;
+            dy = -dy;
+        }
+        /* Steps of -64 to 63 pixels */
+        plat->gob_xpos += (dx << 25) >> 9;
+        plat->gob_ypos += (dy << 25) >> 9;
     }
     plat->plt_pos = pos;
 }
