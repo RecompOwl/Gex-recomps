@@ -4,7 +4,8 @@
    16.16 fixed-point multiplication */
 int UTL_FixMul(int a, int b)
 {
-    return ((b & 0xffff0000U) + (b & 0xffffU)) * (a >> 0x10) + (b >> 0x10) * (a & 0xffffU) + ((int)((b & 0xffffU) * (a & 0xffffU)) >> 0x10);
+    return ((b & 0xffff0000U) + (b & 0xffffU)) * (a >> 16) + (b >> 16) * (a & 0xffffU) +
+           ((int)((b & 0xffffU) * (a & 0xffffU)) >> 16);
 }
 
 /* 0x437E90
@@ -19,17 +20,17 @@ void ASYNC_LoadFileToMem(CDIO_Directory *dir, int fileNo, AsyncLoad *load, void 
 
     load->asl_state = 0;
     file = &load->asl_file;
-    CDIO_LevFileOpen(dir,file,fileNo);
+    CDIO_LevFileOpen(dir, file, fileNo);
     /* Whole 0x800-byte CD sectors */
-    rounded = file->size + 0x7ff;
-    size = ((int)(rounded + (rounded >> 0x1f & 0x7ffU)) >> 0xb) * 0x800;
+    rounded = file->size + 2047;
+    size = rounded / 2048 * 2048;
     /* Too big: load only what fits */
     if (destSize < (int)size) {
-        DEBUG_PrintToDebugger(szErrLoadTooBig,size,destSize);
+        DEBUG_PrintToDebugger(szErrLoadTooBig, size, destSize);
         size = destSize;
     }
-    (load->asl_request).arq_owner.load = load;
-    CDIO_AsyncRead(file,&load->asl_request,dest,size,ASYNC_MarkDone);
+    load->asl_request.arq_owner.load = load;
+    CDIO_AsyncRead(file, &load->asl_request, dest, size, ASYNC_MarkDone);
 }
 
 /* 0x437F00
@@ -38,7 +39,7 @@ void ASYNC_LoadFileToMem(CDIO_Directory *dir, int fileNo, AsyncLoad *load, void 
    3DO retail (LaunchMe) address: 0x68710 */
 void ASYNC_MarkDone(uint (*ioReq)[7])
 {
-    ((CONTAINER_OF(ioReq, AsyncRequest, arq_ioReq)->arq_owner).load)->asl_state = 1;
+    CONTAINER_OF(ioReq, AsyncRequest, arq_ioReq)->arq_owner.load->asl_state = 1;
 }
 
 /* 0x437F10

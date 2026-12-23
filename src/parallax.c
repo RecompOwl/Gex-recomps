@@ -4,40 +4,37 @@
    Init of the parallax object: loads part pob_part of the level file, or shares it if already loaded */
 void PAR_InitObject(ParallaxObject *obj, int phase)
 {
-    Parallax **list;
-    ParallaxSlot *slot;
     int i;
     int iFree;
+    int j;
 
     if (phase == 0) {
-        GOB_SetObjectDisplayPriority((GXObject *)obj,obj->pob_layer);
+        GOB_SetObjectDisplayPriority((GXObject *)obj, obj->pob_layer);
         i = 0;
-        slot = aParallaxSlots;
-        do {
-            if (slot->pls_blocks == NULL) {
-LAB_0041fe1a:
+        for (j = 0; j < 8; j++) {
+            if (aParallaxSlots[j].pls_blocks == NULL) {
                 /* Keeps the last free slot; with 8 used slots iFree is never set */
                 iFree = i;
             }
             else {
                 /* Already loaded: share it */
-                if (slot->pls_part == obj->pob_part) {
+                if (aParallaxSlots[j].pls_part == obj->pob_part) {
                     obj->pob_list = aParallaxSlots[i].pls_list;
                     break;
                 }
-                if (slot->pls_blocks == NULL) goto LAB_0041fe1a;
+                if (aParallaxSlots[j].pls_blocks == NULL) {
+                    iFree = i;
+                }
             }
-            slot++;
             i++;
-        } while (slot < aParallaxSlots + 8);
-        if (7 < i) {
-            if (7 < iFree) {
+        }
+        if (i > 7) {
+            if (iFree > 7) {
                 DEBUG_PrintToDebugger("ERROR: To many parallaxs in one level!\n");
                 return;
             }
             /* Not loaded: load it and fill the slot */
-            list = PAR_LoadParallaxs(obj->pob_part,&obj->pob_blocks);
-            obj->pob_list = list;
+            obj->pob_list = PAR_LoadParallaxs(obj->pob_part, &obj->pob_blocks);
             aParallaxSlots[iFree].pls_blocks = obj->pob_blocks;
             aParallaxSlots[iFree].pls_list = obj->pob_list;
             aParallaxSlots[iFree].pls_part = obj->pob_part;
@@ -56,7 +53,7 @@ void PAR_InitNothing(void)
 void PAR_DrawObject(ParallaxObject *obj)
 {
     if (bParallaxEnabled != 0) {
-        PAR_DrawParallax(*obj->pob_list,iParallaxX,iParallaxY);
+        PAR_DrawParallax(*obj->pob_list, iParallaxX, iParallaxY);
     }
 }
 
@@ -96,14 +93,12 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
         }
         visible = false;
         strip = *pStrip;
-        scroll = strip->prs_ySpeed * ((camY >> 0x10) - (oldCamY >> 0x10)) + strip->prs_yVel;
+        scroll = strip->prs_ySpeed * ((camY >> 16) - (oldCamY >> 16)) + strip->prs_yVel;
         strip->prs_yPos -= scroll;
         strip->prs_yPos2 -= scroll;
-        scroll = strip->prs_yPos;
-        while (scroll < 0) {
+        while (strip->prs_yPos < 0) {
             strip->prs_yPos += par->par_height;
             strip->prs_yPos2 += par->par_height;
-            scroll = strip->prs_yPos;
         }
         if (par->par_height <= strip->prs_yPos) {
             do {
@@ -111,32 +106,31 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
                 strip->prs_yPos2 -= par->par_height;
             } while (par->par_height <= strip->prs_yPos);
         }
-        if ((strip->prs_yPos2 < (int)windowY) || ((int)(windowY + 0xf00000) < strip->prs_yPos)) {
-            if (((int)(windowY + height) <= strip->prs_yPos2) && (strip->prs_yPos <= (int)(height + 0xf00000 + windowY))) {
+        if (strip->prs_yPos2 < (int)windowY || (int)(windowY + 0xf00000) < strip->prs_yPos) {
+            if ((int)(windowY + height) <= strip->prs_yPos2 && strip->prs_yPos <= (int)(height + 0xf00000 + windowY)) {
                 wrapY = windowY - par->par_height;
-                goto LAB_00420006;
+                visible = true;
             }
         }
         else {
             wrapY = windowY;
-LAB_00420006:
             visible = true;
         }
-        i16ParInterpDy = (short)((int)((strip->prs_yPos - strip->prs_yold) + wrapY) >> 0x11);
+        i16ParInterpDy = (short)((int)(strip->prs_yPos - strip->prs_yold + wrapY) >> 17);
         strip->prs_yold = strip->prs_yPos + wrapY;
         if (visible) {
             scroll = strip->prs_xold;
             strip->prs_xold = camX;
-            step = strip->prs_xSpeed * ((camX >> 0x10) - (scroll >> 0x10)) + strip->prs_xVel;
+            step = strip->prs_xSpeed * ((camX >> 16) - (scroll >> 16)) + strip->prs_xVel;
             scroll = strip->prs_xOffset + step;
             strip->prs_xOffset = scroll;
-            i16ParInterpDx = (short)(-step >> 0x11);
+            i16ParInterpDx = (short)(-step >> 17);
             while (scroll < 0) {
                 if (strip->prs_firstImageNdx == 0) {
                     step = strip->prs_lastImageNdx;
                 }
                 else {
-                    step = strip->prs_firstImageNdx + -1;
+                    step = strip->prs_firstImageNdx - 1;
                 }
                 strip->prs_firstImageNdx = step;
                 scroll += strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
@@ -162,15 +156,15 @@ LAB_00420006:
             do {
                 next = idx + 1;
                 obj = strip->prs_objects[idx];
-                if (-1 < firstIdx) {
+                if (firstIdx >= 0) {
                     timer = obj->gdo_animSpeed + obj->gdo_animTimer;
                     obj->gdo_animTimer = timer;
-                    if (0x10000 < timer) {
-                        obj->gdo_animTimer = timer + -0x10000;
+                    if (timer > 0x10000) {
+                        obj->gdo_animTimer = timer - 0x10000;
                         obj->gdo_currentFrameNdx++;
                     }
                 }
-                PAR_DrawParaObject(obj,obj->gdo_xoffset + scroll,wrapY + step + obj->gdo_yoffset);
+                PAR_DrawParaObject(obj, obj->gdo_xoffset + scroll, wrapY + step + obj->gdo_yoffset);
                 scroll += obj->gdo_dist;
                 idx = next;
                 if (strip->prs_lastImageNdx < next) {
@@ -182,8 +176,8 @@ LAB_00420006:
                 /* Draw objects across the strip until the right screen edge (320) */
             } while (scroll < 0x1400000);
         }
-        strip = pStrip[1];
         pStrip++;
+        strip = *pStrip;
     } while (true);
 }
 
@@ -197,31 +191,25 @@ Parallax *PAR_ResolveParallax(void **blockList, uint parallaxPtr)
     Parallax *par;
     ParaStrip *strip;
     ParaObject *object;
-    GXLoadObject *data;
     ParaStrip **ppStrip;
     uint *pNext;
     ParaObject **ppObject;
 
-    par = BLOC_ResolvePtr(blockList,parallaxPtr);
+    par = BLOC_ResolvePtr(blockList, parallaxPtr);
     ppStrip = par->par_strips;
     /* Strips, then the objects of each strip */
-    strip = par->par_strips[0];
-    while (strip != NULL) {
-        strip = BLOC_ResolvePtr(blockList,(uint)*ppStrip);
+    for (strip = par->par_strips[0]; strip != NULL; strip = (ParaStrip *)*pNext) {
+        strip = BLOC_ResolvePtr(blockList, (uint)*ppStrip);
         *ppStrip = strip;
-        object = strip->prs_objects[0];
         ppObject = strip->prs_objects;
-        while (object != NULL) {
-            object = BLOC_ResolvePtr(blockList,(uint)*ppObject);
+        for (object = strip->prs_objects[0]; object != NULL; object = *ppObject) {
+            object = BLOC_ResolvePtr(blockList, (uint)*ppObject);
             *ppObject = object;
-            data = GOB_ResolveObjectData(blockList,(uint)object->gdo_objectLoadData);
-            object->gdo_objectLoadData = data;
-            object = ppObject[1];
+            object->gdo_objectLoadData = GOB_ResolveObjectData(blockList, (uint)object->gdo_objectLoadData);
             ppObject++;
         }
         pNext = (uint *)(ppStrip + 1);
         ppStrip++;
-        strip = (ParaStrip *)*pNext;
     }
     return par;
 }
@@ -238,13 +226,13 @@ Parallax **PAR_LoadParallaxs(int fileNo, void ***pBlockList)
     Parallax **pCur;
     void **blockList;
 
-    BLOC_LoadBlocks(pLevData->lvl_dir,fileNo,&blockList,(void **)&pCur);
+    BLOC_LoadBlocks(pLevData->lvl_dir, fileNo, &blockList, (void **)&pCur);
     BLOC_WaitForBlocksToLoad();
-    list = BLOC_ResolvePtr(blockList,(uint)*pCur);
+    list = BLOC_ResolvePtr(blockList, (uint)*pCur);
     par = *list;
     pCur = list;
     while (par != NULL) {
-        par = PAR_ResolveParallax(blockList,(uint)*pCur);
+        par = PAR_ResolveParallax(blockList, (uint)*pCur);
         *pCur = par;
         pCur++;
         par = *pCur;
@@ -272,14 +260,12 @@ void PAR_FreeParallaxs(void **blockList)
    3DO retail (LaunchMe) address: 0x15618 */
 void PAR_ClearParallaxs(void)
 {
-    ParallaxSlot *slot;
+    int i;
 
-    slot = aParallaxSlots;
-    do {
-        if (slot->pls_blocks != NULL) {
-            PAR_FreeParallaxs(slot->pls_blocks);
-            slot->pls_blocks = NULL;
+    for (i = 0; i < 8; i++) {
+        if (aParallaxSlots[i].pls_blocks != NULL) {
+            PAR_FreeParallaxs(aParallaxSlots[i].pls_blocks);
+            aParallaxSlots[i].pls_blocks = NULL;
         }
-        slot++;
-    } while (slot < aParallaxSlots + 8);
+    }
 }

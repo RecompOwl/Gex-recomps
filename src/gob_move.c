@@ -12,7 +12,7 @@ void GOB_MoveX(GXObject *obj)
     maxVel = obj->gob_maxxVel;
     obj->gob_xVel = newVel;
     limit = maxVel;
-    if ((maxVel < newVel) || (limit = -maxVel, -newVel != maxVel && newVel <= limit)) {
+    if (maxVel < newVel || (limit = -maxVel, -newVel != maxVel && newVel <= limit)) {
         obj->gob_xVel = limit;
     }
     obj->gob_xpos += obj->gob_xVel;
@@ -30,7 +30,7 @@ void GOB_MoveY(GXObject *obj)
     maxVel = obj->gob_maxyVel;
     obj->gob_yVel = newVel;
     limit = maxVel;
-    if ((maxVel < newVel) || (limit = -maxVel, -newVel != maxVel && newVel <= limit)) {
+    if (maxVel < newVel || (limit = -maxVel, -newVel != maxVel && newVel <= limit)) {
         obj->gob_yVel = limit;
     }
     obj->gob_ypos += obj->gob_yVel;
@@ -41,6 +41,6 @@ void GOB_MoveY(GXObject *obj)
 void GOB_ExecInitFunc(GXObject *obj, int isRemoving)
 {
     if (obj->gob_initFunc != NULL) {
-        (*obj->gob_initFunc)(obj,isRemoving);
+        (*obj->gob_initFunc)(obj, isRemoving);
     }
 }

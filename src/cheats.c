@@ -9,43 +9,36 @@ void M1_CheatKeyTyped(char key)
     int n;
     uint cheat;
     char c;
-    char *pNext;
 
-    typed = acCheatKeys + 0x3f;
-    word = acCheatKeys + 0x3e;
-    n = 0x3f;
-    do {
+    typed = acCheatKeys + 63;
+    word = acCheatKeys + 62;
+    for (n = 0; n < 63; n++) {
         /* Shift the typed keys by one; newest key first, so the words are stored backwards */
         c = *word;
         word--;
         *typed = c;
         typed--;
-        n--;
-    } while (n != 0);
+    }
     n = tolower((int)key);
-    cheat = 0;
     u8CheatToActivate = CHEAT_NONE;
     acCheatKeys[0] = (char)n;
-    do {
+    for (cheat = 0; cheat < 11; cheat++) {
         /* Compare with all 11 words; 0xb = no cheat */
         typed = acCheatKeys;
         word = apszCheatWords[cheat];
         if (*word == '\0') {
-LAB_0040985e:
             u8CheatToActivate = (E_CHEAT)cheat;
         }
         else {
-            do {
-                if (*word != *typed) break;
-                pNext = word + 1;
-                word++;
+            for (; *word != '\0'; word++) {
+                if (*word != *typed) {
+                    break;
+                }
                 typed++;
-            } while (*pNext != '\0');
-            if (*word == '\0') goto LAB_0040985e;
+            }
+            if (*word == '\0') {
+                u8CheatToActivate = (E_CHEAT)cheat;
+            }
         }
-        cheat++;
-        if (10 < cheat) {
-            return;
-        }
-    } while (true);
+    }
 }

@@ -7,23 +7,18 @@
 void GOB_InitObjects(void)
 {
     GXObject *obj;
-    ListType *list;
     int objCount;
+    int i;
 
     LST_Init(&lstVacantGXObjects);
-    objCount = 100;
-    paGXObjects = RIMP_Malloc(0xc990);
+    paGXObjects = RIMP_Malloc(51600);
     obj = paGXObjects;
-    do {
-        LST_AddNode(&lstVacantGXObjects,&obj->gob_node);
-        objCount--;
-        obj++;
-    } while (objCount != 0);
-    list = alstActiveObjs;
-    do {
-        LST_Init(list);
-        list++;
-    } while (list < alstActiveObjs + 10);
+    for (objCount = 0; objCount < 100; objCount++) {
+        LST_AddNode(&lstVacantGXObjects, &obj[objCount].gob_node);
+    }
+    for (i = 0; i < 10; i++) {
+        LST_Init(&alstActiveObjs[i]);
+    }
 }
 
 /* 0x419520
@@ -33,7 +28,7 @@ void GOB_RemoveObject(GXObject *obj)
 {
     do {
         if ((obj->gob_flags & OB_INIT_ON_REMOVE) != 0) {
-            GOB_ExecInitFunc(obj,1);
+            GOB_ExecInitFunc(obj, 1);
         }
         CLD_RemoveObjectCollision(obj);
         if (pEatenObject == obj) {
@@ -70,28 +65,22 @@ void GOB_RemoveObject(GXObject *obj)
 GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
 {
     GXObject *obj;
-    int n;
     E_OB layer;
-    GXObject *dword;
 
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
     if (obj != NULL) {
         /* Layers in the table are 0-based, lists 1-based */
         layer = (aObjectTypeTable[type].gdat_flags & OB_LAYER_MASK) + 1;
-        dword = obj;
         /* Clear the whole object */
-        for (n = 0x81; n != 0; n--) {
-            (dword->gob_node).nd_next = NULL;
-            dword = (GXObject *)&(dword->gob_node).nd_prev;
-        }
-        LST_AddNode(alstActiveObjs + layer,(NodeType *)obj);
+        memset(obj, 0, sizeof(*obj));
+        LST_AddNode(alstActiveObjs + layer, (NodeType *)obj);
         obj->gob_objectLoadData = objLoadData;
         obj->gob_xpos = x;
         obj->gob_ypos = y;
         obj->gob_xold = x;
         obj->gob_yold = y;
         obj->gob_oldContourDist = 0x7fffffff;
-        obj->gob_flags = aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK | layer;
+        obj->gob_flags = (aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK) | layer;
         obj->gob_type = type;
         obj->gob_xScale = 0x10000;
         obj->gob_yScale = 0x10000;
@@ -100,8 +89,9 @@ GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
         obj->gob_clidFunc = aObjectTypeTable[type].gdat_clidFunc;
         obj->gob_doitFunc = aObjectTypeTable[type].gdat_doitFunc;
         obj->gob_drawFunc = aObjectTypeTable[type].gdat_drawFunc;
-        CLD_AddObjectCollision (obj,(aObjectTypeTable[type].gdat_flags & OB_CLDPRIO_MASK) >> 4, (aObjectTypeTable[type].gdat_flags & OB_CLDTYPE_MASK) >> 8,CLD_CheckCollisionNormal);
-        GOB_ExecInitFunc(obj,0);
+        CLD_AddObjectCollision(obj, (aObjectTypeTable[type].gdat_flags & OB_CLDPRIO_MASK) >> 4,
+                               (aObjectTypeTable[type].gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
+        GOB_ExecInitFunc(obj, 0);
         nActiveObjects++;
     }
     return obj;
@@ -114,31 +104,24 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
 {
     GXObject *obj;
     GXObjectInitData *loadObjIt;
-    int n;
     E_OB playbackFlags;
-    uint *pClear;
     uint *pValue;
     uint *pOffset;
-    uint offset;
     GXLoadObject *loadData;
 
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
     if (obj != NULL) {
         loadData = paObjectLoadDataTable[id - 1].gte_loadData;
         playbackFlags = (aObjectTypeTable[type].gdat_flags & OB_LAYER_MASK) + 1;
-        pClear = (uint *)obj;
-        for (n = 0x81; n != 0; n--) {
-            *pClear = 0;
-            pClear++;
-        }
-        LST_AddNode(alstActiveObjs + playbackFlags,(NodeType *)obj);
+        memset(obj, 0, sizeof(*obj));
+        LST_AddNode(alstActiveObjs + playbackFlags, (NodeType *)obj);
         obj->gob_objectLoadData = loadData;
         obj->gob_xpos = x;
         obj->gob_ypos = y;
         obj->gob_xold = x;
         obj->gob_yold = y;
         obj->gob_oldContourDist = 0x7fffffff;
-        obj->gob_flags = aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK | playbackFlags;
+        obj->gob_flags = (aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK) | playbackFlags;
         obj->gob_type = type;
         obj->gob_xScale = 0x10000;
         obj->gob_yScale = 0x10000;
@@ -147,18 +130,17 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
         obj->gob_clidFunc = aObjectTypeTable[type].gdat_clidFunc;
         obj->gob_doitFunc = aObjectTypeTable[type].gdat_doitFunc;
         obj->gob_drawFunc = aObjectTypeTable[type].gdat_drawFunc;
-        CLD_AddObjectCollision (obj,(aObjectTypeTable[type].gdat_flags & OB_CLDPRIO_MASK) >> 4, (aObjectTypeTable[type].gdat_flags & OB_CLDTYPE_MASK) >> 8,CLD_CheckCollisionNormal);
+        CLD_AddObjectCollision(obj, (aObjectTypeTable[type].gdat_flags & OB_CLDPRIO_MASK) >> 4,
+                               (aObjectTypeTable[type].gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
         loadObjIt = paObjectLoadDataTable[id - 1].gte_initData;
         /* Start values of the object from the level file */
-        offset = loadObjIt->goid_gobPropertyOffset;
-        while (offset != 0) {
+        while (loadObjIt->goid_gobPropertyOffset != 0) {
             pValue = &loadObjIt->goid_gobPropertyValue;
             pOffset = &loadObjIt->goid_gobPropertyOffset;
             loadObjIt++;
             obj->gob_field[*pOffset & 0xffff] = *pValue;
-            offset = loadObjIt->goid_gobPropertyOffset;
         }
-        GOB_ExecInitFunc(obj,0);
+        GOB_ExecInitFunc(obj, 0);
         nActiveObjects++;
     }
     return obj;
@@ -170,9 +152,9 @@ void GOB_RemoveMapObject(GXObject *obj)
 {
     uint *pIndexWord;
 
-    if ((obj->gob_poin != NULL) && ((obj->gob_flags & OB_NO_RESPAWN) == 0)) {
+    if (obj->gob_poin != NULL && (obj->gob_flags & OB_NO_RESPAWN) == 0) {
         pIndexWord = &obj->gob_poin->oin_IndexByYNType;
-        *pIndexWord = *pIndexWord & 0xffff7fff;
+        *pIndexWord &= 0xffff7fff;
     }
     GOB_RemoveObject(obj);
 }
@@ -183,35 +165,28 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
 {
     GXObject *obj;
     E_OBJTYPE value;
-    int nDwordsLeft;
     GXObjectInitData *initData;
     ObjectIntro *linked;
     E_OB layer;
     uint loadId;
-    GXObject *pClear;
     ObjectIntro_Wired *wired;
-    ObjectIntro_Wired *pNext;
     uint *pOffset;
     uint *pValue;
-    uint property;
 
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
     if (obj != NULL) {
-        pClear = obj;
         /* Clear the object */
-        for (nDwordsLeft = 0x81; nDwordsLeft != 0; nDwordsLeft--) {
-            (pClear->gob_node).nd_next = NULL;
-            pClear = (GXObject *)&(pClear->gob_node).nd_prev;
-        }
-        layer = ((intro->oin_FlagsNLoadID & 0xf000000) >> 0x18) + 1;
+        memset(obj, 0, sizeof(*obj));
+        layer = ((intro->oin_FlagsNLoadID & 0xf000000) >> 24) + 1;
         /* Only 8 layers: give the object back */
-        if (8 < layer) {
-            DEBUG_PrintToDebugger ("Error: Object type %ld has too high a priority %ld\n",intro->oin_IndexByYNType & 0x3fff,layer );
-            LST_AddNode(&lstVacantGXObjects,(NodeType *)obj);
+        if (layer > 8) {
+            DEBUG_PrintToDebugger("Error: Object type %ld has too high a priority %ld\n",
+                                  intro->oin_IndexByYNType & 0x3fff, layer);
+            LST_AddNode(&lstVacantGXObjects, (NodeType *)obj);
             nActiveObjects--;
             return;
         }
-        LST_AddNode(alstActiveObjs + layer,(NodeType *)obj);
+        LST_AddNode(alstActiveObjs + layer, (NodeType *)obj);
         value = intro->oin_IndexByYNType & 0x3fff;
         obj->gob_type = value;
         loadId = intro->oin_FlagsNLoadID & 0xffff;
@@ -220,13 +195,13 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
         }
         /* Start position: x in the high, y in the low 16 bits */
         obj->gob_xpos = intro->oin_InitPos & 0xffff0000;
-        obj->gob_ypos = intro->oin_InitPos << 0x10;
+        obj->gob_ypos = intro->oin_InitPos << 16;
         obj->gob_xold = obj->gob_xpos;
         obj->gob_yold = obj->gob_ypos;
         obj->gob_oldContourDist = 0x7fffffff;
-        layer = aObjectTypeTable[value].gdat_flags & ~OB_LAYER_MASK | layer;
+        layer |= aObjectTypeTable[value].gdat_flags & ~OB_LAYER_MASK;
         obj->gob_flags = layer;
-        obj->gob_flags = intro->oin_FlagsNLoadID & (OB_FLIPX|OB_FLIPY) | layer;
+        obj->gob_flags = (intro->oin_FlagsNLoadID & (OB_FLIPX | OB_FLIPY)) | layer;
         obj->gob_xScale = 0x10000;
         obj->gob_yScale = 0x10000;
         obj->gob_removeDist = tracker->oit_dpixRemove;
@@ -238,38 +213,32 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
         obj->gob_poit = tracker;
         /* Mark the map entry as in use */
         intro->oin_IndexByYNType |= 0x8000;
-        CLD_AddObjectCollision (obj,(aObjectTypeTable[value].gdat_flags & OB_CLDPRIO_MASK) >> 4, (aObjectTypeTable[value].gdat_flags & OB_CLDTYPE_MASK) >> 8,CLD_CheckCollisionNormal) ;
+        CLD_AddObjectCollision(obj, (aObjectTypeTable[value].gdat_flags & OB_CLDPRIO_MASK) >> 4,
+                               (aObjectTypeTable[value].gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
         if (loadId != 0) {
             /* Start values shared by all objects with these graphics */
             initData = paObjectLoadDataTable[loadId - 1].gte_initData;
-            property = initData->goid_gobPropertyOffset;
-            while (property != 0) {
+            while (initData->goid_gobPropertyOffset != 0) {
                 pValue = &initData->goid_gobPropertyValue;
                 pOffset = &initData->goid_gobPropertyOffset;
                 initData++;
                 obj->gob_field[*pOffset & 0xffff] = *pValue;
-                property = initData->goid_gobPropertyOffset;
             }
         }
         /* Start values of this object; flag 0x10000000 = create another map object */
-        wired = intro->oin_pWired;
-        loadId = wired->type;
-        while (loadId != 0) {
+        for (wired = intro->oin_pWired; wired->type != 0; wired++) {
             loadId = wired->data;
             if ((wired->type & 0x10000000) == 0) {
                 obj->gob_field[wired->type & 0xffff] = loadId;
             }
             else {
-                linked = apObjIntroLists[loadId >> 0x10]->oit_rgOinFirst + (loadId & 0xffff);
+                linked = apObjIntroLists[loadId >> 16]->oit_rgOinFirst + (loadId & 0xffff);
                 if ((linked->oin_IndexByYNType & 0x8000) == 0) {
-                    GOB_AddMapObject(linked,apObjIntroLists[loadId >> 0x10]);
+                    GOB_AddMapObject(linked, apObjIntroLists[loadId >> 16]);
                 }
             }
-            pNext = wired + 1;
-            wired++;
-            loadId = pNext->type;
         }
-        GOB_ExecInitFunc(obj,0);
+        GOB_ExecInitFunc(obj, 0);
         nActiveObjects++;
     }
 }
@@ -292,14 +261,14 @@ void GOB_RemoveAnyObject(GXObject *obj)
 void GOB_RemoveAllObjects(void)
 {
     GXObject *obj;
-    ListType *list;
+    int i;
 
-    for (list = alstActiveObjs; list < alstActiveObjs + 10; list++) {
-        while (obj = (GXObject *)LST_PopNode(list), obj != NULL) {
+    for (i = 0; i < 10; i++) {
+        while ((obj = (GXObject *)LST_PopNode(&alstActiveObjs[i])) != NULL) {
             if ((obj->gob_flags & OB_REMOVED) == 0) {
                 GOB_RemoveMapObject(obj);
             }
-            LST_AddNode(&lstVacantGXObjects,(NodeType *)obj);
+            LST_AddNode(&lstVacantGXObjects, (NodeType *)obj);
             nActiveObjects--;
         }
     }
@@ -315,29 +284,25 @@ void GOB_RemoveAllObjects(void)
    lstVacantGXObjects */
 void GOB_FreeAllRemovedObjects(void)
 {
-    NodeType *x;
-    ListType *list;
     NodeType *next;
     GXObject *nextObj;
     GXObject *obj;
+    int i;
 
-    list = alstActiveObjs;
     CLD_FreeAllRemovedCollisionObjects();
-    do {
-        next = (((GXObject *)list->lst_head)->gob_node).nd_next;
-        obj = (GXObject *)list->lst_head;
-        while (next != NULL) {
-            nextObj = (GXObject *)(obj->gob_node).nd_next;
+    for (i = 0; i < 10; i++) {
+        obj = (GXObject *)alstActiveObjs[i].lst_head;
+        for (next = ((GXObject *)alstActiveObjs[i].lst_head)->gob_node.nd_next; next != NULL;
+             next = nextObj->gob_node.nd_next) {
+            nextObj = (GXObject *)obj->gob_node.nd_next;
             if ((obj->gob_flags & OB_REMOVED) != 0) {
                 LST_DetachNode(&obj->gob_node);
-                LST_AddNode(&lstVacantGXObjects,&obj->gob_node);
+                LST_AddNode(&lstVacantGXObjects, &obj->gob_node);
                 nActiveObjects--;
             }
             obj = nextObj;
-            next = (nextObj->gob_node).nd_next;
         }
-        list++;
-    } while (list < alstActiveObjs + 10);
+    }
 }
 
 /* 0x419B80
@@ -345,8 +310,8 @@ void GOB_FreeAllRemovedObjects(void)
 void GOB_SetObjectDisplayPriority(GXObject *node, int layerOff)
 {
     LST_DetachNode(&node->gob_node);
-    LST_AddNode(alstActiveObjs + layerOff,&node->gob_node);
-    node->gob_flags = node->gob_flags & ~OB_LAYER_MASK | layerOff;
+    LST_AddNode(alstActiveObjs + layerOff, &node->gob_node);
+    node->gob_flags = (node->gob_flags & ~OB_LAYER_MASK) | layerOff;
 }
 
 /* 0x419BC0
@@ -354,7 +319,7 @@ void GOB_SetObjectDisplayPriority(GXObject *node, int layerOff)
 void GOB_PutObjectBehindObject(GXObject *obj, GXObject *other)
 {
     LST_DetachNode(&obj->gob_node);
-    LST_InsertNodeBefore(&other->gob_node,&obj->gob_node);
+    LST_InsertNodeBefore(&other->gob_node, &obj->gob_node);
 }
 
 /* 0x419BE0
@@ -362,7 +327,7 @@ void GOB_PutObjectBehindObject(GXObject *obj, GXObject *other)
 void GOB_PutObjectInfrontOfObject(GXObject *obj, GXObject *other)
 {
     LST_DetachNode(&obj->gob_node);
-    LST_InsertNodeAfter(&other->gob_node,&obj->gob_node);
+    LST_InsertNodeAfter(&other->gob_node, &obj->gob_node);
 }
 
 /* 0x419C00
@@ -402,7 +367,8 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
         return 0;
     }
     hotTable = frame->gxfrm_hotspots;
-    if ((((hotTable == NULL) || (hotTable->gxhtb_numTables < table)) || (spots = hotTable->gxhtb_tables[table], spots == NULL)) || (*spots <= index)) {
+    if (hotTable == NULL || hotTable->gxhtb_numTables < table || (spots = hotTable->gxhtb_tables[table]) == NULL ||
+        *spots <= index) {
         return 0;
     }
     x = spots[index * 2 + 1];
@@ -415,10 +381,10 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
         y = -y;
     }
     if (obj->gob_xScale != 0x10000) {
-        x = (x >> 0x10) * obj->gob_xScale;
+        x = (x >> 16) * obj->gob_xScale;
     }
     if (obj->gob_yScale != 0x10000) {
-        y = (y >> 0x10) * obj->gob_yScale;
+        y = (y >> 16) * obj->gob_yScale;
     }
     angle = obj->gob_angle;
     if (angle == 0) {
@@ -428,76 +394,76 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
     }
     /* Inline sine and cosine tables, angle in 256 steps */
     angleHi = angle & 0xffff0000;
-    angle8 = (int)angle >> 0x10;
+    angle8 = (int)angle >> 16;
     if ((int)angleHi < 0) {
         if ((int)angleHi < -0x1000000) {
-            sign1 = (int)-angle8 >> 0x1f;
-            quarter1 = ((-angle8 ^ sign1) - sign1 & 0xff ^ sign1) - sign1;
-            if (quarter1 < 0x81) {
-                if (quarter1 < 0x41) {
+            sign1 = (int)-angle8 >> 31;
+            quarter1 = ((((-angle8 ^ sign1) - sign1) & 0xff) ^ sign1) - sign1;
+            if (quarter1 <= 128) {
+                if (quarter1 <= 64) {
                     negSin = aiSinQuarter[quarter1];
                 }
                 else {
                     negSin = aiSinQuarter[128 - quarter1];
                 }
             }
-            else if (quarter1 + -0x80 < 0x41) {
+            else if (quarter1 - 128 <= 0x40) {
                 negSin = -aiSinQuarter[quarter1 - 128];
             }
             else {
-                negSin = -aiSinQuarter[256 - quarter1];
+                negSin = -aiSinQuarter[0x100 - quarter1];
             }
         }
         else if ((int)angleHi < -0x800000) {
-            if ((int)(-0x80 - angle8) < 0x41) {
-                negSin = -aiSinQuarter[-128 - angle8];
+            if ((int)(-0x80 - angle8) <= 0x40) {
+                negSin = -aiSinQuarter[-0x80 - angle8];
             }
             else {
-                negSin = -aiSinQuarter[angle8 + 256];
+                negSin = -aiSinQuarter[angle8 + 0x100];
             }
         }
         else {
-            if (-0x400001 < (int)angleHi) {
+            if ((int)angleHi > -0x400001) {
                 sinTable = aiSinQuarter;
                 goto LAB_00419e29;
             }
-            negSin = aiSinQuarter[angle8 + 128];
+            negSin = aiSinQuarter[angle8 + 0x80];
         }
-LAB_00419e34:
+    LAB_00419e34:
         sin = -negSin;
     }
-    else if ((int)angleHi < 0x1000001) {
-        if (0x800000 < (int)angleHi) {
-            if ((int)(angle8 - 0x80) < 0x41) {
-                negSin = aiSinQuarter[angle8 - 128];
+    else if ((int)angleHi <= 0x1000000) {
+        if ((int)angleHi > 0x800000) {
+            if ((int)(angle8 - 0x80) <= 0x40) {
+                negSin = aiSinQuarter[angle8 - 0x80];
             }
             else {
-                sinTable = (aiSinQuarter + 256);
-LAB_00419e29:
+                sinTable = aiSinQuarter + 0x100;
+            LAB_00419e29:
                 negSin = sinTable[-angle8];
             }
             goto LAB_00419e34;
         }
-        if ((int)angleHi < 0x400001) {
+        if ((int)angleHi <= 0x400000) {
             sin = aiSinQuarter[angle8];
         }
         else {
-            sin = aiSinQuarter[128 - angle8];
+            sin = aiSinQuarter[0x80 - angle8];
         }
     }
     else {
-        sign2 = (int)angle >> 0x1f;
-        quarter2 = ((angle8 ^ sign2) - sign2 & 0xff ^ sign2) - sign2;
-        if (0x80 < quarter2) {
-            if (quarter2 + -0x80 < 0x41) {
+        sign2 = (int)angle >> 31;
+        quarter2 = ((((angle8 ^ sign2) - sign2) & 0xff) ^ sign2) - sign2;
+        if (quarter2 > 128) {
+            if (quarter2 - 128 <= 0x40) {
                 negSin = aiSinQuarter[quarter2 - 128];
             }
             else {
-                negSin = aiSinQuarter[256 - quarter2];
+                negSin = aiSinQuarter[0x100 - quarter2];
             }
             goto LAB_00419e34;
         }
-        if (quarter2 < 0x41) {
+        if (quarter2 <= 64) {
             sin = aiSinQuarter[quarter2];
         }
         else {
@@ -507,84 +473,86 @@ LAB_00419e29:
     angle90 = angle8 + 0x40;
     if ((int)angle90 < 0) {
         if ((int)angle90 < -0x100) {
-            sign3 = (int)(-angle8 - 0x40) >> 0x1f;
-            quarter3 = ((-angle8 - 0x40 ^ sign3) - sign3 & 0xff ^ sign3) - sign3;
-            if (quarter3 < 0x81) {
-                if (0x40 < quarter3) {
-                    sinEntry = (aiSinQuarter + 128) + -quarter3;
+            sign3 = (int)(-angle8 - 64) >> 31;
+            quarter3 = (((((-angle8 - 0x40) ^ sign3) - sign3) & 0xff) ^ sign3) - sign3;
+            if (quarter3 <= 128) {
+                if (quarter3 > 64) {
+                    sinEntry = aiSinQuarter + 128 - quarter3;
                     goto LAB_00419f8d;
                 }
                 negCos = aiSinQuarter[quarter3];
             }
-            else if (quarter3 + -0x80 < 0x41) {
+            else if (quarter3 - 128 <= 0x40) {
                 negCos = -aiSinQuarter[quarter3 - 128];
             }
             else {
-                negCos = -aiSinQuarter[256 - quarter3];
+                negCos = -aiSinQuarter[0x100 - quarter3];
             }
         }
         else if ((int)angle90 < -0x80) {
-            if ((int)(-0xc0 - angle8) < 0x41) {
+            if ((int)(-0xc0 - angle8) <= 0x40) {
                 /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negCos = -aiSinQuarter[-192 - angle8];
+                negCos = -aiSinQuarter[-0xc0 - angle8];
             }
             else {
                 /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negCos = -aiSinQuarter[angle8 + 320];
+                negCos = -aiSinQuarter[angle8 + 0x140];
             }
         }
         else {
-            if (-0x41 < (int)angle90) {
-                sinAddr = (int)(aiSinQuarter - 64);
-                goto LAB_00419f88;
+            if ((int)angle90 > -65) {
+                sinEntry = (uint *)((int)(aiSinQuarter - 64) + angle8 * -4);
+                goto LAB_00419f8d;
             }
-            negCos = aiSinQuarter[angle8 + 192];
+            negCos = aiSinQuarter[angle8 + 0xc0];
         }
     }
-    else if ((int)angle90 < 0x101) {
-        if ((int)angle90 < 0x81) {
-            if ((int)angle90 < 0x41) {
+    else if ((int)angle90 <= 0x100) {
+        if ((int)angle90 <= 0x80) {
+            if ((int)angle90 <= 64) {
                 cos = aiSinQuarter[angle8 + 0x40];
             }
             else {
                 cos = aiSinQuarter[0x40 - angle8];
             }
-            goto LAB_00419f91;
+            *outX = (x >> 16) * cos - sin * (y >> 16);
+            *outY = sin * (x >> 16) + (y >> 16) * cos;
+            return 1;
         }
-        if (0x40 < (int)(angle8 - 0x40)) {
+        if ((int)(angle8 - 0x40) > 0x40) {
             sinAddr = (int)(aiSinQuarter + 192);
-LAB_00419f88:
             sinEntry = (uint *)(sinAddr + angle8 * -4);
             goto LAB_00419f8d;
         }
-        negCos = aiSinQuarter[angle8 - 64];
+        negCos = aiSinQuarter[angle8 - 0x40];
     }
     else {
-        sign4 = (int)angle90 >> 0x1f;
-        quarter4 = ((angle90 ^ sign4) - sign4 & 0xff ^ sign4) - sign4;
-        if (quarter4 < 0x81) {
-            if (quarter4 < 0x41) {
+        sign4 = (int)angle90 >> 31;
+        quarter4 = ((((angle90 ^ sign4) - sign4) & 0xff) ^ sign4) - sign4;
+        if (quarter4 <= 128) {
+            if (quarter4 <= 64) {
                 cos = aiSinQuarter[quarter4];
             }
             else {
                 cos = aiSinQuarter[128 - quarter4];
             }
-            goto LAB_00419f91;
+            *outX = (x >> 16) * cos - sin * (y >> 16);
+            *outY = sin * (x >> 16) + (y >> 16) * cos;
+            return 1;
         }
-        if (quarter4 + -0x80 < 0x41) {
+        if (quarter4 - 128 <= 0x40) {
             negCos = aiSinQuarter[quarter4 - 128];
         }
         else {
-            sinEntry = (uint *)((aiSinQuarter + 256) + -quarter4);
-LAB_00419f8d:
+            sinEntry = (uint *)(aiSinQuarter + 0x100 - quarter4);
+        LAB_00419f8d:
             negCos = *sinEntry;
         }
     }
-    cos = -(int)negCos;
-LAB_00419f91:
+    cos = -negCos;
     /* Turn the point */
-    *outX = (x >> 0x10) * cos - sin * (y >> 0x10);
-    *outY = sin * (x >> 0x10) + (y >> 0x10) * cos;
+    *outX = (x >> 16) * cos - sin * (y >> 16);
+    *outY = sin * (x >> 16) + (y >> 16) * cos;
     return 1;
 }
 
@@ -592,13 +560,10 @@ LAB_00419f91:
    Bounds-checked RM_GetBlockAt on the level map; outside the map returns blocks[0] */
 M1Block *M1_GetBlockAt(M1Level *lev, int x, int y)
 {
-    M1Block *block;
-
-    if ((((x < 0) || (pLevData->lvl_map->rmp_width <= x)) || (y < 0)) || (pLevData->lvl_map->rmp_height <= y)) {
+    if (x < 0 || pLevData->lvl_map->rmp_width <= x || y < 0 || pLevData->lvl_map->rmp_height <= y) {
         return *lev->lvl_blocks;
     }
-    block = RM_GetBlockAt(lev->lvl_map,lev->lvl_blocks,x,y);
-    return block;
+    return RM_GetBlockAt(lev->lvl_map, lev->lvl_blocks, x, y);
 }
 
 /* 0x41A030
@@ -629,10 +594,7 @@ void GOB_DisplayFrameAt(GXObject *obj, int group, int index, int x, int y)
    GOB_CheckLanding with the feet at the object position */
 int GOB_CheckLandingHere(GXObject *obj)
 {
-    int landed;
-
-    landed = GOB_CheckLanding(obj,0);
-    return landed;
+    return GOB_CheckLanding(obj, 0);
 }
 
 /* 0x41A0A0
@@ -644,20 +606,21 @@ int GOB_CheckLanding(GXObject *obj, int yOffset)
 
     obj->gob_ypos += yOffset;
     /* Surface under the (moved) feet */
-    dist = GOB_GetNearestContourDist(pLevData,obj);
+    dist = GOB_GetNearestContourDist(pLevData, obj);
     obj->gob_ypos -= yOffset;
-    if ((2 < iDebugLevel) && ((GXObject *)pPlayer == obj)) {
-        DEBUG_Printf("landeddist = %ld, old = %ld\n",dist >> 0x10,obj->gob_oldContourDist >> 0x10 );
+    if (iDebugLevel > 2 && (GXObject *)pPlayer == obj) {
+        DEBUG_Printf("landeddist = %ld, old = %ld\n", dist >> 16, obj->gob_oldContourDist >> 16);
     }
     /* Lands from 16 px below the surface to 1.5 px above, if it was not under it */
-    if (((dist < 0x18001) && (iMinLandingDist <= dist)) && ((-0x20001 < obj->gob_oldContourDist || (obj->gob_oldContourDist < -0x7e000000)))) {
+    if (dist <= 0x18000 && iMinLandingDist <= dist &&
+        (obj->gob_oldContourDist > -0x20001 || obj->gob_oldContourDist < -0x7e000000)) {
         obj->gob_oldContourDist = 0;
         obj->gob_ypos += dist;
         return 1;
     }
     /* No ground, but maybe on a platform */
     obj->gob_oldContourDist = dist;
-    if ((obj->gob_platform == NULL) || (obj->gob_platHitType != 0)) {
+    if (obj->gob_platform == NULL || obj->gob_platHitType != 0) {
         return 0;
     }
     return 1;
@@ -672,15 +635,16 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
     int y;
     bool onPlatform;
 
-    if ((obj->gob_platform == NULL) || (onPlatform = true, obj->gob_platHitType != 0)) {
+    if (obj->gob_platform == NULL || (onPlatform = true, obj->gob_platHitType != 0)) {
         onPlatform = false;
     }
     /* Nearest surface, up to 16 px away */
-    dist = GOB_GetNearestContourDist(lev,obj);
-    if ((2 < iDebugLevel) && (obj == (GXObject *)pPlayer)) {
-        DEBUG_Printf("gluedist = %ld\n",(int)dist >> 0x10);
+    dist = GOB_GetNearestContourDist(lev, obj);
+    if (iDebugLevel > 2 && obj == (GXObject *)pPlayer) {
+        DEBUG_Printf("gluedist = %ld\n", (int)dist >> 16);
     }
-    if (((int)((dist ^ (int)dist >> 0x1f) - ((int)dist >> 0x1f)) < 0x100000) && ((!onPlatform || ((0 < obj->gob_oldContourDist && ((int)dist < 1)))))) {
+    if ((int)((dist ^ ((int)dist >> 31)) - ((int)dist >> 31)) < 0x100000 &&
+        (!onPlatform || (obj->gob_oldContourDist > 0 && (int)dist <= 0))) {
         obj->gob_oldContourDist = 0;
         obj->gob_platform = NULL;
         obj->gob_platHitType = -1;
@@ -712,29 +676,32 @@ void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4)
     xOnScreen = obj->gob_xpos - iCameraX;
     yOnScreen = obj->gob_ypos - iCameraY;
     /* Silent when more than 96 px left, right or below or 64 px above the screen */
-    if ((((-0x600000 < xOnScreen) && (xOnScreen < 0x1a00000)) && (-0x400000 < yOnScreen)) && (yOnScreen < 0x1500000)) {
-        dx = xOnScreen + -0xa00000 >> 0x10;
+    if (xOnScreen > -0x600000 && xOnScreen < 0x1a00000 && yOnScreen > -0x400000 && yOnScreen < 0x1500000) {
+        dx = (xOnScreen - 0xa00000) >> 16;
         /* Off screen: 1 quieter for each pixel */
-        if (dx < -0x9f) {
-            volume = dx + 0xa0 + volume;
+        if (dx < -159) {
+            volume += dx + 160;
             /* Unlike on the right, a volume below 0 is not set to 0 here */
-            if (0x500 < volume) {
-                volume = 0x80;
+            if (volume > 1280) {
+                volume = 128;
             }
         }
-        else if ((0x9f < dx) && (volume = volume + (0xa0 - dx), volume < 0)) {
-            volume = 0;
+        else if (dx >= 160) {
+            volume += 160 - dx;
+            if (volume < 0) {
+                volume = 0;
+            }
         }
         /* In the middle unless less than 32 px from the edge or off screen */
         pan = 0;
-        if (dx < -0x7f) {
-            pan = dx + 0x80;
+        if (dx < -127) {
+            pan = dx + 128;
         }
-        else if (0x7f < dx) {
-            pan = dx + -0x80;
+        else if (dx >= 128) {
+            pan = dx - 128;
         }
         if (volume != 0) {
-            SND_PlaySound(snd,pan,0,volume,unused4,0);
+            SND_PlaySound(snd, pan, 0, volume, unused4, 0);
         }
     }
 }
@@ -743,21 +710,21 @@ void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4)
    GOB_MakeSound at volume/2 (SCRIPT_PlaySoundWithVolume) */
 void GOB_MakeSoundHalfVolume(GXObject *obj, int snd, int volume)
 {
-    GOB_MakeSound(obj,snd,volume >> 1,0x40);
+    GOB_MakeSound(obj, snd, volume >> 1, 64);
 }
 
 /* 0x41A340
    GOB_MakeSound at volume 0x60 */
 void GOB_MakeSoundDefault(GXObject *obj, int snd)
 {
-    GOB_MakeSound(obj,snd,0x60,0x40);
+    GOB_MakeSound(obj, snd, 96, 64);
 }
 
 /* 0x41A360
    Sound in the middle, at half of volume */
 void SND_PlaySound2D(int snd, int volume)
 {
-    SND_PlaySound(snd,0,0,volume >> 1,0x40,1000);
+    SND_PlaySound(snd, 0, 0, volume >> 1, 64, 1000);
 }
 
 /* 0x41A380
@@ -771,14 +738,14 @@ GXObFrame *GOB_GetFrame(GXObject *obj)
 
     frame = NULL;
     loadData = obj->gob_objectLoadData;
-    if (((loadData != NULL) && (index = obj->gob_currentFrameIndex, -1 < index)) && (group = obj->gob_currentFrameGroup, -1 < group)) {
+    if (loadData != NULL && (index = obj->gob_currentFrameIndex) >= 0 && (group = obj->gob_currentFrameGroup) >= 0) {
         if (loadData->gxlob_version != 0) {
             if (loadData->gxlob_numAnims <= group) {
-                DEBUG_PrintToDebugger("ERROR: currentFrameGroup out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: currentFrameGroup out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
             if (loadData->gxlob_numFrames[group] < index) {
-                DEBUG_PrintToDebugger("ERROR: currentFrameIndex out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: currentFrameIndex out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
         }
@@ -801,14 +768,14 @@ GXObFrame *GOB_GetOldFrame(GXObject *obj)
 
     frame = NULL;
     loadData = obj->gob_objectLoadData;
-    if (((loadData != NULL) && (index = obj->gob_oldIndex, -1 < index)) && (group = obj->gob_oldGroup, -1 < group)) {
+    if (loadData != NULL && (index = obj->gob_oldIndex) >= 0 && (group = obj->gob_oldGroup) >= 0) {
         if (loadData->gxlob_version != 0) {
             if (loadData->gxlob_numAnims <= group) {
-                DEBUG_PrintToDebugger("ERROR: oldGroup out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: oldGroup out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
             if (loadData->gxlob_numFrames[group] < index) {
-                DEBUG_PrintToDebugger("ERROR: oldIndex out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: oldIndex out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
         }
@@ -831,14 +798,14 @@ GXObFrame *GOB_GetFrameNoFallback(GXObject *obj)
 
     frame = NULL;
     loadData = obj->gob_objectLoadData;
-    if (((loadData != NULL) && (index = obj->gob_currentFrameIndex, -1 < index)) && (group = obj->gob_currentFrameGroup, -1 < group)) {
+    if (loadData != NULL && (index = obj->gob_currentFrameIndex) >= 0 && (group = obj->gob_currentFrameGroup) >= 0) {
         if (loadData->gxlob_version != 0) {
             if (loadData->gxlob_numAnims <= group) {
-                DEBUG_PrintToDebugger("ERROR: currentFrameGroup out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: currentFrameGroup out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
             if (loadData->gxlob_numFrames[group] < index) {
-                DEBUG_PrintToDebugger("ERROR: currentFrameIndex out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: currentFrameIndex out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
         }
@@ -858,14 +825,14 @@ GXObFrame *GOB_GetCurrentFrame(GXObject *obj)
 
     frame = NULL;
     loadData = obj->gob_objectLoadData;
-    if (((loadData != NULL) && (index = obj->gob_currentFrameIndex, -1 < index)) && (group = obj->gob_currentFrameGroup, -1 < group)) {
+    if (loadData != NULL && (index = obj->gob_currentFrameIndex) >= 0 && (group = obj->gob_currentFrameGroup) >= 0) {
         if (loadData->gxlob_version != 0) {
             if (loadData->gxlob_numAnims <= group) {
-                DEBUG_PrintToDebugger("ERROR: currentFrameGroup out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: currentFrameGroup out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
             if (loadData->gxlob_numFrames[group] < index) {
-                DEBUG_PrintToDebugger("ERROR: currentFrameIndex out of range for ob type #%ld\n",obj->gob_type);
+                DEBUG_PrintToDebugger("ERROR: currentFrameIndex out of range for ob type #%ld\n", obj->gob_type);
                 return NULL;
             }
         }

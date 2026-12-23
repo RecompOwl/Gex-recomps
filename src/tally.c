@@ -17,13 +17,13 @@ void TallyInit(Tally *obj)
     obj->tal_unused6 = 0x640000;
     obj->gob_currentFrameIndex = -1;
     obj->tal_remoteFrame = 0;
-    GOB_SetObjectDisplayPriority((GXObject *)obj,4);
+    GOB_SetObjectDisplayPriority((GXObject *)obj, 4);
     iTallyUnusedXVel = 0;
-    iTallyUnusedAnim = 0x25;
+    iTallyUnusedAnim = 37;
     iTallyUnused9 = 9;
     obj->tal_unused4 = 0;
     iTallyStepSpeed = 0x1999;
-    GOB_AddObject(OBT_PLAYER,0x640000,iTallyGexY,pPlayerObjectLoadData);
+    GOB_AddObject(OBT_PLAYER, 0x640000, iTallyGexY, pPlayerObjectLoadData);
     pPlayer->gob_flags |= OB_FLIPX;
 }
 
@@ -39,11 +39,11 @@ void TallyDoit(Tally *obj)
     int *pSlot;
 
     levelFlags = aLevelInfo[iPrevLevel].flags;
-    if ((obj->tal_delay & 0xffff0000U) == 0) {
-        obj->tal_delay = iTallyStepSpeed + obj->tal_delay;
+    if ((obj->tal_delay & 0xffff0000) == 0) {
+        obj->tal_delay += iTallyStepSpeed;
         return;
     }
-    switch(obj->tal_step) {
+    switch (obj->tal_step) {
     case 1:
         if (obj->tal_count == 0) {
             obj->tal_step = 2;
@@ -55,23 +55,23 @@ void TallyDoit(Tally *obj)
             if ((levelFlags & LVF_BOSS) == 0) {
                 if (*pSlot == 0) {
                     /* Health points: 250, then doubled for each one left */
-                    *pSlot = 0xfa;
+                    *pSlot = 250;
                 }
                 else {
-                    *pSlot = *pSlot * 2;
+                    *pSlot *= 2;
                 }
             }
             else {
                 /* Boss level: 25000 once */
                 *pSlot = 25000;
             }
-            GOB_AddScorePopup((GXObject *)obj,*pSlot,obj->gob_xpos,obj->gob_ypos);
-            SND_PlaySound2D(0x72,0xff);
+            GOB_AddScorePopup((GXObject *)obj, *pSlot, obj->gob_xpos, obj->gob_ypos);
+            SND_PlaySound2D(114, 255);
             obj->gob_xpos += 0xe0000;
-            TallyPrintNumber(obj->tal_step,*pSlot);
+            TallyPrintNumber(obj->tal_step, *pSlot);
             if ((levelFlags & LVF_BOSS) == 0) {
                 iHealthPoints--;
-                obj->tal_count = obj->tal_count + -1;
+                obj->tal_count--;
             }
             else {
                 obj->tal_count = 0;
@@ -83,23 +83,23 @@ void TallyDoit(Tally *obj)
     case 2:
         hasBonus = false;
         if ((levelFlags & LVF_BOSS) == 0) {
-            if (-1 < obj->tal_count) {
+            if (obj->tal_count >= 0) {
                 pPoints = aiStoredPowerUp + obj->tal_count;
                 do {
-                    if (PU_NONE < *pPoints) {
+                    if (*pPoints > PU_NONE) {
                         hasBonus = true;
                     }
                     pPoints--;
                     pSlot = &obj->tal_count;
-                    *pSlot = *pSlot + -1;
-                } while (-1 < *pSlot);
+                    (*pSlot)--;
+                } while (*pSlot >= 0);
             }
             if (!hasBonus) {
                 if (nPawContainers < 4) {
                     obj->tal_step = 4;
                     obj->gob_xpos = 0x640000;
                     obj->gob_ypos = iTallyGexY;
-                    iTallyUnusedAnim = 0x26;
+                    iTallyUnusedAnim = 38;
                     obj->tal_unused4 = 0;
                     iTallyUnused9 = 9;
                     iTallyUnusedXVel = 0x40000;
@@ -112,7 +112,7 @@ void TallyDoit(Tally *obj)
                     obj->tal_step = 4;
                     obj->gob_xpos = 0x640000;
                     obj->gob_ypos = iTallyGexY;
-                    iTallyUnusedAnim = 0x26;
+                    iTallyUnusedAnim = 38;
                     obj->tal_unused4 = 0;
                     iTallyUnused9 = 9;
                     iTallyUnusedXVel = 0x40000;
@@ -128,19 +128,19 @@ void TallyDoit(Tally *obj)
                 else {
                     obj->tal_points = points * 2;
                 }
-                GOB_AddScorePopup((GXObject *)obj,obj->tal_points,obj->gob_xpos,obj->gob_ypos);
-                SND_PlaySound2D(0x72,0xff);
+                GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+                SND_PlaySound2D(114, 255);
                 points = obj->tal_points;
                 itemId = 2;
             }
             else {
-                GOB_AddScorePopup((GXObject *)obj,points,obj->gob_xpos,obj->gob_ypos);
-                SND_PlaySound2D(0x72,0xff);
+                GOB_AddScorePopup((GXObject *)obj, points, obj->gob_xpos, obj->gob_ypos);
+                SND_PlaySound2D(114, 255);
                 points = obj->tal_points;
                 itemId = 3;
             }
-            TallyPrintNumber(itemId,points);
-            obj->gob_xpos = obj->gob_xpos + -0xe0000;
+            TallyPrintNumber(itemId, points);
+            obj->gob_xpos -= 0xe0000;
         }
         else if (obj->tal_count == iHealthPoints) {
             obj->tal_step = 4;
@@ -149,8 +149,8 @@ void TallyDoit(Tally *obj)
             /* Boss level: one life for each health point left */
             nLives++;
             obj->tal_count++;
-            SND_PlaySound2D(0x72,0xff);
-            TallyPrintNumber(3,obj->tal_count);
+            SND_PlaySound2D(114, 255);
+            TallyPrintNumber(3, obj->tal_count);
         }
         break;
     case 4:
@@ -164,7 +164,7 @@ void TallyDoit(Tally *obj)
         }
         break;
     case 7:
-        if (((iMusicPlaying == 0) || (points = SND_MusicFinished(), points != 0)) && (0x153ffff < pPlayer->gob_xpos)) {
+        if ((iMusicPlaying == 0 || SND_MusicFinished() != 0) && pPlayer->gob_xpos >= 0x1540000) {
             bPlayerAutoWalk = 0;
             iGameMode = GM_PLAY_LEVEL;
             eExitTransition = ET_FADE;
@@ -177,51 +177,22 @@ void TallyDoit(Tally *obj)
    Writes value right-aligned with leading zeros into the text of menu item id */
 void TallyPrintNumber(int id, int value)
 {
-    MenuItem *item;
-    uint count;
-    int nText;
+    char *text;
+    char digits[8];
     int nDigits;
-    char *pOut;
-    char *pDigit;
-    char digits [8];
-    char c;
-    int digitPos;
+    int i;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,id);
-    pOut = item->mi_text;
-    sprintf(digits,szFormatInt,value);
-    count = 0xffffffff;
-    pDigit = digits;
-    do {
-        if (count == 0) break;
-        count--;
-        c = *pDigit;
-        pDigit++;
-    } while (c != '\0');
-    nDigits = ~count - 1;
-    count = 0xffffffff;
-    pDigit = pOut;
-    do {
-        if (count == 0) break;
-        count--;
-        c = *pDigit;
-        pDigit++;
-    } while (c != '\0');
-    nText = ~count - 1;
-    pOut += (~count - 2);
-    if (0 < nText) {
-        do {
-            if (nDigits == 0) {
-                *pOut = '0';
-            }
-            else {
-                digitPos = nDigits + -1;
-                nDigits--;
-                *pOut = digits[digitPos];
-            }
-            nText--;
-            pOut--;
-        } while (nText != 0);
+    text = ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id))->mi_text;
+    sprintf(digits, szFormatInt, value);
+    nDigits = strlen(digits);
+    for (i = strlen(text) - 1; i >= 0; i--) {
+        if (nDigits == 0) {
+            text[i] = '0';
+        }
+        else {
+            nDigits--;
+            text[i] = digits[nDigits];
+        }
     }
 }
 
@@ -230,11 +201,11 @@ void TallyPrintNumber(int id, int value)
 void TallyDraw(Tally *obj)
 {
     int i;
-    uint *pRemote;
-    byte abRemoteAnim [24];
+    byte abRemoteAnim[24];
     int savedX;
     int savedY;
     uint remote;
+    int j;
 
     i = 0;
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
@@ -244,42 +215,42 @@ void TallyDraw(Tally *obj)
     abRemoteAnim[1] = 0;
     abRemoteAnim[3] = 2;
     abRemoteAnim[4] = 8;
-    abRemoteAnim[5] = 0xe;
+    abRemoteAnim[5] = 14;
     abRemoteAnim[6] = 1;
     abRemoteAnim[7] = 7;
-    abRemoteAnim[8] = 0xd;
+    abRemoteAnim[8] = 13;
     abRemoteAnim[9] = 4;
     abRemoteAnim[10] = 10;
-    abRemoteAnim[0xb] = 0x10;
-    abRemoteAnim[0xc] = 5;
-    abRemoteAnim[0xd] = 0xb;
-    abRemoteAnim[0xe] = 0x11;
+    abRemoteAnim[11] = 0x10;
+    abRemoteAnim[12] = 5;
+    abRemoteAnim[13] = 0xb;
+    abRemoteAnim[14] = 0x11;
     abRemoteAnim[2] = 0;
-    abRemoteAnim[0x12] = 0;
-    abRemoteAnim[0xf] = 3;
-    abRemoteAnim[0x10] = 9;
-    abRemoteAnim[0x11] = 0xf;
-    pRemote = auHeldRemotes;
-    abRemoteAnim[0x13] = 6;
-    abRemoteAnim[0x14] = 0xc;
+    abRemoteAnim[18] = 0;
+    abRemoteAnim[15] = 3;
+    abRemoteAnim[16] = 9;
+    abRemoteAnim[17] = 0xf;
+    abRemoteAnim[19] = 6;
+    abRemoteAnim[20] = 0xc;
     obj->gob_xpos = iTallyRemoteX;
     obj->gob_ypos = iTallyRemoteY;
-    do {
-        remote = *pRemote;
+    for (j = 0; j < 6; j++) {
+        remote = auHeldRemotes[j];
         /* 3 and 4 = empty place */
-        if ((remote != 4) && (remote != 3)) {
+        if (remote != 4 && remote != 3) {
             /* 38 frames = one turn; every remote is one frame ahead of the last */
-            obj->gob_currentFrameIndex = (obj->tal_remoteFrame + i) % 0x26 + (uint)abRemoteAnim [(aLevelInfo[(remote & 0xffff00) >> 8].flags & 0xf) * 3 + ((remote & 0xf000000) >> 0x18)] * 0x26;
+            obj->gob_currentFrameIndex = (obj->tal_remoteFrame + i) % 38 +
+                                         (uint)abRemoteAnim[(aLevelInfo[(remote & 0xffff00) >> 8].flags & 0xf) * 3 +
+                                                            ((remote & 0xf000000) >> 24)] *
+                                             38;
             GOB_DisplayObject((GXObject *)obj);
             obj->gob_xpos += iTallyRemoteStep;
         }
-        pRemote++;
         i++;
-    } while (pRemote < &auHeldRemotes[6]);
+    }
     obj->gob_currentFrameIndex = -1;
-    i = obj->tal_remoteFrame + 1;
-    obj->tal_remoteFrame = i;
-    if (0x25 < i) {
+    obj->tal_remoteFrame++;
+    if (obj->tal_remoteFrame > 37) {
         obj->tal_remoteFrame = 0;
     }
     obj->gob_xpos = savedX;

@@ -6,9 +6,9 @@ int ZOOM_UnscaleX(int x, int invZoom)
 {
     int scaled;
 
-    scaled = (x - iZoomCentreX) * 0x10;
-    if ((invZoom & 0xfffffff0U) != 0) {
-        scaled = scaled / (invZoom >> 4);
+    scaled = (x - iZoomCentreX) * 16;
+    if ((invZoom & 0xfffffff0) != 0) {
+        scaled /= invZoom >> 4;
     }
     return scaled * 0x100 + iZoomCentreX;
 }
@@ -19,9 +19,9 @@ int ZOOM_UnscaleY(int y, int invZoom)
 {
     int scaled;
 
-    scaled = (y - iZoomCentreY) * 0x10;
-    if ((invZoom & 0xfffffff0U) != 0) {
-        scaled = scaled / (invZoom >> 4);
+    scaled = (y - iZoomCentreY) * 16;
+    if ((invZoom & 0xfffffff0) != 0) {
+        scaled /= invZoom >> 4;
     }
     return scaled * 0x100 + iZoomCentreY;
 }
@@ -41,16 +41,16 @@ void ZOOM_ApplyToObject(GXObject *obj)
         zoom = obj->gob_work2 + iZoom;
     }
     invZoom = 0x10000000;
-    if (0xf < (int)((zoom ^ (int)zoom >> 0x1f) - ((int)zoom >> 0x1f))) {
+    if ((int)((zoom ^ ((int)zoom >> 31)) - ((int)zoom >> 31)) >= 0x10) {
         invZoom = (int)(0x10000000 / (__int64)((int)zoom >> 4));
     }
-    invZoom = invZoom >> 8;
+    invZoom >>= 8;
     obj->gob_xScale = (obj->gob_xScale >> 8) * invZoom;
     obj->gob_yScale = (obj->gob_yScale >> 8) * invZoom;
-    obj->gob_xpos = (obj->gob_xpos - iZoomCentreX >> 8) * invZoom + iZoomCentreX;
-    obj->gob_ypos = (obj->gob_ypos - iZoomCentreY >> 8) * invZoom + iZoomCentreY;
-    obj->gob_last_x = (obj->gob_last_x - iZoomCentreX >> 8) * invZoom + iZoomCentreX;
-    obj->gob_last_y = (obj->gob_last_y - iZoomCentreY >> 8) * invZoom + iZoomCentreY;
+    obj->gob_xpos = ((obj->gob_xpos - iZoomCentreX) >> 8) * invZoom + iZoomCentreX;
+    obj->gob_ypos = ((obj->gob_ypos - iZoomCentreY) >> 8) * invZoom + iZoomCentreY;
+    obj->gob_last_x = ((obj->gob_last_x - iZoomCentreX) >> 8) * invZoom + iZoomCentreX;
+    obj->gob_last_y = ((obj->gob_last_y - iZoomCentreY) >> 8) * invZoom + iZoomCentreY;
 }
 
 /* 0x42E850
@@ -69,36 +69,21 @@ void ZOOM_ApplyToObjectShifted(GXObject *obj)
    first. Returns 1 when the script has ended, and loads the context again */
 int BOSS_RunStateScript(GXObject *boss, int state)
 {
-    byte *next;
-    int nWords;
     GXAniScript *src;
-    GXAniScript *dst;
 
     if (state == 4) {
         bUnusedBossState4 = 1;
     }
     if (iBossLastState != state) {
-        src = aBossScripts + state;
-        dst = boss->gob_scripts;
-        for (nWords = 8; nWords != 0; nWords--) {
-            dst->gas_scriptPtr = src->gas_scriptPtr;
-            src = (GXAniScript *)&src->gas_waitCount;
-            dst = (GXAniScript *)&dst->gas_waitCount;
-        }
+        boss->gob_scripts[0] = aBossScripts[state];
     }
     src = boss->gob_scripts;
-    next = SCRIPT_RunForObject(boss,src,boss->gob_scripts[0].gas_scriptPtr,0);
-    src->gas_scriptPtr = next;
+    src->gas_scriptPtr = SCRIPT_RunForObject(boss, src, boss->gob_scripts[0].gas_scriptPtr, 0);
     iBossLastState = state;
     if (src->gas_scriptPtr != NULL) {
         return 0;
     }
-    dst = aBossScripts + state;
-    for (nWords = 8; nWords != 0; nWords--) {
-        src->gas_scriptPtr = dst->gas_scriptPtr;
-        dst = (GXAniScript *)&dst->gas_waitCount;
-        src = (GXAniScript *)&src->gas_waitCount;
-    }
+    *src = aBossScripts[state];
     return 1;
 }
 
@@ -107,24 +92,24 @@ int BOSS_RunStateScript(GXObject *boss, int state)
    screen. */
 void ZOOM_CentreCameraX(int a, int b, int c, int order)
 {
-    switch(order) {
+    switch (order) {
     case 1:
-        iCameraX = a - ((a - c) + 0x1400000 >> 1);
+        iCameraX = a - ((a - c + 0x1400000) >> 1);
         return;
     case 2:
-        iCameraX = a - ((a - b) + 0x1400000 >> 1);
+        iCameraX = a - ((a - b + 0x1400000) >> 1);
         return;
     case 3:
-        iCameraX = b - ((b - c) + 0x1400000 >> 1);
+        iCameraX = b - ((b - c + 0x1400000) >> 1);
         return;
     case 4:
-        iCameraX = b - ((b - a) + 0x1400000 >> 1);
+        iCameraX = b - ((b - a + 0x1400000) >> 1);
         return;
     case 5:
-        iCameraX = c - ((c - b) + 0x1400000 >> 1);
+        iCameraX = c - ((c - b + 0x1400000) >> 1);
         return;
     case 6:
-        iCameraX = c - ((c - a) + 0x1400000 >> 1);
+        iCameraX = c - ((c - a + 0x1400000) >> 1);
     }
 }
 
@@ -133,24 +118,24 @@ void ZOOM_CentreCameraX(int a, int b, int c, int order)
    screen. */
 void ZOOM_CentreCameraY(int a, int b, int c, int order)
 {
-    switch(order) {
+    switch (order) {
     case 1:
-        iCameraY = a - ((a - c) + 0xf00000 >> 1);
+        iCameraY = a - ((a - c + 0xf00000) >> 1);
         return;
     case 2:
-        iCameraY = a - ((a - b) + 0xf00000 >> 1);
+        iCameraY = a - ((a - b + 0xf00000) >> 1);
         return;
     case 3:
-        iCameraY = b - ((b - c) + 0xf00000 >> 1);
+        iCameraY = b - ((b - c + 0xf00000) >> 1);
         return;
     case 4:
-        iCameraY = b - ((b - a) + 0xf00000 >> 1);
+        iCameraY = b - ((b - a + 0xf00000) >> 1);
         return;
     case 5:
-        iCameraY = c - ((c - b) + 0xf00000 >> 1);
+        iCameraY = c - ((c - b + 0xf00000) >> 1);
         return;
     case 6:
-        iCameraY = c - ((c - a) + 0xf00000 >> 1);
+        iCameraY = c - ((c - a + 0xf00000) >> 1);
     }
 }
 
@@ -161,7 +146,6 @@ void ZOOM_CentreCameraY(int a, int b, int c, int order)
 void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
 {
     int n;
-    int *histSum;
     int invZoom;
     int minCamX;
     int viewLeft;
@@ -230,15 +214,15 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     int aYScaleOrig;
     int bX;
     int viewTop;
-    int *hist;
     int aXScaleOrig1;
     int bXOrig1;
     int bY1;
     int aXOrig;
     int bY;
+    int i;
 
     /* Positions of a, b, c at zoom 1.0. ZOOM_ApplyToObject changes the object, so it is saved and restored each
-       time */
+   time */
     iZoom = 0x10000;
     aXOrig1 = a->gob_xpos;
     spanY = a->gob_ypos;
@@ -278,8 +262,8 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     }
     bY1 = orderY;
     if (c == NULL) {
-        cX1 = aX1 + bX1 >> 1;
-        cY1 = aY1 + orderY >> 1;
+        cX1 = (aX1 + bX1) >> 1;
+        cY1 = (aY1 + orderY) >> 1;
     }
     else {
         cXOrig1 = c->gob_xpos;
@@ -298,21 +282,23 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         c->gob_xScale = cXScaleOrig1;
         c->gob_yScale = cYScaleOrig1;
     }
-    if ((aX1 < bX1) && (bX1 < cX1)) {
+    if (aX1 < bX1 && bX1 < cX1) {
         /* orderX / orderY: which two of a, b, c are the outer ones */
         orderX = 1;
         spanX = cX1 - aX1;
     }
-    else if ((cX1 < aX1) || (bX1 < cX1)) {
-        if ((aX1 < bX1) || (cX1 < aX1)) {
+    else if (cX1 < aX1 || bX1 < cX1) {
+        if (aX1 < bX1 || cX1 < aX1) {
             if (cX1 < bX1) {
-                if ((aX1 < cX1) || (bX1 < aX1)) goto LAB_0042ed13;
+                if (aX1 < cX1 || bX1 < aX1) {
+                    goto LAB_0042ed13;
+                }
                 orderX = 5;
                 spanX = bX1 - cX1;
             }
             else if (aX1 < cX1) {
-LAB_0042ed13:
-                if ((bX1 < cX1) || (aX1 < bX1)) {
+            LAB_0042ed13:
+                if (bX1 < cX1 || aX1 < bX1) {
                     spanX = spanY;
                 }
                 else {
@@ -334,17 +320,19 @@ LAB_0042ed13:
         orderX = 2;
         spanX = bX1 - aX1;
     }
-    if ((orderY < aY1) || (cY1 < orderY)) {
-        if ((cY1 < aY1) || (orderY < cY1)) {
-            if ((aY1 < orderY) || (cY1 < aY1)) {
+    if (orderY < aY1 || cY1 < orderY) {
+        if (cY1 < aY1 || orderY < cY1) {
+            if (aY1 < orderY || cY1 < aY1) {
                 if (cY1 < orderY) {
-                    if ((aY1 < cY1) || (orderY < aY1)) goto LAB_0042edd3;
+                    if (aY1 < cY1 || orderY < aY1) {
+                        goto LAB_0042edd3;
+                    }
                     orderY = 5;
                     spanY = bY1 - cY1;
                 }
                 else if (aY1 < cY1) {
-LAB_0042edd3:
-                    if ((cY1 <= orderY) && (orderY <= aY1)) {
+                LAB_0042edd3:
+                    if (cY1 <= orderY && orderY <= aY1) {
                         orderY = 6;
                         spanY = aY1 - cY1;
                     }
@@ -369,10 +357,10 @@ LAB_0042edd3:
         spanY = cY1 - aY1;
     }
     /* Zoom so that the outer ones are at most 192 x 112 pixels apart */
-    iZoom = spanY / 0x70;
-    if (iZoom < spanX / 0xc0) {
+    iZoom = spanY / 112;
+    if (iZoom < spanX / 192) {
         zoomAxis = 1;
-        iZoom = spanX / 0xc0;
+        iZoom = spanX / 192;
     }
     else {
         zoomAxis = 2;
@@ -387,22 +375,16 @@ LAB_0042edd3:
     else if (iZoom < iZoomMin) {
         iZoom = iZoomMin;
     }
-    n = 0xf;
-    hist = aZoomHistory;
-    do {
-        n--;
+    for (n = 0; n < 15; n++) {
         /* Average over 16 frames */
-        *hist = hist[1];
-        aZoomHistory[0xf] = iZoom;
-        hist++;
-    } while (n != 0);
+        aZoomHistory[n] = aZoomHistory[n + 1];
+        aZoomHistory[15] = iZoom;
+    }
     iZoom = 0;
-    histSum = aZoomHistory;
-    do {
-        iZoom += *histSum;
-        histSum++;
-    } while (histSum < aZoomHistory + 16);
-    iZoom = iZoom >> 4;
+    for (i = 0; i < 16; i++) {
+        iZoom += aZoomHistory[i];
+    }
+    iZoom >>= 4;
     aYScaleOrig = a->gob_yScale;
     aXOrig = a->gob_xpos;
     aYOrig = a->gob_ypos;
@@ -441,8 +423,8 @@ LAB_0042edd3:
         b->gob_yScale = bYScaleOrig;
     }
     if (c == NULL) {
-        cX = aX + bX >> 1;
-        cY = aY + bY >> 1;
+        cX = (aX + bX) >> 1;
+        cY = (aY + bY) >> 1;
     }
     else {
         cXOrig = c->gob_xpos;
@@ -461,138 +443,134 @@ LAB_0042edd3:
         c->gob_xScale = cXScaleOrig;
         c->gob_yScale = cYScaleOrig;
     }
-    if ((iZoomMin < iZoom) || (iZoomMin == iZoomMax)) {
+    if (iZoomMin < iZoom || iZoomMin == iZoomMax) {
         if (zoomAxis != 1) {
             if (zoomAxis == 2) {
-                switch(orderY) {
+                switch (orderY) {
                 case 1:
                 case 2:
-                    iCameraY = aY + -0x400000;
+                    iCameraY = aY - 0x400000;
                     break;
                 case 3:
-                    if (cY - bY < 0x700001) {
-                        iCameraY = bY + -0x400000;
+                    if (cY - bY <= 0x700000) {
+                        iCameraY = bY - 0x400000;
                     }
-                    else if (aY - bY < 0x700001) {
-                        iCameraY = bY + -0x400000;
+                    else if (aY - bY <= 0x700000) {
+                        iCameraY = bY - 0x400000;
                     }
                     else {
-                        iCameraY = aY + -0xb00000;
+                        iCameraY = aY - 0xb00000;
                     }
                     break;
                 case 4:
                 case 6:
-                    iCameraY = aY + -0xb00000;
+                    iCameraY = aY - 0xb00000;
                     break;
                 case 5:
-                    if ((bY - cY < 0x700001) || (aY - cY < 0x700001)) {
-                        iCameraY = cY + -0x400000;
+                    if (bY - cY <= 0x700000 || aY - cY <= 0x700000) {
+                        iCameraY = cY - 0x400000;
                     }
                     else {
-                        iCameraY = aY + -0xb00000;
+                        iCameraY = aY - 0xb00000;
                     }
                 }
-                ZOOM_CentreCameraX(aX,bX,cX,orderX);
+                ZOOM_CentreCameraX(aX, bX, cX, orderX);
                 goto LAB_0042f234;
             }
             goto LAB_0042f20f;
         }
         /* Gex (a) stays at least 64 pixels away from the screen edge */
-        switch(orderX) {
+        switch (orderX) {
         case 1:
         case 2:
-            iCameraX = aX + -0x400000;
+            iCameraX = aX - 0x400000;
             break;
         case 3:
-            if (cX - bX < 0xc00001) {
-                iCameraX = bX + -0x400000;
+            if (cX - bX <= 0xc00000) {
+                iCameraX = bX - 0x400000;
             }
-            else if (aX - bX < 0xc00001) {
-                iCameraX = bX + -0x400000;
+            else if (aX - bX <= 0xc00000) {
+                iCameraX = bX - 0x400000;
             }
             else {
-                iCameraX = aX + -0x1000000;
+                iCameraX = aX - 0x1000000;
             }
             break;
         case 4:
         case 6:
-            iCameraX = aX + -0x1000000;
+            iCameraX = aX - 0x1000000;
             break;
         case 5:
-            if ((bX - cX < 0xc00001) || (aX - cX < 0xc00001)) {
-                iCameraX = cX + -0x400000;
+            if (bX - cX <= 0xc00000 || aX - cX <= 0xc00000) {
+                iCameraX = cX - 0x400000;
             }
             else {
-                iCameraX = aX + -0x1000000;
+                iCameraX = aX - 0x1000000;
             }
         }
     }
     else {
-LAB_0042f20f:
-        ZOOM_CentreCameraX(aX,bX,cX,orderX);
+    LAB_0042f20f:
+        ZOOM_CentreCameraX(aX, bX, cX, orderX);
     }
-    ZOOM_CentreCameraY(aY,bY,cY,orderY);
+    ZOOM_CentreCameraY(aY, bY, cY, orderY);
 LAB_0042f234:
-    if (iZoom < 0x11) {
+    if (iZoom <= 16) {
         invZoom = 0x10000000;
     }
     else {
         invZoom = (int)(0x10000000 / (__int64)(iZoom >> 4));
     }
     invZoom8 = invZoom >> 8;
-    minCamX = (0x1200000 - iZoomCentreX >> 8) * invZoom8 + iZoomCentreX;
-    minCamY = (0xa00000 - iZoomCentreY >> 8) * invZoom8 + iZoomCentreY;
+    minCamX = ((0x1200000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
+    minCamY = ((0xa00000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY;
     /* Keep the camera inside the arena; 0x69 / 0x6a = at its left / right end */
-    if ((iCameraX < minCamX) || (iZoomCamMode == RC_CAM_LEFT_END)) {
+    if (iCameraX < minCamX || iZoomCamMode == RC_CAM_LEFT_END) {
         iCameraX = minCamX;
     }
-    maxCamX = (0x5400000 - iZoomCentreX >> 8) * invZoom8 + iZoomCentreX + -0x1400000;
-    if ((maxCamX < iCameraX) || (iZoomCamMode == RC_CAM_RIGHT_END)) {
+    maxCamX = ((0x5400000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX - 0x1400000;
+    if (maxCamX < iCameraX || iZoomCamMode == RC_CAM_RIGHT_END) {
         iCameraX = maxCamX;
     }
     if (iCameraY < minCamY) {
         iCameraY = minCamY;
     }
     else {
-        maxCamY = (0x2800000 - iZoomCentreY >> 8) * invZoom8 + iZoomCentreY + -0xf00000;
+        maxCamY = ((0x2800000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY - 0xf00000;
         if (maxCamY < iCameraY) {
             iCameraY = maxCamY;
         }
     }
     /* New zoom centre = middle of the screen, average over 16 frames */
-    iZoomCentreX = ZOOM_UnscaleX(iCameraX + 0xa00000,invZoom);
-    iZoomCentreY = ZOOM_UnscaleY(iCameraY + 0x780000,invZoom);
-    offShift = 4;
-    do {
+    iZoomCentreX = ZOOM_UnscaleX(iCameraX + 0xa00000, invZoom);
+    iZoomCentreY = ZOOM_UnscaleY(iCameraY + 0x780000, invZoom);
+    for (offShift = 1; offShift < 16; offShift++) {
         /* Forget the oldest entry of both histories (byte offsets, counted from entry 1) */
-        *(uint *)((int)aiZoomCentreYHistory + offShift + 0x3c) = *(uint *)((int)aiZoomCentreXHistory + offShift);
-        *(uint *)((int)aiZoomCentreYHistory + offShift - 4) = *(uint *)((int)aiZoomCentreYHistory + offShift);
-        offShift += 4;
-    } while (offShift < 0x40);
-    aiZoomCentreXHistory[0xf] = iZoomCentreX;
-    aiZoomCentreYHistory[0xf] = iZoomCentreY;
-    offSum = 0;
+        aiZoomCentreYHistory[offShift + 15] = aiZoomCentreXHistory[offShift];
+        aiZoomCentreYHistory[offShift - 1] = aiZoomCentreYHistory[offShift];
+    }
+    aiZoomCentreXHistory[15] = iZoomCentreX;
+    aiZoomCentreYHistory[15] = iZoomCentreY;
     iZoomCentreX = 0;
     iZoomCentreY = 0;
-    do {
-        iZoomCentreX += *(int *)((int)aiZoomCentreXHistory + offSum);
-        iZoomCentreY += *(int *)((int)aiZoomCentreYHistory + offSum);
-        offSum += 4;
-    } while (offSum < 0x40);
-    iZoomCentreX = iZoomCentreX >> 4;
-    iZoomCentreY = iZoomCentreY >> 4;
-    viewLeft = iZoomCentreX + -0xa00000;
-    viewTop = iZoomCentreY + -0x780000;
-    leftWallX = (0x1600000 - iZoomCentreX >> 8) * invZoom8 + iZoomCentreX;
-    rightWallX = (0x5000000 - iZoomCentreX >> 8) * invZoom8 + iZoomCentreX;
-    if ((leftWallX < viewLeft) || (iZoomCentreX + 0xa00000 <= leftWallX)) {
-        if ((rightWallX < viewLeft) || (iZoomCentreX + 0xa00000 <= rightWallX)) {
+    for (offSum = 0; offSum < 16; offSum++) {
+        iZoomCentreX += aiZoomCentreXHistory[offSum];
+        iZoomCentreY += aiZoomCentreYHistory[offSum];
+    }
+    iZoomCentreX >>= 4;
+    iZoomCentreY >>= 4;
+    viewLeft = iZoomCentreX - 0xa00000;
+    viewTop = iZoomCentreY - 0x780000;
+    leftWallX = ((0x1600000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
+    rightWallX = ((0x5000000 - iZoomCentreX) >> 8) * invZoom8 + iZoomCentreX;
+    if (leftWallX < viewLeft || iZoomCentreX + 0xa00000 <= leftWallX) {
+        if (rightWallX < viewLeft || iZoomCentreX + 0xa00000 <= rightWallX) {
             fracX = viewLeft - leftWallX;
-            rangeX = (rightWallX - viewLeft) + fracX + -0x1400000 >> 0x10;
+            rangeX = (rightWallX - viewLeft + fracX - 0x1400000) >> 16;
             if (rangeX != 0) {
-                fracX = fracX / rangeX;
+                fracX /= rangeX;
             }
-            fracX = fracX >> 8;
+            fracX >>= 8;
             shiftX = fracX * 0x8000 + 0x1600000;
             rightWallX = viewLeft;
         }
@@ -606,15 +584,15 @@ LAB_0042f234:
         shiftX = 0x1600000 - leftWallX;
     }
     iZoomShiftX = shiftX;
-    floorDist = (0x2400000 - iZoomCentreY >> 8) * invZoom8;
+    floorDist = ((0x2400000 - iZoomCentreY) >> 8) * invZoom8;
     floorY = floorDist + iZoomCentreY;
-    if ((floorY < viewTop) || (iZoomCentreY + 0x780000 <= floorY)) {
-        fracY = viewTop - ((0xa00000 - iZoomCentreY >> 8) * invZoom8 + iZoomCentreY);
-        rangeY = (fracY - viewTop) + floorY + -0xf00000 >> 0x10;
+    if (floorY < viewTop || iZoomCentreY + 0x780000 <= floorY) {
+        fracY = viewTop - (((0xa00000 - iZoomCentreY) >> 8) * invZoom8 + iZoomCentreY);
+        rangeY = (fracY - viewTop + floorY - 0xf00000) >> 16;
         if (rangeY != 0) {
-            fracY = fracY / rangeY;
+            fracY /= rangeY;
         }
-        fracY = fracY >> 8;
+        fracY >>= 8;
         shiftY = fracY * 0x5000 + 0x1000000;
         baseY = viewTop;
     }
@@ -627,11 +605,11 @@ LAB_0042f234:
     iCameraX = viewLeft + shiftX;
     iCameraY = viewTop + shiftY;
     limitX = 0x1000000;
-    if ((iCameraX < 0x1000000) || (limitX = 0x2400000, 0x2400000 < iCameraX)) {
+    if (iCameraX < 0x1000000 || (limitX = 0x2400000, iCameraX > 0x2400000)) {
         iCameraX = limitX;
     }
     limitY = 0x1000000;
-    if ((iCameraY < 0x1000000) || (limitY = 0x1800000, 0x1800000 < iCameraY)) {
+    if (iCameraY < 0x1000000 || (limitY = 0x1800000, iCameraY > 0x1800000)) {
         iCameraY = limitY;
     }
     iZoomViewLeft = iCameraX;

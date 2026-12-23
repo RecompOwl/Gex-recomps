@@ -8,7 +8,7 @@
 void GXINP_InitPads(void)
 {
     pControllersUnused = aControllers;
-    InitControllers(2,aControllers);
+    InitControllers(2, aControllers);
 }
 
 /* 0x41FC40
@@ -23,10 +23,10 @@ void GXINP_ReadPads(void)
 
     bits = ReadController(0);
     uPadState = bits;
-    RemapInputBits(bits,abPadMap,(byte *)&abPadHeld);
+    RemapInputBits(bits, abPadMap, (byte *)&abPadHeld);
     iPadDirection = (int)abPadDirection[bits & 0xf];
-    newBits = FilterInputForJustOn(0,bits);
-    RemapInputBits(newBits,abPadMap,(byte *)&abPadPressed);
+    newBits = FilterInputForJustOn(0, bits);
+    RemapInputBits(newBits, abPadMap, (byte *)&abPadPressed);
     uJumpHeld = (uint)(byte)abPadHeld.jump;
 }
 
@@ -34,8 +34,8 @@ void GXINP_ReadPads(void)
    Requests part of the world directory with Gex idle animations */
 void GOB_StartLoadIdleAnims(int part)
 {
-    if (((pIdleAnims == NULL) && (bIdleAnimsLoading == 0)) && (bWorldDirOpen != 0)) {
-        BLOC_LoadBlocks(pWorldDirectory,part,&ppIdleAnimsBlocks,&pIdleAnimsFile);
+    if (pIdleAnims == NULL && bIdleAnimsLoading == 0 && bWorldDirOpen != 0) {
+        BLOC_LoadBlocks(pWorldDirectory, part, &ppIdleAnimsBlocks, &pIdleAnimsFile);
         iIdleAnimsPart = part;
         bIdleAnimsLoading = 1;
     }
@@ -45,15 +45,15 @@ void GOB_StartLoadIdleAnims(int part)
    Finishes GOB_StartLoadIdleAnims; 0 while still loading */
 int GOB_PollIdleAnimsLoad(void)
 {
-    if ((pIdleAnims == NULL) && (bIdleAnimsLoading != 0)) {
+    if (pIdleAnims == NULL && bIdleAnimsLoading != 0) {
         if (pIdleAnimsFile == NULL) {
             return 0;
         }
-        if (2 < iDebugLevel) {
-            DEBUG_Printf("Loaded Idle #%ld\n",iIdleAnimsPart);
+        if (iDebugLevel > 2) {
+            DEBUG_Printf("Loaded Idle #%ld\n", iIdleAnimsPart);
         }
         bIdleAnimsLoading = 0;
-        pIdleAnims = GOB_ResolveObjectData(ppIdleAnimsBlocks,*(uint *)pIdleAnimsFile);
+        pIdleAnims = GOB_ResolveObjectData(ppIdleAnimsBlocks, *(uint *)pIdleAnimsFile);
     }
     return 1;
 }

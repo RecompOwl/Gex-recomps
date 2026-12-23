@@ -13,10 +13,8 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     int rows;
     int marginX;
 
-    sign = (int)i16CamHalfDX >> 0x1f;
-    marginX = (((int)i16CamHalfDX ^ sign) - sign) * 0x20000;
-    sign = (int)i16CamHalfDY >> 0x1f;
-    marginY = (((int)i16CamHalfDY ^ sign) - sign) * 0x20000;
+    marginX = abs((int)i16CamHalfDX) * 0x20000;
+    marginY = abs((int)i16CamHalfDY) * 0x20000;
     if (camY < marginY) {
         marginY = camY;
     }
@@ -32,20 +30,22 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     u32TileLoListB = 0xffffff;
     u32TileHiListB = 0xffffff;
     /* (v & 0xff3fffff) >> 0x16 = screen number (v >> 24) * 4 = byte offset into rmp_screens */
-    cell = (RM_Screen **) ((int)map->rmp_screens + ((int)(camY - marginY & 0xff3fffffU) >> 0x16) * map->rmp_screensAcross + ((int)(camX - marginX & 0xff3fffffU) >> 0x16));
-    cols = (uint)(map->rmp_screensDown - (camY >> 0x18) != 1);
+    cell =
+        (RM_Screen **)((int)map->rmp_screens + ((int)((camY - marginY) & 0xff3fffffU) >> 22) * map->rmp_screensAcross +
+                       ((int)((camX - marginX) & 0xff3fffffU) >> 22));
+    cols = map->rmp_screensDown - (camY >> 24) != 1;
     rows = cols + 1;
-    cols = map->rmp_screensAcross - (camX - marginX >> 0x18);
-    if (3 < (int)cols) {
+    cols = map->rmp_screensAcross - ((camX - marginX) >> 24);
+    if ((int)cols > 3) {
         cols = 3;
     }
     camX = -(camX & 0xff0000U);
     y = -(camY & 0xff0000U);
-    if (0 < marginX + camX) {
-        camX = camX + -0x1000000;
+    if (marginX + camX > 0) {
+        camX -= 0x1000000;
     }
-    if (0 < marginY + y) {
-        y = y + -0x1000000;
+    if (marginY + y > 0) {
+        y -= 0x1000000;
     }
     marginY = map->rmp_screensAcross;
     do {
@@ -53,7 +53,7 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
         sign = cols;
         do {
             if (*cell != NULL) {
-                RM_DrawScreen((ushort *)*cell,tiles,x,y);
+                RM_DrawScreen((ushort *)*cell, tiles, x, y);
             }
             cell++;
             x += 0x1000000;
@@ -61,7 +61,7 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
         } while (sign != 0);
         y += 0x1000000;
         rows--;
-        cell += (marginY - cols);
+        cell += marginY - cols;
     } while (rows != 0);
 }
 
@@ -79,13 +79,9 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
     ushort width;
     ushort tileRef;
     SPRT *sprt;
-    uint *src;
     DR_MODE *mode;
     POLY_FT4 *poly;
-    uint *src2;
-    SPRT *dstWord;
-    uint *dst2;
-    ushort tpageState [4];
+    ushort tpageState[4];
     DrawTexInfo *texInfo;
     ushort *cell;
     SPRT *sprtB;
@@ -112,38 +108,36 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
     byte w;
 
     blockList = pDrawBlockList;
-    sign = (int)i16CamHalfDX >> 0x1f;
-    shakeX = ((int)i16CamHalfDX ^ sign) - sign;
+    shakeX = abs((int)i16CamHalfDX);
     marginX = shakeX * 0x20000;
-    sign = (int)i16CamHalfDY >> 0x1f;
-    shakeY = ((int)i16CamHalfDY ^ sign) - sign;
+    shakeY = abs((int)i16CamHalfDY);
     marginY = shakeY * 0x20000;
-    rgb = (uint)CONCAT21(CONCAT11(u8FadeB,u8FadeG),u8FadeR);
+    rgb = (uint)CONCAT21(CONCAT11(u8FadeB, u8FadeG), u8FadeR);
     /* Screen visible? 320x240 view, hard-coded */
     tpageState[0] = 0xffff;
     tpageState[1] = 0xffff;
-    if ((x < marginX + 0x1400000) && (y < marginY + 0xf00000)) {
+    if (x < marginX + 0x1400000 && y < marginY + 0xf00000) {
         /* Behind an 8 byte header: 8 x 8 block numbers */
         cell = screen + 4;
         cols = 8;
         rows = 8;
         if (x < shakeX * -0x20000) {
-            skip = marginX + x + 0x1f0000 >> 0x15;
-            cell = cell + -skip;
+            skip = (marginX + x + 0x1f0000) >> 21;
+            cell -= skip;
             cols = skip + 8;
-            x = x + skip * -0x200000;
+            x += skip * -0x200000;
         }
         if (marginX + 0x400000 <= x) {
-            cols -= (x + shakeX * -0x20000 + -0x400000 >> 0x15);
+            cols -= (x + shakeX * -0x20000 - 0x400000) >> 21;
         }
         if (y < shakeY * -0x20000) {
-            shakeX = y + marginY + 0x1f0000 >> 0x15;
-            cell = cell + shakeX * -8;
+            shakeX = (y + marginY + 0x1f0000) >> 21;
+            cell += shakeX * -8;
             rows = shakeX + 8;
-            y = y + shakeX * -0x200000;
+            y += shakeX * -0x200000;
         }
-        if (marginY + -0x100000 <= y) {
-            rows -= (y + shakeY * -0x20000 + 0x100000 >> 0x15);
+        if (marginY - 0x100000 <= y) {
+            rows -= (y + shakeY * -0x20000 + 0x100000) >> 21;
         }
         rowSkip = 8 - cols;
         do {
@@ -155,14 +149,15 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
                     /* tpageState[2] = tile layers left of this block */
                     tpageState[2] = 2;
                     /* Block = blockList[number >> 5] + (number & 0x1f); its first word = tile of layer 1 */
-                    tileRef = *(ushort *) (*(int *)((tileRef >> 3 & 0xfffc) + (int)blockList) + (tileRef & 0x1f) * 0x10);
+                    tileRef = *(ushort *)(*(int *)(((tileRef >> 3) & 0xfffc) + (int)blockList) + (tileRef & 0x1f) * 16);
                     do {
                         tile = tiles + (tileRef & 0xfff);
                         image = tile->mt_image;
-                        if (((image != NULL) && (image->cdu_parts[0].cdp_dataOffset != 0)) && (-1 < (image->cdu_image).cdi_xOffset)) {
+                        if (image != NULL && image->cdu_parts[0].cdp_dataOffset != 0 &&
+                            image->cdu_image.cdi_xOffset >= 0) {
                             w = image->cdu_parts[0].cdp_width;
                             h = (uint)image->cdu_parts[0].cdp_height;
-                            texInfo = pTileTexInfo + (image->cdu_image).cdi_cacheSlot;
+                            texInfo = pTileTexInfo + image->cdu_image.cdi_cacheSlot;
                             if ((tileRef & 0x2000) == 0) {
                                 ppTailA = &pTileLoTailA;
                                 ppTailB = &pTileLoTailB;
@@ -173,15 +168,15 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
                                 ppTailB = &pTileHiTailB;
                                 pLastTPage = tpageState;
                             }
-                            if (((image->cdu_image).cdi_flags & 3) != 2) {
+                            if ((image->cdu_image.cdi_flags & 3) != 2) {
                                 /* tpageState[3] = palette of the tile; [0], [1] = last texture page of the high
-                                   and the low list */
+   and the low list */
                                 tpageState[3] = DRAW_CacheClut(tile->mt_plut);
                             }
                             tex = texInfo;
                             clut = tpageState[3];
-                            sy = (short)((uint)y >> 0x10);
-                            sx = (short)((uint)cellX >> 0x10);
+                            sy = (short)((uint)y >> 16);
+                            sx = (short)((uint)cellX >> 16);
                             if ((tileRef & 0xc000) == 0) {
                                 if (pPrimBufEnd < pPrimBufCursor + 10) {
                                     sprt = (SPRT *)pPrimBufStart;
@@ -192,11 +187,11 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
                                     pPrimBufCursor += 10;
                                 }
                                 sprtB = sprt + 1;
-                                sign = (-(uint)((tile->mt_pixc & 0x8080) == 0) & 0xfe000000) + 0x66000000 | rgb;
+                                sign = ((tile->mt_pixc & 0x8080) == 0 ? 0x64000000 : 0x66000000) | rgb;
                                 sprt->r0 = (char)sign;
                                 sprt->g0 = (char)(sign >> 8);
-                                sprt->b0 = (char)(sign >> 0x10);
-                                sprt->code = (char)(sign >> 0x18);
+                                sprt->b0 = (char)(sign >> 16);
+                                sprt->code = (char)(sign >> 24);
                                 sprt->x0 = sx + image->cdu_parts[0].cdp_x;
                                 sprt->y0 = sy + image->cdu_parts[0].cdp_y;
                                 sprt->w = (ushort)w;
@@ -205,16 +200,9 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
                                 sprt->u0 = texInfo->dti_u;
                                 sprt->v0 = texV;
                                 sprt->clut = tpageState[3];
-                                shakeX = 5;
-                                src = &sprt->tag;
-                                dstWord = sprtB;
-                                for (; shakeX != 0; shakeX--) {
-                                    dstWord->tag = *src;
-                                    src++;
-                                    dstWord = (SPRT *)&dstWord->r0;
-                                }
-                                sprt[1].x0 = sprt[1].x0 + i16CamHalfDX;
-                                sprt[1].y0 = sprt[1].y0 + i16CamHalfDY;
+                                *sprtB = *sprt;
+                                sprt[1].x0 += i16CamHalfDX;
+                                sprt[1].y0 += i16CamHalfDY;
                                 if (*pLastTPage == texInfo->dti_tpage) {
                                     **ppTailA = (uint)sprt;
                                     *ppTailA = &sprt->tag;
@@ -231,7 +219,7 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
                                         pPrimBufCursor += 6;
                                     }
                                     *pLastTPage = texInfo->dti_tpage;
-                                    SetDrawMode(mode,0,1,(uint)tex->dti_tpage);
+                                    SetDrawMode(mode, 0, 1, (uint)tex->dti_tpage);
                                     mode->tag = (uint)sprt;
                                     **ppTailA = (uint)mode;
                                     modeB = mode + 1;
@@ -245,92 +233,85 @@ void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y)
                                 }
                             }
                             else {
-                                if (pPrimBufEnd < pPrimBufCursor + 0x14) {
+                                if (pPrimBufEnd < pPrimBufCursor + 20) {
                                     poly = (POLY_FT4 *)pPrimBufStart;
-                                    pPrimBufCursor = pPrimBufStart + 0x14;
+                                    pPrimBufCursor = pPrimBufStart + 20;
                                 }
                                 else {
                                     poly = (POLY_FT4 *)pPrimBufCursor;
-                                    pPrimBufCursor += 0x14;
+                                    pPrimBufCursor += 20;
                                 }
-                                sign = (-(uint)((tile->mt_pixc & 0x8080) == 0) & 0xfe000000) + 0x2e000000 | rgb;
+                                sign = ((tile->mt_pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000) | rgb;
                                 poly->r0 = (char)sign;
                                 poly->g0 = (char)(sign >> 8);
-                                poly->b0 = (char)(sign >> 0x10);
-                                poly->code = (char)(sign >> 0x18);
+                                poly->b0 = (char)(sign >> 16);
+                                poly->code = (char)(sign >> 24);
                                 if ((tileRef & 0x4000) == 0) {
                                     poly->x0 = image->cdu_parts[0].cdp_x + sx;
-                                    poly->y0 = (sy - image->cdu_parts[0].cdp_y) + 0x20;
+                                    poly->y0 = sy - image->cdu_parts[0].cdp_y + 32;
                                     poly->x1 = image->cdu_parts[0].cdp_x + sx + (ushort)w;
-                                    poly->y1 = (sy - image->cdu_parts[0].cdp_y) + 0x20;
+                                    poly->y1 = sy - image->cdu_parts[0].cdp_y + 32;
                                     poly->x2 = image->cdu_parts[0].cdp_x + sx;
-                                    poly->y2 = ((sy - image->cdu_parts[0].cdp_y) - (short)h) + 0x20;
+                                    poly->y2 = sy - image->cdu_parts[0].cdp_y - (short)h + 32;
                                     poly->x3 = image->cdu_parts[0].cdp_x + sx + (ushort)w;
-LAB_004402b3:
-                                    poly->y3 = ((sy - image->cdu_parts[0].cdp_y) - (short)h) + 0x20;
+                                LAB_004402b3:
+                                    poly->y3 = sy - image->cdu_parts[0].cdp_y - (short)h + 32;
                                 }
                                 else {
                                     width = (ushort)w;
                                     if ((tileRef & 0x8000) != 0) {
-                                        poly->x0 = (sx - image->cdu_parts[0].cdp_x) + 0x20;
-                                        poly->y0 = (sy - image->cdu_parts[0].cdp_y) + 0x20;
-                                        poly->x1 = ((sx - image->cdu_parts[0].cdp_x) - width) + 0x20;
-                                        poly->y1 = (sy - image->cdu_parts[0].cdp_y) + 0x20;
-                                        poly->x2 = (sx - image->cdu_parts[0].cdp_x) + 0x20;
-                                        poly->y2 = ((sy - image->cdu_parts[0].cdp_y) - (short)h) + 0x20;
-                                        poly->x3 = ((sx - image->cdu_parts[0].cdp_x) - width) + 0x20;
+                                        poly->x0 = sx - image->cdu_parts[0].cdp_x + 32;
+                                        poly->y0 = sy - image->cdu_parts[0].cdp_y + 32;
+                                        poly->x1 = sx - image->cdu_parts[0].cdp_x - width + 32;
+                                        poly->y1 = sy - image->cdu_parts[0].cdp_y + 32;
+                                        poly->x2 = sx - image->cdu_parts[0].cdp_x + 32;
+                                        poly->y2 = sy - image->cdu_parts[0].cdp_y - (short)h + 32;
+                                        poly->x3 = sx - image->cdu_parts[0].cdp_x - width + 32;
                                         goto LAB_004402b3;
                                     }
-                                    poly->x0 = (sx - image->cdu_parts[0].cdp_x) + 0x20;
+                                    poly->x0 = sx - image->cdu_parts[0].cdp_x + 32;
                                     poly->y0 = image->cdu_parts[0].cdp_y + sy;
-                                    poly->x1 = ((sx - image->cdu_parts[0].cdp_x) - width) + 0x20;
+                                    poly->x1 = sx - image->cdu_parts[0].cdp_x - width + 32;
                                     poly->y1 = image->cdu_parts[0].cdp_y + sy;
-                                    poly->x2 = (sx - image->cdu_parts[0].cdp_x) + 0x20;
+                                    poly->x2 = sx - image->cdu_parts[0].cdp_x + 32;
                                     poly->y2 = image->cdu_parts[0].cdp_y + sy + (short)h;
-                                    poly->x3 = ((sx - image->cdu_parts[0].cdp_x) - width) + 0x20;
+                                    poly->x3 = sx - image->cdu_parts[0].cdp_x - width + 32;
                                     poly->y3 = image->cdu_parts[0].cdp_y + sy + (short)h;
                                 }
-                                tileRef = texInfo->dti_tpage;
-                                poly->tpage = tileRef;
-                                *pLastTPage = tileRef;
+                                poly->tpage = texInfo->dti_tpage;
+                                *pLastTPage = poly->tpage;
                                 poly->clut = clut;
                                 poly->u0 = texInfo->dti_u;
                                 poly->v0 = texInfo->dti_v;
-                                poly->u1 = texInfo->dti_u + w + 0xff;
+                                poly->u1 = texInfo->dti_u + w + 255;
                                 poly->v1 = texInfo->dti_v;
                                 poly->u2 = texInfo->dti_u;
-                                poly->v2 = texInfo->dti_v + (char)h + 0xff;
-                                poly->u3 = texInfo->dti_u + w + 0xff;
-                                poly->v3 = texInfo->dti_v + (char)h + 0xff;
+                                poly->v2 = texInfo->dti_v + (char)h + 255;
+                                poly->u3 = texInfo->dti_u + w + 255;
+                                poly->v3 = texInfo->dti_v + (char)h + 255;
                                 **ppTailA = (uint)poly;
                                 polyB = poly + 1;
                                 *ppTailA = &poly->tag;
-                                shakeX = 10;
-                                src2 = &poly->tag;
-                                dst2 = &polyB->tag;
-                                for (; shakeX != 0; shakeX--) {
-                                    *dst2 = *src2;
-                                    src2++;
-                                    dst2++;
-                                }
+                                *polyB = *poly;
                                 if (i16CamHalfDX != 0) {
-                                    poly[1].x0 = poly[1].x0 + i16CamHalfDX;
-                                    poly[1].x1 = poly[1].x1 + i16CamHalfDX;
-                                    poly[1].x2 = poly[1].x2 + i16CamHalfDX;
-                                    poly[1].x3 = poly[1].x3 + i16CamHalfDX;
+                                    poly[1].x0 += i16CamHalfDX;
+                                    poly[1].x1 += i16CamHalfDX;
+                                    poly[1].x2 += i16CamHalfDX;
+                                    poly[1].x3 += i16CamHalfDX;
                                 }
                                 if (i16CamHalfDY != 0) {
-                                    poly[1].y0 = poly[1].y0 + i16CamHalfDY;
-                                    poly[1].y1 = poly[1].y1 + i16CamHalfDY;
-                                    poly[1].y2 = poly[1].y2 + i16CamHalfDY;
-                                    poly[1].y3 = poly[1].y3 + i16CamHalfDY;
+                                    poly[1].y0 += i16CamHalfDY;
+                                    poly[1].y1 += i16CamHalfDY;
+                                    poly[1].y2 += i16CamHalfDY;
+                                    poly[1].y3 += i16CamHalfDY;
                                 }
                                 **ppTailB = (uint)polyB;
                                 *ppTailB = &polyB->tag;
                             }
                         }
-                        tpageState[2] = tpageState[2] + -1;
-                        tileRef = *(ushort *) (*(int *)((*cell >> 3 & 0xfffc) + (int)blockList) + 8 + (*cell & 0x1f) * 0x10 );
+                        tpageState[2]--;
+                        tileRef =
+                            *(ushort *)(*(int *)(((*cell >> 3) & 0xfffc) + (int)blockList) + 8 + (*cell & 0x1f) * 16);
                     } while (tpageState[2] != 0);
                 }
                 cellX += 0x200000;
@@ -352,13 +333,14 @@ M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
     RM_Screen *pScreen;
 
     /* Screens of 256 x 256 pixels, 8 x 8 blocks each */
-    pScreen = *(RM_Screen **) ((int)map->rmp_screens + ((int)(y & 0xff3fffffU) >> 0x16) * map->rmp_screensAcross + ((int)(x & 0xff3fffffU) >> 0x16));
+    pScreen = *(RM_Screen **)((int)map->rmp_screens + ((int)(y & 0xff3fffffU) >> 22) * map->rmp_screensAcross +
+                              ((int)(x & 0xff3fffffU) >> 22));
     if (pScreen == NULL) {
         return *blocks;
     }
     /* Cell: bits 5-15 block list, bits 0-4 entry */
-    cell = *(ushort *) ((int)pScreen->rms_Rows[0].rmr_plots + ((x & 0xe00000U) >> 0x14) + ((y & 0xe00000U) >> 0x11));
-    return (M1Block *)(*(int *)((cell >> 3 & 0xfffc) + (int)blocks) + (cell & 0x1f) * 0x10);
+    cell = pScreen->rms_Rows[0].rmr_plots[((x & 0xe00000U) >> 21) + ((y & 0xe00000U) >> 18)];
+    return (M1Block *)(*(int *)(((cell >> 3) & 0xfffc) + (int)blocks) + (cell & 0x1f) * 16);
 }
 
 /* 0x4404B0
@@ -367,11 +349,12 @@ ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
 {
     RM_Screen *pScreen;
 
-    pScreen = *(RM_Screen **) ((int)map->rmp_screens + ((int)(y & 0xff3fffff) >> 0x16) * map->rmp_screensAcross + ((int)(x & 0xff3fffff) >> 0x16));
+    pScreen = *(RM_Screen **)((int)map->rmp_screens + ((int)(y & 0xff3fffff) >> 22) * map->rmp_screensAcross +
+                              ((int)(x & 0xff3fffff) >> 22));
     if (pScreen == NULL) {
         return NULL;
     }
-    return (ushort *) ((int)pScreen->rms_Rows[0].rmr_plots + ((x & 0xe00000) >> 0x14) + ((y & 0xe00000) >> 0x11)) ;
+    return &pScreen->rms_Rows[0].rmr_plots[((x & 0xe00000) >> 21) + ((y & 0xe00000) >> 18)];
 }
 
 /* 0x440510
@@ -381,8 +364,6 @@ ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
    3DO retail (LaunchMe) address: 0x14C34 */
 void RM_LinkLoPriCels(void)
 {
-    uint listB;
-
     if (u32TileLoListA != 0xffffff) {
         /* Hangs the tiles drawn behind objects into the drawing list */
         *pCelListTailA = u32TileLoListA;
@@ -402,8 +383,6 @@ void RM_LinkLoPriCels(void)
    3DO retail (LaunchMe) address: 0x14D54 */
 void RM_LinkHiPriCels(void)
 {
-    uint listB;
-
     if (u32TileHiListA != 0xffffff) {
         /* Hangs the tiles drawn in front of objects into the drawing list */
         *pCelListTailA = u32TileHiListA;
@@ -430,45 +409,35 @@ void RM_LoadTextures(void **blockList, uint rootPtr)
     int nCells;
     RectT rect;
     TexCell *cell;
-    uint *pNext;
     uint value;
 
     nCells = 0;
     DEBUG_Printf("Loaded Tile Texture data... Transferring...\n");
     /* Resolve all pointers */
-    ppFirstSet = BLOC_ResolvePtr(blockList,rootPtr);
-    value = *ppFirstSet;
+    ppFirstSet = BLOC_ResolvePtr(blockList, rootPtr);
     ppSet = ppFirstSet;
-    while (value != 0) {
-        DEBUG_Printf("Resolving tl %x to",*ppSet);
-        ppCell = BLOC_ResolvePtr(blockList,*ppSet);
+    for (value = *ppFirstSet; value != 0; value = *ppSet) {
+        DEBUG_Printf("Resolving tl %x to", *ppSet);
+        ppCell = BLOC_ResolvePtr(blockList, *ppSet);
         *ppSet = (uint)ppCell;
-        DEBUG_Printf(szFmtResolvedTo,ppCell);
-        value = *ppCell;
-        while (value != 0) {
-            DEBUG_Printf("Resolving tile image %x to",*ppCell);
-            ptr = BLOC_ResolvePtr(blockList,*ppCell);
+        DEBUG_Printf(szFmtResolvedTo, ppCell);
+        for (; *ppCell != 0; ppCell++) {
+            DEBUG_Printf("Resolving tile image %x to", *ppCell);
+            ptr = BLOC_ResolvePtr(blockList, *ppCell);
             *ppCell = (uint)ptr;
-            DEBUG_Printf(szFmtResolvedTo,ptr);
+            DEBUG_Printf(szFmtResolvedTo, ptr);
             if (*(short *)*ppCell != 0) {
                 nCells++;
             }
-            pNext = ppCell + 1;
-            ppCell++;
-            value = *pNext;
         }
-        ppCell = ppSet + 1;
         ppSet++;
-        value = *ppCell;
     }
     /* Upload each cell and store its place; empty cells (width 0) get no entry */
     texInfo = aTileTexInfo;
     pTileTexInfo = aTileTexInfo;
-    pCells = (TexCell **)*ppFirstSet;
-    while (pCells != NULL) {
+    while ((pCells = (TexCell **)*ppFirstSet) != NULL) {
         ppFirstSet++;
-        cell = *pCells;
-        while (cell != NULL) {
+        while ((cell = *pCells) != NULL) {
             pCells++;
             nextInfo = texInfo;
             if (cell->txc_width != 0) {
@@ -476,20 +445,18 @@ void RM_LoadTextures(void **blockList, uint rootPtr)
                 rect.height = cell->txc_height;
                 nextInfo = texInfo + 1;
                 DRAW_AllocStaticVram(&rect);
-                DEBUG_Printf("Transferring cell %x to %d,%d\n",cell,(int)rect.x,(int)rect.y);
-                GFX_CopyBlockToVram(&rect,cell->txc_pixels);
+                DEBUG_Printf("Transferring cell %x to %d,%d\n", cell, (int)rect.x, (int)rect.y);
+                GFX_CopyBlockToVram(&rect, cell->txc_pixels);
                 texInfo->dti_x = rect.x;
                 texInfo->dti_y = rect.y;
             }
             texInfo = nextInfo;
-            cell = *pCells;
         }
-        pCells = (TexCell **)*ppFirstSet;
     }
-    DEBUG_Printf("All texture data transferred. %d cells.\n",nCells);
+    DEBUG_Printf("All texture data transferred. %d cells.\n", nCells);
     /* The pixels are in VRAM now */
     BLOC_FreeBlocks(blockList);
-    DEBUG_Printf("After RM_LoadTextures, freeblocks = %ld\n",nFreeBlocks);
+    DEBUG_Printf("After RM_LoadTextures, freeblocks = %ld\n", nFreeBlocks);
     nTileTexInfo = 0;
 }
 
@@ -504,24 +471,24 @@ void RM_ExtraResolve(CD_UIMAGE *image)
     DrawTexInfo *info;
     short slotNo;
 
-    slotNo = (image->cdu_image).cdi_cacheSlot;
-    if ((-1 < slotNo) || (image->cdu_parts[0].cdp_dataOffset == 0)) {
-        DEBUG_Printf("Tile already loaded at position %d, with cache_slot %d\n",nTileTexInfo,(int)slotNo);
+    slotNo = image->cdu_image.cdi_cacheSlot;
+    if (slotNo >= 0 || image->cdu_parts[0].cdp_dataOffset == 0) {
+        DEBUG_Printf("Tile already loaded at position %d, with cache_slot %d\n", nTileTexInfo, (int)slotNo);
         return;
     }
-    DEBUG_Printf("RM_ExtraResolve on %x, (tile %d)\n",image,nTileTexInfo);
+    DEBUG_Printf("RM_ExtraResolve on %x, (tile %d)\n", image, nTileTexInfo);
     index = nTileTexInfo;
     info = pTileTexInfo;
     /* The slot number is now an index into pTileTexInfo */
-    (image->cdu_image).cdi_cacheSlot = (short)nTileTexInfo;
+    image->cdu_image.cdi_cacheSlot = (short)nTileTexInfo;
     info += index;
     nTileTexInfo++;
-    depth = (image->cdu_image).cdi_flags & 3;
-    info->dti_tpage = (short)((info->dti_x & 0x3c0U) >> 2 | info->dti_y & 0x100U) >> 4 | depth << 7;
+    depth = image->cdu_image.cdi_flags & 3;
+    info->dti_tpage = ((short)(((info->dti_x & 0x3c0U) >> 2) | (info->dti_y & 0x100U)) >> 4) | (depth << 7);
     info->dti_v = (uchar)info->dti_y;
     u = (byte)info->dti_x;
     if (depth == 1) {
-        info->dti_u = (u & 0x3f) * '\x02';
+        info->dti_u = (u & 0x3f) * 2;
         return;
     }
     if (depth == 2) {

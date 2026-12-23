@@ -5,7 +5,7 @@
 void GFX_InitCelLists(void)
 {
     pCelListTailA = aCelListA;
-    bCelListBuffer = '\0';
+    bCelListBuffer = 0;
     aCelListA[0] &= 0xffffff;
     pCelListTailB = aCelListB;
     aCelListB[0] &= 0xffffff;
@@ -19,8 +19,8 @@ void GFX_InitCelLists(void)
    Ends both cel lists after the background, so that only the background gets drawn */
 void GFX_CloseBackgroundCelList(void)
 {
-    *pBgCelTailA = *pBgCelTailA | 0xffffff;
-    *pBgCelTailB = *pBgCelTailB | 0xffffff;
+    *pBgCelTailA |= 0xffffff;
+    *pBgCelTailB |= 0xffffff;
 }
 
 /* 0x43DB70
@@ -33,14 +33,14 @@ void GFX_RenderFrame(int bDraw)
     /* Upload queued textures before drawing */
     *pVramUploadTail = NULL;
     for (upload = pVramUploadQueue; upload != NULL; upload = upload->vu_next) {
-        GFX_CopyBlockToVram(&upload->vu_rect,upload->vu_src);
+        GFX_CopyBlockToVram(&upload->vu_rect, upload->vu_src);
     }
     pVramUploadQueue = NULL;
     pVramUploadTail = &pVramUploadQueue;
-    *pCelListTailA = *pCelListTailA | 0xffffff;
-    *pCelListTailB = *pCelListTailB | 0xffffff;
+    *pCelListTailA |= 0xffffff;
+    *pCelListTailB |= 0xffffff;
     /* Only after GFX_PresentFrame: draw cel list B, swap buffers */
-    if (bFramePresented != '\0') {
+    if (bFramePresented != 0) {
         pDrawnCelList = (P_TAG *)(aCelListB + (char)bCelListBuffer);
         if (bDraw != 0) {
             GFX_DrawCelList(pDrawnCelList);
@@ -49,11 +49,11 @@ void GFX_RenderFrame(int bDraw)
         pUnusedCelListA = aCelListA + (char)bCelListBuffer;
         bCelListBuffer ^= 1;
     }
-    bFrameBuilt = '\x01';
-    bFramePresented = '\0';
+    bFrameBuilt = 1;
+    bFramePresented = 0;
     pCelListTailA = aCelListA + (char)bCelListBuffer;
-    *pCelListTailA = *pCelListTailA & 0xffffff;
+    *pCelListTailA &= 0xffffff;
     pCelListTailB = aCelListB + (char)bCelListBuffer;
-    *pCelListTailB = *pCelListTailB & 0xffffff;
+    *pCelListTailB &= 0xffffff;
     u16LastTPage = 0;
 }

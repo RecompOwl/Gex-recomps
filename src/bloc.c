@@ -5,7 +5,7 @@
    yet */
 void *BLOC_ResolvePtr(void **blockList, uint blockPtr)
 {
-    return (void *)(*(int *)(((blockPtr & 0x7ff00000) >> 0x12) + (int)blockList) + (blockPtr & 0xffffe));
+    return (void *)(*(int *)(((blockPtr & 0x7ff00000) >> 18) + (int)blockList) + (blockPtr & 0xffffe));
 }
 
 /* 0x40B3B0
@@ -15,12 +15,11 @@ void *BLOC_ResolvePtr(void **blockList, uint blockPtr)
    3DO retail (LaunchMe) address: 0x07BCC */
 void BLOC_Loaded(uint (*ioReq)[7])
 {
-    int nLoaded;
     BlockRead *read;
     void *block;
     BlockLoad *load;
 
-    read = (CONTAINER_OF(ioReq, AsyncRequest, arq_ioReq)->arq_owner).read;
+    read = CONTAINER_OF(ioReq, AsyncRequest, arq_ioReq)->arq_owner.read;
     block = read->brd_block;
     load = read->brd_load;
     /* The first block starts with room for the block list (0xFFFFFFFF in the file) */
@@ -28,15 +27,14 @@ void BLOC_Loaded(uint (*ioReq)[7])
         *load->bld_pBlockList = block;
     }
     (*load->bld_pBlockList)[read->brd_index] = block;
-    nLoaded = load->bld_nLoaded + 1;
-    load->bld_nLoaded = nLoaded;
+    load->bld_nLoaded++;
     /* All read: the data starts behind the list and its ending 0 */
-    if (nLoaded == load->bld_nBlocks) {
+    if (load->bld_nLoaded == load->bld_nBlocks) {
         *load->bld_pData = *load->bld_pBlockList + load->bld_nBlocks + 1;
     }
     read->brd_bBusy = 0;
     /* Drop finished reads from the ring */
-    while ((iBlockReadHead != iBlockReadTail && (aBlockReads[iBlockReadHead].brd_bBusy == 0))) {
+    while (iBlockReadHead != iBlockReadTail && aBlockReads[iBlockReadHead].brd_bBusy == 0) {
         iBlockReadHead++;
         if (iBlockReadHead == 9) {
             iBlockReadHead = 0;
@@ -64,8 +62,9 @@ int BLOC_BlockLoader(void)
     /* Close the files of finished loads */
     if (iBlockLoadCur != iBlockLoadClose) {
         do {
-            if (aBlockLoads[iBlockLoadClose].bld_nLoaded != aBlockLoads[iBlockLoadClose].bld_nBlocks)
-            break;
+            if (aBlockLoads[iBlockLoadClose].bld_nLoaded != aBlockLoads[iBlockLoadClose].bld_nBlocks) {
+                break;
+            }
             CDIO_LevFileClose(&aBlockLoads[iBlockLoadClose].bld_file);
             iBlockLoadClose++;
             if (iBlockLoadClose == 10) {
@@ -86,34 +85,37 @@ joined_r0x0040b4fa:
             iBlockLoadCur = iLoad;
             return 0;
         }
-        if (iLoad != iBlockLoadTail) break;
+        if (iLoad != iBlockLoadTail) {
+            break;
+        }
         nRoom = 0;
     }
     /* New load: open the part and count its blocks */
     iBlockLoadCur = iLoad;
     if (aBlockLoads[iLoad].bld_bOpened == 0) {
         aBlockLoads[iLoad].bld_bOpened = 1;
-        CDIO_LevFileOpen(aBlockLoads[iLoad].bld_dir,&aBlockLoads[iLoad].bld_file, aBlockLoads[iLoad].bld_fileNo);
-        nBlocks = aBlockLoads[iLoad].bld_file.size + 0x1fff >> 0xd;
+        CDIO_LevFileOpen(aBlockLoads[iLoad].bld_dir, &aBlockLoads[iLoad].bld_file, aBlockLoads[iLoad].bld_fileNo);
+        nBlocks = (aBlockLoads[iLoad].bld_file.size + 0x1fff) >> 13;
         aBlockLoads[iLoad].bld_nToRead = nBlocks;
         aBlockLoads[iLoad].bld_nBlocks = nBlocks;
         aBlockLoads[iLoad].bld_nLoaded = 0;
         /* Not enough free blocks: the game ends with exit code 10 */
         if (nFreeBlocks < aBlockLoads[iLoad].bld_nBlocks) {
-            DEBUG_PrintToDebugger ("Error: Out Of Memory!!!: Blocks Free %ld, Needed %ld\n",nFreeBlocks, aBlockLoads[iLoad].bld_nBlocks);
+            DEBUG_PrintToDebugger("Error: Out Of Memory!!!: Blocks Free %ld, Needed %ld\n", nFreeBlocks,
+                                  aBlockLoads[iLoad].bld_nBlocks);
             /* WARNING: Subroutine does not return */
             exit(10);
         }
     }
     nLeft = aBlockLoads[iLoad].bld_nToRead;
-    if (nLeft != 0) goto code_r0x0040b58e;
-    goto LAB_0040b68e;
-code_r0x0040b58e:
+    if (nLeft == 0) {
+        goto LAB_0040b68e;
+    }
     nRoom -= nLeft;
-    do {
+    for (; nLeft != 0; nLeft--) {
         /* Take a free block and read 0x2000 bytes into it */
         block = apFreeBlocks[iFreeBlockHead];
-        DEBUG_Printf("load block %d to $%08lx\n",iBlockReadTail,block);
+        DEBUG_Printf("load block %d to $%08lx\n", iBlockReadTail, block);
         iRead = iBlockReadTail;
         read = aBlockReads + iBlockReadTail;
         aBlockReads[iBlockReadTail].brd_request.arq_owner.read = read;
@@ -121,27 +123,26 @@ code_r0x0040b58e:
         aBlockReads[iRead].brd_index = aBlockLoads[iLoad].bld_nBlocks - aBlockLoads[iLoad].bld_nToRead;
         aBlockReads[iRead].brd_bBusy = 1;
         read->brd_load = aBlockLoads + iLoad;
-        DEBUG_Printf("(%08lx) BlockLoad #%ld\n",block,iFreeBlockHead);
-        aBlockLoads[iLoad].bld_nToRead = aBlockLoads[iLoad].bld_nToRead + -1;
+        DEBUG_Printf("(%08lx) BlockLoad #%ld\n", block, iFreeBlockHead);
+        aBlockLoads[iLoad].bld_nToRead--;
         iBlockReadTail++;
         if (iBlockReadTail == 9) {
             iBlockReadTail = 0;
         }
         nBlockReads++;
         iFreeBlockHead++;
-        if (((int)(nBlockMemSize + (nBlockMemSize >> 0x1f & 0x1fffU)) >> 0xd) - iFreeBlockHead == -1) {
+        if (nBlockMemSize / 0x2000 - iFreeBlockHead == -1) {
             iFreeBlockHead = 0;
         }
         nFreeBlocks--;
         /* Read now, then call BLOC_Loaded directly */
-        CDIO_AsyncRead(&aBlockLoads[iLoad].bld_file,&aBlockReads[iRead].brd_request,block,0x2000, NULL);
+        CDIO_AsyncRead(&aBlockLoads[iLoad].bld_file, &aBlockReads[iRead].brd_request, block, 0x2000, NULL);
         BLOC_Loaded((void *)aBlockReads[iRead].brd_request.arq_ioReq);
-        nLeft--;
-    } while (nLeft != 0);
+    }
     load = aBlockLoads + iLoad;
     iLoad = iBlockLoadCur;
     if (load->bld_nToRead == 0) {
-LAB_0040b68e:
+    LAB_0040b68e:
         iLoad = iBlockLoadCur + 1;
         if (iBlockLoadCur + 1 == 10) {
             iBlockLoadCur = 0;
@@ -157,15 +158,14 @@ LAB_0040b68e:
    3DO retail (LaunchMe) address: 0x080E4 */
 void **BLOC_AddBlocks(void **list, void *mem, int nBlocks)
 {
-    if (nBlocks < 1) {
+    if (nBlocks <= 0) {
         return list;
     }
-    do {
+    for (; nBlocks != 0; nBlocks--) {
         *list = mem;
         list++;
         mem = (void *)((int)mem + 0x2000);
-        nBlocks--;
-    } while (nBlocks != 0);
+    }
     return list;
 }
 
@@ -187,15 +187,15 @@ void BLOC_OpenBlockSupport(void)
     nBlockReads = 0;
     /* Rounded down to blocks of 0x2000 bytes */
     iFreeBlockHead = 0;
-    iFreeBlockTail = (int)(nBlockMemSize + (nBlockMemSize >> 0x1f & 0x1fffU)) >> 0xd;
+    iFreeBlockTail = nBlockMemSize / 0x2000;
     /* Ring of free blocks, one entry more than blocks */
     nFreeBlocks = iFreeBlockTail;
     apFreeBlocks = RIMP_Malloc(iFreeBlockTail * 4 + 4);
     /* Two pieces: 67 and 71 blocks */
-    pBlockMemA = RIMP_Malloc(((int)(nBlockMemSizeA + (nBlockMemSizeA >> 0x1f & 0x1fffU)) >> 0xd) << 0xd);
-    pBlockMemB = RIMP_Malloc((((int)(nBlockMemSize + (nBlockMemSize >> 0x1f & 0x1fffU)) >> 0xd) - ((int)(nBlockMemSizeA + (nBlockMemSizeA >> 0x1f & 0x1fffU)) >> 0xd)) * 0x2000);
-    list = BLOC_AddBlocks(apFreeBlocks,pBlockMemA, (int)(nBlockMemSizeA + (nBlockMemSizeA >> 0x1f & 0x1fffU)) >> 0xd);
-    BLOC_AddBlocks(list,pBlockMemB, ((int)(nBlockMemSize + (nBlockMemSize >> 0x1f & 0x1fffU)) >> 0xd) - ((int)(nBlockMemSizeA + (nBlockMemSizeA >> 0x1f & 0x1fffU)) >> 0xd));
+    pBlockMemA = RIMP_Malloc((nBlockMemSizeA / 0x2000) << 13);
+    pBlockMemB = RIMP_Malloc((nBlockMemSize / 0x2000 - nBlockMemSizeA / 0x2000) * 0x2000);
+    list = BLOC_AddBlocks(apFreeBlocks, pBlockMemA, nBlockMemSizeA / 0x2000);
+    BLOC_AddBlocks(list, pBlockMemB, nBlockMemSize / 0x2000 - nBlockMemSizeA / 0x2000);
     if (bBlockSupportOpened == 0) {
         bBlockSupportOpened = 1;
     }
@@ -223,19 +223,16 @@ void BLOC_FreeBlocks(void **blockList)
     void *block;
 
     if (blockList != NULL) {
-        block = *blockList;
-        while (block != NULL) {
+        while (*blockList != NULL) {
             block = *blockList;
             blockList++;
             apFreeBlocks[iFreeBlockTail] = block;
             iFreeBlockTail++;
-            if (((int)(nBlockMemSize + (nBlockMemSize >> 0x1f & 0x1fffU)) >> 0xd) - iFreeBlockTail == -1)
-            {
+            if (nBlockMemSize / 0x2000 - iFreeBlockTail == -1) {
                 iFreeBlockTail = 0;
             }
             /* The list lies in the first block itself, so it must not be reused before the end */
             nFreeBlocks++;
-            block = *blockList;
         }
     }
 }
@@ -262,8 +259,7 @@ int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **
         iBlockLoadTail = 0;
     }
     nBlockLoads++;
-    i = BLOC_BlockLoader();
-    return i;
+    return BLOC_BlockLoader();
 }
 
 /* 0x40B940

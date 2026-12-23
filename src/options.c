@@ -7,7 +7,7 @@ void OptionsScreenInit(OptionsScreen *obj)
     int *pFrame;
     int musicOn;
 
-    bMusicTestUsed = '\0';
+    bMusicTestUsed = 0;
     bBackgroundStatic = 0;
     eExitTransition = ET_FADE;
     obj->opt_gexAnim = 0;
@@ -40,57 +40,57 @@ void OptionsScreenDoit(OptionsScreen *obj)
     E_MIKIND newKind;
     byte track;
 
-    if ((iQueuedMusicTrack != 0) && (selected = SND_MusicReady(), selected != 0)) {
+    if (iQueuedMusicTrack != 0 && SND_MusicReady() != 0) {
         /* Music test: start the queued track */
         SND_SetMusicTrack(iQueuedMusicTrack);
         iQueuedMusicTrack = 0;
         SND_ResumeMusic();
         bMusicTestPlaying = 1;
     }
-    if ((obj->opt_idAbove == 0) || (obj->opt_idBelow == 0)) {
-        OptionsSelectItem(obj,obj->opt_selectedId);
+    if (obj->opt_idAbove == 0 || obj->opt_idBelow == 0) {
+        OptionsSelectItem(obj, obj->opt_selectedId);
     }
     else {
         selected = obj->opt_selectedId;
-        if ((selected == 0x15) && (abPadPressed.jump != '\0')) {
+        if (selected == 21 && abPadPressed.jump != 0) {
             /* Exit: apply the buttons, restore the sound settings, back to the title */
             OptionsApplyButtonMap();
             iGameMode = GM_PLAY_LEVEL;
             eExitTransition = ET_FADE;
             iCurrentLevel = LV_TITLE;
-            SND_PlaySound2D(0x44,0xff);
+            SND_PlaySound2D(68, 255);
             bSfxEnabled = bSavedSfxEnabled;
             bVoiceEnabled = bSavedVoiceEnabled;
-            if (bMusicTestUsed != '\0') {
+            if (bMusicTestUsed != 0) {
                 M1_StopLevelMusic(1);
             }
             bMusicEnabled = bSavedMusicEnabled;
             return;
         }
-        if (abPadPressed.up != '\0') {
-            OptionsSelectItem(obj,obj->opt_idAbove);
+        if (abPadPressed.up != 0) {
+            OptionsSelectItem(obj, obj->opt_idAbove);
             OptionsPickGexAnim(obj);
-            SND_PlaySound2D(0x45,0xff);
-            nOptionsVoiceTimer = 0xd2;
+            SND_PlaySound2D(69, 255);
+            nOptionsVoiceTimer = 210;
             return;
         }
-        if (abPadPressed.down != '\0') {
-            OptionsSelectItem(obj,obj->opt_idBelow);
+        if (abPadPressed.down != 0) {
+            OptionsSelectItem(obj, obj->opt_idBelow);
             OptionsPickGexAnim(obj);
-            SND_PlaySound2D(0x45,0xff);
-            nOptionsVoiceTimer = 0xd2;
+            SND_PlaySound2D(69, 255);
+            nOptionsVoiceTimer = 210;
             return;
         }
         newKind = obj->opt_selectedKind;
-        if ((newKind == MIK_ON_OFF) && ((abPadPressed.left != '\0' || (abPadPressed.right != '\0')))) {
+        if (newKind == MIK_ON_OFF && (abPadPressed.left != 0 || abPadPressed.right != 0)) {
             /* Left/right on Sound, Voice or Music: switch it */
-            item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,selected);
+            item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, selected);
             selected = item->mi_value;
             item->mi_value = 0;
             if (selected == 0) {
                 item->mi_value = 1;
             }
-            SND_PlaySound2D(0x42,0xff);
+            SND_PlaySound2D(66, 255);
             if (item->mi_id == 2) {
                 if (item->mi_value == 1) {
                     bSavedSfxEnabled = 1;
@@ -99,27 +99,29 @@ void OptionsScreenDoit(OptionsScreen *obj)
                     bSavedSfxEnabled = 0;
                 }
             }
-            else if ((item->mi_id == 6) && (bSavedVoiceEnabled = 1, item->mi_value != 1)) {
-                bSavedVoiceEnabled = 0;
+            else if (item->mi_id == 6) {
+                bSavedVoiceEnabled = 1;
+                if (item->mi_value != 1) {
+                    bSavedVoiceEnabled = 0;
+                }
             }
             if (item->mi_id == 4) {
                 if (item->mi_value == 1) {
-                    GOB_FindByTypeAndId(OBT_MENU_FONT,8);
+                    GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
                     bSavedMusicEnabled = 1;
                     return;
                 }
                 bSavedMusicEnabled = 0;
-                return;
             }
         }
         else {
             if (newKind == MIK_MUSIC_TEST) {
-                if (abPadPressed.left == '\0') {
-                    if (abPadPressed.right == '\0') {
-                        if (abPadPressed.jump == '\0') {
+                if (abPadPressed.left == 0) {
+                    if (abPadPressed.right == 0) {
+                        if (abPadPressed.jump == 0) {
                             return;
                         }
-                        musicItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,8);
+                        musicItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
                         track = aLevelInfo[aMusicTest[musicItem->mi_value].level].music;
                         if (iQueuedMusicTrack != 0) {
                             return;
@@ -129,8 +131,8 @@ void OptionsScreenDoit(OptionsScreen *obj)
                             SND_StopMusic();
                         }
                         SND_SetMusicTrack((uint)track);
-                        bMusicTestUsed = '\x01';
-                        iQueuedMusicTrack = (uint)aLevelInfo[aMusicTest[musicItem->mi_value].level].respawnMusic ;
+                        bMusicTestUsed = 1;
+                        iQueuedMusicTrack = (uint)aLevelInfo[aMusicTest[musicItem->mi_value].level].respawnMusic;
                         return;
                     }
                     kind = 1;
@@ -138,27 +140,27 @@ void OptionsScreenDoit(OptionsScreen *obj)
                 else {
                     kind = -1;
                 }
-                menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,selected);
-                kind = menuItem->mi_value + kind;
+                menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, selected);
+                kind += menuItem->mi_value;
                 menuItem->mi_value = kind;
                 if (kind < 0) {
-                    menuItem->mi_value = 0x13;
+                    menuItem->mi_value = 19;
                 }
-                else if (0x13 < kind) {
+                else if (kind > 19) {
                     menuItem->mi_value = 0;
                 }
-                SND_PlaySound2D(0x45,0xff);
+                SND_PlaySound2D(69, 255);
                 return;
             }
-            if ((newKind != MIK_5) && (newKind == MIK_BUTTON)) {
-                if (abPadPressed.tongue == '\0') {
-                    if (abPadPressed.jump == '\0') {
-                        if (abPadPressed.tail == '\0') {
-                            if (abPadPressed.rightShift == '\0') {
-                                if (abPadPressed.run == '\0') {
-                                    if (abPadPressed.extra12 == '\0') {
-                                        if (abPadPressed.extra14 == '\0') {
-                                            if (abPadPressed.extra13 == '\0') {
+            if (newKind != MIK_5 && newKind == MIK_BUTTON) {
+                if (abPadPressed.tongue == 0) {
+                    if (abPadPressed.jump == 0) {
+                        if (abPadPressed.tail == 0) {
+                            if (abPadPressed.rightShift == 0) {
+                                if (abPadPressed.run == 0) {
+                                    if (abPadPressed.extra12 == 0) {
+                                        if (abPadPressed.extra14 == 0) {
+                                            if (abPadPressed.extra13 == 0) {
                                                 return;
                                             }
                                             glyph = szPadL2;
@@ -191,10 +193,9 @@ void OptionsScreenDoit(OptionsScreen *obj)
                     glyph = szPadTriangle;
                 }
                 /* Controls: give the pressed button to this action */
-                OptionsAssignButton(selected,glyph);
-                SND_PlaySound2D(0x42,0xff);
+                OptionsAssignButton(selected, glyph);
+                SND_PlaySound2D(66, 255);
                 nOptionsVoiceTimer = 0;
-                return;
             }
         }
     }
@@ -210,7 +211,7 @@ void OptionsApplyButtonMap(void)
 
     pPadIndex = &aOptionsButtons[0].padIndex;
     do {
-        switch(CONTAINER_OF(pPadIndex, OptionsButton, padIndex)->itemId) {
+        switch (CONTAINER_OF(pPadIndex, OptionsButton, padIndex)->itemId) {
         case 0xc:
         case 0x70:
             /* Text number of the action -> pad index: tongue 4, jump 5, tail 6, run 8, none 9 */
@@ -244,16 +245,16 @@ void OptionsApplyButtonMap(void)
         else if (from == 9) {
             abPadMap[9] = to;
         }
-        else if (from == 0xc) {
-            abPadMap[0xc] = to;
+        else if (from == 12) {
+            abPadMap[12] = to;
         }
-        else if (from == 0xd) {
-            abPadMap[0xd] = to;
+        else if (from == 13) {
+            abPadMap[13] = to;
         }
-        else if (from == 0xe) {
-            abPadMap[0xe] = to;
+        else if (from == 14) {
+            abPadMap[14] = to;
         }
-        pPadIndex += 0xc;
+        pPadIndex += 12;
     } while (pPadIndex < &aOptionsButtons[8].padIndex);
 }
 
@@ -263,43 +264,37 @@ void OptionsSelectItem(OptionsScreen *obj, int id)
 {
     MenuItem *item;
     MenuItem *menuItem;
-    MenuItem *oldMarkItem;
     MenuItem *newItem;
-    MenuItem *linkedItem;
-    MenuItem *markItem;
     MenuItem *cursorItem;
     int y;
     int linkedId;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,obj->opt_selectedId);
+    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, obj->opt_selectedId);
     item->gob_currentFrameIndex = -1;
-    if (0 < item->mi_linkedId) {
-        menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,item->mi_linkedId);
+    if (item->mi_linkedId > 0) {
+        menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, item->mi_linkedId);
         menuItem->gob_currentFrameIndex = -1;
-        if (obj->opt_selectedId == 0xc) {
-            oldMarkItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,0x19);
-            oldMarkItem->gob_currentFrameIndex = -1;
+        if (obj->opt_selectedId == 12) {
+            ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 25))->gob_currentFrameIndex = -1;
         }
     }
-    newItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,id);
+    newItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
     obj->opt_idAbove = newItem->mi_idAbove;
     obj->opt_idBelow = newItem->mi_idBelow;
     linkedId = newItem->mi_linkedId;
     obj->opt_selectedKind = newItem->mi_kind;
     y = newItem->gob_ypos;
     newItem->gob_currentFrameIndex = 0;
-    if (0 < linkedId) {
-        linkedItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,linkedId);
-        linkedItem->gob_currentFrameIndex = 0;
-        if (id == 0xc) {
-            markItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,0x19);
-            markItem->gob_currentFrameIndex = 0;
+    if (linkedId > 0) {
+        ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, linkedId))->gob_currentFrameIndex = 0;
+        if (id == 12) {
+            ((MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 25))->gob_currentFrameIndex = 0;
         }
     }
     obj->opt_selectedId = id;
-    cursorItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,0x16);
-    if (id == 0xc) {
-        y = y + -0x60000;
+    cursorItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 22);
+    if (id == 12) {
+        y -= 0x60000;
     }
     cursorItem->gob_ypos = y;
     uMenuTextColorPhase = 0;
@@ -323,24 +318,28 @@ void OptionsAssignButton(int id, char *glyph)
     byte c;
     byte *oldGlyph;
 
-    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,id);
+    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
     oldGlyph = (byte *)item->mi_text;
-    DEBUG_PrintToDebugger("Trying to make index %d (button %s) be button %s\n",id,oldGlyph,glyph);
-    DEBUG_PrintToDebugger("Active gob = %x\n",item);
+    DEBUG_PrintToDebugger("Trying to make index %d (button %s) be button %s\n", id, oldGlyph, glyph);
+    DEBUG_PrintToDebugger("Active gob = %x\n", item);
     a = oldGlyph;
     b = (byte *)glyph;
     do {
         c = *a;
         less = c < *b;
         if (c != *b) {
-LAB_0040cbd3:
-            slot = (1 - (uint)less) - (uint)(less != 0);
+            slot = 1 - (uint)less - (uint)(less != 0);
             goto LAB_0040cbd8;
         }
-        if (c == 0) break;
+        if (c == 0) {
+            break;
+        }
         c = a[1];
         less = c < b[1];
-        if (c != b[1]) goto LAB_0040cbd3;
+        if (c != b[1]) {
+            slot = 1 - (uint)less - (uint)(less != 0);
+            goto LAB_0040cbd8;
+        }
         a += 2;
         b += 2;
     } while (c != 0);
@@ -351,7 +350,9 @@ LAB_0040cbd8:
         slot = 0;
         pItemId = &aOptionsButtons[0].itemId;
         do {
-            if (*pItemId == id) break;
+            if (*pItemId == id) {
+                break;
+            }
             pItemId += 3;
             slot++;
         } while (pItemId < &aOptionsButtons[8].itemId);
@@ -364,27 +365,33 @@ LAB_0040cbd8:
                 c = pGlyph->glyph[0];
                 less = c < *a;
                 if (c != *a) {
-LAB_0040cc2f:
-                    diff = (1 - (uint)less) - (uint)(less != 0);
+                    diff = 1 - (uint)less - (uint)(less != 0);
                     goto LAB_0040cc34;
                 }
-                if (c == 0) break;
+                if (c == 0) {
+                    break;
+                }
                 c = pGlyph->glyph[1];
                 less = c < a[1];
-                if (c != a[1]) goto LAB_0040cc2f;
+                if (c != a[1]) {
+                    diff = 1 - (uint)less - (uint)(less != 0);
+                    goto LAB_0040cc34;
+                }
                 pGlyph = (OptionsButton *)(pGlyph->glyph + 2);
                 a += 2;
             } while (c != 0);
             diff = 0;
-LAB_0040cc34:
-            if (diff == 0) break;
+        LAB_0040cc34:
+            if (diff == 0) {
+                break;
+            }
             button++;
             otherSlot++;
         } while (button < (OptionsButton *)&aOptionsButtons[8].glyph);
         if (aOptionsButtons[otherSlot].itemId != -1) {
-            menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT,aOptionsButtons[otherSlot].itemId);
+            menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, aOptionsButtons[otherSlot].itemId);
             /* The action that had this button gets the old one */
-            DEBUG_PrintToDebugger("Found button %s\n",menuItem->mi_text);
+            DEBUG_PrintToDebugger("Found button %s\n", menuItem->mi_text);
             menuItem->mi_text = (char *)oldGlyph;
         }
         diff = aOptionsButtons[otherSlot].itemId;
@@ -402,21 +409,21 @@ void OptionsPickGexAnim(OptionsScreen *obj)
 
     oldAnim = obj->opt_gexAnim;
     id = obj->opt_selectedId;
-    if (id == 0x10) {
+    if (id == 16) {
         obj->opt_gexAnim = 1;
     }
-    else if (id == 0xe) {
+    else if (id == 14) {
         obj->opt_gexAnim = 2;
     }
-    else if (id == 0xc) {
+    else if (id == 12) {
         obj->opt_gexAnim = 3;
     }
-    else if (id == 0x70) {
+    else if (id == 112) {
         obj->opt_gexAnim = 4;
     }
     else {
         obj->opt_gexAnim = 5;
-        if (id != 0x12) {
+        if (id != 18) {
             obj->opt_gexAnim = 0;
         }
     }
@@ -438,15 +445,15 @@ void OptionsScreenDraw(OptionsScreen *obj)
     int savedY;
 
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
-    if (nOptionsVoiceTimer < 0xd2) {
+    if (nOptionsVoiceTimer < 210) {
         nOptionsVoiceTimer++;
     }
     else {
         if (obj->opt_selectedKind == MIK_BUTTON) {
-            switch(obj->opt_selectedId) {
+            switch (obj->opt_selectedId) {
             case 0xc:
             case 0x70:
-                vsit = ((aOptionsGexAnims[obj->opt_gexAnim].frame & 0x10000U) == 0) + 4;
+                vsit = ((aOptionsGexAnims[obj->opt_gexAnim].frame & 0x10000) == 0) + 4;
                 break;
             default:
                 break;
@@ -461,7 +468,7 @@ void OptionsScreenDraw(OptionsScreen *obj)
             }
         }
         else {
-            vsit = 0x14;
+            vsit = 20;
         }
         if (vsit != iOptionsLastVoice) {
             /* Every 210 frames Gex talks about the selected control */
@@ -482,7 +489,7 @@ void OptionsScreenDraw(OptionsScreen *obj)
     anim = aOptionsGexAnims[obj->opt_gexAnim].frame;
     obj->gob_xpos = 0xff0000;
     obj->gob_ypos = 0xc80000;
-    obj->gob_currentFrameIndex = anim >> 0x10;
+    obj->gob_currentFrameIndex = anim >> 16;
     /* Gex shows the selected move at (255, 200) */
     GOB_DisplayObject((GXObject *)obj);
     obj->gob_objectLoadData = savedLoadData;
@@ -491,10 +498,10 @@ void OptionsScreenDraw(OptionsScreen *obj)
     obj->gob_currentFrameIndex = savedIndex;
     obj->gob_xpos = savedX;
     obj->gob_ypos = savedY;
-    aOptionsGexAnims[anim].frame = aOptionsGexAnims[anim].frame + aOptionsGexAnims[anim].speed;
+    aOptionsGexAnims[anim].frame += aOptionsGexAnims[anim].speed;
     savedGroup = obj->opt_gexAnim;
-    if (aOptionsGexAnims[savedGroup].lastFrame < aOptionsGexAnims[savedGroup].frame >> 0x10) {
+    if (aOptionsGexAnims[savedGroup].lastFrame < aOptionsGexAnims[savedGroup].frame >> 16) {
         aOptionsGexAnims[savedGroup].frame = 0;
     }
-    TXT_DrawObjectFontString (obj->gob_xpos,obj->gob_ypos,0x5a,0,OBT_OPTIONS_SCREEN,-1,obj->opt_title,NULL );
+    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, 90, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL);
 }

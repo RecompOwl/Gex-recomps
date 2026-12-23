@@ -11,8 +11,10 @@ void GAME_RunLevelLoop(void)
     do {
         /* Runs the mode that the previous one asked for in iGameMode */
         savedLevel = iCurrentLevel;
-        if (bQuitGame != 0) break;
-        switch(iGameMode) {
+        if (bQuitGame != 0) {
+            break;
+        }
+        switch (iGameMode) {
         case GM_LEVEL_SELECT:
             GAME_ModeLevelSelect();
             break;
@@ -55,7 +57,7 @@ void GAME_Run(void)
     CDIO_LoadIdleFile();
     pDemoPlaybackBuffer = RIMP_Malloc(0x3800);
     PAL_ResetFade();
-    TXT_LoadFont(&font,pRootDirectory,1);
+    TXT_LoadFont(&font, pRootDirectory, 1);
     GOB_InitObjects();
     CLD_InitCollides();
     BLOC_OpenBlockSupport();
@@ -74,7 +76,6 @@ void GAME_Run(void)
    Game thread body: GFX_Init, GXINP_InitPads, then the top-level state loop */
 int GAME_Main(int bSkipIntro)
 {
-    int key;
     int bStep0Done;
     int bStep1Done;
     int bStep5Done;
@@ -95,14 +96,13 @@ int GAME_Main(int bSkipIntro)
             iAppState = APP_GAME;
         }
         /* 0, 1, 5: post a window message and wait for it */
-        switch(iAppState) {
+        switch (iAppState) {
         case APP_LOGO_VIDEO:
             bStep0Done = 0;
-            WIN_PostPlayAvi("AVI\\GEX000.AVI",&bStep0Done);
-            while ((bStep0Done == 0 && (bQuitGame == 0))) {
+            WIN_PostPlayAvi("AVI\\GEX000.AVI", &bStep0Done);
+            while (bStep0Done == 0 && bQuitGame == 0) {
                 Sleep(0);
-                key = WIN_PollKeyboardAndJoystick(0);
-                if ((key != 0) && (bGameActive != 0)) {
+                if (WIN_PollKeyboardAndJoystick(0) != 0 && bGameActive != 0) {
                     WIN_PostStopAvi();
                 }
             }
@@ -111,11 +111,10 @@ int GAME_Main(int bSkipIntro)
         case APP_INTRO_VIDEO:
             if (bNewGameRequested == 0) {
                 bStep1Done = 0;
-                WIN_PostPlayAvi("AVI\\GEX001.AVI",&bStep1Done);
-                while ((bStep1Done == 0 && (bQuitGame == 0))) {
+                WIN_PostPlayAvi("AVI\\GEX001.AVI", &bStep1Done);
+                while (bStep1Done == 0 && bQuitGame == 0) {
                     Sleep(0);
-                    key = WIN_PollKeyboardAndJoystick(0);
-                    if ((key != 0) && (bGameActive != 0)) {
+                    if (WIN_PollKeyboardAndJoystick(0) != 0 && bGameActive != 0) {
                         WIN_PostStopAvi();
                     }
                 }
@@ -136,11 +135,10 @@ int GAME_Main(int bSkipIntro)
             break;
         case APP_END_VIDEO:
             bStep5Done = 0;
-            WIN_PostPlayAvi("AVI\\GEX002.AVI",&bStep5Done);
-            while ((bStep5Done == 0 && (bQuitGame == 0))) {
+            WIN_PostPlayAvi("AVI\\GEX002.AVI", &bStep5Done);
+            while (bStep5Done == 0 && bQuitGame == 0) {
                 Sleep(100);
-                key = WIN_PollKeyboardAndJoystick(0);
-                if ((key != 0) && (bGameActive != 0)) {
+                if (WIN_PollKeyboardAndJoystick(0) != 0 && bGameActive != 0) {
                     WIN_PostStopAvi();
                 }
             }
@@ -163,7 +161,9 @@ void GAME_WaitWhilePaused(void)
     if (iPaused == 2) {
         bGameThreadRunning = 0;
         do {
-            if (bQuitGame != 0) break;
+            if (bQuitGame != 0) {
+                break;
+            }
             Sleep(0);
             WIN_PollKeyboardAndJoystick(0);
         } while (iPaused != 0);
@@ -175,11 +175,11 @@ void GAME_WaitWhilePaused(void)
    Window thread: asks for a pause and waits until the game thread stands still; 0 = no game running */
 int GAME_RequestPause(void)
 {
-    if ((iAppState != APP_GAME) && (iAppState != APP_END_SEQUENCE)) {
+    if (iAppState != APP_GAME && iAppState != APP_END_SEQUENCE) {
         return 0;
     }
     iPaused = 1;
-    while ((bGameThreadRunning != 0 && (bQuitGame == 0))) {
+    while (bGameThreadRunning != 0 && bQuitGame == 0) {
         Sleep(0);
         if (bBannerShown != 0) {
             WIN_RepaintIfNeeded();

@@ -8,18 +8,19 @@ int M1_GetLevelRemoteState(int level)
     uint kind;
     uint *pSlot;
 
-    if ((abBarRemote[level] != 0) || (state = 0, (abLevelProgress[level] & LVP_OPEN) != 0)) {
+    if (abBarRemote[level] != 0 || (state = 0, (abLevelProgress[level] & LVP_OPEN) != 0)) {
         state = 1;
     }
     if (state == 0) {
         pSlot = auHeldRemotes;
         while (true) {
             kind = *pSlot & 0xff;
-            if ((((kind == 0) || (kind == 1)) || (kind == 2)) && ((*pSlot & 0xffff00) >> 8 == level))
-            break;
+            if ((kind == 0 || kind == 1 || kind == 2) && (*pSlot & 0xffff00) >> 8 == level) {
+                break;
+            }
             /* Until the end of the 6 slots (4 bytes each) */
             pSlot++;
-            if ((uint *)((int)auHeldRemotes + 0x17) < pSlot) {
+            if (pSlot >= auHeldRemotes + 6) {
                 return 0;
             }
         }
@@ -32,43 +33,28 @@ int M1_GetLevelRemoteState(int level)
    AbReachedCheckpoints[iPlayingLevel] = 0 (SCRIPT_ClearMidPoint) */
 void M1_ClearPlayingLevelCheckpoint(void)
 {
-    abReachedCheckpoints[iPlayingLevel] = '\0';
+    abReachedCheckpoints[iPlayingLevel] = 0;
 }
 
 /* 0x41A610
    Forgets the checkpoints of all 144 levels */
 void M1_ClearReachedCheckpoints(void)
 {
-    int nLeft;
-    char *pClear;
-
-    pClear = abReachedCheckpoints;
-    for (nLeft = 0x24; nLeft != 0; nLeft--) {
-        pClear[0] = '\0';
-        pClear[1] = '\0';
-        pClear[2] = '\0';
-        pClear[3] = '\0';
-        pClear += 4;
-    }
+    memset(abReachedCheckpoints, 0, sizeof(abReachedCheckpoints));
 }
 
 /* 0x41A630
    Puts a remote into the first of the 6 free slots (4 = free) */
 void PlayerAddHeldRemote(uint remote)
 {
-    uint *pSlot;
     int slot;
 
-    slot = 0;
-    pSlot = auHeldRemotes;
-    do {
-        if (*pSlot == 4) {
+    for (slot = 0; slot < 6; slot++) {
+        if (auHeldRemotes[slot] == 4) {
             auHeldRemotes[slot] = remote;
             return;
         }
-        pSlot++;
-        slot++;
-    } while (pSlot < &auHeldRemotes[6]);
+    }
 }
 
 /* 0x41A660
@@ -76,12 +62,9 @@ void PlayerAddHeldRemote(uint remote)
 void PlayerClearHeldRemotes(void)
 {
     int n;
-    uint *pSlot;
 
-    pSlot = auHeldRemotes;
-    for (n = 6; n != 0; n--) {
-        *pSlot = 4;
-        pSlot++;
+    for (n = 0; n < 6; n++) {
+        auHeldRemotes[n] = 4;
     }
 }
 
@@ -102,23 +85,21 @@ uint PlayerTakeHeldRemote(void)
         /* Pass 1: first slot with a level remote (not empty, not special) */
         remote = *pSlot;
         kind = remote & 0xff;
-        if ((kind != 4) && (kind != 3)) break;
+        if (kind != 4 && kind != 3) {
+            break;
+        }
         pSlot++;
         slot++;
-        if ((uint *)((int)auHeldRemotes + 0x17) < pSlot) {
+        if (pSlot >= auHeldRemotes + 6) {
             /* Pass 2: no level remote, look for the special item */
-            slot = 0;
-            pSlot = auHeldRemotes;
-            do {
-                remote = *pSlot;
+            for (slot = 0; slot < 6; slot++) {
+                remote = auHeldRemotes[slot];
                 if ((char)remote == 3) {
                     /* Empty the slot and return the special item */
                     auHeldRemotes[slot] = 4;
                     return remote;
                 }
-                pSlot++;
-                slot++;
-            } while (pSlot < &auHeldRemotes[6]);
+            }
             /* Nothing to bank */
             return 4;
         }
@@ -144,8 +125,8 @@ void CameraDoorInit(CameraDoor *obj)
             obj->gob_ypos += 0x200000;
             iDoorPosY = obj->gob_ypos;
             iStartDoorType = 1;
-            dist = GOB_GetNearestContourDist(pLevData,(GXObject *)obj);
-            if ((int)((dist ^ (int)dist >> 0x1f) - ((int)dist >> 0x1f)) < 0x5a0000) {
+            dist = GOB_GetNearestContourDist(pLevData, (GXObject *)obj);
+            if ((int)((dist ^ ((int)dist >> 31)) - ((int)dist >> 31)) < 0x5a0000) {
                 iDoorPosY += dist;
             }
         }
@@ -153,10 +134,10 @@ void CameraDoorInit(CameraDoor *obj)
         return;
     }
     if ((uint)(byte)abReachedCheckpoints[iPlayingLevel] != obj->cdr_doorId) {
-        SND_VoiceAddSituation(0x4a);
+        SND_VoiceAddSituation(74);
         return;
     }
-    if (((iDoorPosX < 0) || (iStartDoorType != 1)) || (bIntroducingObjectsLock == 0)) {
+    if (iDoorPosX < 0 || iStartDoorType != 1 || bIntroducingObjectsLock == 0) {
         obj->cdr_state = 3;
         obj->gob_currentFrameIndex = 0;
         obj->gob_currentFrameGroup = 2;
@@ -177,7 +158,7 @@ void CameraFlashDraw(CameraFlash *flash)
 
     value = aiCameraFlashScales[flash->cfl_step];
     /* Values above 20 are sizes */
-    if (0x14 < value) {
+    if (value > 20) {
         flash->gob_xScale = value;
         flash->gob_yScale = value;
         flash->cfl_step++;
@@ -186,7 +167,7 @@ void CameraFlashDraw(CameraFlash *flash)
     }
     if (value == 0) {
         /* 0: fade to white */
-        PAL_StartFade(2,0xff,0xff,0xff,0xff,0xff,0xff);
+        PAL_StartFade(2, 255, 255, 255, 255, 255, 255);
         flash->cfl_ticks = 5;
         flash->cfl_step++;
         GOB_DisplayObjectScaleAndRotate((GXObject *)flash);
@@ -194,23 +175,20 @@ void CameraFlashDraw(CameraFlash *flash)
     }
     if (value == 1) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)flash);
-        value = flash->cfl_ticks + -1;
-        flash->cfl_ticks = value;
-        if (value == 0) {
+        flash->cfl_ticks--;
+        if (flash->cfl_ticks == 0) {
             /* 1: 5 ticks later, fade back */
-            PAL_StartFade(0xf,0,0xff,0,0xff,0,0xff);
-            flash->cfl_ticks = 0x11;
+            PAL_StartFade(15, 0, 255, 0, 255, 0, 255);
+            flash->cfl_ticks = 17;
             flash->cfl_step++;
-            return;
         }
     }
     else {
         if (value != 2) {
             return;
         }
-        value = flash->cfl_ticks + -1;
-        flash->cfl_ticks = value;
-        if (value == 0) {
+        flash->cfl_ticks--;
+        if (flash->cfl_ticks == 0) {
             /* 2: end, the camera may close */
             bCameraFlash = 0;
             GOB_RemoveObject((GXObject *)flash);
@@ -222,21 +200,17 @@ void CameraFlashDraw(CameraFlash *flash)
    Object type 257 doit: camera checkpoint animation */
 void CameraDoorDoit(CameraDoor *obj)
 {
-    int value;
     CameraFlash *flash;
 
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
-        switch(obj->cdr_state) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
+        switch (obj->cdr_state) {
         case 1:
             /* State 1: just reached, play the animation */
-            value = obj->cdr_ticks + 1;
-            obj->cdr_ticks = value;
-            if (nCameraDoorFrameTicks < value) {
+            obj->cdr_ticks++;
+            if (nCameraDoorFrameTicks < obj->cdr_ticks) {
                 obj->cdr_ticks = 0;
-                value = obj->gob_currentFrameIndex + 1;
-                obj->gob_currentFrameIndex = value;
-                if (7 < value) {
+                obj->gob_currentFrameIndex++;
+                if (obj->gob_currentFrameIndex > 7) {
                     obj->cdr_state = 10;
                     obj->gob_currentFrameGroup = 1;
                     obj->gob_currentFrameIndex = 0;
@@ -249,15 +223,13 @@ void CameraDoorDoit(CameraDoor *obj)
             if (bCameraFlash == 0) {
                 if (obj->cdr_bCloseSound == 0) {
                     obj->cdr_bCloseSound = 1;
-                    GOB_MakeSoundDefault((GXObject *)obj,0xc4);
+                    GOB_MakeSoundDefault((GXObject *)obj, 196);
                 }
-                value = obj->cdr_ticks + 1;
-                obj->cdr_ticks = value;
-                if (nCameraDoorFrameTicks < value) {
+                obj->cdr_ticks++;
+                if (nCameraDoorFrameTicks < obj->cdr_ticks) {
                     obj->cdr_ticks = 0;
-                    value = obj->gob_currentFrameIndex + 1;
-                    obj->gob_currentFrameIndex = value;
-                    if (8 < value) {
+                    obj->gob_currentFrameIndex++;
+                    if (obj->gob_currentFrameIndex > 8) {
                         obj->cdr_state = 3;
                         obj->gob_currentFrameIndex = 0;
                         obj->gob_currentFrameGroup = 2;
@@ -277,22 +249,21 @@ void CameraDoorDoit(CameraDoor *obj)
             break;
         case 10:
             /* State 10: add the full-screen flash */
-            value = obj->cdr_ticks + 1;
-            obj->cdr_ticks = value;
-            if (nCameraDoorFrameTicks < value) {
+            obj->cdr_ticks++;
+            if (nCameraDoorFrameTicks < obj->cdr_ticks) {
                 obj->cdr_ticks = 0;
-                value = obj->gob_currentFrameIndex + 1;
-                obj->gob_currentFrameIndex = value;
-                if (value == 2) {
+                obj->gob_currentFrameIndex++;
+                if (obj->gob_currentFrameIndex == 2) {
                     obj->cdr_state = 2;
-                    flash = (CameraFlash *) GOB_AddObject(OBT_PARTICLE,obj->gob_xpos,obj->gob_ypos,obj->gob_objectLoadData);
+                    flash = (CameraFlash *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos,
+                                                         obj->gob_objectLoadData);
                     if (flash != NULL) {
                         flash->gob_drawFunc = (ObjectFunc *)CameraFlashDraw;
                         flash->gob_currentFrameGroup = 3;
-                        GOB_SetObjectDisplayPriority((GXObject *)flash,9);
+                        GOB_SetObjectDisplayPriority((GXObject *)flash, 9);
                         bCameraFlash = 1;
                         obj->cdr_state = 2;
-                        GOB_MakeSoundDefault((GXObject *)obj,0xc3);
+                        GOB_MakeSoundDefault((GXObject *)obj, 195);
                     }
                 }
             }
@@ -315,10 +286,12 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
 
     if (clid->cld_small != 0) {
         /* Touched by Gex's body */
-        if (((obj->gob_phaClidWith->gxha_left & 0xffffU) == 1) && ((obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER)) {
+        if ((obj->gob_phaClidWith->gxha_left & 0xffff) == 1 &&
+            (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER) {
             doorId = obj->cdr_doorId;
-            if ((int)doorId < 1) {
-                DEBUG_PrintToDebugger ("ERROR: Camera at (%ld, %ld) has no id!!!\n",obj->gob_xpos >> 0x10, obj->gob_ypos >> 0x10);
+            if ((int)doorId <= 0) {
+                DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", obj->gob_xpos >> 16,
+                                      obj->gob_ypos >> 16);
                 return;
             }
             /* Remember this camera as the restart point of the level */
@@ -329,7 +302,7 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
                 obj->gob_currentFrameIndex = 0;
                 obj->cdr_state = 1;
                 obj->gob_currentFrameGroup = 0;
-                SND_VoicePlay(0x4a);
+                SND_VoicePlay(74);
             }
         }
     }
@@ -342,12 +315,14 @@ void RemoteInit(Remote *obj)
     int value;
 
     if (obj->rem_level < 0) {
-        DEBUG_PrintToDebugger ("ERROR:Remote at %ld, %ld has bad level id #%ld\n",obj->gob_xpos >> 0x10, obj->gob_ypos >> 0x10,obj->rem_level);
+        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad level id #%ld\n", obj->gob_xpos >> 16,
+                              obj->gob_ypos >> 16, obj->rem_level);
         return;
     }
     value = obj->rem_kind;
-    if ((value < 0) || (2 < value)) {
-        DEBUG_PrintToDebugger ("ERROR:Remote at %ld, %ld has bad remote id #%ld\n",obj->gob_xpos >> 0x10, obj->gob_ypos >> 0x10,value);
+    if (value < 0 || value > 2) {
+        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad remote id #%ld\n", obj->gob_xpos >> 16,
+                              obj->gob_ypos >> 16, value);
     }
     else {
         /* Low nibble: remotes that exist in the level, high nibble: remotes already taken */
@@ -357,8 +332,7 @@ void RemoteInit(Remote *obj)
         if (value != 0) {
             GOB_RemoveObject((GXObject *)obj);
             if (value != 2) {
-                abLevelRemotes[iCurrentLevel] = abLevelRemotes[iCurrentLevel] | abRemoteKindBit[obj->rem_kind] << 4;
-                return;
+                abLevelRemotes[iCurrentLevel] |= abRemoteKindBit[obj->rem_kind] << 4;
             }
         }
     }
@@ -382,11 +356,10 @@ void RemoteDoit(Remote *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         value = obj->rem_dropState;
         /* Drop: fall and land */
         if (value == 1) {
@@ -397,45 +370,44 @@ void RemoteDoit(Remote *obj)
             obj->rem_dropState = 2;
         }
         else if (value == 2) {
-            value = obj->gob_yVel + obj->gob_yAccl;
-            obj->gob_yVel = value;
-            if (0xf0000 < value) {
+            obj->gob_yVel += obj->gob_yAccl;
+            if (obj->gob_yVel > 0xf0000) {
                 obj->gob_yVel = 0xf0000;
             }
             obj->gob_ypos += obj->gob_yVel;
-            value = 0x30000 - obj->gob_yVel >> 4;
-            obj->gob_xScale = value;
-            if (value < 0) {
+            obj->gob_xScale = (0x30000 - obj->gob_yVel) >> 4;
+            if (obj->gob_xScale < 0) {
                 obj->gob_xScale = 0;
             }
-            value = 0x10000 - obj->gob_xScale;
-            obj->gob_xScale = value;
-            obj->gob_yScale = value;
-            value = GOB_CheckLanding((GXObject *)obj,0xc0000);
-            if (value != 0) {
+            obj->gob_xScale = 0x10000 - obj->gob_xScale;
+            obj->gob_yScale = obj->gob_xScale;
+            if (GOB_CheckLanding((GXObject *)obj, 0xc0000) != 0) {
                 obj->gob_yVel = 0;
                 obj->gob_yAccl = 0;
-                obj->rem_dropState = 0xff;
+                obj->rem_dropState = 255;
             }
         }
         else if (value == 3) {
             obj->rem_dropState = 4;
             RezInObject((GXObject *)obj);
         }
-        if ((obj->rem_dropState != 0) && (value = obj->rem_takenTimer + -1, obj->rem_takenTimer = value, value == 0)) {
-            /* Boss remote taken: level done, tally screen, then the level in rem_nextLevel */
-            iGameMode = GM_TALLY;
-            abLevelProgress[iCurrentLevel] |= LVP_FINISHED;
-            iCurrentLevel = obj->rem_nextLevel;
-            eExitTransition = ET_FADE;
-            /* Flag 0x200 on the tally level: boss version */
-            BYTE_AT(aLevelInfo[0x44].flags, 1) = BYTE_AT(aLevelInfo[0x44].flags, 1) | LVF_BOSS >> 8;
-            M1_ClearPlayingLevelCheckpoint();
-            GOB_RemoveAnyObject((GXObject *)obj);
+        if (obj->rem_dropState != 0) {
+            obj->rem_takenTimer--;
+            if (obj->rem_takenTimer == 0) {
+                /* Boss remote taken: level done, tally screen, then the level in rem_nextLevel */
+                iGameMode = GM_TALLY;
+                abLevelProgress[iCurrentLevel] |= LVP_FINISHED;
+                iCurrentLevel = obj->rem_nextLevel;
+                eExitTransition = ET_FADE;
+                /* Flag 0x200 on the tally level: boss version */
+                BYTE_AT(aLevelInfo[68].flags, 1) = BYTE_AT(aLevelInfo[68].flags, 1) | (LVF_BOSS >> 8);
+                M1_ClearPlayingLevelCheckpoint();
+                GOB_RemoveAnyObject((GXObject *)obj);
+            }
         }
         pAnimTimer = &obj->rem_animTimer;
-        *pAnimTimer = *pAnimTimer + -1;
-        if ((*pAnimTimer < 0) && ((obj->rem_dropState == 0 || (obj->rem_takenTimer < 0)))) {
+        (*pAnimTimer)--;
+        if (*pAnimTimer < 0 && (obj->rem_dropState == 0 || obj->rem_takenTimer < 0)) {
             obj->rem_animTimer = nRemoteFrameTicks;
             obj->gob_currentFrameIndex++;
         }
@@ -457,40 +429,37 @@ void RemoteClid(Remote *obj, CollideInfo *clid)
     GXLoadObject *objLoadData;
 
     /* Remote = level << 8 | kind */
-    PlayerAddHeldRemote((obj->rem_style << 0x10 | obj->rem_level) << 8 | obj->rem_kind);
-    nSparks = 0x14;
+    PlayerAddHeldRemote((((obj->rem_style << 16) | obj->rem_level) << 8) | obj->rem_kind);
     iScriptVar1 = 1;
-    GOB_MakeSoundDefault((GXObject *)obj,0xac);
-    do {
+    GOB_MakeSoundDefault((GXObject *)obj, 172);
+    for (nSparks = 0; nSparks < 20; nSparks++) {
         objLoadData = pPlayerObjectLoadData;
         /* 20 sparks around it */
         value = UTL_ReallyRandom(nRemoteSparkSpread);
-        value = (value + -0x10) * 0x10000 + obj->gob_ypos;
+        value = (value - 16) * 0x10000 + obj->gob_ypos;
         rnd = UTL_ReallyRandom(nRemoteSparkSpread);
-        spark = (Particle *)GOB_AddObject(OBT_PARTICLE,rnd * 0x10000 + obj->gob_xpos,value,objLoadData);
+        spark = (Particle *)GOB_AddObject(OBT_PARTICLE, rnd * 0x10000 + obj->gob_xpos, value, objLoadData);
         if (spark != NULL) {
-            spark->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+            spark->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             spark->gob_maxxVel = 0x7fff0000;
             value = UTL_ReallyRandom(iRemoteSparkXVel);
-            value = iRemoteSparkXVel + value;
-            rnd = UTL_ReallyRandom(2);
-            spark->gob_xVel = value * ((-(uint)(rnd == 0) & 2) - 1);
+            value += iRemoteSparkXVel;
+            spark->gob_xVel = value * (UTL_ReallyRandom(2) == 0 ? 1 : -1);
             spark->gob_maxyVel = 0x7fff0000;
             value = UTL_ReallyRandom(2);
             rnd = UTL_ReallyRandom(iRemoteSparkYVel);
-            spark->gob_yVel = ((-(uint)(value == 0) & 2) - 1) * (iRemoteSparkYVel + rnd);
-            spark->gob_currentFrameGroup = 0x20;
+            spark->gob_yVel = (value == 0 ? 1 : -1) * (iRemoteSparkYVel + rnd);
+            spark->gob_currentFrameGroup = 32;
             spark->prt_ticksPerFrame = nRemoteSparkTicks;
-            spark->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-            GOB_PutObjectInfrontOfObject((GXObject *)spark,(GXObject *)obj);
+            spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+            GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);
         }
-        nSparks--;
-    } while (nSparks != 0);
+    }
     if (obj->rem_dropState == 0) {
         GOB_RemoveAnyObject((GXObject *)obj);
         return;
     }
-    obj->rem_takenTimer = 0x28;
+    obj->rem_takenTimer = 40;
     obj->gob_clidFunc = NULL;
 }
 
@@ -511,27 +480,22 @@ void RemoteDraw(Remote *obj)
    Video tape (type 117): removed when Gex already carries it */
 void VideoTapeInit(VideoTape *obj, int bRemoved)
 {
-    uint *pRemote;
+    int i;
 
-    pRemote = auHeldRemotes;
-    do {
-        if (*pRemote == 3) {
+    for (i = 0; i < 6; i++) {
+        if (auHeldRemotes[i] == 3) {
             GOB_RemoveObject((GXObject *)obj);
             return;
         }
-        pRemote++;
-    } while (pRemote < &auHeldRemotes[6]);
+    }
 }
 
 /* 0x41B070
    Video tape: animation */
 void VideoTapeDoit(VideoTape *obj)
 {
-    int ticksLeft;
-
-    ticksLeft = obj->vtp_ticksLeft + -1;
-    obj->vtp_ticksLeft = ticksLeft;
-    if (ticksLeft < 0) {
+    obj->vtp_ticksLeft--;
+    if (obj->vtp_ticksLeft < 0) {
         obj->vtp_ticksLeft = nVideoTapeFrameTicks;
         obj->gob_currentFrameIndex++;
     }

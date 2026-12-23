@@ -18,9 +18,8 @@ void BreathCheckWallAt(Breath *obj, int x, int y)
     int yOld0;
 
     bBreathHitWall = 0;
-    x0 = M1_GetAttributeAt(pLevData,x,y);
     /* Only solid tiles stop the breath */
-    if ((aTileAttributes[x0].til_flags & TIL_SOLID) != 0) {
+    if ((aTileAttributes[M1_GetAttributeAt(pLevData, x, y)].til_flags & TIL_SOLID) != 0) {
         x0 = obj->gob_xpos;
         y0 = obj->gob_ypos;
         xOld0 = obj->gob_xold;
@@ -29,11 +28,11 @@ void BreathCheckWallAt(Breath *obj, int x, int y)
         obj->gob_xpos = x;
         obj->gob_ypos = y;
         /* BUG (tested): writes gob_xold again instead of gob_yold. Changes the result at about 1 of 100 places
-           near walls */
+   near walls */
         obj->gob_xold = x - obj->gob_xVel;
         obj->gob_xold = y - obj->gob_yVel;
         bBreathHitWall = 0;
-        TILES_CheckOneXPoint(pLevData,(GXObject *)obj,BreathWallHit,0);
+        TILES_CheckOneXPoint(pLevData, (GXObject *)obj, BreathWallHit, 0);
         obj->gob_xpos = x0;
         obj->gob_ypos = y0;
         obj->gob_xold = xOld0;
@@ -45,21 +44,19 @@ void BreathCheckWallAt(Breath *obj, int x, int y)
    1 = the breath hit the ground or a wall; the first frames also test points behind it */
 int BreathCheckWalls(Breath *obj)
 {
-    int landed;
-
-    landed = GOB_CheckLandingHere((GXObject *)obj);
-    if (landed != 0) {
+    if (GOB_CheckLandingHere((GXObject *)obj) != 0) {
         return 1;
     }
     /* Young breath: also a point behind it, so it cannot start inside a wall */
-    if (0 < obj->brt_nLookBack) {
-        obj->brt_nLookBack = obj->brt_nLookBack + -1;
-        BreathCheckWallAt(obj,obj->gob_xpos - obj->gob_xVel * iBreathLookBack, obj->gob_ypos - obj->gob_yVel * iBreathLookBack);
+    if (obj->brt_nLookBack > 0) {
+        obj->brt_nLookBack--;
+        BreathCheckWallAt(obj, obj->gob_xpos - obj->gob_xVel * iBreathLookBack,
+                          obj->gob_ypos - obj->gob_yVel * iBreathLookBack);
         if (bBreathHitWall != 0) {
             return 1;
         }
     }
-    BreathCheckWallAt(obj,obj->gob_xpos,obj->gob_ypos);
+    BreathCheckWallAt(obj, obj->gob_xpos, obj->gob_ypos);
     return (uint)(bBreathHitWall != 0);
 }
 
@@ -85,69 +82,70 @@ void BreathSpawnPuffs(Breath *obj, int bIce)
     angle = obj->gob_angle;
     flags = obj->gob_flags;
     yVel = obj->gob_yVel;
-    signY = (int)yVel >> 0x1f;
+    signY = (int)yVel >> 31;
     xVel = obj->gob_xVel;
-    signX = (int)xVel >> 0x1f;
-    n = 6;
-    do {
-        puff = (Particle *)GOB_AddObject(OBT_PARTICLE,obj->gob_xpos,obj->gob_ypos,pPlayerObjectLoadData) ;
+    signX = (int)xVel >> 31;
+    for (n = 0; n < 6; n++) {
+        puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
         if (puff != NULL) {
             /* Random direction within an eighth of a turn to both sides */
             dir = UTL_ReallyRandom32();
-            dir = ((dir & 0x3f) + ((((flags & OB_FLIPX) >> 0x1d) + 2) * 0x20 + ((int)(angle & 0xffe0ffff) >> 0x10) & 0xe0) ) - 0x20 & 0xff;
+            dir = ((dir & 0x3f) +
+                   (((((flags & OB_FLIPX) >> 29) + 2) * 0x20 + ((int)(angle & 0xffe0ffff) >> 16)) & 0xe0) - 0x20) &
+                  0xff;
             /* Speed of the breath + up to 3 px */
             speed = UTL_ReallyRandom(4);
-            speed = ((speed << 0x10) >> 8) + ((int)((((yVel ^ signY) - signY) - signX) + (xVel ^ signX)) >> 8);
-            puff->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+            speed = ((speed << 16) >> 8) + ((int)((yVel ^ signY) - signY - signX + (xVel ^ signX)) >> 8);
+            puff->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             puff->gob_maxxVel = 0x7fff0000;
-            if (dir < 0x101) {
-                if (0x80 < dir) {
-                    if ((int)(dir - 0x80) < 0x41) {
-                        sineValue = aiSinQuarter[dir - 128];
+            if (dir <= 0x100) {
+                if (dir > 0x80) {
+                    if ((int)(dir - 0x80) <= 0x40) {
+                        sineValue = aiSinQuarter[dir - 0x80];
                     }
                     else {
-                        sineValue = aiSinQuarter[256 - dir];
+                        sineValue = aiSinQuarter[0x100 - dir];
                     }
                     goto LAB_00431bb6;
                 }
-                if (dir < 0x41) {
+                if (dir <= 0x40) {
                     dirCos = aiSinQuarter[dir];
                 }
                 else {
-                    dirCos = aiSinQuarter[128 - dir];
+                    dirCos = aiSinQuarter[0x80 - dir];
                 }
             }
-            else if (dir < 0x81) {
-                if (dir < 0x41) {
+            else if (dir <= 0x80) {
+                if (dir <= 0x40) {
                     dirCos = aiSinQuarter[dir];
                 }
                 else {
-                    dirCos = aiSinQuarter[128 - dir];
+                    dirCos = aiSinQuarter[0x80 - dir];
                 }
             }
             else {
-                if ((int)(dir - 0x80) < 0x41) {
-                    sineValue = aiSinQuarter[dir - 128];
+                if ((int)(dir - 0x80) <= 0x40) {
+                    sineValue = aiSinQuarter[dir - 0x80];
                 }
                 else {
-                    sineValue = aiSinQuarter[256 - dir];
+                    sineValue = aiSinQuarter[0x100 - dir];
                 }
-LAB_00431bb6:
+            LAB_00431bb6:
                 dirCos = -sineValue;
             }
-            puff->gob_xVel = ((int)dirCos >> 8) * speed >> 2;
+            puff->gob_xVel = (((int)dirCos >> 8) * speed) >> 2;
             dirCos = dir + 0x40;
             puff->gob_maxyVel = 0x7fff0000;
-            if (dirCos < 0x101) {
-                if (0x80 < dirCos) {
-                    if (0x40 < (int)(dir - 0x40)) {
-                        entry = (aiSinQuarter + 192) + -dir;
-                        goto LAB_00431d28;
+            if (dirCos <= 0x100) {
+                if (dirCos > 0x80) {
+                    if ((int)(dir - 0x40) > 0x40) {
+                        value = (aiSinQuarter + 192)[-dir];
+                        goto LAB_00431d2a;
                     }
-                    value = (int)aiSinQuarter[dir - 64];
+                    value = aiSinQuarter[dir - 0x40];
                     goto LAB_00431d2a;
                 }
-                if (dirCos < 0x41) {
+                if (dirCos <= 0x40) {
                     dir = aiSinQuarter[dir + 0x40];
                 }
                 else {
@@ -156,44 +154,39 @@ LAB_00431bb6:
             }
             else {
                 dirCos &= 0xff;
-                if (dirCos < 0x81) {
-                    if (dirCos < 0x41) {
+                if (dirCos <= 0x80) {
+                    if (dirCos <= 0x40) {
                         dir = aiSinQuarter[dirCos];
                     }
                     else {
-                        dir = aiSinQuarter[128 - dirCos];
+                        dir = aiSinQuarter[0x80 - dirCos];
                     }
                 }
                 else {
-                    if ((int)(dirCos - 0x80) < 0x41) {
-                        value = aiSinQuarter[dirCos - 128];
+                    if ((int)(dirCos - 0x80) <= 0x40) {
+                        value = aiSinQuarter[dirCos - 0x80];
                     }
                     else {
-                        entry = (aiSinQuarter + 256) + -dirCos;
-LAB_00431d28:
+                        entry = aiSinQuarter + 0x100 - dirCos;
                         value = *entry;
                     }
-LAB_00431d2a:
+                LAB_00431d2a:
                     dir = -value;
                 }
             }
             puff->gob_yVel = -(((int)dir >> 8) * speed) >> 2;
             puff->gob_yAccl = 0x4000;
-            puff->gob_currentFrameGroup = (-(uint)(bIce == 0) & 0xfffffffb) + 0x20;
+            puff->gob_currentFrameGroup = bIce == 0 ? 27 : 32;
             puff->prt_ticksPerFrame = 6;
-            puff->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED|PTF_YSCALE|PTF_XSCALE;
+            puff->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED | PTF_YSCALE | PTF_XSCALE;
             /* Starts at double size and shrinks */
             puff->gob_xScale = 0x20000;
             puff->prt_xScaleVel = -0x4000;
             puff->gob_yScale = 0x20000;
             puff->prt_yScaleVel = -0x4000;
-            GOB_PutObjectInfrontOfObject((GXObject *)puff,(GXObject *)obj);
+            GOB_PutObjectInfrontOfObject((GXObject *)puff, (GXObject *)obj);
         }
-        n--;
-        if (n == 0) {
-            return;
-        }
-    } while (true);
+    }
 }
 
 /* 0x431DC0
@@ -202,7 +195,7 @@ void FireBreathInit(Breath *obj)
 {
     int random;
 
-    obj->gob_currentFrameGroup = 0x1a;
+    obj->gob_currentFrameGroup = 26;
     random = UTL_ReallyRandom(5);
     obj->brt_nLookBack = 2;
     obj->gob_removeDist = 0x200000;
@@ -215,7 +208,6 @@ void FireBreathInit(Breath *obj)
 void FireBreathDoit(Breath *obj)
 {
     E_OB2 flags2;
-    int value;
     Particle *puff;
     int *puffTimer;
 
@@ -229,43 +221,38 @@ void FireBreathDoit(Breath *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
         /* Hit a wall: puffs, and it is gone */
-        value = BreathCheckWalls(obj);
-        if (value != 0) {
-            BreathSpawnPuffs(obj,0);
+        if (BreathCheckWalls(obj) != 0) {
+            BreathSpawnPuffs(obj, 0);
             GOB_RemoveObject((GXObject *)obj);
         }
-        value = obj->brt_frameTicks + 1;
-        obj->brt_frameTicks = value;
-        if (1 < value) {
+        obj->brt_frameTicks++;
+        if (obj->brt_frameTicks > 1) {
             obj->brt_frameTicks = 0;
             obj->gob_currentFrameIndex++;
         }
         puffTimer = &obj->brt_puffTimer;
         /* Leaves a puff behind every few ticks */
-        *puffTimer = *puffTimer + -1;
+        (*puffTimer)--;
         if (*puffTimer == 0) {
-            value = UTL_ReallyRandom(5);
-            obj->brt_puffTimer = value + 1;
-            puff = (Particle *) GOB_AddObject(OBT_PARTICLE,obj->gob_xpos,obj->gob_ypos,pPlayerObjectLoadData);
+            obj->brt_puffTimer = UTL_ReallyRandom(5) + 1;
+            puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
             if (puff != NULL) {
                 puff->gob_flags |= OB_ALLOWYCHANGE;
                 puff->gob_maxyVel = 0x7fff0000;
-                value = UTL_ReallyRandom(0x40000);
                 /* The puff rises and slows down */
-                puff->gob_yVel = -value;
+                puff->gob_yVel = -UTL_ReallyRandom(0x40000);
                 puff->gob_yAccl = 0x4000;
-                puff->gob_currentFrameGroup = 0x1b;
+                puff->gob_currentFrameGroup = 27;
                 puff->prt_ticksPerFrame = 6;
-                puff->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-                GOB_PutObjectInfrontOfObject((GXObject *)puff,(GXObject *)obj);
+                puff->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                GOB_PutObjectInfrontOfObject((GXObject *)puff, (GXObject *)obj);
             }
         }
     }
@@ -289,7 +276,6 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     GXObFrame *frame;
     uint random;
     Particle *ember;
-    int rnd;
     int nRampRow;
     int nCopy256;
     int nCopy16;
@@ -317,7 +303,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     frame = GOB_GetFrame((GXObject *)obj);
     if (frame != NULL) {
         obj->gob_plut = obj->gob_workPLUT;
-        obj->gob_yScale = obj->gob_yScale + -0x100;
+        obj->gob_yScale -= 0x100;
         if (obj->brn_nColours != 0x20) {
             obj->brn_nColours++;
         }
@@ -330,27 +316,27 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
                 yEmber = centreY + (random & 0xf) * -0x10000 + obj->gob_ypos + 0x70000;
                 centreX = obj->brn_centreX;
                 random = UTL_ReallyRandom32();
-                ember = (Particle *) GOB_AddObject(OBT_PARTICLE, centreX + (random & 0xf) * -0x10000 + obj->gob_xpos + 0x70000,yEmber, loadData);
+                ember = (Particle *)GOB_AddObject(
+                    OBT_PARTICLE, centreX + (random & 0xf) * -0x10000 + obj->gob_xpos + 0x70000, yEmber, loadData);
                 if (ember != NULL) {
-                    ember->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+                    ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
                     ember->gob_maxxVel = 0x7fff0000;
                     random = UTL_ReallyRandom32();
-                    ember->gob_xVel = (random & 0xf) * 0x8000 + -0x38000;
+                    ember->gob_xVel = (random & 0xf) * 0x8000 - 0x38000;
                     ember->gob_maxyVel = 0x7fff0000;
-                    rnd = UTL_ReallyRandom(0x40000);
-                    ember->gob_yVel = -rnd;
+                    ember->gob_yVel = -UTL_ReallyRandom(0x40000);
                     ember->gob_yAccl = 0x4000;
-                    ember->gob_currentFrameGroup = 0x1b;
+                    ember->gob_currentFrameGroup = 27;
                     ember->prt_ticksPerFrame = 6;
-                    ember->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
+                    ember->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
                     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
                         ember->gob_flags2 |= OB2_SCALED_DRAW;
                     }
-                    GOB_PutObjectInfrontOfObject((GXObject *)ember,(GXObject *)obj);
+                    GOB_PutObjectInfrontOfObject((GXObject *)ember, (GXObject *)obj);
                 }
             }
         }
-        if ((frame->gxfrm_images != NULL) && (image = *frame->gxfrm_images, image != NULL)) {
+        if (frame->gxfrm_images != NULL && (image = *frame->gxfrm_images) != NULL) {
             nBurned = obj->brn_nColours;
             ramp = apBurnPalettes[paletteSet] + obj->brn_step + 2;
             /* The ramp is used up: the object is gone */
@@ -361,67 +347,57 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
                 return 1;
             }
             /* Low byte of the 4-byte header before the palette: 0 = 16 colours, 1 = 256 colours */
-            if ((char)image->gximg_plut[-2] == '\0') {
+            if ((char)image->gximg_plut[-2] == 0) {
                 dst16 = obj->gob_workPLUT + 1;
                 obj->gob_dummy_for_pluts = -0x100;
                 obj->gob_workPLUT[0] = 0;
                 iFirst = 1;
-                if (1 < nBurned) {
-                    nRamp = nBurned + -1;
-                    do {
+                if (nBurned > 1) {
+                    for (nRamp = nBurned - 1; nRamp != 0; nRamp--) {
                         color = *ramp;
                         ramp++;
                         *dst16 = color;
                         dst16++;
-                        nRamp--;
                         iFirst = nBurned;
-                    } while (nRamp != 0);
+                    }
                 }
                 origPlut = image->gximg_plut + iFirst;
-                if (iFirst < 0x10) {
-                    nCopy16 = 0x10 - iFirst;
-                    do {
+                if (iFirst < 16) {
+                    for (nCopy16 = 16 - iFirst; nCopy16 != 0; nCopy16--) {
                         color = *origPlut;
                         origPlut++;
                         *dst16 = color;
                         dst16++;
-                        nCopy16--;
-                    } while (nCopy16 != 0);
+                    }
                 }
             }
             else {
                 /* 256 colours: 8 rows of 32, the first colours of each row burn */
                 dst = auBurnPlut;
-                iRow = 0;
                 obj->gob_plut = auBurnPlut;
                 uBurnPlutHeader = 0xffffff01;
-                do {
+                for (iRow = 0; iRow < 256; iRow += 32) {
                     iColour = 0;
-                    if (0 < nBurned) {
-                        nRampRow = nBurned;
+                    if (nBurned > 0) {
                         src = ramp;
-                        do {
+                        for (nRampRow = 0; nRampRow < nBurned; nRampRow++) {
                             color = *src;
                             src++;
                             *dst = color;
                             dst++;
-                            nRampRow--;
                             iColour = nBurned;
-                        } while (nRampRow != 0);
+                        }
                     }
                     src = image->gximg_plut + iColour + iRow;
                     if (iColour < 0x20) {
-                        nCopy256 = 0x20 - iColour;
-                        do {
+                        for (nCopy256 = 0x20 - iColour; nCopy256 != 0; nCopy256--) {
                             color = *src;
                             src++;
                             *dst = color;
                             dst++;
-                            nCopy256--;
-                        } while (nCopy256 != 0);
+                        }
                     }
-                    iRow += 0x20;
-                } while (iRow < 0x100);
+                }
                 *(ushort *)obj->gob_plut = 0;
             }
             if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
@@ -449,7 +425,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
    Draws a burning object */
 void BurningObjDraw(BurningObj *obj)
 {
-    BurningObjUpdate(obj,0);
+    BurningObjUpdate(obj, 0);
 }
 
 /* 0x4322B0
@@ -464,10 +440,10 @@ void BurnObjectTree(BurningObj *obj, int direction)
 
     /* Parts first, every part burns on its own */
     if ((BurningObj *)obj->gob_sibling != NULL) {
-        BurnObjectTree((BurningObj *)obj->gob_sibling,direction);
+        BurnObjectTree((BurningObj *)obj->gob_sibling, direction);
     }
     if ((BurningObj *)obj->gob_child != NULL) {
-        BurnObjectTree((BurningObj *)obj->gob_child,direction);
+        BurnObjectTree((BurningObj *)obj->gob_child, direction);
     }
     GOB_MakePosAbsolute((GXObject *)obj);
     obj->gob_doitFunc = NULL;
@@ -494,8 +470,8 @@ void BurnObjectTree(BurningObj *obj, int direction)
         bottom = -frame->gxfrm_top;
     }
     /* Middle and half size of the picture, for the flames */
-    right = (right - left) + 1 >> 1;
-    bottom = (bottom - top) + 1 >> 1;
+    right = (right - left + 1) >> 1;
+    bottom = (bottom - top + 1) >> 1;
     obj->brn_centreX = left + right;
     obj->brn_centreY = top + bottom;
     obj->brn_halfWidth = right;
@@ -525,10 +501,10 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
     BurningObj *victim;
 
     /* Must touch a hit area and be below the contour */
-    if ((clid->cld_small != 0) && (left = CLD_CheckAboveContour((GXObject *)obj,clid), left == 0)) {
+    if (clid->cld_small != 0 && (left = CLD_CheckAboveContour((GXObject *)obj, clid)) == 0) {
         areaType = obj->gob_phaClidWith->gxha_left & 0xffff;
         /* Only hit areas 0 and 2 can be burned */
-        if ((areaType == 2) || (areaType == 0)) {
+        if (areaType == 2 || areaType == 0) {
             flags = obj->gob_flags;
             areaType = obj->gob_angle;
             victim = (BurningObj *)obj->gob_pgobClidWith;
@@ -536,14 +512,18 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
             victim->gob_flags2 = oldFlags2 | OB2_EVENT_FLAMED;
             if ((victim->gob_flags & OB_BREATH_KILLS) != 0) {
                 if ((oldFlags2 & OB2_NOT_BURNED) == 0) {
-                    GOB_MakeSoundDefault((GXObject *)obj,0x7f);
-                    GOB_AddObjectScore((GXObject *)victim,0,0);
-                    BurnObjectTree(victim,(((flags & OB_FLIPX) >> 0x1d) + 2) * 0x20 + ((int)(areaType & 0xffe0ffff) >> 0x10) & 0xe0);
+                    GOB_MakeSoundDefault((GXObject *)obj, 127);
+                    GOB_AddObjectScore((GXObject *)victim, 0, 0);
+                    BurnObjectTree(victim,
+                                   ((((flags & OB_FLIPX) >> 29) + 2) * 0x20 + ((int)(areaType & 0xffe0ffff) >> 16)) &
+                                       0xe0);
                 }
-                if ((((victim->gob_flags & OB_BREATH_KILLS) != 0) && ((victim->gob_flags2 & OB2_NOT_BURNED) == 0)) && (frame = GOB_GetFrame((GXObject *)victim), frame != NULL)) {
+                if ((victim->gob_flags & OB_BREATH_KILLS) != 0 && (victim->gob_flags2 & OB2_NOT_BURNED) == 0 &&
+                    (frame = GOB_GetFrame((GXObject *)victim)) != NULL) {
                     flags = victim->gob_flags;
                     /* Flames from every hit area */
-                    for (area = frame->gxfrm_hitAreas; (area != NULL && (left = area->gxha_left, left != -0x80000000)); area++) {
+                    for (area = frame->gxfrm_hitAreas; area != NULL && (left = area->gxha_left, left != -0x80000000);
+                         area++) {
                         if ((flags & OB_FLIPX) == 0) {
                             y = area->gxha_right;
                         }
@@ -559,40 +539,37 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
                             top = -area->gxha_bottom;
                             height = -area->gxha_top;
                         }
-                        width = (y - left) + 1 >> 0x10;
-                        height = (height - top) + 1 >> 0x10;
-                        y = (height + 8) * (width + 8);
-                        nFlames = (int)(y + (y >> 0x1f & 0x3fU)) >> 6;
-                        if (2 < nFlames) {
+                        width = (y - left + 1) >> 16;
+                        height = (height - top + 1) >> 16;
+                        nFlames = (height + 8) * (width + 8) / 64;
+                        if (nFlames > 2) {
                             nFlames = 3;
                         }
-                        if (0 < nFlames) {
-                            do {
-                                loadData = pPlayerObjectLoadData;
-                                y = UTL_ReallyRandom(height);
-                                y = (y + 5) * 0x10000 + victim->gob_ypos + top;
-                                xRandom = UTL_ReallyRandom(width);
-                                flame = (Particle *) GOB_AddObject(OBT_PARTICLE,xRandom * 0x10000 + victim->gob_xpos + left,y, loadData);
-                                if (flame != NULL) {
-                                    flame->gob_flags |= OB_ALLOWYCHANGE;
-                                    flame->gob_maxxVel = victim->gob_maxxVel;
-                                    flame->gob_maxyVel = 0x7fffffff;
-                                    flame->gob_yVel = -0x3000;
-                                    flame->gob_currentFrameGroup = 0x1c;
-                                    areaType = UTL_ReallyRandom32();
-                                    flame->gob_currentFrameIndex = areaType & 7;
-                                    flame->prt_ticksPerFrame = 3;
-                                    flame->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-                                    GOB_PutObjectInfrontOfObject((GXObject *)flame,(GXObject *)victim);
-                                }
-                                nFlames--;
-                            } while (nFlames != 0);
+                        for (; nFlames > 0; nFlames--) {
+                            loadData = pPlayerObjectLoadData;
+                            y = UTL_ReallyRandom(height);
+                            y = (y + 5) * 0x10000 + victim->gob_ypos + top;
+                            xRandom = UTL_ReallyRandom(width);
+                            flame = (Particle *)GOB_AddObject(OBT_PARTICLE, xRandom * 0x10000 + victim->gob_xpos + left,
+                                                              y, loadData);
+                            if (flame != NULL) {
+                                flame->gob_flags |= OB_ALLOWYCHANGE;
+                                flame->gob_maxxVel = victim->gob_maxxVel;
+                                flame->gob_maxyVel = 0x7fffffff;
+                                flame->gob_yVel = -0x3000;
+                                flame->gob_currentFrameGroup = 28;
+                                areaType = UTL_ReallyRandom32();
+                                flame->gob_currentFrameIndex = areaType & 7;
+                                flame->prt_ticksPerFrame = 3;
+                                flame->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                                GOB_PutObjectInfrontOfObject((GXObject *)flame, (GXObject *)victim);
+                            }
                         }
                     }
                 }
             }
         }
-        BreathSpawnPuffs(obj,0);
+        BreathSpawnPuffs(obj, 0);
         GOB_RemoveObject((GXObject *)obj);
     }
 }
@@ -601,7 +578,7 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
    Electric breath (type 94): frame group, random timers */
 void ElectricBreathInit(Breath *obj)
 {
-    obj->gob_currentFrameGroup = 0x1d;
+    obj->gob_currentFrameGroup = 29;
     obj->gob_removeDist = 0x200000;
     obj->gob_oldContourDist = -0xa0000;
     obj->brt_nLookBack = 2;
@@ -612,7 +589,6 @@ void ElectricBreathInit(Breath *obj)
 void ElectricBreathDoit(Breath *obj)
 {
     E_OB2 flags2;
-    int value;
     Particle *spark;
 
     obj->gob_xold = obj->gob_xpos;
@@ -625,33 +601,30 @@ void ElectricBreathDoit(Breath *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
         /* Hit a wall: one spinning spark, and it is gone */
-        value = BreathCheckWalls(obj);
-        if (value != 0) {
-            spark = (Particle *) GOB_AddObject(OBT_PARTICLE,obj->gob_xpos,obj->gob_ypos,pPlayerObjectLoadData);
+        if (BreathCheckWalls(obj) != 0) {
+            spark = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
             if (spark != NULL) {
-                spark->gob_currentFrameGroup = 0x1e;
+                spark->gob_currentFrameGroup = 30;
                 spark->prt_ticksLeft = 6;
                 spark->prt_spin = 0x320000;
-                spark->prt_effects = PTF_40|PTF_SPIN;
+                spark->prt_effects = PTF_40 | PTF_SPIN;
                 spark->gob_xScale = 0x8000;
                 spark->gob_yScale = 0x8000;
                 spark->gob_angle = 0x10000;
                 spark->gob_pixc = 0x1f801f00;
-                GOB_PutObjectInfrontOfObject((GXObject *)spark,(GXObject *)obj);
+                GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);
             }
             GOB_RemoveObject((GXObject *)obj);
         }
-        value = obj->brt_frameTicks + 1;
-        obj->brt_frameTicks = value;
-        if (1 < value) {
+        obj->brt_frameTicks++;
+        if (obj->brt_frameTicks > 1) {
             obj->brt_frameTicks = 0;
             obj->gob_currentFrameIndex++;
         }
@@ -673,21 +646,19 @@ void ElectricBreathDraw(Breath *obj)
    Draws an object with a flickering palette and a spark; after 30 frames it is destroyed */
 void ShockedObjDraw(ShockedObj *obj)
 {
-    int value;
     GXObject spark;
 
     if (obj->shk_blinkTicks < 0) {
-        value = UTL_ReallyRandom(4);
-        obj->shk_blinkTicks = value;
+        obj->shk_blinkTicks = UTL_ReallyRandom(4);
         /* Changes between black and white at random */
-        obj->shk_bInvert = (uint)(obj->shk_bInvert == 0);
+        obj->shk_bInvert = obj->shk_bInvert == 0;
     }
     else {
-        obj->shk_blinkTicks = obj->shk_blinkTicks + -1;
+        obj->shk_blinkTicks--;
     }
     spark.gob_xpos = obj->shk_sparkX + obj->gob_xpos;
     spark.gob_currentFrameIndex = 0;
-    spark.gob_currentFrameGroup = 0x1e;
+    spark.gob_currentFrameGroup = 30;
     spark.gob_ypos = obj->gob_ypos + obj->shk_sparkY;
     spark.gob_flags = 0;
     spark.gob_angle = 0;
@@ -702,7 +673,7 @@ void ShockedObjDraw(ShockedObj *obj)
     /* A spark in the opposite colour */
     GOB_DisplayObject(&spark);
     /* Every 4th tick in its own colours */
-    if ((obj->shk_ticksLeft & 3U) == 0) {
+    if ((obj->shk_ticksLeft & 3) == 0) {
         obj->gob_plut = NULL;
     }
     else {
@@ -712,9 +683,8 @@ void ShockedObjDraw(ShockedObj *obj)
         }
     }
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-    value = obj->shk_ticksLeft + -1;
-    obj->shk_ticksLeft = value;
-    if (value < 1) {
+    obj->shk_ticksLeft--;
+    if (obj->shk_ticksLeft <= 0) {
         GOB_MakeTreePosRelative((GXObject *)obj);
         /* Time is over: dissolve */
         RezOutAll((GXObject *)obj);
@@ -741,7 +711,7 @@ void ShockObjectTree(ShockedObj *obj)
     obj->gob_flags &= ~OB_BREATH_KILLS;
     obj->shk_bInvert = 0;
     obj->gob_drawFunc = (ObjectFunc *)ShockedObjDraw;
-    obj->shk_ticksLeft = 0x1e;
+    obj->shk_ticksLeft = 30;
     obj->shk_blinkTicks = 0;
     CLD_RemoveObjectCollision((GXObject *)obj);
     frame = GOB_GetFrame((GXObject *)obj);
@@ -754,25 +724,26 @@ void ShockObjectTree(ShockedObj *obj)
         bottom = -frame->gxfrm_top;
     }
     obj->shk_sparkX = 0;
-    obj->shk_sparkY = ((bottom - top) + 1 >> 1) + top;
+    obj->shk_sparkY = ((bottom - top + 1) >> 1) + top;
 }
 
 /* 0x4329F0
    Electric breath hits something: shocks it if it has OB_BREATH_KILLS */
 void ElectricBreathClid(Breath *obj, CollideInfo *clid)
 {
-    int above;
     uint areaType;
     GXObject *target;
 
     if (clid->cld_small != 0) {
-        above = CLD_CheckAboveContour((GXObject *)obj,clid);
-        if (above == 0) {
+        if (CLD_CheckAboveContour((GXObject *)obj, clid) == 0) {
             areaType = obj->gob_phaClidWith->gxha_left & 0xffff;
-            if (((areaType == 2) || (areaType == 0)) && (target = obj->gob_pgobClidWith, (target->gob_flags & OB_BREATH_KILLS) != 0)) {
-                GOB_MakeSoundDefault(target,0x80);
-                GOB_AddObjectScore(target,0,0);
-                ShockObjectTree((ShockedObj *)target);
+            if (areaType == 2 || areaType == 0) {
+                target = obj->gob_pgobClidWith;
+                if ((target->gob_flags & OB_BREATH_KILLS) != 0) {
+                    GOB_MakeSoundDefault(target, 128);
+                    GOB_AddObjectScore(target, 0, 0);
+                    ShockObjectTree((ShockedObj *)target);
+                }
             }
             GOB_RemoveObject((GXObject *)obj);
         }
@@ -785,7 +756,7 @@ void IceBreathInit(Breath *obj)
 {
     int random;
 
-    obj->gob_currentFrameGroup = 0x1f;
+    obj->gob_currentFrameGroup = 31;
     random = UTL_ReallyRandom(4);
     obj->gob_removeDist = 0x200000;
     obj->gob_oldContourDist = -0xa0000;
@@ -814,47 +785,44 @@ void IceBreathDoit(Breath *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
         /* Hit a wall: puffs, and it is gone */
-        value = BreathCheckWalls(obj);
-        if (value != 0) {
-            BreathSpawnPuffs(obj,1);
+        if (BreathCheckWalls(obj) != 0) {
+            BreathSpawnPuffs(obj, 1);
             GOB_RemoveObject((GXObject *)obj);
         }
-        value = obj->brt_frameTicks + 1;
-        obj->brt_frameTicks = value;
-        if (1 < value) {
+        obj->brt_frameTicks++;
+        if (obj->brt_frameTicks > 1) {
             obj->brt_frameTicks = 0;
             obj->gob_currentFrameIndex++;
         }
         puffTimer = &obj->brt_puffTimer;
         /* Leaves a puff behind every few ticks */
-        *puffTimer = *puffTimer + -1;
+        (*puffTimer)--;
         if (*puffTimer == 0) {
-            value = UTL_ReallyRandom(4);
-            obj->brt_puffTimer = value + 2;
+            obj->brt_puffTimer = UTL_ReallyRandom(4) + 2;
             loadData = pPlayerObjectLoadData;
             value = UTL_ReallyRandom(7);
-            value = obj->gob_ypos + ((value + -3) * 0x8000 - obj->gob_yVel) * 2;
+            value = obj->gob_ypos + ((value - 3) * 0x8000 - obj->gob_yVel) * 2;
             xRandom = UTL_ReallyRandom(7);
-            puff = (Particle *) GOB_AddObject(OBT_PARTICLE, obj->gob_xpos + ((xRandom + -3) * 0x8000 - obj->gob_xVel) * 2,value, loadData);
+            puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos + ((xRandom - 3) * 0x8000 - obj->gob_xVel) * 2,
+                                             value, loadData);
             if (puff != NULL) {
-                puff->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+                puff->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
                 puff->gob_maxxVel = 0x7fff0000;
                 /* The puff drifts on with 1/8 of the speed */
                 puff->gob_xVel = obj->gob_xVel >> 3;
                 puff->gob_maxyVel = 0x7fff0000;
                 puff->gob_yVel = obj->gob_yVel >> 3;
-                puff->gob_currentFrameGroup = 0x20;
+                puff->gob_currentFrameGroup = 32;
                 puff->prt_ticksPerFrame = 3;
-                puff->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-                GOB_PutObjectInfrontOfObject((GXObject *)puff,(GXObject *)obj);
+                puff->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                GOB_PutObjectInfrontOfObject((GXObject *)puff, (GXObject *)obj);
             }
         }
     }
@@ -886,7 +854,8 @@ void UnfreezeObjectTree(FrozenObj *obj)
     obj->gob_drawFunc = obj->frz_drawFunc;
     obj->gob_clidFunc = obj->frz_clidFunc;
     obj->gob_flags = obj->frz_flags;
-    CLD_AddObjectCollision ((GXObject *)obj,obj->gob_ClidPriority,(obj->frz_flags & OB_CLDTYPE_MASK) >> 8, (checkClidFunc *)obj->gob_pCheckClidFunc);
+    CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, (obj->frz_flags & OB_CLDTYPE_MASK) >> 8,
+                           (checkClidFunc *)obj->gob_pCheckClidFunc);
 }
 
 /* 0x432D10
@@ -896,10 +865,8 @@ void UnfreezeWholeObject(GXObject *obj)
     FrozenObj *next;
     FrozenObj *parent;
 
-    next = (FrozenObj *)obj->gob_parent;
-    while (parent = next, parent != NULL) {
+    for (next = (FrozenObj *)obj->gob_parent; (parent = next) != NULL; next = (FrozenObj *)parent->gob_parent) {
         obj = (GXObject *)parent;
-        next = (FrozenObj *)parent->gob_parent;
     }
     UnfreezeObjectTree((FrozenObj *)obj);
 }
@@ -921,11 +888,11 @@ void IceBlockDoit(IceBlock *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
     if (obj->ibl_ticksLeft == 0) {
-        GOB_MakeSoundDefault((GXObject *)obj,0x7d);
+        GOB_MakeSoundDefault((GXObject *)obj, 125);
         IceBlockSpawnShards(obj);
         UnfreezeWholeObject(obj->ibl_pFrozen);
         GOB_RemoveObject((GXObject *)obj);
@@ -933,9 +900,12 @@ void IceBlockDoit(IceBlock *obj)
     else {
         framesLeft = obj->ibl_ticksLeft - 1;
         obj->ibl_ticksLeft = framesLeft;
-        if (((int)framesLeft < 0x14) && (obj->ibl_pFrozen->gob_xpos = obj->ibl_pFrozen->gob_xpos + (-(uint)((framesLeft & 1) == 0) & 0xfffe0000) + 0x10000, obj->ibl_bCrackSound != 0)) {
-            obj->ibl_bCrackSound = 0;
-            GOB_MakeSoundDefault((GXObject *)obj,0x7e);
+        if ((int)framesLeft < 20) {
+            obj->ibl_pFrozen->gob_xpos += (framesLeft & 1) == 0 ? -0x10000 : 0x10000;
+            if (obj->ibl_bCrackSound != 0) {
+                obj->ibl_bCrackSound = 0;
+                GOB_MakeSoundDefault((GXObject *)obj, 126);
+            }
         }
     }
     if (obj->gob_platHitType == -1) {
@@ -948,39 +918,32 @@ void IceBlockDoit(IceBlock *obj)
    Shards of the ice block */
 void IceBlockSpawnShards(IceBlock *obj)
 {
-    int random;
     Particle *shard;
-    IntPoint *vel;
     int time;
     int n;
 
     /* The loop ends at the end of aIceShardVel */
-    vel = aIceShardVel;
-    n = 0;
-    time = 0x19;
-    do {
-        random = UTL_ReallyRandom(4);
-        obj->ibl_bCrackSound = random + 2;
-        shard = (Particle *) GOB_AddObject(OBT_PARTICLE,obj->gob_xpos,obj->gob_ypos,pPlayerObjectLoadData);
+    time = 25;
+    for (n = 0; n < 15; n++) {
+        obj->ibl_bCrackSound = UTL_ReallyRandom(4) + 2;
+        shard = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
         if (shard != NULL) {
-            shard->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+            shard->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             shard->gob_maxxVel = 0x7fff0000;
-            shard->gob_xVel = vel->x;
+            shard->gob_xVel = aIceShardVel[n].x;
             shard->gob_maxyVel = 0x7fff0000;
-            shard->gob_yVel = vel->y;
+            shard->gob_yVel = aIceShardVel[n].y;
             shard->gob_yAccl = 0x6000;
-            shard->gob_currentFrameGroup = 0x21;
+            shard->gob_currentFrameGroup = 33;
             shard->gob_currentFrameIndex = n + 1;
             shard->gob_pixc = obj->gob_pixc;
             shard->prt_ticksLeft = time;
             /* No effect: ParticleDraw does not look at this flag */
             shard->prt_effects = PTF_40;
-            GOB_PutObjectInfrontOfObject((GXObject *)shard,(GXObject *)obj);
+            GOB_PutObjectInfrontOfObject((GXObject *)shard, (GXObject *)obj);
         }
-        time = time + -2;
-        vel++;
-        n++;
-    } while (vel < aIceShardVel + 15);
+        time -= 2;
+    }
 }
 
 /* 0x432F30
@@ -998,9 +961,9 @@ void IceBlockBreak(IceBlock *obj)
 
     if ((obj->gob_flags & OB_REMOVED) == 0) {
         target = obj->ibl_pFrozen;
-        GOB_MakeSoundDefault((GXObject *)obj,0x7d);
+        GOB_MakeSoundDefault((GXObject *)obj, 125);
         IceBlockSpawnShards(obj);
-        GOB_AddObjectScore(target,0,0);
+        GOB_AddObjectScore(target, 0, 0);
         GOB_MakeTreePosRelative(target);
         RezOutAll(target);
         GOB_RemoveObject((GXObject *)obj);
@@ -1011,33 +974,32 @@ void IceBlockBreak(IceBlock *obj)
    Ice block: a tail whip (hit area 1) or Gex under a ceiling breaks it, otherwise it is a platform */
 void IceBlockClid(IceBlock *obj, CollideInfo *clid)
 {
-    int ok;
-    E_TILE tileFlags;
-    E_TILE EVar1;
     FrameInfo fi;
 
     if (clid->cld_small != 0) {
-        if ((obj->gob_phaClidWith->gxha_left & 0xffffU) == 1) {
+        if ((obj->gob_phaClidWith->gxha_left & 0xffff) == 1) {
             IceBlockBreak(obj);
             return;
         }
         if ((GXObject *)pPlayer == obj->gob_pgobClidWith) {
-            ok = CLD_ComputeAngleEdges(obj->gob_pgobClidWith,&fi);
-            if (ok != 0) {
+            if (CLD_ComputeAngleEdges(obj->gob_pgobClidWith, &fi) != 0) {
                 /* Gex would be squeezed against the ceiling: break */
-                tileFlags = M1_GetAttributeFlagsAt(fi.fi_left,fi.fi_top);
-                if ((tileFlags & TIL_SOLID) != 0) {
-LAB_0043304e:
+                if ((M1_GetAttributeFlagsAt(fi.fi_left, fi.fi_top) & TIL_SOLID) != 0) {
                     IceBlockBreak(obj);
                     return;
                 }
-                EVar1 = M1_GetAttributeFlagsAt(fi.fi_right,fi.fi_top);
-                if ((EVar1 & TIL_SOLID) != 0) goto LAB_0043304e;
-                EVar1 = M1_GetAttributeFlagsAt((fi.fi_right - fi.fi_left >> 1) + fi.fi_left,fi.fi_top);
-                if ((EVar1 & TIL_SOLID) != 0) goto LAB_0043304e;
+                if ((M1_GetAttributeFlagsAt(fi.fi_right, fi.fi_top) & TIL_SOLID) != 0) {
+                    IceBlockBreak(obj);
+                    return;
+                }
+                if ((M1_GetAttributeFlagsAt(((fi.fi_right - fi.fi_left) >> 1) + fi.fi_left, fi.fi_top) & TIL_SOLID) !=
+                    0) {
+                    IceBlockBreak(obj);
+                    return;
+                }
             }
         }
-        PlatformClid((Platform *)obj,clid);
+        PlatformClid((Platform *)obj, clid);
     }
 }
 
@@ -1086,10 +1048,8 @@ void FreezeWholeObject(GXObject *obj)
     FrozenObj *next;
     FrozenObj *parent;
 
-    next = (FrozenObj *)obj->gob_parent;
-    while (parent = next, parent != NULL) {
+    for (next = (FrozenObj *)obj->gob_parent; (parent = next) != NULL; next = (FrozenObj *)parent->gob_parent) {
         obj = (GXObject *)parent;
-        next = (FrozenObj *)parent->gob_parent;
     }
     FreezeObjectTree((FrozenObj *)obj);
 }
@@ -1099,7 +1059,6 @@ void FreezeWholeObject(GXObject *obj)
    block */
 void IceBreathClid(IceBlock *obj, CollideInfo *clid)
 {
-    int result;
     uint areaType;
     Particle *splinter;
     GXObject *victim;
@@ -1108,60 +1067,63 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
     GXObject *child;
     bool frozen;
 
-    if ((clid->cld_small != 0) && (result = CLD_CheckAboveContour((GXObject *)obj,clid), result == 0))
-    {
+    if (clid->cld_small != 0 && CLD_CheckAboveContour((GXObject *)obj, clid) == 0) {
         frozen = false;
         areaType = obj->gob_phaClidWith->gxha_left & 0xffff;
-        if (((areaType == 2) || (areaType == 0)) && (victim = obj->gob_pgobClidWith, (victim->gob_flags & OB_BREATH_KILLS) != 0)) {
-            SND_VoicePlay(0x4f);
-            GOB_MakeSoundDefault(victim,0x7c);
-            FreezeWholeObject(victim);
-            obj->gob_xpos = victim->gob_xpos;
-            obj->gob_ypos = victim->gob_ypos + -0x2d0000;
-            result = CLD_ComputeAngleEdges(victim,&fi);
-            if (result != 0) {
-                obj->gob_xpos = fi.fi_left + ((fi.fi_right - fi.fi_left) + 1) / 2;
-                obj->gob_ypos = fi.fi_top + ((fi.fi_bottom - fi.fi_top) + 1) / 2;
-            }
-            obj->gob_doitFunc = (ObjectFunc *)IceBlockDoit;
-            obj->gob_currentFrameIndex = 0;
-            obj->gob_xScale = 0x10000;
-            obj->gob_yScale = 0x10000;
-            obj->gob_angle = 0;
-            obj->gob_drawFunc = (ObjectFunc *)IceBlockDraw;
-            obj->gob_clidFunc = (ObjectClidFunc *)IceBlockClid;
-            frozen = true;
-            obj->gob_plut = NULL;
-            obj->ibl_bCrackSound = 1;
-            obj->ibl_pFrozen = victim;
-            obj->gob_currentFrameGroup = 0x21;
-            obj->gob_pixc = 0x90c090c1;
-            obj->ibl_ticksLeft = 0x78;
-            child = victim->gob_child;
-            /* Draw the block in front of the target and its children */
-            if (victim->gob_type != OBT_LEAST_FAVORITE_MARTIAN) {
-                for (; child != NULL; child = child->gob_child) {
-                    victim = child;
+        if (areaType == 2 || areaType == 0) {
+            victim = obj->gob_pgobClidWith;
+            if ((victim->gob_flags & OB_BREATH_KILLS) != 0) {
+                SND_VoicePlay(79);
+                GOB_MakeSoundDefault(victim, 124);
+                FreezeWholeObject(victim);
+                obj->gob_xpos = victim->gob_xpos;
+                obj->gob_ypos = victim->gob_ypos - 0x2d0000;
+                if (CLD_ComputeAngleEdges(victim, &fi) != 0) {
+                    obj->gob_xpos = fi.fi_left + (fi.fi_right - fi.fi_left + 1) / 2;
+                    obj->gob_ypos = fi.fi_top + (fi.fi_bottom - fi.fi_top + 1) / 2;
                 }
+                obj->gob_doitFunc = (ObjectFunc *)IceBlockDoit;
+                obj->gob_currentFrameIndex = 0;
+                obj->gob_xScale = 0x10000;
+                obj->gob_yScale = 0x10000;
+                obj->gob_angle = 0;
+                obj->gob_drawFunc = (ObjectFunc *)IceBlockDraw;
+                obj->gob_clidFunc = (ObjectClidFunc *)IceBlockClid;
+                frozen = true;
+                obj->gob_plut = NULL;
+                obj->ibl_bCrackSound = 1;
+                obj->ibl_pFrozen = victim;
+                obj->gob_currentFrameGroup = 33;
+                obj->gob_pixc = 0x90c090c1;
+                obj->ibl_ticksLeft = 120;
+                child = victim->gob_child;
+                /* Draw the block in front of the target and its children */
+                if (victim->gob_type != OBT_LEAST_FAVORITE_MARTIAN) {
+                    for (; child != NULL; child = child->gob_child) {
+                        victim = child;
+                    }
+                }
+                GOB_PutObjectInfrontOfObject((GXObject *)obj, victim);
+                /* From now on Gex can stand on it */
+                CLD_SetObjectCollisionType((GXObject *)obj, 3);
             }
-            GOB_PutObjectInfrontOfObject((GXObject *)obj,victim);
-            /* From now on Gex can stand on it */
-            CLD_SetObjectCollisionType((GXObject *)obj,3);
         }
         /* Splinters fly away: 8 entries of aIcePieces (the loop runs over their y fields) */
         piece = &aIcePieces[0].y;
         do {
-            splinter = (Particle *) GOB_AddObject(OBT_PARTICLE,CONTAINER_OF(piece, IcePiece, y)->x + obj->gob_xpos, CONTAINER_OF(piece, IcePiece, y)->y + obj->gob_ypos,pPlayerObjectLoadData);
+            splinter =
+                (Particle *)GOB_AddObject(OBT_PARTICLE, CONTAINER_OF(piece, IcePiece, y)->x + obj->gob_xpos,
+                                          CONTAINER_OF(piece, IcePiece, y)->y + obj->gob_ypos, pPlayerObjectLoadData);
             if (splinter != NULL) {
-                splinter->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+                splinter->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
                 splinter->gob_maxxVel = 0x7fff0000;
                 splinter->gob_xVel = CONTAINER_OF(piece, IcePiece, y)->xVel;
                 splinter->gob_maxyVel = 0x7fff0000;
                 splinter->gob_yVel = CONTAINER_OF(piece, IcePiece, y)->yVel;
-                splinter->gob_currentFrameGroup = 0x20;
+                splinter->gob_currentFrameGroup = 32;
                 splinter->prt_ticksPerFrame = 3;
-                splinter->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-                GOB_PutObjectInfrontOfObject((GXObject *)splinter,(GXObject *)obj);
+                splinter->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                GOB_PutObjectInfrontOfObject((GXObject *)splinter, (GXObject *)obj);
             }
             piece += 4;
         } while (piece < &aIcePieces[8].y);
@@ -1183,7 +1145,7 @@ void Breath369Init(Breath *obj)
 {
     int random;
 
-    obj->gob_currentFrameGroup = 0x1a;
+    obj->gob_currentFrameGroup = 26;
     random = UTL_ReallyRandom(5);
     obj->brt_nLookBack = 2;
     obj->gob_removeDist = 0x30000000;
@@ -1195,7 +1157,6 @@ void Breath369Init(Breath *obj)
 void Breath369Doit(Breath *obj)
 {
     E_OB2 flags2;
-    int value;
 
     obj->gob_xold = obj->gob_xpos;
     obj->gob_yold = obj->gob_ypos;
@@ -1207,25 +1168,22 @@ void Breath369Doit(Breath *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
-        value = BreathCheckWalls(obj);
-        if (value != 0) {
+        if (BreathCheckWalls(obj) != 0) {
             Breath369OnHit();
             GOB_RemoveObject((GXObject *)obj);
         }
-        value = obj->brt_frameTicks + 1;
-        obj->brt_frameTicks = value;
-        if (1 < value) {
+        obj->brt_frameTicks++;
+        if (obj->brt_frameTicks > 1) {
             obj->brt_frameTicks = 0;
             obj->gob_currentFrameIndex++;
         }
-        obj->brt_puffTimer = obj->brt_puffTimer + -1;
+        obj->brt_puffTimer--;
     }
     if (obj->gob_platHitType == -1) {
         obj->gob_platform = NULL;
@@ -1263,9 +1221,9 @@ void Breath369Clid(Breath *obj, CollideInfo *clid)
     uint areaType;
 
     if (clid->cld_small != 0) {
-        above = CLD_CheckAboveContour((GXObject *)obj,clid);
-        if ((above == 0) && (areaType = obj->gob_phaClidWith->gxha_left & 0xffff, areaType != 5)) {
-            if ((areaType == 2) || (areaType == 0)) {
+        above = CLD_CheckAboveContour((GXObject *)obj, clid);
+        if (above == 0 && (areaType = obj->gob_phaClidWith->gxha_left & 0xffff) != 5) {
+            if (areaType == 2 || areaType == 0) {
                 obj->gob_pgobClidWith->gob_flags2 |= OB2_EVENT_FLAMED;
                 Breath369OnHit();
             }

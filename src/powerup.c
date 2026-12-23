@@ -8,13 +8,13 @@ void PowerUpClid(PowerUp *obj, CollideInfo *pClid)
     int value;
 
     if (pClid->cld_small != 0) {
-        if ((obj->gob_state == 0) && ((obj->gob_phaClidWith->gxha_left & 0xffffU) == 1)) {
+        if (obj->gob_state == 0 && (obj->gob_phaClidWith->gxha_left & 0xffff) == 1) {
             obj->gob_state = 1;
             value = aiPowerUpColour[obj->pup_kind];
             obj->gob_currentFrameIndex = 0;
-            obj->gob_currentFrameGroup = value + 0xb;
+            obj->gob_currentFrameGroup = value + 11;
             obj->pup_frameClock = 0;
-            GOB_MakeSoundDefault((GXObject *)obj,0x90);
+            GOB_MakeSoundDefault((GXObject *)obj, 144);
             savedType = obj->gob_type;
             obj->gob_type = OBT_PU_HEALTH;
             /* Touched, not eaten: counts as type 304 (one health point) */
@@ -42,65 +42,82 @@ void PowerUpDoit(PowerUp *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value != 0) goto LAB_0043594f;
-    if (obj->gob_state == 0) {
-        /* Unused switch: every power-up pops at once */
-        if (bPopAllPowerUps != 0) {
-            obj->gob_state = 1;
-            value = aiPowerUpColour[obj->pup_kind];
-            obj->gob_currentFrameIndex = 0;
-            obj->pup_frameClock = 0;
-            obj->gob_currentFrameGroup = value + 0xb;
-            return;
-        }
-        /* Unused switch: power-ups stay fixed on the screen */
-        if (bPowerUpsFollowCamera != 0) {
-            obj->gob_xpos = obj->pup_screenX + iCameraX;
-            obj->gob_ypos = obj->pup_screenY + iCameraY;
-        }
-        GOB_PlayVoiceIfGexSeesMe((GXObject *)obj,0x45);
-        obj->gob_objectLoadData = pPlayerObjectLoadData;
-        value = obj->pup_frameClock + iPowerUpShellSpeed;
-        obj->pup_frameClock = value;
-        if (0x10000 < value) {
-            obj->pup_frameClock = value + -0x10000;
-            obj->pup_shellStep++;
-        }
-        if ((obj->pup_moveFlags & 2U) != 0) {
-            GOB_MoveX((GXObject *)obj);
-            GOB_MoveY((GXObject *)obj);
-            value = GOB_CheckLanding((GXObject *)obj,iPowerUpFeetOffset);
-            if (value != 0) {
-                value = iPowerUpBounce - obj->gob_yVel;
-                if (iPowerUpMinBounce <= value) {
-                    value = iPowerUpMinBounce;
-                }
-                obj->gob_yVel = value;
-                GOB_GlueToContour(pLevData,(GXObject *)obj);
-                obj->gob_ypos -= iPowerUpFeetOffset;
-            }
-        }
-        obj->gob_currentFrameGroup = 0;
-        EVar1 = obj->pup_kind;
+    if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
+        /* nothing */
     }
     else {
-        if (obj->gob_state != 1) goto LAB_0043594f;
-        value = obj->pup_frameClock + iPowerUpPopSpeed;
-        obj->pup_frameClock = value;
-        if (value < 0x10001) goto LAB_0043594f;
-        obj->pup_frameClock = value + -0x10000;
-        if (obj->gob_currentFrameIndex == 4) {
-            GOB_RemoveAnyObject((GXObject *)obj);
-            goto LAB_0043594f;
+        if (obj->gob_state == 0) {
+            /* Unused switch: every power-up pops at once */
+            if (bPopAllPowerUps != 0) {
+                obj->gob_state = 1;
+                value = aiPowerUpColour[obj->pup_kind];
+                obj->gob_currentFrameIndex = 0;
+                obj->pup_frameClock = 0;
+                obj->gob_currentFrameGroup = value + 11;
+                return;
+            }
+            /* Unused switch: power-ups stay fixed on the screen */
+            if (bPowerUpsFollowCamera != 0) {
+                obj->gob_xpos = obj->pup_screenX + iCameraX;
+                obj->gob_ypos = obj->pup_screenY + iCameraY;
+            }
+            GOB_PlayVoiceIfGexSeesMe((GXObject *)obj, 69);
+            obj->gob_objectLoadData = pPlayerObjectLoadData;
+            value = obj->pup_frameClock + iPowerUpShellSpeed;
+            obj->pup_frameClock = value;
+            if (value > 0x10000) {
+                obj->pup_frameClock = value - 0x10000;
+                obj->pup_shellStep++;
+            }
+            if ((obj->pup_moveFlags & 2) != 0) {
+                GOB_MoveX((GXObject *)obj);
+                GOB_MoveY((GXObject *)obj);
+                if (GOB_CheckLanding((GXObject *)obj, iPowerUpFeetOffset) != 0) {
+                    value = iPowerUpBounce - obj->gob_yVel;
+                    if (iPowerUpMinBounce <= value) {
+                        value = iPowerUpMinBounce;
+                    }
+                    obj->gob_yVel = value;
+                    GOB_GlueToContour(pLevData, (GXObject *)obj);
+                    obj->gob_ypos -= iPowerUpFeetOffset;
+                }
+            }
+            obj->gob_currentFrameGroup = 0;
+            EVar1 = obj->pup_kind;
         }
-        EVar1 = obj->gob_currentFrameIndex + PU_INVINCIBILITY;
+        else {
+            if (obj->gob_state != 1) {
+                if (obj->gob_platHitType == -1) {
+                    obj->gob_platform = NULL;
+                }
+                obj->gob_platHitType = -1;
+                return;
+            }
+            value = obj->pup_frameClock + iPowerUpPopSpeed;
+            obj->pup_frameClock = value;
+            if (value <= 0x10000) {
+                if (obj->gob_platHitType == -1) {
+                    obj->gob_platform = NULL;
+                }
+                obj->gob_platHitType = -1;
+                return;
+            }
+            obj->pup_frameClock = value - 0x10000;
+            if (obj->gob_currentFrameIndex == 4) {
+                GOB_RemoveAnyObject((GXObject *)obj);
+                if (obj->gob_platHitType == -1) {
+                    obj->gob_platform = NULL;
+                }
+                obj->gob_platHitType = -1;
+                return;
+            }
+            EVar1 = obj->gob_currentFrameIndex + PU_INVINCIBILITY;
+        }
+        obj->gob_currentFrameIndex = EVar1;
     }
-    obj->gob_currentFrameIndex = EVar1;
-LAB_0043594f:
     if (obj->gob_platHitType == -1) {
         obj->gob_platform = NULL;
     }
@@ -117,7 +134,7 @@ void PowerUpDraw(PowerUp *obj)
         PowerUpDrawShell(obj);
         obj->gob_currentFrameIndex = obj->pup_kind;
         obj->gob_currentFrameGroup = 0;
-        if ((obj->pup_moveFlags & 1U) == 0) {
+        if ((obj->pup_moveFlags & 1) == 0) {
             GOB_DisplayObject((GXObject *)obj);
             return;
         }
@@ -132,7 +149,6 @@ void PowerUpDraw(PowerUp *obj)
     }
     if (obj->gob_state == 1) {
         GOB_DisplayObject((GXObject *)obj);
-        return;
     }
 }
 
@@ -156,7 +172,6 @@ void PowerUpDrawShell(PowerUp *obj)
     pixcA = uPowerUpGlowPixcA;
     phase = obj->pup_shellStep & 3;
     if (phase == 1) {
-LAB_00435a60:
         obj->gob_currentFrameIndex = 0;
         obj->gob_pixc = pixcA;
         GOB_DisplayObject((GXObject *)obj);
@@ -168,7 +183,13 @@ LAB_00435a60:
         obj->gob_pixc = pixcB;
         GOB_DisplayObject((GXObject *)obj);
     }
-    else if (phase == 3) goto LAB_00435a60;
+    else if (phase == 3) {
+        obj->gob_currentFrameIndex = 0;
+        obj->gob_pixc = pixcA;
+        GOB_DisplayObject((GXObject *)obj);
+        obj->gob_pixc = savedPixc;
+        return;
+    }
     obj->gob_pixc = savedPixc;
 }
 
@@ -181,7 +202,7 @@ void PowerUpInit(PowerUp *obj)
     int vsit;
 
     /* This one falls */
-    if ((obj->pup_moveFlags & 3U) != 0) {
+    if ((obj->pup_moveFlags & 3) != 0) {
         obj->gob_yAccl = iPowerUpGravity;
         obj->gob_maxyVel = iPowerUpMaxFall;
     }
@@ -191,39 +212,42 @@ void PowerUpInit(PowerUp *obj)
         obj->pup_screenX = obj->gob_xpos - iCameraX;
         obj->pup_screenY = obj->gob_ypos - iCameraY;
     }
-    switch(obj->pup_kind) {
+    switch (obj->pup_kind) {
     case PU_INVINCIBILITY:
         r = UTL_ReallyRandom32();
         if ((r & 1) == 0) {
-            vsit = 0x5c;
+            vsit = 92;
         }
         else {
-            vsit = 0x4b;
+            vsit = 75;
         }
         break;
     case PU_SPEED:
         r = UTL_ReallyRandom32();
         if ((r & 1) == 0) {
-            vsit = 0x4c;
+            vsit = 76;
         }
         else {
-            vsit = 0x5d;
+            vsit = 93;
         }
         break;
     default:
-        goto sw_caseD_a;
+        if (iHealthPoints < nPawContainers) {
+            /* Another line when he is hurt */
+            SND_VoiceAddSituation(69);
+        }
+        return;
     case PU_ICE_BREATH:
-        vsit = 0x4e;
+        vsit = 78;
         break;
     case PU_ELECTRIC_BREATH:
-        vsit = 0x52;
+        vsit = 82;
     }
     /* Gex can say something about it */
     SND_VoiceAddSituation(vsit);
-sw_caseD_a:
     if (iHealthPoints < nPawContainers) {
         /* Another line when he is hurt */
-        SND_VoiceAddSituation(0x45);
+        SND_VoiceAddSituation(69);
     }
 }
 
@@ -251,37 +275,44 @@ void GoldenFlyDoit(GoldenFly *obj)
     obj->gob_rightEdge = 0;
     obj->gob_topEdge = 0;
     obj->gob_bottomEdge = 0;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    value = OBI_CheckRemoveObject((GXObject *)obj);
-    if (value == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (uFlyComboTick != uTimer) {
             /* Only once per tick, not once per fly */
             uFlyComboTick = uTimer;
-            if ((0 < iFlyComboTimer) && (iFlyComboTimer = iFlyComboTimer + -1, iFlyComboTimer == 0)) {
+            if (iFlyComboTimer > 0 && (iFlyComboTimer--, iFlyComboTimer == 0)) {
                 /* Too slow: the row of flies starts again */
                 nFliesInARow = 0;
             }
         }
         if (obj->gfl_bEaten == 0) {
-            value = obj->gfl_frameTicks + -1;
-            obj->gfl_frameTicks = value;
-            if (-1 < value) goto LAB_00435c8e;
+            obj->gfl_frameTicks--;
+            if (obj->gfl_frameTicks >= 0) {
+                if (obj->gob_platHitType == -1) {
+                    obj->gob_platform = NULL;
+                }
+                obj->gob_platHitType = -1;
+                return;
+            }
             obj->gfl_frameTicks = 2;
             value = obj->gob_currentFrameIndex;
         }
         else {
             value = obj->gob_currentFrameIndex;
             /* End of the picture row for eaten flies */
-            if (value == 0xb) {
+            if (value == 11) {
                 GOB_RemoveAnyObject((GXObject *)obj);
-                goto LAB_00435c8e;
+                if (obj->gob_platHitType == -1) {
+                    obj->gob_platform = NULL;
+                }
+                obj->gob_platHitType = -1;
+                return;
             }
         }
         obj->gob_currentFrameIndex = value + 1;
     }
-LAB_00435c8e:
     if (obj->gob_platHitType == -1) {
         obj->gob_platform = NULL;
     }
@@ -299,24 +330,24 @@ void GoldenFlyDraw(GoldenFly *obj)
    Collectable fly (type 311): counts it; voice lines for 10 and 20 in a row */
 void CollectFlyClid(GoldenFly *obj, CollideInfo *clid)
 {
-    if ((clid->cld_small != 0) && (obj->gfl_bEaten == 0)) {
-        GOB_MakeSoundDefault((GXObject *)obj,0xe3);
+    if (clid->cld_small != 0 && obj->gfl_bEaten == 0) {
+        GOB_MakeSoundDefault((GXObject *)obj, 227);
         nBonusScore++;
         iFlies++;
         nFliesInARow++;
-        iFlyComboTimer = 0x14;
+        iFlyComboTimer = 20;
         obj->gfl_bEaten = 1;
         obj->gob_currentFrameGroup = 0;
         obj->gob_currentFrameIndex = 0;
         obj->gob_flags |= OB_NO_RESPAWN;
-        if (0x13 < nFliesInARow) {
-            SND_VoicePlay(0x54);
+        if (nFliesInARow > 19) {
+            SND_VoicePlay(84);
         }
-        if (9 < nFliesInARow) {
-            SND_VoicePlay(0x41);
+        if (nFliesInARow > 9) {
+            SND_VoicePlay(65);
             return;
         }
-        SND_VoicePlay(0x50);
-        SND_VoicePlay(0x12);
+        SND_VoicePlay(80);
+        SND_VoicePlay(18);
     }
 }

@@ -28,16 +28,14 @@ void RezInit(GXObject *obj)
 
     if (uTimer != uRezStaticTime) {
         dst = auRezPlut;
-        n = 0xff;
         uRezStaticTime = uTimer;
         uRezPlutHeader = 0xffffff01;
         auRezPlut[0] = 0;
-        do {
+        for (n = 0; n < 255; n++) {
             dst++;
             r = UTL_ReallyRandom32();
-            n--;
-            *dst = -(ushort)((r & 1) == 0) & 0x7fff;
-        } while (n != 0);
+            *dst = (r & 1) == 0 ? 0x7fff : 0;
+        }
     }
 }
 
@@ -59,7 +57,6 @@ void RezInDraw2(GXObject *obj)
     int origYScale;
     ObjectFunc *drawFunc;
     uint fade;
-    GXObject *next;
 
     parent = obj->gob_parent;
     RezInit(obj);
@@ -72,12 +69,9 @@ void RezInDraw2(GXObject *obj)
         sumY = 0;
         origX = obj->gob_xpos;
         origY = obj->gob_ypos;
-        next = parent->gob_parent;
-        while (next != NULL) {
+        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
             sumX += parent->gob_xpos;
             sumY += parent->gob_ypos;
-            parent = parent->gob_parent;
-            next = parent->gob_parent;
         }
         obj->gob_xpos = parent->gob_xpos + sumX + origX;
         obj->gob_ypos = parent->gob_ypos + sumY + origY;
@@ -139,7 +133,6 @@ void RezInDraw(GXObject *obj)
     int origXScale;
     int origYScale;
     uint fade;
-    GXObject *next;
 
     parent = obj->gob_parent;
     RezInit(obj);
@@ -153,13 +146,11 @@ void RezInDraw(GXObject *obj)
         sumY = 0;
         origX = obj->gob_xpos;
         origY = obj->gob_ypos;
-        next = parent->gob_parent;
-        while (next != NULL) {
+        while (parent->gob_parent != NULL) {
             sumX += parent->gob_xpos;
             sumY += parent->gob_ypos;
             parent = parent->gob_parent;
             drawX = origY;
-            next = parent->gob_parent;
         }
         obj->gob_xpos = parent->gob_xpos + sumX + origX;
         obj->gob_ypos = parent->gob_ypos + sumY + origY;
@@ -217,7 +208,6 @@ void RezOutDraw2(GXObject *obj)
     int drawY;
     int origXScale;
     int origYScale;
-    GXObject *next;
     uint step;
 
     parent = obj->gob_parent;
@@ -232,19 +222,17 @@ void RezOutDraw2(GXObject *obj)
         sumY = 0;
         origX = obj->gob_xpos;
         origY = obj->gob_ypos;
-        next = parent->gob_parent;
-        while (next != NULL) {
+        while (parent->gob_parent != NULL) {
             sumX += parent->gob_xpos;
             sumY += parent->gob_ypos;
             parent = parent->gob_parent;
             drawX = origY;
-            next = parent->gob_parent;
         }
         obj->gob_xpos = parent->gob_xpos + origX + sumX;
         obj->gob_ypos = parent->gob_ypos + sumY + origY;
     }
     step = obj->gob_flashTime;
-    if (step < 0xb) {
+    if (step < 11) {
         /* Only the static, fading out */
         obj->gob_pixc = auRezFade[10 - step];
         obj->gob_flashTime = step + 1;
@@ -295,7 +283,6 @@ void RezOutDraw(GXObject *obj)
     int origXScale;
     int origYScale;
     uint fade;
-    GXObject *next;
 
     parent = obj->gob_parent;
     RezInit(obj);
@@ -308,12 +295,9 @@ void RezOutDraw(GXObject *obj)
         sumY = 0;
         origX = obj->gob_xpos;
         origY = obj->gob_ypos;
-        next = parent->gob_parent;
-        while (next != NULL) {
+        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
             sumX += parent->gob_xpos;
             sumY += parent->gob_ypos;
-            parent = parent->gob_parent;
-            next = parent->gob_parent;
         }
         obj->gob_xpos = parent->gob_xpos + sumX + origX;
         obj->gob_ypos = parent->gob_ypos + sumY + origY;
@@ -397,14 +381,14 @@ void RezOutAll(GXObject *rezObj)
     if ((rezObj->gob_flags2 & OB2_REZ_KEEP) == 0) {
         if (pPlayer != NULL) {
             /* BUG: nothing ever writes uLastRezOutTime, so the count starts again each time and the line for 3
-               quick kills never plays. With uTimer written there and SND_VoiceSetSituation(0x15) called it
-               plays (tested) */
-            if (0xf < (int)(uTimer - uLastRezOutTime)) {
+   quick kills never plays. With uTimer written there and SND_VoiceSetSituation(0x15) called it
+   plays (tested) */
+            if ((int)(uTimer - uLastRezOutTime) >= 16) {
                 nRezOutsInARow = 0;
             }
             nRezOutsInARow++;
-            if (2 < nRezOutsInARow) {
-                SND_VoicePlay(0x15);
+            if (nRezOutsInARow > 2) {
+                SND_VoicePlay(21);
             }
         }
         rezObj->gob_doitFunc = NULL;

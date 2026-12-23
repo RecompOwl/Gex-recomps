@@ -7,7 +7,7 @@ void GOB_LoadGXData(void)
     if (pPlayerObjectLoadData == NULL) {
         DRAW_CacheClear(1);
         DEBUG_Printf("Loading GX Data\n");
-        BLOC_LoadBlocks(pRootDirectory,2,&ppGXDataBlocks,&pGXDataFile);
+        BLOC_LoadBlocks(pRootDirectory, 2, &ppGXDataBlocks, &pGXDataFile);
         bGXDataLoading = 1;
     }
 }
@@ -17,14 +17,14 @@ void GOB_LoadGXData(void)
    [OFFICIAL_STRING] function prints its own name in the PC build */
 int GOB_ResolveLoadObject(void)
 {
-    if ((pPlayerObjectLoadData == NULL) && (bGXDataLoading != 0)) {
+    if (pPlayerObjectLoadData == NULL && bGXDataLoading != 0) {
         if (pGXDataFile == NULL) {
             return 0;
         }
         bGXDataLoading = 0;
         DEBUG_Printf("GOB_ResolveLoadObject()\n");
-        pPlayerObjectLoadData = GOB_ResolveObjectData(ppGXDataBlocks,*(uint *)pGXDataFile);
-        DEBUG_Printf("freeblocks = %ld\n",nFreeBlocks);
+        pPlayerObjectLoadData = GOB_ResolveObjectData(ppGXDataBlocks, *(uint *)pGXDataFile);
+        DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
     }
     return 1;
 }

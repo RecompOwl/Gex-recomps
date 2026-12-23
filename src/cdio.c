@@ -7,7 +7,6 @@ HANDLE CDIO_Open(CHAR *lpFileName)
     HANDLE hFile;
     int handleCounter;
     HANDLE *pCur;
-    HANDLE *pNext;
 
     /* No free handle: stop in the debugger */
     if (nFileHandles == 8) {
@@ -17,8 +16,8 @@ HANDLE CDIO_Open(CHAR *lpFileName)
         return 0;
     }
     /* Missing file: message box, then try again */
-    while (hFile = CreateFileA(lpFileName,0x80000000,1,NULL,3,0x8000000, NULL), hFile == (HANDLE)0xffffffff) {
-        ERR_SpawnErrorBox(1,szErrGexCouldNotOpenFile);
+    while (hFile = CreateFileA(lpFileName, 0x80000000, 1, NULL, 3, 0x8000000, NULL), hFile == (HANDLE)0xffffffff) {
+        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
     }
     /* Remember the handle in the first free entry */
     handleCounter = 0;
@@ -26,10 +25,9 @@ HANDLE CDIO_Open(CHAR *lpFileName)
     if (apFileHandles[0] != NULL) {
         pCur = apFileHandles;
         do {
-            pNext = pCur + 1;
             pCur++;
             handleCounter++;
-        } while (*pNext != NULL);
+        } while (*pCur != NULL);
     }
     apFileHandles[handleCounter] = hFile;
     return hFile;
@@ -39,21 +37,16 @@ HANDLE CDIO_Open(CHAR *lpFileName)
    Closes a file from CDIO_Open */
 void CDIO_FileClose(HANDLE hFile)
 {
-    HANDLE *pCur;
     int handleCounter;
 
-    pCur = apFileHandles;
-    handleCounter = 0;
-    do {
-        if (*pCur == hFile) {
+    for (handleCounter = 0; handleCounter < 8; handleCounter++) {
+        if (apFileHandles[handleCounter] == hFile) {
             CloseHandle(hFile);
             nFileHandles--;
             apFileHandles[handleCounter] = NULL;
             return;
         }
-        pCur++;
-        handleCounter++;
-    } while (pCur < apFileHandles + 8);
+    }
     OutputDebugStringA(szErrUnkFileHandle);
     /* Breakpoint (int 3): stops in the debugger, else the program ends */
     __debugbreak();
@@ -63,13 +56,10 @@ void CDIO_FileClose(HANDLE hFile)
    Reads bytes; asks to retry on an error. Fewer bytes at the end of the file are not reported */
 void CDIO_Read(HANDLE hFile, void *lpBuffer, uint nNumberOfBytesToRead)
 {
-    int bOk;
     DWORD NumberOfBytesRead;
 
-    bOk = ReadFile(hFile,lpBuffer,nNumberOfBytesToRead,&NumberOfBytesRead,NULL);
-    while (bOk == 0) {
-        ERR_SpawnErrorBox(1,szErrGexCouldNotOpenFile);
-        bOk = ReadFile(hFile,lpBuffer,nNumberOfBytesToRead,&NumberOfBytesRead,NULL);
+    while (ReadFile(hFile, lpBuffer, nNumberOfBytesToRead, &NumberOfBytesRead, NULL) == 0) {
+        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
     }
 }
 
@@ -79,10 +69,8 @@ uint CDIO_GetFileSize(HANDLE hFile)
 {
     DWORD size;
 
-    while (true) {
-        size = GetFileSize(hFile,NULL);
-        if (size != 0xffffffff) break;
-        ERR_SpawnErrorBox(1,szErrGexCouldNotOpenFile);
+    while ((size = GetFileSize(hFile, NULL)) == 0xffffffff) {
+        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
     }
     return size;
 }
@@ -91,12 +79,8 @@ uint CDIO_GetFileSize(HANDLE hFile)
    Moves the read position */
 void CDIO_Seek(HANDLE hFile, LONG lDistanceToMove, uint dwMoveMethod)
 {
-    DWORD pos;
-
-    pos = SetFilePointer(hFile,lDistanceToMove,(PLONG)0x0,dwMoveMethod);
-    while (pos == 0xffffffff) {
-        ERR_SpawnErrorBox(1,szErrGexCouldNotOpenFile);
-        pos = SetFilePointer(hFile,lDistanceToMove,(PLONG)0x0,dwMoveMethod);
+    while (SetFilePointer(hFile, lDistanceToMove, (PLONG)0, dwMoveMethod) == 0xffffffff) {
+        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
     }
 }
 
@@ -108,7 +92,7 @@ void CDIO_Seek(HANDLE hFile, LONG lDistanceToMove, uint dwMoveMethod)
 int CDIO_CloseDirectory(CDIO_Directory *dir)
 {
     /* 1 (root) and 2 (memory) are not real handles */
-    if ((HANDLE)0x2 < dir->cdd_hFile) {
+    if ((HANDLE)2 < dir->cdd_hFile) {
         CDIO_FileClose(dir->cdd_hFile);
         RIMP_Free(dir->cdd_entries);
     }
@@ -126,22 +110,22 @@ int CDIO_CloseDirectory(CDIO_Directory *dir)
 int CDIO_OpenDirectory(CDIO_Directory *rootDir, CDIO_Directory *dir, int fileNo)
 {
     HANDLE hFile;
-    CHAR fileName [256];
+    CHAR fileName[256];
     HGLOBAL idleFile;
 
     /* Number 13 is the idle animation file, already in memory */
-    if (fileNo == 0xd) {
+    if (fileNo == 13) {
         /* The file starts with the number of the last part, then the table */
         dir->cdd_lastPart = *(int *)pIdleFileData;
         idleFile = pIdleFileData;
-        dir->cdd_hFile = (HANDLE)0x2;
+        dir->cdd_hFile = (HANDLE)2;
         dir->cdd_entries = (CDIO_DirEntry *)((int)idleFile + 4);
     }
     else {
         dir->cdd_lastPart = 0;
         dir->cdd_entries = NULL;
         dir->cdd_hFile = NULL;
-        wsprintfA(fileName,"LEV\\GEX%.3d.LEV",fileNo);
+        wsprintfA(fileName, "LEV\\GEX%.3d.LEV", fileNo);
         hFile = CDIO_Open(fileName);
         dir->cdd_hFile = hFile;
         CDIO_ReadDirectoryTable(dir);
@@ -156,13 +140,13 @@ int CDIO_ReadDirectoryTable(CDIO_Directory *dir)
     CDIO_DirEntry *entries;
     SIZE_T size;
 
-    CDIO_Read(dir->cdd_hFile,&nDirLastPart,4);
+    CDIO_Read(dir->cdd_hFile, &nDirLastPart, 4);
     /* One entry more than the number: part 0 is empty */
-    size = (nDirLastPart + 1) * 0x10;
+    size = (nDirLastPart + 1) * 16;
     dir->cdd_lastPart = nDirLastPart;
     entries = RIMP_Malloc(size);
     dir->cdd_entries = entries;
-    CDIO_Read(dir->cdd_hFile,entries,size);
+    CDIO_Read(dir->cdd_hFile, entries, size);
     return 1;
 }
 
@@ -171,8 +155,7 @@ int CDIO_ReadDirectoryTable(CDIO_Directory *dir)
 int CDIO_LevFileOpen(CDIO_Directory *dir, CDIO_File *file, int fileNo)
 {
     HANDLE hFile;
-    uint size;
-    CHAR fileName [256];
+    CHAR fileName[256];
 
     file->size = 0;
     file->dir = NULL;
@@ -180,12 +163,11 @@ int CDIO_LevFileOpen(CDIO_Directory *dir, CDIO_File *file, int fileNo)
     file->pos = 0;
     file->dir = dir;
     /* Root: a loose file */
-    if (dir->cdd_hFile == (HANDLE)0x1) {
-        wsprintfA(fileName,"LEV\\GEX%.3d.LEV",fileNo);
+    if (dir->cdd_hFile == (HANDLE)1) {
+        wsprintfA(fileName, "LEV\\GEX%.3d.LEV", fileNo);
         hFile = CDIO_Open(fileName);
         file->hFile = hFile;
-        size = CDIO_GetFileSize(hFile);
-        file->size = size;
+        file->size = CDIO_GetFileSize(hFile);
     }
     else {
         /* Part of an open container */
@@ -200,7 +182,7 @@ int CDIO_LevFileOpen(CDIO_Directory *dir, CDIO_File *file, int fileNo)
    Forgets the part; only a loose file is really closed */
 void CDIO_LevFileClose(CDIO_File *file)
 {
-    if (file->dir->cdd_hFile == (HANDLE)0x1) {
+    if (file->dir->cdd_hFile == (HANDLE)1) {
         CDIO_FileClose(file->hFile);
     }
     file->size = 0;
@@ -213,30 +195,20 @@ void CDIO_LevFileClose(CDIO_File *file)
    Reads the next size bytes of a part */
 int CDIO_ReadFileToMem(CDIO_File *file, void *fileData, uint size)
 {
-    uint n;
     uint *src;
     uint *pPos;
 
     pPos = &file->pos;
     /* Idle animation file: copy from memory */
-    if (file->hFile == (HANDLE)0x2) {
+    if (file->hFile == (HANDLE)2) {
         src = (uint *)(*pPos + (int)pIdleFileData);
-        for (n = size >> 2; n != 0; n--) {
-            *(uint *)fileData = *src;
-            src++;
-            fileData = (uint *)((int)fileData + 4);
-        }
-        for (n = size & 3; n != 0; n--) {
-            *(char *)fileData = (char)*src;
-            src = (uint *)((int)src + 1);
-            fileData = (uint *)((int)fileData + 1);
-        }
+        memcpy(fileData, src, size);
     }
     else {
-        CDIO_Seek(file->hFile,*pPos,0);
-        CDIO_Read(file->hFile,fileData,size);
+        CDIO_Seek(file->hFile, *pPos, 0);
+        CDIO_Read(file->hFile, fileData, size);
     }
-    *pPos = *pPos + size;
+    *pPos += size;
     return 1;
 }
 
@@ -248,11 +220,11 @@ int CDIO_LoadIdleFile(void)
     uint size;
 
     pRootDirectory->cdd_lastPart = 0;
-    pRootDirectory->cdd_hFile = (HANDLE)0x1;
+    pRootDirectory->cdd_hFile = (HANDLE)1;
     hFile = CDIO_Open(szIdleFilePath);
     size = CDIO_GetFileSize(hFile);
     pIdleFileData = RIMP_Malloc(size);
-    CDIO_Read(hFile,pIdleFileData,size);
+    CDIO_Read(hFile, pIdleFileData, size);
     return 1;
 }
 
@@ -260,24 +232,22 @@ int CDIO_LoadIdleFile(void)
    Closes files left open and frees the idle animation file */
 void CDIO_CloseFileSystem(void)
 {
-    HANDLE *pCur;
+    int i;
 
     if (nFileHandles != 0) {
-        pCur = apFileHandles;
-        DEBUG_PrintToDebugger("CDIO: have %d open Files on CloseFileSystem\n",nFileHandles);
-        do {
-            if (*pCur != NULL) {
-                CloseHandle(*pCur);
-                *pCur = NULL;
+        DEBUG_PrintToDebugger("CDIO: have %d open Files on CloseFileSystem\n", nFileHandles);
+        for (i = 0; i < 8; i++) {
+            if (apFileHandles[i] != NULL) {
+                CloseHandle(apFileHandles[i]);
+                apFileHandles[i] = NULL;
             }
-            pCur++;
-        } while (pCur < apFileHandles + 8);
+        }
         nFileHandles = 0;
     }
-    if (pIdleFileData != (HGLOBAL)0x0) {
+    if (pIdleFileData != (HGLOBAL)0) {
         RIMP_Free(pIdleFileData);
     }
-    pIdleFileData = (HGLOBAL)0x0;
+    pIdleFileData = (HGLOBAL)0;
 }
 
 /* 0x409630
@@ -287,9 +257,9 @@ void *CDIO_LoadLevToMem(CDIO_Directory *dir, int fileNo)
     void *fileData;
     CDIO_File file;
 
-    CDIO_LevFileOpen(dir,&file,fileNo);
+    CDIO_LevFileOpen(dir, &file, fileNo);
     fileData = RIMP_Malloc(file.size);
-    CDIO_ReadFileToMem(&file,fileData,file.size);
+    CDIO_ReadFileToMem(&file, fileData, file.size);
     CDIO_LevFileClose(&file);
     return fileData;
 }
@@ -299,7 +269,7 @@ void *CDIO_LoadLevToMem(CDIO_Directory *dir, int fileNo)
 int CDIO_AsyncRead(CDIO_File *file, AsyncRequest *request, void *fileData, uint size, void *doneFunc)
 {
     request->arq_error = 0;
-    CDIO_ReadFileToMem(file,fileData,size);
+    CDIO_ReadFileToMem(file, fileData, size);
     if (doneFunc != NULL) {
         ((void (*)(void *))doneFunc)(request->arq_ioReq);
     }

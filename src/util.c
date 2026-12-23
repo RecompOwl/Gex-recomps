@@ -7,8 +7,8 @@
    3DO retail (LaunchMe) address: 0x06B0C */
 int UTL_ReallyRandom32(void)
 {
-    if ((int)uRandomSeed32 < 1) {
-        uRandomSeed32 = uRandomSeed32 * 2 ^ 0x1d872b41;
+    if ((int)uRandomSeed32 <= 0) {
+        uRandomSeed32 = (uRandomSeed32 * 2) ^ 0x1d872b41;
         return uRandomSeed32;
     }
     uRandomSeed32 *= 2;
@@ -25,9 +25,9 @@ int UTL_ReallyRandom(int range)
     ushort bits;
 
     /* One step of the generator per bit of the range. Same start value = same numbers */
-    for (bits = (ushort)range; bits != 0; bits = bits >> 1) {
-        if ((int)uRandomSeed < 1) {
-            uRandomSeed = uRandomSeed * 2 ^ 0x1d872b41;
+    for (bits = (ushort)range; bits != 0; bits >>= 1) {
+        if ((int)uRandomSeed <= 0) {
+            uRandomSeed = (uRandomSeed * 2) ^ 0x1d872b41;
         }
         else {
             uRandomSeed *= 2;
@@ -43,7 +43,7 @@ int UTL_ReallyRandom(int range)
    3DO retail (LaunchMe) address: 0x06D78 */
 void DrawRect(int x, int y, int w, int h, uint rgb555, uint pixc)
 {
-    DrawARect(&cUnusedCel,x,y,w,h,rgb555,pixc);
+    DrawARect(&cUnusedCel, x, y, w, h, rgb555, pixc);
 }
 
 /* 0x428CF0
@@ -68,22 +68,22 @@ void PAL_RgbToHsv(int *color)
     if (r < 0) {
         r = 0;
     }
-    else if (0xfe < r) {
-        r = 0xff;
+    else if (r > 254) {
+        r = 255;
     }
     g = color[1];
     if (g < 0) {
         g = 0;
     }
-    else if (0xfe < g) {
-        g = 0xff;
+    else if (g > 254) {
+        g = 255;
     }
     b = color[2];
     if (b < 0) {
         b = 0;
     }
-    else if (0xfe < b) {
-        b = 0xff;
+    else if (b > 254) {
+        b = 255;
     }
     max = b;
     if (b <= g) {
@@ -104,46 +104,46 @@ void PAL_RgbToHsv(int *color)
         saturation = 0;
     }
     else {
-        saturation = (range * 0xff) / max;
+        saturation = range * 255 / max;
     }
     if (saturation == 0) {
         hue = color[3];
-        goto LAB_00428e35;
-    }
-    /* Distance of each colour from the strongest one */
-    rPart = ((max - r) * 0x100) / range;
-    gPart = ((max - g) * 0x100) / range;
-    bPart = ((max - b) * 0x100) / range;
-    if (r == max) {
-        if (g != min) {
-            sector = 0x100;
-            goto LAB_00428e1d;
-        }
-        hue6 = bPart + 0x500;
-    }
-    else if (g == max) {
-        if (b == min) {
-            hue6 = rPart + 0x100;
-        }
-        else {
-            sector = 0x300;
-            gPart = bPart;
-LAB_00428e1d:
-            sector -= gPart;
-            hue6 = sector;
-        }
     }
     else {
-        if (r != min) {
-            sector = 0x500;
-            gPart = rPart;
-            goto LAB_00428e1d;
+        /* Distance of each colour from the strongest one */
+        rPart = (max - r) * 256 / range;
+        gPart = (max - g) * 256 / range;
+        bPart = (max - b) * 256 / range;
+        if (r == max) {
+            if (g != min) {
+                sector = 0x100;
+                goto LAB_00428e1d;
+            }
+            hue6 = bPart + 0x500;
         }
-        hue6 = gPart + 0x300;
+        else if (g == max) {
+            if (b == min) {
+                hue6 = rPart + 0x100;
+            }
+            else {
+                sector = 0x300;
+                gPart = bPart;
+            LAB_00428e1d:
+                sector -= gPart;
+                hue6 = sector;
+            }
+        }
+        else {
+            if (r != min) {
+                sector = 0x500;
+                gPart = rPart;
+                goto LAB_00428e1d;
+            }
+            hue6 = gPart + 0x300;
+        }
+        /* Circle of 6 x 256 to 360 degrees */
+        hue = hue6 * 360 / 0x600;
     }
-    /* Circle of 6 x 256 to 360 degrees */
-    hue = (hue6 * 0x168) / 0x600;
-LAB_00428e35:
     color[3] = hue;
     color[5] = max;
     color[4] = saturation;
@@ -163,33 +163,33 @@ void PAL_HsvToRgb(int *color)
 
     hue = color[3];
     if (hue < 0) {
-        hue += 0x168;
+        hue += 360;
     }
-    else if (0x167 < hue) {
-        hue = hue + -0x168;
+    else if (hue > 359) {
+        hue -= 360;
     }
     r = color[4];
     if (r < 0) {
         r = 0;
     }
-    else if (0xfe < r) {
-        r = 0xff;
+    else if (r > 254) {
+        r = 255;
     }
     high = color[5];
     if (high < 0) {
         high = 0;
     }
-    else if (0xfe < high) {
-        high = 0xff;
+    else if (high > 254) {
+        high = 255;
     }
     /* Which colour is strongest */
-    b = ((hue * 0xff) % 0x3bc4) / 0x3c;
-    low = ((0xff - r) * high) / 0xff;
-    falling = (((r * b) / -0xff + 0xff) * high) / 0xff;
-    g = ((((b + -0xff) * r) / 0xff + 0xff) * high) / 0xff;
+    b = hue * 255 % 15300 / 60;
+    low = (255 - r) * high / 255;
+    falling = (r * b / -255 + 0xff) * high / 255;
+    g = ((b - 255) * r / 255 + 0xff) * high / 255;
     r = low;
     b = low;
-    switch((hue * 0xff) / 0x3bc4) {
+    switch (hue * 255 / 15300) {
     case 0:
         r = high;
         break;
@@ -236,15 +236,15 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
     int valueChange;
     int valueRoom;
     int nColours;
-    int color [6];
+    int color[6];
     ushort colour;
     int satRoom;
 
-    satChange = (saturation * 0xff) / 100;
-    valueChange = (value * 0xff) / 100;
-    *(uint *)(dst + -2) = *(uint *)(src + -2) | 0xffffff00;
+    satChange = saturation * 255 / 100;
+    valueChange = value * 255 / 100;
+    *(uint *)(dst - 2) = *(uint *)(src - 2) | 0xffffff00;
     /* 16 or 256 colours, given by the palette header */
-    if ((((hue != 0) || (satChange != 0)) || (valueChange != 0)) && (nColours = (-(uint)((char)dst[-2] == '\0') & 0xffffff10) + 0x100, 0 < nColours)) {
+    if ((hue != 0 || satChange != 0 || valueChange != 0) && (nColours = (char)dst[-2] == 0 ? 0x10 : 0x100) > 0) {
         do {
             colour = *src;
             src++;
@@ -252,23 +252,23 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
                 *dst = 0;
             }
             else {
-                color[0] = ((colour & 0x1f) * 0xff) / 0x1f;
-                color[1] = ((uint)((colour & 0x3e0) >> 5) * 0xff) / 0x1f;
-                color[2] = ((uint)((colour & 0x7c00) >> 10) * 0xff) / 0x1f;
+                color[0] = (colour & 0x1f) * 255 / 31;
+                color[1] = (uint)((colour & 0x3e0) >> 5) * 255 / 31;
+                color[2] = (uint)((colour & 0x7c00) >> 10) * 255 / 31;
                 PAL_RgbToHsv(color);
                 /* Turn the hue, then move saturation and value towards 0 or the maximum */
-                color[3] = (color[3] + 0x168 + hue) % 0x168;
+                color[3] = (color[3] + 0x168 + hue) % 360;
                 if (satChange < 0) {
                     satRoom = color[4];
                 }
                 else {
                     satRoom = 0xff - color[4];
                 }
-                color[4] += (satChange * satRoom) / 0xff;
-                if (0xfe < color[4]) {
+                color[4] += satChange * satRoom / 255;
+                if (color[4] > 0xfe) {
                     color[4] = 0xff;
                 }
-                if (color[4] < 1) {
+                if (color[4] <= 0) {
                     color[4] = 0;
                 }
                 if (valueChange < 0) {
@@ -277,15 +277,16 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
                 else {
                     valueRoom = 0xff - color[5];
                 }
-                color[5] += (valueChange * valueRoom) / 0xff;
-                if (0xfe < color[5]) {
+                color[5] += valueChange * valueRoom / 255;
+                if (color[5] > 0xfe) {
                     color[5] = 0xff;
                 }
-                if (color[5] < 1) {
+                if (color[5] <= 0) {
                     color[5] = 0;
                 }
                 PAL_HsvToRgb(color);
-                *dst = (((ushort)color[2] & 0xfff8) << 5 | (ushort)color[1] & 0xfff8 | 0xe000) << 2 | (ushort)(color[0] >> 3);
+                *dst = (((((ushort)color[2] & 0xfff8) << 5) | ((ushort)color[1] & 0xfff8) | 0xe000) << 2) |
+                       (ushort)(color[0] >> 3);
             }
             dst++;
             nColours--;
@@ -304,11 +305,11 @@ int UTL_CoarseAngle(int x1, int y1, int x2, int y2)
 
     signs = x2 - x1;
     sector = y2 - y1;
-    adx = (signs ^ (int)signs >> 0x1f) - ((int)signs >> 0x1f);
-    ady = (sector ^ (int)sector >> 0x1f) - ((int)sector >> 0x1f);
+    adx = (signs ^ ((int)signs >> 31)) - ((int)signs >> 31);
+    ady = (sector ^ ((int)sector >> 31)) - ((int)sector >> 31);
     /* Bit 0: target is to the right */
-    signs = (uint)(0 < (int)signs);
-    if (0 < (int)sector) {
+    signs = (int)signs > 0;
+    if ((int)sector > 0) {
         /* Bit 1: target is below */
         signs |= 2;
     }

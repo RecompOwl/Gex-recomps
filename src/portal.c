@@ -22,7 +22,7 @@ void DrawPulsingRed(GXObject *obj)
     uint red;
     int n;
     uint *dst;
-    ushort reds [31];
+    ushort reds[31];
     uint origPixc;
     void *origPlut;
     int origX;
@@ -38,29 +38,29 @@ void DrawPulsingRed(GXObject *obj)
     reds[8] = 0x800f;
     reds[9] = 0x800d;
     reds[10] = 0x800b;
-    reds[0xb] = 0x8009;
-    reds[0xc] = 0x8007;
-    reds[0xd] = 0x8005;
-    reds[0xe] = 0x8003;
-    reds[0xf] = 0x8001;
-    reds[0x10] = 0x8003;
-    reds[0x11] = 0x8005;
-    reds[0x12] = 0x8007;
-    reds[0x13] = 0x8009;
-    reds[0x14] = 0x800b;
-    reds[0x15] = 0x800d;
-    reds[0x16] = 0x800f;
-    reds[0x19] = 0x8015;
+    reds[11] = 0x8009;
+    reds[12] = 0x8007;
+    reds[13] = 0x8005;
+    reds[14] = 0x8003;
+    reds[15] = 0x8001;
+    reds[16] = 0x8003;
+    reds[17] = 0x8005;
+    reds[18] = 0x8007;
+    reds[19] = 0x8009;
+    reds[20] = 0x800b;
+    reds[21] = 0x800d;
+    reds[22] = 0x800f;
+    reds[25] = 0x8015;
     reds[7] = 0x8011;
-    reds[0x17] = 0x8011;
-    reds[0x18] = 0x8013;
-    reds[0x1e] = 0xffff;
-    reds[0x1a] = 0x8017;
-    reds[0x1b] = 0x8019;
+    reds[23] = 0x8011;
+    reds[24] = 0x8013;
+    reds[30] = 0xffff;
+    reds[26] = 0x8017;
+    reds[27] = 0x8019;
     origX = obj->gob_xpos;
-    reds[0x1c] = 0x801b;
+    reds[28] = 0x801b;
     origPlut = obj->gob_plut;
-    reds[0x1d] = 0x801d;
+    reds[29] = 0x801d;
     origPixc = obj->gob_pixc;
     origY = obj->gob_ypos;
     /* First the normal picture */
@@ -74,14 +74,13 @@ void DrawPulsingRed(GXObject *obj)
     /* Palette with one red for all colours (0 stays transparent) */
     iPulsePlutHeader = -0x100;
     dst = (uint *)auPulsePlut;
-    for (n = 0x10; n != 0; n--) {
-        *dst = red | red << 0x10;
-        dst++;
+    for (n = 0; n < 16; n++) {
+        dst[n] = red | (red << 16);
     }
     auPulsePlut[0] = 0;
     obj->gob_plut = auPulsePlut;
     nPulseTicks--;
-    if (nPulseTicks < 1) {
+    if (nPulseTicks <= 0) {
         nPulseTicks = 3;
         iPulseStep++;
     }

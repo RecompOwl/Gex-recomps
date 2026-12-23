@@ -7,35 +7,33 @@ int M1_GetContourDistAt(M1Level *lev, int x, int y)
 {
     RM_Map *map;
     byte value;
-    M1Block *block;
     M1Contour *contour;
     ushort contourID;
 
-    if ((x < 0) || (y < 0)) {
+    if (x < 0 || y < 0) {
         return -0x7f000000;
     }
     map = lev->lvl_map;
-    if ((map->rmp_width <= x) || (map->rmp_height <= y)) {
+    if (map->rmp_width <= x || map->rmp_height <= y) {
         return -0x7f000000;
     }
-    block = RM_GetBlockAt(map,lev->lvl_blocks,x,y);
-    contourID = block->blk_contourID;
+    contourID = RM_GetBlockAt(map, lev->lvl_blocks, x, y)->blk_contourID;
     contour = lev->lvl_contours[contourID & 0x3fff];
     if (contour == NULL) {
         return -0x7f000000;
     }
     /* 32 bytes, one per column: surface y + 1, 0 = no surface */
     if ((contourID & 0x4000) == 0) {
-        value = (*contour)[(x & 0x1f0000U) >> 0x10];
+        value = (*contour)[(x & 0x1f0000U) >> 16];
     }
     else {
-        value = *(byte *)((int)contour + (0x1f - ((x & 0x1f0000U) >> 0x10)));
+        value = *(byte *)((int)contour + (0x1f - ((x & 0x1f0000U) >> 16)));
     }
     if ((contourID & 0x8000) != 0) {
         if (value == 0) {
             return -0x7f000000;
         }
-        value = 0x21 - value;
+        value = 33 - value;
     }
     if (value == 0) {
         return -0x7f000000;
@@ -56,18 +54,18 @@ int M1_GetContourHeight(M1Level *lev, uint contourID, int x)
     }
     /* 32 bytes, one per column: surface y + 1, 0 = no surface */
     if ((contourID & 0x4000) == 0) {
-        value = (*contour)[(x & 0x1f0000U) >> 0x10];
-        if (((contourID & 0x8000) != 0) && (value != 0)) {
-            return (uint)(byte)(0x21 - value) << 0x10;
+        value = (*contour)[(x & 0x1f0000U) >> 16];
+        if ((contourID & 0x8000) != 0 && value != 0) {
+            return (uint)(byte)(33 - value) << 16;
         }
     }
     else {
-        value = *(byte *)((int)contour + (0x1f - ((x & 0x1f0000U) >> 0x10)));
-        if (((contourID & 0x8000) != 0) && (value != 0)) {
-            value = 0x21 - value;
+        value = *(byte *)((int)contour + (0x1f - ((x & 0x1f0000U) >> 16)));
+        if ((contourID & 0x8000) != 0 && value != 0) {
+            value = 33 - value;
         }
     }
-    return (uint)value << 0x10;
+    return (uint)value << 16;
 }
 
 /* 0x40F170
@@ -75,7 +73,6 @@ int M1_GetContourHeight(M1Level *lev, uint contourID, int x)
 int M1_GetAttributeAt(M1Level *lev, int x, int y)
 {
     RM_Map *map;
-    M1Block *block;
 
     if (x < 0) {
         return 1;
@@ -88,8 +85,7 @@ int M1_GetAttributeAt(M1Level *lev, int x, int y)
         return 1;
     }
     if (y < map->rmp_height) {
-        block = RM_GetBlockAt(map,lev->lvl_blocks,x,y);
-        return (uint)block->blk_attributeID;
+        return (uint)RM_GetBlockAt(map, lev->lvl_blocks, x, y)->blk_attributeID;
     }
     return 4;
 }
@@ -103,15 +99,17 @@ int GOB_GetNearestContourDist(M1Level *lev, GXObject *obj)
     uint candidate;
 
     /* Own tile, tile above, tile below: the smallest distance wins */
-    best = M1_GetContourDistAt(lev,obj->gob_xpos,obj->gob_ypos);
-    dist = M1_GetContourDistAt(lev,obj->gob_xpos,obj->gob_ypos + -0x200000);
+    best = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos);
+    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos - 0x200000);
     candidate = dist - 0x200000;
-    if ((int)((candidate ^ (int)candidate >> 0x1f) - ((int)candidate >> 0x1f)) < (int)((best ^ (int)best >> 0x1f) - ((int)best >> 0x1f))) {
+    if ((int)((candidate ^ ((int)candidate >> 31)) - ((int)candidate >> 31)) <
+        (int)((best ^ ((int)best >> 31)) - ((int)best >> 31))) {
         best = candidate;
     }
-    dist = M1_GetContourDistAt(lev,obj->gob_xpos,obj->gob_ypos + 0x200000);
+    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos + 0x200000);
     candidate = dist + 0x200000;
-    if ((int)((best ^ (int)best >> 0x1f) - ((int)best >> 0x1f)) <= (int)((candidate ^ (int)candidate >> 0x1f) - ((int)candidate >> 0x1f))) {
+    if ((int)((best ^ ((int)best >> 31)) - ((int)best >> 31)) <=
+        (int)((candidate ^ ((int)candidate >> 31)) - ((int)candidate >> 31))) {
         candidate = best;
     }
     return candidate;

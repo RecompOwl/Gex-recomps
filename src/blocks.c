@@ -8,13 +8,16 @@ void M1_SwapToAlternateBlock(int x, int y)
     ushort *cell;
     M1Block *block;
 
-    if ((((-1 < x) && (-1 < y)) && (map = pLevData->lvl_map, x < map->rmp_width)) && (y < map->rmp_height)) {
-        cell = RM_GetCellAt(map,x,y);
-        if (cell != NULL) {
-            block = M1_GetBlockAt(pLevData,x,y);
-            if (block != NULL) {
-                /* For this level visit only: the map is loaded again with the level */
-                *cell = block->blk_alternateID;
+    if (x >= 0 && y >= 0) {
+        map = pLevData->lvl_map;
+        if (x < map->rmp_width && y < map->rmp_height) {
+            cell = RM_GetCellAt(map, x, y);
+            if (cell != NULL) {
+                block = M1_GetBlockAt(pLevData, x, y);
+                if (block != NULL) {
+                    /* For this level visit only: the map is loaded again with the level */
+                    *cell = block->blk_alternateID;
+                }
             }
         }
     }
@@ -35,11 +38,11 @@ int M1_BreakTilesAt(int x, int y)
     int nCols;
     int nRows;
 
-    block = M1_GetBlockAt(pLevData,x,y);
+    block = M1_GetBlockAt(pLevData, x, y);
     /* Above the contour: missed */
     if (block->blk_contourID != 0) {
-        idx = M1_GetContourHeight(pLevData,(uint)block->blk_contourID,x);
-        if ((idx != 0) && ((int)(y & 0x1f0000U) < idx + -0x10000)) {
+        idx = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, x);
+        if (idx != 0 && (int)(y & 0x1f0000U) < idx - 0x10000) {
             return 0;
         }
     }
@@ -48,57 +51,54 @@ int M1_BreakTilesAt(int x, int y)
     if ((aTileAttributes[attr].til_flags & TIL_BREAKABLE) == 0) {
         return 0;
     }
-    idx = attr - 0x40;
-    if (0xb < idx) {
+    idx = attr - 64;
+    if (idx > 11) {
         if ((y & 0x1f0000U) < 0x100000) {
             return 0;
         }
-        idx = attr - 0x78;
+        idx = attr - 120;
     }
     /* Top left tile of the 3x3 block */
     xLeft = (x & 0xffe00000U) + aBreakCornerOffset[idx].x;
     y2 = (y & 0xffe00000U) + aBreakCornerOffset[idx].y;
-    idx = M1_GetAttributeAt(pLevData,xLeft + 0x200000,y2 + 0x200000);
+    idx = M1_GetAttributeAt(pLevData, xLeft + 0x200000, y2 + 0x200000);
     /* The centre tile says which graphics the pieces use */
-    idx = idx + -0x48;
-    if ((idx < 0) || (3 < idx)) {
-        DEBUG_PrintToDebugger ("Error: Breakable center not found at (%ld, %ld)\n", ((int)(xLeft + (xLeft >> 0x1f & 0x1fffffU)) >> 0x15) + 1, ((int)(y2 + (y2 >> 0x1f & 0x1fffffU)) >> 0x15) + 1);
+    idx -= 72;
+    if (idx < 0 || idx > 3) {
+        DEBUG_PrintToDebugger("Error: Breakable center not found at (%ld, %ld)\n", xLeft / 0x200000 + 1,
+                              y2 / 0x200000 + 1);
         return 1;
     }
     if (apBreakableLoadData[idx] == NULL) {
-        DEBUG_PrintToDebugger("Error: no breakable object for break type %ld\n",idx);
+        DEBUG_PrintToDebugger("Error: no breakable object for break type %ld\n", idx);
         return 1;
     }
     /* offset = number of the piece * 4, byte offset into aiBreakPieceXVel / YVel */
     offset = 0;
-    SND_PlaySound2D(0x83,0x80);
-    nRows = 3;
-    do {
-        nCols = 3;
+    SND_PlaySound2D(131, 128);
+    for (nRows = 0; nRows < 3; nRows++) {
         x2 = xLeft;
-        do {
+        for (nCols = 0; nCols < 3; nCols++) {
             /* Every tile becomes its alternate block and throws a piece */
-            M1_SwapToAlternateBlock(x2,y2);
-            piece = (Particle *) GOB_AddObject(OBT_PARTICLE,x2 + 0x100000,y2 + 0x100000,apBreakableLoadData[idx]);
+            M1_SwapToAlternateBlock(x2, y2);
+            piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x2 + 0x100000, y2 + 0x100000, apBreakableLoadData[idx]);
             if (piece != NULL) {
-                piece->gob_flags |= (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+                piece->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
                 piece->gob_maxxVel = 0x7fff0000;
-                piece->gob_xVel = *(int *)((int)aiBreakPieceXVel + offset);
+                piece->gob_xVel = aiBreakPieceXVel[offset];
                 piece->gob_xAccl = 0;
                 piece->gob_maxyVel = 0x7fff0000;
-                piece->gob_yVel = *(int *)((int)aiBreakPieceYVel + offset);
+                piece->gob_yVel = aiBreakPieceYVel[offset];
                 piece->gob_yAccl = iBreakPieceYAccl;
                 piece->prt_ticksPerFrame = iBreakPieceWork0;
-                piece->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-                GOB_SetObjectDisplayPriority((GXObject *)piece,4);
+                piece->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                GOB_SetObjectDisplayPriority((GXObject *)piece, 4);
             }
-            offset += 4;
+            offset++;
             x2 += 0x200000;
-            nCols--;
-        } while (nCols != 0);
+        }
         y2 += 0x200000;
-        nRows--;
-    } while (nRows != 0);
+    }
     return 1;
 }
 
@@ -123,7 +123,7 @@ void SharedLoadDataInit(SharedDataObj *obj)
 {
     int kind;
 
-    switch(obj->sdo_kind) {
+    switch (obj->sdo_kind) {
     case 1:
         break;
     case 2:
@@ -139,13 +139,13 @@ void SharedLoadDataInit(SharedDataObj *obj)
         GOB_RemoveObject((GXObject *)obj);
         return;
     default:
-        DEBUG_Printf("Unknown Data ID %ld\n",obj->sdo_kind);
+        DEBUG_Printf("Unknown Data ID %ld\n", obj->sdo_kind);
         GOB_RemoveObject((GXObject *)obj);
         return;
     }
     kind = obj->sdo_index;
-    if ((kind < 0) || (3 < kind)) {
-        DEBUG_PrintToDebugger("ERROR:SubID %ld for Breakable tile out of range\n",kind);
+    if (kind < 0 || kind > 3) {
+        DEBUG_PrintToDebugger("ERROR:SubID %ld for Breakable tile out of range\n", kind);
         GOB_RemoveObject((GXObject *)obj);
         return;
     }
@@ -154,7 +154,7 @@ void SharedLoadDataInit(SharedDataObj *obj)
         GOB_RemoveObject((GXObject *)obj);
         return;
     }
-    DEBUG_PrintToDebugger("ERROR:Breakable tile for subID %ld already filled\n",kind);
+    DEBUG_PrintToDebugger("ERROR:Breakable tile for subID %ld already filled\n", kind);
     GOB_RemoveObject((GXObject *)obj);
 }
 
@@ -175,34 +175,29 @@ void BumperFlashDoit(BumperFlash *obj)
     int side;
     int x;
     int y;
-    int value;
     uint bBig;
 
     side = obj->bfl_side;
     x = obj->gob_xpos;
     y = obj->gob_ypos;
-    bBig = (uint)(obj->bfl_bBig != 0);
+    bBig = obj->bfl_bBig != 0;
     if (obj->bfl_step == 0) {
         obj->bfl_step = 1;
-        value = M1_GetAttributeAt(pLevData,x,y);
-        value = aTileAttributes[value].til_data;
-        obj->bfl_bBig = value;
-        bBig = (uint)(value != 0);
-        BumperFlashSwapBlocks(x,y,side,bBig,0);
+        obj->bfl_bBig = aTileAttributes[M1_GetAttributeAt(pLevData, x, y)].til_data;
+        bBig = obj->bfl_bBig != 0;
+        BumperFlashSwapBlocks(x, y, side, bBig, 0);
     }
-    value = obj->bfl_ticks + 1;
-    obj->bfl_ticks = value;
-    if (nBumperFlashFrames <= value) {
+    obj->bfl_ticks++;
+    if (nBumperFlashFrames <= obj->bfl_ticks) {
         obj->bfl_ticks = 0;
-        value = obj->bfl_step + 1;
-        obj->bfl_step = value;
-        if (value == 6) {
-            BumperFlashSwapBlocks(x,y,side,bBig,2);
+        obj->bfl_step++;
+        if (obj->bfl_step == 6) {
+            BumperFlashSwapBlocks(x, y, side, bBig, 2);
             apBumperFlash[obj->bfl_side] = NULL;
             GOB_RemoveObject((GXObject *)obj);
             return;
         }
-        BumperFlashSwapBlocks(x,y,side,bBig,1);
+        BumperFlashSwapBlocks(x, y, side, bBig, 1);
     }
 }
 
@@ -219,29 +214,23 @@ void BumperFlashSwapBlocks(int x, int y, int side, int bBig, int step)
     int nSwaps;
     int yOther;
 
-    nTiles = 4;
     countOther = aiBumperSwapCount + (bBig * 3 + step) * 4;
     tile = aBumperTileOffset + side * 4;
     count = countOther;
-    do {
+    for (nTiles = 0; nTiles < 4; nTiles++) {
         nSwaps = *count;
         count++;
-        BumperSwapBlockTimes(tile->x + x,tile->y + y,nSwaps);
-        nTiles--;
-        tile++;
-    } while (nTiles != 0);
+        BumperSwapBlockTimes(tile[nTiles].x + x, tile[nTiles].y + y, nSwaps);
+    }
     if (side != 3) {
         nSwaps = aBumperOtherHalf[side].x;
         yOther = aBumperOtherHalf[side].y;
-        nLeft = 4;
         tile = aBumperTileOffset + side * 4;
-        do {
+        for (nLeft = 0; nLeft < 4; nLeft++) {
             n = *countOther;
             countOther++;
-            BumperSwapBlockTimes(tile->x + x + nSwaps,tile->y + y + yOther,n);
-            nLeft--;
-            tile++;
-        } while (nLeft != 0);
+            BumperSwapBlockTimes(tile[nLeft].x + x + nSwaps, tile[nLeft].y + y + yOther, n);
+        }
     }
 }
 
@@ -250,7 +239,7 @@ void BumperFlashSwapBlocks(int x, int y, int side, int bBig, int step)
 void BumperSwapBlockTimes(int x, int y, int n)
 {
     for (; n != 0; n--) {
-        M1_SwapToAlternateBlock(x,y);
+        M1_SwapToAlternateBlock(x, y);
     }
 }
 
@@ -262,10 +251,8 @@ void BumperFlashFinish(BumperFlash *flash)
 
     if (bBumperFlashFinishing == 0) {
         bBumperFlashFinishing = 1;
-        flags = flash->gob_flags;
-        while ((flags & OB_REMOVED) == 0) {
+        for (flags = flash->gob_flags; (flags & OB_REMOVED) == 0; flags = flash->gob_flags) {
             BumperFlashDoit(flash);
-            flags = flash->gob_flags;
         }
         bBumperFlashFinishing = 0;
     }

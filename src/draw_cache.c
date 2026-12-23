@@ -4,22 +4,18 @@
    Adds one image as primitives to both cel lists: one SPRT per part (POLY_FT4 when flipped), texture from the
    cache or the static table; list B copy is offset by (interpDx, interpDy); DR_MODE emitted when the tpage
    changes */
-void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pixc, uint flipFlags, short interpDx, short interpDy)
+void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pixc, uint flipFlags, short interpDx,
+                       short interpDy)
 {
     ushort tpage;
     uint value;
     uint local_EAX_329;
     byte isStatic;
-    int n;
     byte depth;
     CD_IMAGEPART *part;
     SPRT *sprt;
-    SPRT *srcWord;
     DR_MODE *mode;
     POLY_FT4 *poly;
-    POLY_FT4 *src;
-    SPRT *dstWord;
-    POLY_FT4 *dst;
     byte w;
     byte h;
     byte v;
@@ -33,7 +29,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
     DR_MODE *modeB;
     uchar texV;
 
-    isStatic = (image->cdu_image).cdi_flags;
+    isStatic = image->cdu_image.cdi_flags;
     part = image->cdu_parts;
     depth = isStatic & 3;
     isStatic &= 0x40;
@@ -46,7 +42,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
         }
     }
     else {
-        texInfo = pObjTexInfo + (image->cdu_image).cdi_cacheSlot;
+        texInfo = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
     }
     if (depth != 2) {
         clut = DRAW_CacheClut(plut);
@@ -54,7 +50,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
     value = DRAW_PixcToRGB(pixc);
     if ((flipFlags & 0xc0000000) == 0) {
         if (part->cdp_dataOffset != 0) {
-            do {
+            for (; part->cdp_dataOffset != 0; part++) {
                 /* SPRT per part; second copy (list B) offset by the interpolation delta */
                 if (pPrimBufEnd < pPrimBufCursor + 10) {
                     sprt = (SPRT *)pPrimBufStart;
@@ -67,11 +63,11 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                 sprtB = sprt + 1;
                 BYTE_AT(rgbCode, 0) = (byte)value;
                 BYTE_AT(rgbCode, 1) = (byte)(value >> 8);
-                BYTE_AT(rgbCode, 2) = (byte)(value >> 0x10);
+                BYTE_AT(rgbCode, 2) = (byte)(value >> 16);
                 sprt->r0 = (byte)rgbCode;
                 sprt->g0 = BYTE_AT(rgbCode, 1);
                 sprt->b0 = BYTE_AT(rgbCode, 2);
-                sprt->code = (-((pixc & 0x8080) == 0) & 0xfeU) + 0x66;
+                sprt->code = (pixc & 0x8080) == 0 ? 356 : 102;
                 sprt->clut = clut;
                 sprt->x0 = part->cdp_x + x;
                 sprt->y0 = part->cdp_y + y;
@@ -99,15 +95,9 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                     }
                     texInfo++;
                 }
-                srcWord = sprt;
-                dstWord = sprtB;
-                for (n = 5; n != 0; n--) {
-                    dstWord->tag = srcWord->tag;
-                    srcWord = (SPRT *)&srcWord->r0;
-                    dstWord = (SPRT *)&dstWord->r0;
-                }
-                sprt[1].x0 = sprt[1].x0 - interpDx;
-                sprt[1].y0 = sprt[1].y0 - interpDy;
+                *sprtB = *sprt;
+                sprt[1].x0 -= interpDx;
+                sprt[1].y0 -= interpDy;
                 if ((ushort)local_EAX_329 == u16LastTPage) {
                     *pCelListTailA = (uint)sprt;
                     pCelListTailA = &sprt->tag;
@@ -123,7 +113,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                         pPrimBufCursor += 6;
                     }
                     u16LastTPage = (ushort)local_EAX_329;
-                    SetDrawMode(mode,0,1,local_EAX_329);
+                    SetDrawMode(mode, 0, 1, local_EAX_329);
                     mode->tag = (uint)sprt;
                     *pCelListTailA = (uint)mode;
                     modeB = mode + 1;
@@ -134,151 +124,142 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                     modeB->tag = (uint)sprtB;
                     *pCelListTailB = (uint)modeB;
                 }
-                part++;
                 pCelListTailB = &sprtB->tag;
-            } while (part->cdp_dataOffset != 0);
-            return;
+            }
         }
     }
     else {
         /* Flipped: POLY_FT4 per part with mirrored corners */
-        if (part->cdp_dataOffset != 0) {
-            do {
-                if (pPrimBufEnd < pPrimBufCursor + 0x14) {
-                    poly = (POLY_FT4 *)pPrimBufStart;
-                    pPrimBufCursor = pPrimBufStart + 0x14;
+        for (; part->cdp_dataOffset != 0; part++) {
+            if (pPrimBufEnd < pPrimBufCursor + 20) {
+                poly = (POLY_FT4 *)pPrimBufStart;
+                pPrimBufCursor = pPrimBufStart + 20;
+            }
+            else {
+                poly = (POLY_FT4 *)pPrimBufCursor;
+                pPrimBufCursor += 20;
+            }
+            w = part->cdp_width;
+            h = part->cdp_height;
+            BYTE_AT(rgbCode, 0) = (byte)value;
+            BYTE_AT(rgbCode, 1) = (byte)(value >> 8);
+            BYTE_AT(rgbCode, 2) = (byte)(value >> 16);
+            poly->r0 = (byte)rgbCode;
+            poly->g0 = BYTE_AT(rgbCode, 1);
+            poly->b0 = BYTE_AT(rgbCode, 2);
+            poly->code = (pixc & 0x8080) == 0 ? 300 : 46;
+            poly->clut = clut;
+            if (isStatic == 0) {
+                if ((pixc & 1) == 0) {
+                    poly->tpage = slot->dcs_tpage | 0x20;
                 }
                 else {
-                    poly = (POLY_FT4 *)pPrimBufCursor;
-                    pPrimBufCursor += 0x14;
+                    poly->tpage = slot->dcs_tpage;
                 }
-                w = part->cdp_width;
-                h = part->cdp_height;
-                BYTE_AT(rgbCode, 0) = (byte)value;
-                BYTE_AT(rgbCode, 1) = (byte)(value >> 8);
-                BYTE_AT(rgbCode, 2) = (byte)(value >> 0x10);
-                poly->r0 = (byte)rgbCode;
-                poly->g0 = BYTE_AT(rgbCode, 1);
-                poly->b0 = BYTE_AT(rgbCode, 2);
-                poly->code = (-((pixc & 0x8080) == 0) & 0xfeU) + 0x2e;
-                poly->clut = clut;
-                if (isStatic == 0) {
-                    if ((pixc & 1) == 0) {
-                        poly->tpage = slot->dcs_tpage | 0x20;
-                    }
-                    else {
-                        poly->tpage = slot->dcs_tpage;
-                    }
-                    u = slot->dcs_u;
-                    v = slot->dcs_v;
-                    slot = slot->dcs_prev;
+                u = slot->dcs_u;
+                v = slot->dcs_v;
+                slot = slot->dcs_prev;
+            }
+            else {
+                if ((pixc & 1) == 0) {
+                    tpage = texInfo->dti_tpage | 0x20;
                 }
                 else {
-                    if ((pixc & 1) == 0) {
-                        tpage = texInfo->dti_tpage | 0x20;
-                    }
-                    else {
-                        tpage = texInfo->dti_tpage;
-                    }
-                    poly->tpage = tpage;
-                    v = texInfo->dti_v;
-                    u = texInfo->dti_u;
-                    texInfo++;
+                    tpage = texInfo->dti_tpage;
                 }
-                if ((flipFlags & 0x80000000) == 0) {
-                    poly->x0 = part->cdp_x + x;
+                poly->tpage = tpage;
+                v = texInfo->dti_v;
+                u = texInfo->dti_u;
+                texInfo++;
+            }
+            if ((flipFlags & 0x80000000) == 0) {
+                poly->x0 = part->cdp_x + x;
+                poly->y0 = y - part->cdp_y;
+                poly->x1 = part->cdp_x + (ushort)w + x;
+                poly->y1 = y - part->cdp_y;
+                poly->x2 = part->cdp_x + x;
+                poly->y2 = y - part->cdp_y - (ushort)h;
+                poly->x3 = part->cdp_x + (ushort)w + x;
+                poly->y3 = y - part->cdp_y - (ushort)h;
+                if (v == 0) {
+                    h--;
+                }
+                else {
+                    v--;
+                }
+                if ((uint)u + (uint)w == 256) {
+                LAB_0043e207:
+                    w--;
+                }
+            }
+            else {
+                if ((flipFlags & 0x40000000) == 0) {
+                    poly->x0 = x - part->cdp_x;
+                    poly->y0 = part->cdp_y + y;
+                    poly->x1 = x - part->cdp_x - (ushort)w;
+                    poly->y1 = part->cdp_y + y;
+                    poly->x2 = x - part->cdp_x;
+                    poly->y2 = part->cdp_y + (ushort)h + y;
+                    poly->x3 = x - part->cdp_x - (ushort)w;
+                    poly->y3 = part->cdp_y + (ushort)h + y;
+                    if ((uint)v + (uint)h == 256) {
+                        h--;
+                    }
+                }
+                else {
+                    poly->x0 = x - part->cdp_x;
                     poly->y0 = y - part->cdp_y;
-                    poly->x1 = part->cdp_x + (ushort)w + x;
+                    poly->x1 = x - part->cdp_x - (ushort)w;
                     poly->y1 = y - part->cdp_y;
-                    poly->x2 = part->cdp_x + x;
-                    poly->y2 = (y - part->cdp_y) - (ushort)h;
-                    poly->x3 = part->cdp_x + (ushort)w + x;
-                    poly->y3 = (y - part->cdp_y) - (ushort)h;
+                    poly->x2 = x - part->cdp_x;
+                    poly->y2 = y - part->cdp_y - (ushort)h;
+                    poly->x3 = x - part->cdp_x - (ushort)w;
+                    poly->y3 = y - part->cdp_y - (ushort)h;
                     if (v == 0) {
                         h--;
                     }
                     else {
                         v--;
                     }
-                    if ((uint)u + (uint)w == 0x100) {
-LAB_0043e207:
-                        w--;
+                }
+                if (u == 0) {
+                    if (depth != 1) {
+                        goto LAB_0043e207;
                     }
+                    poly->tpage--;
+                    u = 127;
                 }
                 else {
-                    if ((flipFlags & 0x40000000) == 0) {
-                        poly->x0 = x - part->cdp_x;
-                        poly->y0 = part->cdp_y + y;
-                        poly->x1 = (x - part->cdp_x) - (ushort)w;
-                        poly->y1 = part->cdp_y + y;
-                        poly->x2 = x - part->cdp_x;
-                        poly->y2 = part->cdp_y + (ushort)h + y;
-                        poly->x3 = (x - part->cdp_x) - (ushort)w;
-                        poly->y3 = part->cdp_y + (ushort)h + y;
-                        if ((uint)v + (uint)h == 0x100) goto LAB_0043e123;
-                    }
-                    else {
-                        poly->x0 = x - part->cdp_x;
-                        poly->y0 = y - part->cdp_y;
-                        poly->x1 = (x - part->cdp_x) - (ushort)w;
-                        poly->y1 = y - part->cdp_y;
-                        poly->x2 = x - part->cdp_x;
-                        poly->y2 = (y - part->cdp_y) - (ushort)h;
-                        poly->x3 = (x - part->cdp_x) - (ushort)w;
-                        poly->y3 = (y - part->cdp_y) - (ushort)h;
-                        if (v == 0) {
-LAB_0043e123:
-                            h--;
-                        }
-                        else {
-                            v--;
-                        }
-                    }
-                    if (u == 0) {
-                        if (depth != 1) goto LAB_0043e207;
-                        poly->tpage--;
-                        u = 0x7f;
-                    }
-                    else {
-                        u--;
-                    }
+                    u--;
                 }
-                poly->u0 = u;
-                poly->v0 = v;
-                poly->u1 = w + u;
-                poly->v1 = v;
-                poly->u2 = u;
-                polyB = poly + 1;
-                poly->v2 = h + v;
-                poly->u3 = w + u;
-                poly->v3 = h + v;
-                *pCelListTailA = (uint)poly;
-                n = 10;
-                src = poly;
-                dst = polyB;
-                pCelListTailA = &poly->tag;
-                for (; n != 0; n--) {
-                    dst->tag = src->tag;
-                    src = (POLY_FT4 *)&src->r0;
-                    dst = (POLY_FT4 *)&dst->r0;
-                }
-                if (interpDx != 0) {
-                    poly[1].x0 = poly[1].x0 - interpDx;
-                    poly[1].x1 = poly[1].x1 - interpDx;
-                    poly[1].x2 = poly[1].x2 - interpDx;
-                    poly[1].x3 = poly[1].x3 - interpDx;
-                }
-                if (interpDy != 0) {
-                    poly[1].y0 = poly[1].y0 - interpDy;
-                    poly[1].y1 = poly[1].y1 - interpDy;
-                    poly[1].y2 = poly[1].y2 - interpDy;
-                    poly[1].y3 = poly[1].y3 - interpDy;
-                }
-                part++;
-                *pCelListTailB = (uint)polyB;
-                u16LastTPage = poly[1].tpage;
-                pCelListTailB = &polyB->tag;
-            } while (part->cdp_dataOffset != 0);
+            }
+            poly->u0 = u;
+            poly->v0 = v;
+            poly->u1 = w + u;
+            poly->v1 = v;
+            poly->u2 = u;
+            polyB = poly + 1;
+            poly->v2 = h + v;
+            poly->u3 = w + u;
+            poly->v3 = h + v;
+            *pCelListTailA = (uint)poly;
+            pCelListTailA = &poly->tag;
+            *polyB = *poly;
+            if (interpDx != 0) {
+                poly[1].x0 -= interpDx;
+                poly[1].x1 -= interpDx;
+                poly[1].x2 -= interpDx;
+                poly[1].x3 -= interpDx;
+            }
+            if (interpDy != 0) {
+                poly[1].y0 -= interpDy;
+                poly[1].y1 -= interpDy;
+                poly[1].y2 -= interpDy;
+                poly[1].y3 -= interpDy;
+            }
+            *pCelListTailB = (uint)polyB;
+            u16LastTPage = poly[1].tpage;
+            pCelListTailB = &polyB->tag;
         }
     }
 }
@@ -292,10 +273,11 @@ uint DRAW_PixcToRGB(uint pixc)
 
     if ((pixc & 0x8000) == 0) {
         /* = aPixcBrightness[(pixc >> 8) & 0x1f] */
-        rgb = *(uint *)((int)aPixcBrightness + ((pixc & 0x1f00) >> 6));
+        rgb = aPixcBrightness[(pixc & 0x1f00) >> 8];
         if (uFadeRgb != 0x808080) {
             rgb &= 0xff;
-            rgb = ((u8FadeG * rgb & 0x7f80) >> 7) * 0x100 + ((u8FadeB * rgb & 0x7f80) >> 7) * 0x10000 + ((u8FadeR * rgb & 0x7f80) >> 7);
+            rgb = (((u8FadeG * rgb) & 0x7f80) >> 7) * 256 + (((u8FadeB * rgb) & 0x7f80) >> 7) * 0x10000 +
+                  (((u8FadeR * rgb) & 0x7f80) >> 7);
         }
         return rgb;
     }
@@ -310,68 +292,50 @@ uint DRAW_PixcToRGB(uint pixc)
    [OFFICIAL_STRING] function prints its own name in the PC build */
 void DRAW_CacheInit(void)
 {
-    ushort clut;
     int x;
     DrawCacheSlot *slot;
     int y;
     DrawCacheSlot *clutSlot;
-    int nextY;
 
     DEBUG_Printf("DRAW_CacheInit()\n");
     slot = aImageCacheSlots;
     /* Texture cache: x 320..1023 (16-word columns), y 0..479 (32 rows) */
-    x = 0x140;
-    do {
-        y = 0;
-        do {
+    for (x = 320; x < 1024; x += 16) {
+        for (y = 0; y < 480; y += 32) {
             slot->dcs_x = (short)x;
             slot->dcs_y = (short)y;
             slot->dcs_owner = NULL;
             slot->dcs_v = (uchar)y;
-            y += 0x20;
             slot->dcs_prev = slot;
             slot++;
-        } while (y < 0x1e0);
-        x += 0x10;
-    } while (x < 0x400);
+        }
+    }
     slot = aClut16Slots;
     /* 16-colour CLUT slots: x 320..511, rows 480..511 */
-    x = 0x140;
-    do {
+    for (x = 320; x < 512; x += 16) {
         clutSlot = slot;
-        y = 0x1e0;
-        do {
+        for (y = 480; y < 512; y++) {
             clutSlot->dcs_x = (short)x;
             clutSlot->dcs_y = (short)y;
             clutSlot->dcs_owner = NULL;
-            nextY = y + 1;
             slot = clutSlot + 1;
-            clut = GetClut(x,y);
-            clutSlot->dcs_tpage = clut;
+            clutSlot->dcs_tpage = GetClut(x, y);
             clutSlot = slot;
-            y = nextY;
-        } while (nextY < 0x200);
-        x += 0x10;
-    } while (x < 0x200);
+        }
+    }
     slot = aClut256Slots;
     /* 256-colour CLUT slots: x 512, 768, rows 480..511 */
-    x = 0x200;
-    do {
+    for (x = 0x200; x < 1024; x += 0x100) {
         clutSlot = slot;
-        y = 0x1e0;
-        do {
+        for (y = 480; y < 512; y++) {
             clutSlot->dcs_x = (short)x;
             clutSlot->dcs_y = (short)y;
             clutSlot->dcs_owner = NULL;
-            nextY = y + 1;
             slot = clutSlot + 1;
-            clut = GetClut(x,y);
-            clutSlot->dcs_tpage = clut;
+            clutSlot->dcs_tpage = GetClut(x, y);
             clutSlot = slot;
-            y = nextY;
-        } while (nextY < 0x200);
-        x += 0x100;
-    } while (x < 0x400);
+        }
+    }
     DRAW_CacheClear(1);
 }
 
@@ -381,58 +345,57 @@ void DRAW_CacheInit(void)
 void DRAW_CacheClear(int bResetAll)
 {
     DrawCacheSlot *slot;
+    int i;
 
     DEBUG_Printf("DRAW_CacheClear()\n");
     lstDrawCacheSlots.dcs_prev = &lstDrawCacheSlots;
-    slot = aImageCacheSlots;
-    do {
+    for (i = 0; i < 660; i++) {
         /* dcs_prev 0: taken by the font, never returned. dcs_next 0: taken by a level texture */
-        if ((slot->dcs_prev != NULL) && ((bResetAll != 0 || (slot->dcs_next != NULL)))) {
-            (lstDrawCacheSlots.dcs_prev)->dcs_next = slot;
-            slot->dcs_prev = lstDrawCacheSlots.dcs_prev;
-            if (slot->dcs_owner != NULL) {
-                *slot->dcs_owner = -1;
-                slot->dcs_owner = NULL;
+        if (aImageCacheSlots[i].dcs_prev != NULL && (bResetAll != 0 || aImageCacheSlots[i].dcs_next != NULL)) {
+            lstDrawCacheSlots.dcs_prev->dcs_next = &aImageCacheSlots[i];
+            aImageCacheSlots[i].dcs_prev = lstDrawCacheSlots.dcs_prev;
+            if (aImageCacheSlots[i].dcs_owner != NULL) {
+                *aImageCacheSlots[i].dcs_owner = -1;
+                aImageCacheSlots[i].dcs_owner = NULL;
             }
-            lstDrawCacheSlots.dcs_prev = slot;
+            lstDrawCacheSlots.dcs_prev = &aImageCacheSlots[i];
         }
-        slot++;
-    } while (slot < aImageCacheSlots + 660);
+    }
     /* All 16-colour, then all 256-colour palette slots */
-    (lstDrawCacheSlots.dcs_prev)->dcs_next = &lstDrawCacheSlots;
+    lstDrawCacheSlots.dcs_prev->dcs_next = &lstDrawCacheSlots;
     slot = aClut16Slots;
     do {
         lstClut16Slots.dcs_prev = slot;
         slot = lstClut16Slots.dcs_prev + 1;
-        (lstClut16Slots.dcs_prev)->dcs_next = slot;
-        (lstClut16Slots.dcs_prev)->dcs_prev = lstClut16Slots.dcs_prev + -1;
-        if ((lstClut16Slots.dcs_prev)->dcs_owner != NULL) {
-            *(lstClut16Slots.dcs_prev)->dcs_owner = -1;
-            (lstClut16Slots.dcs_prev)->dcs_owner = NULL;
+        lstClut16Slots.dcs_prev->dcs_next = slot;
+        lstClut16Slots.dcs_prev->dcs_prev = lstClut16Slots.dcs_prev - 1;
+        if (lstClut16Slots.dcs_prev->dcs_owner != NULL) {
+            *lstClut16Slots.dcs_prev->dcs_owner = -1;
+            lstClut16Slots.dcs_prev->dcs_owner = NULL;
         }
-    } while (slot < aClut16Slots + 384);
-    (lstClut16Slots.dcs_prev)->dcs_next = &lstClut16Slots;
+    } while (slot < aClut16Slots + 0x180);
+    lstClut16Slots.dcs_prev->dcs_next = &lstClut16Slots;
     aClut16Slots[0].dcs_prev = &lstClut16Slots;
     lstClut16Slots.dcs_next = aClut16Slots;
     slot = aClut256Slots;
     do {
         lstClut256Slots.dcs_prev = slot;
         slot = lstClut256Slots.dcs_prev + 1;
-        (lstClut256Slots.dcs_prev)->dcs_next = slot;
-        (lstClut256Slots.dcs_prev)->dcs_prev = lstClut256Slots.dcs_prev + -1;
-        if ((lstClut256Slots.dcs_prev)->dcs_owner != NULL) {
-            *(lstClut256Slots.dcs_prev)->dcs_owner = -1;
-            (lstClut256Slots.dcs_prev)->dcs_owner = NULL;
+        lstClut256Slots.dcs_prev->dcs_next = slot;
+        lstClut256Slots.dcs_prev->dcs_prev = lstClut256Slots.dcs_prev - 1;
+        if (lstClut256Slots.dcs_prev->dcs_owner != NULL) {
+            *lstClut256Slots.dcs_prev->dcs_owner = -1;
+            lstClut256Slots.dcs_prev->dcs_owner = NULL;
         }
-    } while (slot < aClut256Slots + 64);
-    (lstClut256Slots.dcs_prev)->dcs_next = &lstClut256Slots;
+    } while (slot < aClut256Slots + 0x40);
+    lstClut256Slots.dcs_prev->dcs_next = &lstClut256Slots;
     aClut256Slots[0].dcs_prev = &lstClut256Slots;
     lstClut256Slots.dcs_next = aClut256Slots;
     pCelListTailA = aCelListA;
     /* Level textures start again at x 320 */
-    u16StaticVramX = 0x140;
+    u16StaticVramX = 320;
     u16StaticVramY = 0;
-    bCelListBuffer = '\0';
+    bCelListBuffer = 0;
     aCelListA[0] &= 0xffffff;
     pCelListTailB = aCelListB;
     aCelListB[0] &= 0xffffff;
@@ -455,29 +418,29 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
     short slotNo;
 
     if (image->cdu_parts[0].cdp_dataOffset == 0) {
-        DEBUG_PrintToDebugger("ERROR: empty image %x\n",image);
+        DEBUG_PrintToDebugger("ERROR: empty image %x\n", image);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return 0;
     }
-    slotNo = (image->cdu_image).cdi_cacheSlot;
+    slotNo = image->cdu_image.cdi_cacheSlot;
     /* 660 slots; -1 = not in the cache */
-    if ((slotNo < -1) || (0x293 < slotNo)) {
-        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n",(int)slotNo);
+    if (slotNo < -1 || slotNo > 659) {
+        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", (int)slotNo);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return 0;
     }
-    slotNo = (image->cdu_image).cdi_cacheSlot;
+    slotNo = image->cdu_image.cdi_cacheSlot;
     if (slotNo < 0) {
-        flagsOrWidth = (image->cdu_image).cdi_flags;
+        flagsOrWidth = image->cdu_image.cdi_flags;
         depth = flagsOrWidth & 3;
         if ((flagsOrWidth & 4) == 0) {
             /* Not packed: use the pixels as they are */
             pixelBase = image;
         }
         else {
-            flagsOrWidth = image->cdu_parts[0].cdp_width + 7 & 0xf8;
+            flagsOrWidth = (image->cdu_parts[0].cdp_width + 7) & 0xf8;
             if (depth == 1) {
                 size = (uint)image->cdu_parts[0].cdp_height * (uint)flagsOrWidth;
             }
@@ -496,25 +459,25 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
                 dst = (uint *)((int)pPrimBufCursor - size);
             }
             /* Packed: unpack into the primitive buffer */
-            DRAW_UnpackImage(dst,&image[1].cdu_image.cdi_xOffset,size);
-            pixelBase = (CD_UIMAGE *)(dst + -9);
+            DRAW_UnpackImage(dst, &image[1].cdu_image.cdi_xOffset, size);
+            pixelBase = (CD_UIMAGE *)(dst - 9);
         }
         /* Take the least recently used slot from its old image */
         slot = lstDrawCacheSlots.dcs_prev;
-        pOwner = &(lstDrawCacheSlots.dcs_prev)->dcs_owner;
-        if ((lstDrawCacheSlots.dcs_prev)->dcs_owner != NULL) {
-            *(lstDrawCacheSlots.dcs_prev)->dcs_owner = -1;
+        pOwner = &lstDrawCacheSlots.dcs_prev->dcs_owner;
+        if (lstDrawCacheSlots.dcs_prev->dcs_owner != NULL) {
+            *lstDrawCacheSlots.dcs_prev->dcs_owner = -1;
         }
-        pPrev = &(lstDrawCacheSlots.dcs_prev)->dcs_prev;
-        lstDrawCacheSlots.dcs_prev = (lstDrawCacheSlots.dcs_prev)->dcs_prev;
+        pPrev = &lstDrawCacheSlots.dcs_prev->dcs_prev;
+        lstDrawCacheSlots.dcs_prev = lstDrawCacheSlots.dcs_prev->dcs_prev;
         (*pPrev)->dcs_next = &lstDrawCacheSlots;
-        *pOwner = &(image->cdu_image).cdi_cacheSlot;
-        (image->cdu_image).cdi_cacheSlot = (short)(slot - aImageCacheSlots);
-        DRAW_QueueSlotUpload(slot,image->cdu_parts,(int)pixelBase,depth);
+        *pOwner = &image->cdu_image.cdi_cacheSlot;
+        image->cdu_image.cdi_cacheSlot = (short)(slot - aImageCacheSlots);
+        DRAW_QueueSlotUpload(slot, image->cdu_parts, (int)pixelBase, depth);
     }
     else {
         slot = aImageCacheSlots + slotNo;
-        (aImageCacheSlots[slotNo].dcs_prev)->dcs_next = aImageCacheSlots[slotNo].dcs_next;
+        aImageCacheSlots[slotNo].dcs_prev->dcs_next = aImageCacheSlots[slotNo].dcs_next;
         slot->dcs_next->dcs_prev = aImageCacheSlots[slotNo].dcs_prev;
     }
     /* Move to the front: most recently used */
@@ -531,7 +494,6 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
 void DRAW_UnpackImage(uint *dst, int *src, int size)
 {
     uint count;
-    byte *nextCtl;
     uint *data;
     byte *ctl;
     byte ctrl;
@@ -540,16 +502,15 @@ void DRAW_UnpackImage(uint *dst, int *src, int size)
 
     data = (uint *)(*src + (int)src);
     end = (uint *)(size + (int)dst);
-    DEBUG_Printf("Unpacking %d bytes, control at %x, data at %x\n",size,src + 1,data);
+    DEBUG_Printf("Unpacking %d bytes, control at %x, data at %x\n", size, src + 1, data);
     ctl = (byte *)(src + 1);
     while (dst < end) {
-        nextCtl = ctl + 1;
         ctrl = *ctl;
-        ctl = nextCtl;
+        ctl++;
         if ((ctrl & 0x80) == 0) {
             count = ctrl & 0x7f;
             if ((ctrl & 0x7f) == 0) {
-                count = 0x80;
+                count = 128;
             }
             for (; count != 0; count--) {
                 value = *data;
@@ -561,7 +522,7 @@ void DRAW_UnpackImage(uint *dst, int *src, int size)
         else {
             count = ctrl & 0x7f;
             if ((ctrl & 0x7f) == 0) {
-                count = 0x80;
+                count = 128;
             }
             for (; count != 0; count--) {
                 *dst = *data;
@@ -571,16 +532,16 @@ void DRAW_UnpackImage(uint *dst, int *src, int size)
         }
     }
     if (dst != end) {
-        DEBUG_PrintToDebugger("ERROR: Unpacked from %x, data actual end %x, wanted end %x\n",src,dst,end);
+        DEBUG_PrintToDebugger("ERROR: Unpacked from %x, data actual end %x, wanted end %x\n", src, dst, end);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return;
     }
-    if ((byte *)(*src + (int)src) < ctl + -1) {
-        DEBUG_PrintToDebugger ("ERROR: Unpacked from %x, control actual end %x, wanted end %x\n",src,ctl,(byte *)(*src + (int)src));
+    if ((byte *)(*src + (int)src) < ctl - 1) {
+        DEBUG_PrintToDebugger("ERROR: Unpacked from %x, control actual end %x, wanted end %x\n", src, ctl,
+                              (byte *)(*src + (int)src));
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
-        return;
     }
 }
 
@@ -608,36 +569,36 @@ void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, int data, int
     *pVramUploadTail = upload;
     upload = *pVramUploadTail;
     rect = &upload->vu_rect;
-    width = part->cdp_width + 7 & 0xf8;
+    width = (part->cdp_width + 7) & 0xf8;
     y = slot->dcs_y;
     pVramUploadTail = &upload->vu_next;
     rect->x = slot->dcs_x;
     rect->y = y;
     value = part->cdp_height;
     /* Smaller than the slot: leave one free row, below also a free column */
-    (upload->vu_rect).height = (ushort)value;
-    if (value < 0x20) {
-        pY = &(upload->vu_rect).y;
-        *pY = *pY + 1;
+    upload->vu_rect.height = (ushort)value;
+    if (value < 32) {
+        pY = &upload->vu_rect.y;
+        (*pY)++;
     }
-    slot->dcs_v = (uchar)(upload->vu_rect).y;
+    slot->dcs_v = (uchar)upload->vu_rect.y;
     if (depth == 1) {
-        (upload->vu_rect).width = (ushort)(width >> 1);
-        if (width < 0x20) {
+        upload->vu_rect.width = (ushort)(width >> 1);
+        if (width < 32) {
             rect->x++;
         }
-        value = ((byte)rect->x & 0x3f) * '\x02';
+        value = ((byte)rect->x & 0x3f) * 2;
     }
     else if (depth == 2) {
-        (upload->vu_rect).width = (ushort)width;
-        if (width < 0xe) {
+        upload->vu_rect.width = (ushort)width;
+        if (width < 14) {
             rect->x += 2;
         }
         value = (byte)rect->x & 0x3f;
     }
     else {
-        (upload->vu_rect).width = (ushort)(width >> 2);
-        if (width < 0x40) {
+        upload->vu_rect.width = (ushort)(width >> 2);
+        if (width < 64) {
             rect->x++;
         }
         value = (char)rect->x << 2;
@@ -646,7 +607,7 @@ void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, int data, int
     WORD_AT(xy, 0) = slot->dcs_x;
     WORD_AT(xy, 2) = slot->dcs_y;
     /* Texture page: x / 64, y / 256, colour depth */
-    slot->dcs_tpage = (ushort)WORD_AT(xy, 2) >> 4 & 0x10 | (ushort)(xy >> 6) & 0xf | (short)depth << 7;
+    slot->dcs_tpage = (((ushort)WORD_AT(xy, 2) >> 4) & 0x10) | ((ushort)(xy >> 6) & 0xf) | ((short)depth << 7);
     upload->vu_src = (void *)((short)part->cdp_dataOffset + data);
 }
 
@@ -670,32 +631,31 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
     short slotNo;
 
     part = image->cdu_parts;
-    depth = (image->cdu_image).cdi_flags & 3;
+    depth = image->cdu_image.cdi_flags & 3;
     if (part->cdp_dataOffset == 0) {
-        DEBUG_PrintToDebugger("ERROR: empty image %x\n",image);
+        DEBUG_PrintToDebugger("ERROR: empty image %x\n", image);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return 0;
     }
-    pSlotNo = &(image->cdu_image).cdi_cacheSlot;
+    pSlotNo = &image->cdu_image.cdi_cacheSlot;
     slotNo = *pSlotNo;
-    if ((slotNo < -1) || (0x293 < slotNo)) {
-        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n",(int)slotNo);
+    if (slotNo < -1 || slotNo > 659) {
+        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", (int)slotNo);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return 0;
     }
     slotNo = *pSlotNo;
     if (slotNo < 0) {
-        if (((image->cdu_image).cdi_flags & 4) != 0) {
+        if ((image->cdu_image.cdi_flags & 4) != 0) {
             size = 0;
             /* Unpacked size: parts with the same offset count once */
             maxOffset = 0;
-            dataOffset = part->cdp_dataOffset;
             p = part;
-            while (dataOffset != 0) {
+            for (dataOffset = part->cdp_dataOffset; dataOffset != 0; dataOffset = p->cdp_dataOffset) {
                 if ((short)maxOffset < (short)p->cdp_dataOffset) {
-                    width = p->cdp_width + 7 & 0xfffffff8;
+                    width = (p->cdp_width + 7) & 0xfffffff8;
                     if (depth == 1) {
                         size += p->cdp_height * width;
                     }
@@ -703,12 +663,11 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
                         size += p->cdp_height * width * 2;
                     }
                     else {
-                        size += ((int)(p->cdp_height * width) >> 1);
+                        size += (int)(p->cdp_height * width) >> 1;
                     }
                     maxOffset = p->cdp_dataOffset;
                 }
                 p++;
-                dataOffset = p->cdp_dataOffset;
             }
             pPrimBufCursor = (uint *)((int)pPrimBufCursor + size);
             if (pPrimBufEnd < pPrimBufCursor) {
@@ -718,22 +677,19 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
             else {
                 dst = (uint *)((int)pPrimBufCursor - size);
             }
-            DRAW_UnpackImage(dst,(int *)(p + 1),size);
-            image = (CD_UIMAGE *)(((int)dst - (int)(p + 1)) + (int)image);
+            DRAW_UnpackImage(dst, (int *)(p + 1), size);
+            image = (CD_UIMAGE *)((int)dst - (int)(p + 1) + (int)image);
         }
         firstSlot = lstDrawCacheSlots.dcs_prev;
         slot = &lstDrawCacheSlots;
-        dataOffset = part->cdp_dataOffset;
         result = lstDrawCacheSlots.dcs_prev;
-        while (dataOffset != 0) {
+        for (; part->cdp_dataOffset != 0; part++) {
             slot = slot->dcs_prev;
             if (slot->dcs_owner != NULL) {
                 *slot->dcs_owner = -1;
                 slot->dcs_owner = NULL;
             }
-            DRAW_QueueSlotUpload(slot,part,(int)image,depth);
-            dataOffset = part[1].cdp_dataOffset;
-            part++;
+            DRAW_QueueSlotUpload(slot, part, (int)image, depth);
         }
         firstSlot->dcs_owner = pSlotNo;
         *pSlotNo = (short)(firstSlot - aImageCacheSlots);
@@ -742,18 +698,15 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
     }
     else {
         result = aImageCacheSlots + slotNo;
-        dataOffset = part->cdp_dataOffset;
         slot = aImageCacheSlots[slotNo].dcs_next;
-        while (dataOffset != 0) {
+        for (; part->cdp_dataOffset != 0; part++) {
             slot = slot->dcs_prev;
-            part++;
-            dataOffset = part->cdp_dataOffset;
         }
         slot->dcs_prev->dcs_next = aImageCacheSlots[slotNo].dcs_next;
         result->dcs_next->dcs_prev = slot->dcs_prev;
     }
     result->dcs_next = lstDrawCacheSlots.dcs_next;
-    (lstDrawCacheSlots.dcs_next)->dcs_prev = result;
+    lstDrawCacheSlots.dcs_next->dcs_prev = result;
     lstDrawCacheSlots.dcs_next = slot;
     slot->dcs_prev = &lstDrawCacheSlots;
     return result;
@@ -777,7 +730,8 @@ void DRAW_ClearOverlappingSlots(RectT *rect, int bForever)
     slot = lstDrawCacheSlots.dcs_next;
     if (lstDrawCacheSlots.dcs_next != &lstDrawCacheSlots) {
         do {
-            if (((((int)slot->dcs_y < (int)height + (int)y) && ((int)y < slot->dcs_y + 0x20)) && ((int)slot->dcs_x < (int)width + (int)x)) && ((int)x < slot->dcs_x + 0x10)) {
+            if ((int)slot->dcs_y < (int)height + (int)y && (int)y < slot->dcs_y + 32 &&
+                (int)slot->dcs_x < (int)width + (int)x && (int)x < slot->dcs_x + 16) {
                 /* Taken out of the list, so the cache does not use it again until it is cleared */
                 slot->dcs_prev->dcs_next = slot->dcs_next;
                 next = slot->dcs_prev->dcs_next;
@@ -791,7 +745,7 @@ void DRAW_ClearOverlappingSlots(RectT *rect, int bForever)
                     slot->dcs_owner = NULL;
                 }
                 slot->dcs_next = NULL;
-                DEBUG_Printf("Reserving slot %d,%d\n",(int)next->dcs_x,(int)next->dcs_y);
+                DEBUG_Printf("Reserving slot %d,%d\n", (int)next->dcs_x, (int)next->dcs_y);
             }
             else {
                 next = slot->dcs_next;
@@ -810,17 +764,17 @@ void DRAW_AllocStaticVram(RectT *rect)
     short y;
 
     /* A texture must not cross y 256 (texture page) */
-    if ((u16StaticVramY < 0x101) && (0x100 < (int)rect->height + (int)u16StaticVramY)) {
+    if (u16StaticVramY <= 256 && (int)rect->height + (int)u16StaticVramY > 256) {
         u16StaticVramY = 0x100;
     }
     /* Column full: next column */
-    if (0x1e0 < (int)rect->height + (int)u16StaticVramY) {
+    if ((int)rect->height + (int)u16StaticVramY > 480) {
         u16StaticVramX += u16StaticVramColW;
         u16StaticVramY = 0;
         u16StaticVramColW = 0;
     }
-    if ((int)u16StaticVramX < (int)(((int)rect->width + (int)u16StaticVramX) - 1U & 0xffffffc0)) {
-        u16StaticVramX = (u16StaticVramX + rect->width) - 1 & 0xffc0;
+    if ((int)u16StaticVramX < (int)(((int)rect->width + (int)u16StaticVramX - 1U) & 0xffffffc0)) {
+        u16StaticVramX = (u16StaticVramX + rect->width - 1) & 0xffc0;
         u16StaticVramY = 0;
         u16StaticVramColW = 0;
     }
@@ -832,7 +786,7 @@ void DRAW_AllocStaticVram(RectT *rect)
     rect->x = u16StaticVramX;
     rect->y = y;
     u16StaticVramY += height;
-    DRAW_ClearOverlappingSlots(rect,0);
+    DRAW_ClearOverlappingSlots(rect, 0);
 }
 
 /* 0x43ECF0
@@ -849,20 +803,22 @@ ushort DRAW_CacheClut(ushort *plut)
     short slotNo;
     ushort value;
 
-    if ((char)plut[-2] == '\0') {
+    if ((char)plut[-2] == 0) {
         lru = &lstClut16Slots;
         slots = aClut16Slots;
         value = plut[-1];
-        if ((-2 < (short)value) && ((short)value < 0x180)) goto LAB_0043ed6f;
+        if ((short)value > -2 && (short)value < 384) {
+            goto LAB_0043ed6f;
+        }
         msg = "ERROR: invalid clut cache slot number %d\n";
     }
     else {
         lru = &lstClut256Slots;
         slots = aClut256Slots;
         value = plut[-1];
-        if ((-2 < (short)value) && ((short)value < 0x40)) {
-LAB_0043ed6f:
-            pSlotNo = plut + -1;
+        if ((short)value > -2 && (short)value < 64) {
+        LAB_0043ed6f:
+            pSlotNo = plut - 1;
             if ((short)*pSlotNo < 0) {
                 slot = lru->dcs_prev;
                 lru->dcs_prev = slot->dcs_prev;
@@ -871,7 +827,7 @@ LAB_0043ed6f:
                     *slot->dcs_owner = -1;
                 }
                 slot->dcs_owner = (short *)pSlotNo;
-                *pSlotNo = (ushort)(((int)slot - (int)slots) / 0x14);
+                *pSlotNo = (ushort)(((int)slot - (int)slots) / 20);
                 if (pPrimBufEnd < pPrimBufCursor + 4) {
                     upload = (VramUpload *)pPrimBufStart;
                     pPrimBufCursor = pPrimBufStart + 4;
@@ -884,10 +840,10 @@ LAB_0043ed6f:
                 upload = *pVramUploadTail;
                 slotNo = slot->dcs_y;
                 pVramUploadTail = &upload->vu_next;
-                (upload->vu_rect).x = slot->dcs_x;
-                (upload->vu_rect).y = slotNo;
-                (upload->vu_rect).width = (-(ushort)((char)plut[-2] == '\0') & 0xff10) + 0x100;
-                (upload->vu_rect).height = 1;
+                upload->vu_rect.x = slot->dcs_x;
+                upload->vu_rect.y = slotNo;
+                upload->vu_rect.width = (char)plut[-2] == 0 ? 0x10010 : 0x100;
+                upload->vu_rect.height = 1;
                 upload->vu_src = plut;
             }
             else {
@@ -903,7 +859,7 @@ LAB_0043ed6f:
         }
         msg = "ERROR: invalid 8bpp clut cache slot number %d\n";
     }
-    DEBUG_PrintToDebugger(msg,(int)(short)value);
+    DEBUG_PrintToDebugger(msg, (int)(short)value);
     /* Breakpoint (int 3): stops in the debugger, else the program ends */
     __debugbreak();
     return 0;
@@ -915,8 +871,8 @@ void DRAW_UncacheClut(ushort *plut)
 {
     DrawCacheSlot *slots;
 
-    if (-1 < (short)plut[-1]) {
-        if ((char)plut[-2] == '\0') {
+    if ((short)plut[-1] >= 0) {
+        if ((char)plut[-2] == 0) {
             slots = aClut16Slots;
         }
         else {
@@ -933,9 +889,9 @@ void DRAW_UncacheImage(CD_UIMAGE *image)
 {
     short slotNo;
 
-    slotNo = (image->cdu_image).cdi_cacheSlot;
-    if (-1 < slotNo) {
+    slotNo = image->cdu_image.cdi_cacheSlot;
+    if (slotNo >= 0) {
         aImageCacheSlots[slotNo].dcs_owner = NULL;
-        (image->cdu_image).cdi_cacheSlot = -1;
+        image->cdu_image.cdi_cacheSlot = -1;
     }
 }

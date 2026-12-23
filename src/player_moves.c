@@ -4,29 +4,26 @@
    Lookup (0x06): holds the look-up pose while up is held; tail TailSlash, jump StandJumpStart, tongue TongueUp */
 void PlayerLookup(GXPlayer *player)
 {
-    int onGround;
-
     /* Pad read once a frame (PlayerDoit2 may run twice) */
     if (bLookupInputDone == 0) {
         bLookupInputDone = 1;
-        if (abPadHeld.up == '\0') {
+        if (abPadHeld.up == 0) {
             InitPlayerStand(player);
             return;
         }
-        if (abPadPressed.tail != '\0') {
+        if (abPadPressed.tail != 0) {
             InitPlayerTailSlash(player);
             return;
         }
-        if (abPadPressed.jump != '\0') {
+        if (abPadPressed.jump != 0) {
             InitPlayerStandJumpStart(player);
             return;
         }
-        if (abPadPressed.tongue != '\0') {
+        if (abPadPressed.tongue != 0) {
             InitPlayerTongueUp(player);
             return;
         }
-        onGround = PlayerFollowGround(pLevData,player);
-        if (onGround == 0) {
+        if (PlayerFollowGround(pLevData, player) == 0) {
             InitPlayerFall(player);
             return;
         }
@@ -39,7 +36,7 @@ void PlayerLookup(GXPlayer *player)
         player->gob_work0++;
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
 }
 
 /* 0x4146D0
@@ -51,7 +48,7 @@ void InitPlayerLookup(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_Lookup;
-    player->gob_currentFrameGroup = 0x37;
+    player->gob_currentFrameGroup = 55;
     player->gob_xAccl = 0;
     PlayerLookup(player);
 }
@@ -61,39 +58,36 @@ void InitPlayerLookup(GXPlayer *player)
    Swallow */
 void PlayerTongueUp(GXPlayer *player)
 {
-    int value;
     FrameInfo fi;
 
-    if (((abPadPressed.jump != '\0') || (abPadPressed.tail != '\0')) && (abPadPressed.tongue == '\0'))
-    {
+    if ((abPadPressed.jump != 0 || abPadPressed.tail != 0) && abPadPressed.tongue == 0) {
         PlayerClearMouthFull();
         if (pEatenObject != NULL) {
             InitPlayerSwallow(player);
             return;
         }
-        if (abPadPressed.jump == '\0') {
+        if (abPadPressed.jump == 0) {
             InitPlayerTailSlash(player);
             return;
         }
         InitPlayerStandJumpStart(player);
         return;
     }
-    value = CLD_ComputeAngleEdges((GXObject *)player,&fi);
     /* Tongue tip inside a solid tile: stop */
-    if (value != 0) {
-        value = M1_IsInsideSolidAt(player->gob_xpos + -0xc0000,fi.fi_top);
-        if (value != 0) goto LAB_00414858;
-        value = M1_IsInsideSolidAt(player->gob_xpos + 0xc0000,fi.fi_top);
-        if (value != 0) goto LAB_00414858;
+    if (CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0) {
+        if (M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top) != 0) {
+            goto LAB_00414858;
+        }
+        if (M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top) != 0) {
+            goto LAB_00414858;
+        }
     }
-    value = player->gob_work0 + 1;
-    player->gob_work0 = value;
-    if (0 < value) {
+    player->gob_work0++;
+    if (player->gob_work0 > 0) {
         player->gob_work0 = 0;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
-        if (10 < value) {
-LAB_00414858:
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex > 10) {
+        LAB_00414858:
             PlayerClearMouthFull();
             if (pEatenObject == NULL) {
                 InitPlayerLookup(player);
@@ -105,10 +99,9 @@ LAB_00414858:
         PlayerBreatheOrSpit(player);
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
     PlayerHoldEatenObject(player);
-    value = PlayerFollowGround(pLevData,player);
-    if (value == 0) {
+    if (PlayerFollowGround(pLevData, player) == 0) {
         PlayerClearMouthFull();
         if (pEatenObject != NULL) {
             InitPlayerSwallow(player);
@@ -123,10 +116,10 @@ void InitPlayerTongueUp(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_TongueUp;
-    player->gob_currentFrameGroup = 0x37;
+    player->gob_currentFrameGroup = 55;
     player->gob_currentFrameIndex = 2;
     player->gob_work0 = 0;
-    if ((abPadPressed.tongue == '\0') && (pMouthObject == NULL)) {
+    if (abPadPressed.tongue == 0 && pMouthObject == NULL) {
         /* work1 is not read in this state */
         player->gob_work1 = 0;
     }
@@ -145,12 +138,10 @@ void InitPlayerTongueUp(GXPlayer *player)
 void PlayerDuckTongueLash(GXPlayer *player)
 {
     int value;
-    int onGround;
 
     value = PlayerHasLowCeiling(player);
-    onGround = PlayerFollowGround(pLevData,player);
     /* Ground is gone: swallow or fall */
-    if (onGround == 0) {
+    if (PlayerFollowGround(pLevData, player) == 0) {
         PlayerClearMouthFull();
         if (pEatenObject == NULL) {
             InitPlayerFall(player);
@@ -160,27 +151,25 @@ void PlayerDuckTongueLash(GXPlayer *player)
         return;
     }
     /* Jump (not under a low ceiling) or tail stops it early */
-    if ((((value == 0) && (abPadPressed.jump != '\0')) || (abPadPressed.tail != '\0')) && (abPadPressed.tongue == '\0')) {
+    if (((value == 0 && abPadPressed.jump != 0) || abPadPressed.tail != 0) && abPadPressed.tongue == 0) {
         PlayerClearMouthFull();
         if (pEatenObject != NULL) {
             InitPlayerDuckSwallow(player);
             return;
         }
-        if (abPadPressed.jump == '\0') {
+        if (abPadPressed.jump == 0) {
             InitPlayerDuckSpin(player);
             return;
         }
         InitPlayerStandJumpStart(player);
         return;
     }
-    value = player->gob_work0 + 1;
-    player->gob_work0 = value;
-    if (0 < value) {
+    player->gob_work0++;
+    if (player->gob_work0 > 0) {
         player->gob_work0 = 0;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
+        player->gob_currentFrameIndex++;
         /* Tongue is back: swallow what is on it */
-        if (7 < value) {
+        if (player->gob_currentFrameIndex > 7) {
             PlayerClearMouthFull();
             if (pEatenObject == NULL) {
                 InitPlayerDuck(player);
@@ -193,7 +182,7 @@ void PlayerDuckTongueLash(GXPlayer *player)
         PlayerBreatheOrSpit(player);
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
     PlayerHoldEatenObject(player);
 }
 
@@ -209,7 +198,7 @@ void InitPlayerDuckTongueLash(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_DuckTongueLash;
-    player->gob_currentFrameGroup = 0x36;
+    player->gob_currentFrameGroup = 54;
     PlayerDuckTongueLash(player);
 }
 
@@ -218,38 +207,34 @@ void InitPlayerDuckTongueLash(GXPlayer *player)
 void PlayerDuckSwallow(GXPlayer *player)
 {
     int value;
-    int onGround;
 
     value = PlayerHasLowCeiling(player);
-    onGround = PlayerFollowGround(pLevData,player);
-    if (onGround == 0) {
+    if (PlayerFollowGround(pLevData, player) == 0) {
         PlayerStartPowerUpAnim();
         InitPlayerFall(player);
         return;
     }
-    if ((((value == 0) && (abPadPressed.jump != '\0')) || (abPadPressed.tail != '\0')) && (abPadPressed.tongue == '\0')) {
+    if (((value == 0 && abPadPressed.jump != 0) || abPadPressed.tail != 0) && abPadPressed.tongue == 0) {
         PlayerStartPowerUpAnim();
-        if (abPadPressed.jump == '\0') {
+        if (abPadPressed.jump == 0) {
             InitPlayerDuckSpin(player);
             return;
         }
         InitPlayerStandJumpStart(player);
         return;
     }
-    value = player->gob_work0 + 1;
-    player->gob_work0 = value;
-    if (2 < value) {
+    player->gob_work0++;
+    if (player->gob_work0 > 2) {
         player->gob_work0 = 0;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
-        if (3 < value) {
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex > 3) {
             PlayerStartPowerUpAnim();
             InitPlayerDuck(player);
             return;
         }
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
 }
 
 /* 0x414B60
@@ -261,7 +246,7 @@ void InitPlayerDuckSwallow(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_DuckSwallow;
-    player->gob_currentFrameGroup = 0x34;
+    player->gob_currentFrameGroup = 52;
     player->gob_xAccl = 0;
     PlayerSwallowEatenObject();
     PlayerDuckSwallow(player);
@@ -272,38 +257,34 @@ void InitPlayerDuckSwallow(GXPlayer *player)
 void PlayerDuckSpin(GXPlayer *player)
 {
     int value;
-    int onGround;
 
     value = PlayerHasLowCeiling(player);
-    onGround = PlayerFollowGround(pLevData,player);
-    if (onGround == 0) {
+    if (PlayerFollowGround(pLevData, player) == 0) {
         InitPlayerFall(player);
         return;
     }
-    if ((abPadPressed.tongue != '\0') && (abPadPressed.tail == '\0')) {
+    if (abPadPressed.tongue != 0 && abPadPressed.tail == 0) {
         InitPlayerDuckTongueLash(player);
         return;
     }
-    if ((value == 0) && ((abPadPressed.jump != '\0' && (abPadPressed.tail == '\0')))) {
+    if (value == 0 && abPadPressed.jump != 0 && abPadPressed.tail == 0) {
         InitPlayerStandJumpStart(player);
         return;
     }
     bAltHitboxActive = 1;
     value = player->gob_work0;
-    onGround = value + 0x8000;
-    player->gob_work0 = onGround;
-    if (0xffff < onGround) {
-        player->gob_work0 = value + -0x8000;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
-        if (1 < value) {
+    player->gob_work0 = value + 0x8000;
+    if (player->gob_work0 >= 0x10000) {
+        player->gob_work0 = value - 0x8000;
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex > 1) {
             InitPlayerDuckSpinAround(player);
             return;
         }
         PlayerBreakTilesAtHotspots(player);
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
 }
 
 /* 0x414C90
@@ -318,7 +299,7 @@ void InitPlayerDuckSpin(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_DuckSpin;
-    player->gob_currentFrameGroup = 0x33;
+    player->gob_currentFrameGroup = 51;
     player->gob_xAccl = 0;
     PlayerDuckSpin(player);
 }
@@ -329,52 +310,48 @@ void InitPlayerDuckSpin(GXPlayer *player)
 void PlayerDuckSpinAround(GXPlayer *player)
 {
     int value;
-    int onGround;
 
     value = PlayerHasLowCeiling(player);
-    onGround = PlayerFollowGround(pLevData,player);
-    if (onGround == 0) {
+    if (PlayerFollowGround(pLevData, player) == 0) {
         InitPlayerFall(player);
         return;
     }
-    if ((abPadPressed.tongue != '\0') && (abPadPressed.tail == '\0')) {
+    if (abPadPressed.tongue != 0 && abPadPressed.tail == 0) {
         player->gob_angle = 0;
         InitPlayerDuckTongueLash(player);
         return;
     }
-    if ((value == 0) && ((abPadPressed.jump != '\0' && (abPadPressed.tail == '\0')))) {
+    if (value == 0 && abPadPressed.jump != 0 && abPadPressed.tail == 0) {
         player->gob_angle = 0;
         InitPlayerStandJumpStart(player);
         return;
     }
     bAltHitboxActive = 1;
     /* Tail released once: a new press keeps spinning */
-    if (abPadHeld.tail == '\0') {
+    if (abPadHeld.tail == 0) {
         player->gob_work3 = 1;
     }
     value = player->gob_work0;
-    onGround = value + 0x10000;
-    player->gob_work0 = onGround;
-    if (0xffff < onGround) {
+    player->gob_work0 = value + 0x10000;
+    if (player->gob_work0 >= 0x10000) {
         player->gob_work0 = value;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
-        if (value < 9) {
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex < 9) {
             PlayerBreakTilesAtHotspots(player);
         }
         else {
-            if ((abPadHeld.tail == '\0') || (player->gob_work3 == 0)) {
+            if (abPadHeld.tail == 0 || player->gob_work3 == 0) {
                 player->gob_angle = 0;
                 InitPlayerDuckUnspin(player);
                 return;
             }
             player->gob_currentFrameIndex = 3;
             player->gob_work3 = 0;
-            iPlayerSoundRequest = 0x67;
+            iPlayerSoundRequest = 103;
         }
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
 }
 
 /* 0x414E20
@@ -385,10 +362,10 @@ void InitPlayerDuckSpinAround(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_DuckSpinAround;
     player->gob_work0 = 0;
-    player->gob_currentFrameGroup = 0x55;
+    player->gob_currentFrameGroup = 85;
     player->gob_currentFrameIndex = 3;
-    player->gob_angle = (-(uint)((player->gob_flags & OB_FLIPX) == 0) & 0x800000) + 0x400000;
-    iPlayerSoundRequest = 0x67;
+    player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? 0xc00000 : 0x400000;
+    iPlayerSoundRequest = 103;
     PlayerDuckSpinAround(player);
 }
 
@@ -397,38 +374,34 @@ void InitPlayerDuckSpinAround(GXPlayer *player)
 void PlayerDuckUnspin(GXPlayer *player)
 {
     int value;
-    int onGround;
 
     value = PlayerHasLowCeiling(player);
-    onGround = PlayerFollowGround(pLevData,player);
-    if (onGround == 0) {
+    if (PlayerFollowGround(pLevData, player) == 0) {
         InitPlayerFall(player);
         return;
     }
-    if ((abPadPressed.tongue != '\0') && (abPadPressed.tail == '\0')) {
+    if (abPadPressed.tongue != 0 && abPadPressed.tail == 0) {
         InitPlayerDuckTongueLash(player);
         return;
     }
-    if ((value == 0) && ((abPadPressed.jump != '\0' && (abPadPressed.tail == '\0')))) {
+    if (value == 0 && abPadPressed.jump != 0 && abPadPressed.tail == 0) {
         InitPlayerStandJumpStart(player);
         return;
     }
     bAltHitboxActive = 1;
     PlayerBreakTilesAtHotspots(player);
     value = player->gob_work0;
-    onGround = value + 0x8000;
-    player->gob_work0 = onGround;
-    if (0xffff < onGround) {
-        player->gob_work0 = value + -0x8000;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
-        if (5 < value) {
+    player->gob_work0 = value + 0x8000;
+    if (player->gob_work0 >= 0x10000) {
+        player->gob_work0 = value - 0x8000;
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex > 5) {
             InitPlayerDuck(player);
             return;
         }
     }
     PlayerMoveX(player);
-    PlayerCheckWalls(pLevData,player);
+    PlayerCheckWalls(pLevData, player);
 }
 
 /* 0x414F60
@@ -438,7 +411,7 @@ void InitPlayerDuckUnspin(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_DuckUnspin;
     player->gob_work0 = 0;
-    player->gob_currentFrameGroup = 0x33;
+    player->gob_currentFrameGroup = 51;
     player->gob_currentFrameIndex = 2;
     PlayerDuckUnspin(player);
 }
@@ -447,12 +420,9 @@ void InitPlayerDuckUnspin(GXPlayer *player)
    FaceSwallow (0x30): face-wall swallow, 4 frames, then FaceStick; tail goes to DuckSpin (not FaceSpin) */
 void PlayerFaceSwallow(GXPlayer *player)
 {
-    int value;
-
-    if (((abPadPressed.tail != '\0') || (abPadPressed.jump != '\0')) && (abPadPressed.tongue == '\0'))
-    {
+    if ((abPadPressed.tail != 0 || abPadPressed.jump != 0) && abPadPressed.tongue == 0) {
         PlayerStartPowerUpAnim();
-        if (abPadPressed.jump == '\0') {
+        if (abPadPressed.jump == 0) {
             InitPlayerDuckSpin(player);
             return;
         }
@@ -460,13 +430,11 @@ void PlayerFaceSwallow(GXPlayer *player)
         return;
     }
     PlayerFollowFacePlatform(player);
-    value = player->gob_work0 + 1;
-    player->gob_work0 = value;
-    if (2 < value) {
+    player->gob_work0++;
+    if (player->gob_work0 > 2) {
         player->gob_work0 = 0;
-        value = player->gob_currentFrameIndex + 1;
-        player->gob_currentFrameIndex = value;
-        if (3 < value) {
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex > 3) {
             PlayerStartPowerUpAnim();
             InitPlayerFaceStick(player);
         }
@@ -481,7 +449,7 @@ void InitPlayerFaceSwallow(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_FaceSwallow;
-    player->gob_currentFrameGroup = 0x47;
+    player->gob_currentFrameGroup = 71;
     PlayerSwallowEatenObject();
     PlayerFaceSwallow(player);
 }
@@ -490,28 +458,22 @@ void InitPlayerFaceSwallow(GXPlayer *player)
    SideSwallow (0x3C): wall swallow, 4 frames, then the pending power-up animation and SideCrawl */
 void PlayerSideSwallow(GXPlayer *player)
 {
-    int value;
-
-    if (((abPadPressed.tail != '\0') || (abPadPressed.jump != '\0')) && (abPadPressed.tongue == '\0'))
-    {
+    if ((abPadPressed.tail != 0 || abPadPressed.jump != 0) && abPadPressed.tongue == 0) {
         PlayerStartPowerUpAnim();
-        if (abPadPressed.jump == '\0') {
+        if (abPadPressed.jump == 0) {
             InitPlayerSideSpin(player);
             return;
         }
         InitPlayerSideJump(player);
         return;
     }
-    value = PlayerRecordCrushSide(player);
-    if (value != 0) {
+    if (PlayerRecordCrushSide(player) != 0) {
         PlayerFollowClimbObject(player);
-        value = player->gob_work0 + 1;
-        player->gob_work0 = value;
-        if (2 < value) {
+        player->gob_work0++;
+        if (player->gob_work0 > 2) {
             player->gob_work0 = 0;
-            value = player->gob_currentFrameIndex + 1;
-            player->gob_currentFrameIndex = value;
-            if (3 < value) {
+            player->gob_currentFrameIndex++;
+            if (player->gob_currentFrameIndex > 3) {
                 PlayerStartPowerUpAnim();
                 InitPlayerSideCrawl(player);
             }
@@ -527,7 +489,7 @@ void InitPlayerSideSwallow(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_SideSwallow;
-    player->gob_currentFrameGroup = 0x57;
+    player->gob_currentFrameGroup = 87;
     if (pEatenObject != NULL) {
         PlayerSwallowEatenObject();
     }
@@ -539,22 +501,20 @@ void InitPlayerSideSwallow(GXPlayer *player)
    others set the game mode and iCurrentLevel and end the level */
 void PlayerRezPortal(GXPlayer *player)
 {
-    int frameTime;
-    uint *remote;
     int scale;
+    int i;
 
     scale = player->gob_work2;
-    frameTime = scale + 0x5556;
-    player->gob_work2 = frameTime;
+    player->gob_work2 = scale + 0x5556;
     /* Next frame every 3 ticks */
-    if (0xffff < frameTime) {
-        player->gob_work2 = scale + -0xaaaa;
+    if (player->gob_work2 >= 0x10000) {
+        player->gob_work2 = scale - 0xaaaa;
         player->gob_currentFrameIndex++;
     }
     scale = aRezPortalScale[player->gob_work0];
     if (scale != 0) {
-        player->gob_xScale = player->gob_xScale + -0x400;
-        player->gob_yScale = player->gob_yScale + -0x400;
+        player->gob_xScale -= 0x400;
+        player->gob_yScale -= 0x400;
         player->gob_work0++;
         /* The portal follows the size table, Gex gets a little smaller */
         iPortalXScale = scale;
@@ -566,20 +526,18 @@ void PlayerRezPortal(GXPlayer *player)
     if (iExitType == 4) {
         /* Level finished: the held remotes now count */
         iGameMode = GM_TALLY;
-        remote = auHeldRemotes;
-        do {
-            if ((*remote & 0xff) < 3) {
-                abLevelRemotes[iCurrentLevel] = abLevelRemotes[iCurrentLevel] | abRemoteBit[*remote & 0xff];
+        for (i = 0; i < 6; i++) {
+            if ((auHeldRemotes[i] & 0xff) < 3) {
+                abLevelRemotes[iCurrentLevel] |= abRemoteBit[auHeldRemotes[i] & 0xff];
             }
-            remote++;
-        } while (remote < &auHeldRemotes[6]);
+        }
         /* All remotes of this level taken */
         if (abLevelRemotes[iCurrentLevel] >> 4 == (abLevelRemotes[iCurrentLevel] & 0xf)) {
             abLevelProgress[iCurrentLevel] |= LVP_FINISHED;
         }
     }
     else if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) == 0) {
-        if ((iExitDestLevel == LV_SECRET6) || (iExitDestLevel == LV_BONUS_6)) {
+        if (iExitDestLevel == LV_SECRET6 || iExitDestLevel == LV_BONUS_6) {
             iExitDestLevel = iCurrentLevel;
         }
         iGameMode = GM_CHANGE_LEVEL;
@@ -609,14 +567,14 @@ void InitPlayerRezPortal(GXPlayer *player)
 
     PlayerBeginState(player);
     /* work1 = state before; work0 = step in aRezPortalScale, work2 = its clock; work4/5 = movement of the
-       portal */
+   portal */
     player->gob_work1 = player->gob_state;
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_work2 = 0;
     player->gob_work4 = 0;
     player->gob_state = PS_RezPortal;
-    player->gob_currentFrameGroup = 0x30;
+    player->gob_currentFrameGroup = 48;
     player->gob_work5 = 0;
     iPortalScreenX = iDoorPosX - iCameraX;
     iPortalOffsetX = 0;
@@ -634,12 +592,12 @@ void InitPlayerRezPortal(GXPlayer *player)
             r0 = 0;
         }
         else {
-            b1 = 0xff;
-            b0 = 0xff;
-            g1 = 0x7b;
-            g0 = 0x7b;
-            r1 = 0x7f;
-            r0 = 0x7f;
+            b1 = 255;
+            b0 = 255;
+            g1 = 123;
+            g0 = 123;
+            r1 = 127;
+            r0 = 127;
         }
     }
     else {
@@ -650,8 +608,8 @@ void InitPlayerRezPortal(GXPlayer *player)
         r1 = 0;
         r0 = 0;
     }
-    PAL_StartFade(10,r0,r1,g0,g1,b0,b1);
-    GOB_MakeSound((GXObject *)player,0x8a,0x80,0x60);
+    PAL_StartFade(10, r0, r1, g0, g1, b0, b1);
+    GOB_MakeSound((GXObject *)player, 138, 128, 96);
     PlayerRezPortal(player);
 }
 
@@ -663,7 +621,7 @@ void PlayerRezInFromPortal(GXPlayer *player)
     int value;
 
     value = player->gob_work0;
-    left = value + -1;
+    left = value - 1;
     player->gob_work0 = left;
     if (left < 0) {
         bPortalEffect = 0;
@@ -671,15 +629,15 @@ void PlayerRezInFromPortal(GXPlayer *player)
         return;
     }
     iPortalXScale = aRezInPortalScale[left];
-    player->gob_work0 = value + -2;
+    player->gob_work0 = value - 2;
     iPortalOffsetX += player->gob_work4;
     iPortalOffsetY += player->gob_work5;
     value = player->gob_work1;
     left = value + 0x5556;
     iPortalYScale = iPortalXScale;
     player->gob_work1 = left;
-    if (0xffff < left) {
-        player->gob_work1 = value + -0xaaaa;
+    if (left >= 0x10000) {
+        player->gob_work1 = value - 0xaaaa;
         player->gob_currentFrameIndex++;
     }
 }
@@ -695,29 +653,29 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         player->gob_state = PS_RezInFromPortal;
         player->gob_currentFrameIndex = 0;
         player->gob_work1 = 0;
-        player->gob_currentFrameGroup = 0x30;
+        player->gob_currentFrameGroup = 48;
         /* work0 = position in aRezInPortalScale, goes down by 2 a frame (7 frames); work1 = animation clock,
-           work4/5 = movement of the portal */
-        player->gob_work0 = 0xd;
+   work4/5 = movement of the portal */
+        player->gob_work0 = 13;
         iPortalOffsetX = 0;
         iPortalOffsetY = 0;
         player->gob_work4 = 0;
-        player->gob_work5 = iPortalOffsetY / -0xd;
+        player->gob_work5 = iPortalOffsetY / -13;
         iPortalScreenX = iStartDoorX - iCameraX;
         bPortalEffect = 1;
         iPortalScreenY = iStartDoorY - iCameraY;
         iPortalUnused = 0;
         bSkipLevelFadeIn = 1;
-        GOB_MakeSound((GXObject *)player,0x89,0x80,0x60);
+        GOB_MakeSound((GXObject *)player, 137, 128, 96);
         PlayerRezInFromPortal(player);
-        PAL_StartFade(7,0,0xff,0,0xff,0,0xff);
+        PAL_StartFade(7, 0, 255, 0, 255, 0, 255);
     }
     else if (iStartDoorType == 1) {
         bIdleAfterRezIn = 0;
         InitPlayerStartFromCamera(player);
     }
     else {
-        DEBUG_Printf("Bad Start Door Type %ld\n",iStartDoorType);
+        DEBUG_Printf("Bad Start Door Type %ld\n", iStartDoorType);
     }
     iStartDoorType = -1;
 }
@@ -726,11 +684,8 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
    StartFromCamera (0x55): stands 43 frames, then Stand */
 void PlayerStartFromCamera(GXPlayer *player)
 {
-    int value;
-
-    value = player->gob_work0 + 1;
-    player->gob_work0 = value;
-    if (0x2a < value) {
+    player->gob_work0++;
+    if (player->gob_work0 > 42) {
         InitPlayerStand(player);
     }
 }
@@ -741,7 +696,7 @@ void InitPlayerStartFromCamera(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_StartFromCamera;
-    player->gob_currentFrameGroup = 0x29;
+    player->gob_currentFrameGroup = 41;
     player->gob_work0 = 0;
     player->gob_flags |= OB_FLIPX;
     PlayerStartFromCamera(player);
@@ -751,14 +706,11 @@ void InitPlayerStartFromCamera(GXPlayer *player)
    Launch (0x53): waits on the launcher while bLaunchRequest; then flies as StandJump */
 void PlayerLaunch(GXPlayer *player)
 {
-    int onGround;
-
-    if ((bLaunchRequest == 0) || (onGround = PlayerFollowGround(pLevData,player), onGround == 0)) {
+    if (bLaunchRequest == 0 || PlayerFollowGround(pLevData, player) == 0) {
         bLaunched = 0;
         player->gob_state = PS_StandJump;
         player->gob_currentFrameIndex = 2;
         PlayerStandJump(player);
-        return;
     }
 }
 
@@ -771,11 +723,11 @@ void InitPlayerLaunch(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_state = PS_Launch;
-    player->gob_currentFrameGroup = 0x27;
+    player->gob_currentFrameGroup = 39;
     player->gob_currentFrameIndex = 1;
     player->gob_yVel = iLaunchYVel;
     /* work0 = frames the speed in work1 is held */
-    player->gob_work0 = (-(uint)(bJumpPowerUp == 0) & 0xfffffffd) + 8;
+    player->gob_work0 = bJumpPowerUp == 0 ? 5 : 8;
     player->gob_work1 = iLaunchYVel;
     /* work2 = the same without the jump button */
     player->gob_work2 = iLaunchHoldFrames;
@@ -791,13 +743,10 @@ void InitPlayerLaunch(GXPlayer *player)
    LaunchTailBounce (0x54): waits while bLaunchRequest; then rises as BounceRise */
 void PlayerLaunchTailBounce(GXPlayer *player)
 {
-    int onGround;
-
-    if ((bLaunchRequest == 0) || (onGround = PlayerFollowGround(pLevData,player), onGround == 0)) {
+    if (bLaunchRequest == 0 || PlayerFollowGround(pLevData, player) == 0) {
         bLaunched = 0;
         player->gob_state = PS_LaunchTailBounce;
         PlayerBounceRise(player);
-        return;
     }
 }
 
@@ -807,7 +756,7 @@ void InitPlayerLaunchTailBounce(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_LaunchTailBounce;
-    player->gob_currentFrameGroup = 0x2e;
+    player->gob_currentFrameGroup = 46;
     player->gob_currentFrameIndex = 8;
     /* work0 = frames the speed in work1 is held */
     player->gob_work0 = iLaunchHoldFrames;
@@ -833,7 +782,6 @@ void PlayerShrinkToTube(GXPlayer *player)
     }
     if (player->gob_work0 == 1) {
         InitPlayerGoThruTube(player);
-        return;
     }
 }
 
@@ -845,7 +793,7 @@ void InitPlayerShrinkToTube(GXPlayer *player)
     player->gob_state = PS_ShrinkToTube;
     /* work0: 0 = start, 1 = on the way */
     player->gob_work0 = 0;
-    GOB_MakeSound((GXObject *)player,0xec,0x80,0x60);
+    GOB_MakeSound((GXObject *)player, 236, 128, 96);
     PlayerShrinkToTube(player);
 }
 
@@ -870,58 +818,50 @@ void PlayerGoThruTube(GXPlayer *player)
     aCamWindowXMovingLeft[1] = 0xa10000;
     aCamWindowY[0] = 0x770000;
     aCamWindowY[1] = 0x790000;
-    SND_VoicePlay(0x49);
+    SND_VoicePlay(73);
     if (player->gob_work0 == 0) {
         player->gob_work0 = 1;
         dir = player->gob_work1;
     }
     else {
-        dir = M1_GetAttributeAt(pLevData,player->gob_xpos,player->gob_ypos);
-        switch(dir) {
+        dir = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos);
+        switch (dir) {
         case 0x58:
         case 0x59:
         case 0x5a:
         case 0x5b:
-            dir = dir + -0x58;
+            dir -= 88;
             break;
         case 0x5c:
         case 0x5d:
         case 0x5e:
         case 0x5f:
-            dir = dir + -0x5c;
-            if ((abPadHeld.left == '\0') || (player->gob_work1 == 1)) {
-                if ((abPadHeld.right == '\0') || (player->gob_work1 == 0)) {
-                    if ((abPadHeld.up == '\0') || (player->gob_work1 == 3)) {
-                        if ((abPadHeld.down != '\0') && ((player->gob_work1 != 2 && (value = M1_GetAttributeAt(pLevData,player->gob_xpos,player->gob_ypos + 0x200000), value == 0x5b)))) {
+            dir -= 92;
+            if (abPadHeld.left == 0 || player->gob_work1 == 1) {
+                if (abPadHeld.right == 0 || player->gob_work1 == 0) {
+                    if (abPadHeld.up == 0 || player->gob_work1 == 3) {
+                        if (abPadHeld.down != 0 && player->gob_work1 != 2 &&
+                            M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + 0x200000) == 0x5b) {
                             dir = 3;
                         }
                     }
-                    else {
-                        value = M1_GetAttributeAt(pLevData,player->gob_xpos,player->gob_ypos + -0x200000);
-                        if (value == 0x5a) {
-                            dir = 2;
-                        }
+                    else if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - 0x200000) == 0x5a) {
+                        dir = 2;
                     }
                 }
-                else {
-                    value = M1_GetAttributeAt(pLevData,player->gob_xpos + 0x200000,player->gob_ypos);
-                    if (value == 0x59) {
-                        dir = 1;
-                    }
+                else if (M1_GetAttributeAt(pLevData, player->gob_xpos + 0x200000, player->gob_ypos) == 0x59) {
+                    dir = 1;
                 }
             }
-            else {
-                value = M1_GetAttributeAt(pLevData,player->gob_xpos + -0x200000,player->gob_ypos);
-                if (value == 0x58) {
-                    dir = 0;
-                }
+            else if (M1_GetAttributeAt(pLevData, player->gob_xpos - 0x200000, player->gob_ypos) == 0x58) {
+                dir = 0;
             }
             break;
         case 0x60:
             dir = player->gob_work1;
             break;
         default:
-            GOB_MakeSound((GXObject *)player,0xed,0x80,0x60);
+            GOB_MakeSound((GXObject *)player, 237, 128, 96);
             dir = player->gob_work1;
             leaving = true;
             player->gob_xVel = aTubeMove[dir].xVel;
@@ -934,17 +874,17 @@ void PlayerGoThruTube(GXPlayer *player)
         case 0x75:
         case 0x76:
         case 0x77:
-            dir = dir + -0x74;
+            dir -= 116;
         }
     }
     if ((uTimer & 7) == 0) {
-        GOB_MakeSoundDefault((GXObject *)player,0xee);
+        GOB_MakeSoundDefault((GXObject *)player, 238);
     }
     value = player->gob_work1;
     if (value != dir) {
         xInCell = player->gob_xpos & 0x1f0000;
         yInCell = player->gob_ypos & 0x1f0000;
-        if ((((xInCell < 0xc0000) || (0x140000 < xInCell)) || (yInCell < 0xc0000)) || (0x140000 < yInCell)) {
+        if (xInCell < 0xc0000 || xInCell > 0x140000 || yInCell < 0xc0000 || yInCell > 0x140000) {
             dir = value;
         }
     }
@@ -974,11 +914,11 @@ void InitPlayerGoThruTube(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_GoThruTube;
-    player->gob_currentFrameGroup = 0x30;
+    player->gob_currentFrameGroup = 48;
     /* work1 = direction: 0 left, 1 right, 2 up, 3 down */
     player->gob_work1 = iTubeEntryDir;
-    player->gob_xpos = player->gob_xpos & 0xfff00000U | 0x100000;
-    player->gob_ypos = player->gob_ypos & 0xfff00000U | 0x100000;
+    player->gob_xpos = (player->gob_xpos & 0xfff00000U) | 0x100000;
+    player->gob_ypos = (player->gob_ypos & 0xfff00000U) | 0x100000;
     PlayerGoThruTube(player);
 }
 

@@ -4,7 +4,7 @@
    Flatulator (type 387): in animation 13 the drawing is not interpolated */
 void FlatulatorDraw(GXObject *obj)
 {
-    if (obj->gob_currentFrameGroup == 0xd) {
+    if (obj->gob_currentFrameGroup == 13) {
         obj->gob_last_x = obj->gob_xpos;
         obj->gob_last_y = obj->gob_ypos;
     }
@@ -18,23 +18,23 @@ void PerspBlockInit(PerspBlock *obj)
     GXObject *back;
     GXObject *front;
 
-    back = GOB_AddObject(OBT_SCENERY,obj->gob_xpos,obj->gob_ypos,obj->gob_objectLoadData);
+    back = GOB_AddObject(OBT_SCENERY, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
     if (back != NULL) {
         obj->pbk_back = back;
         back->gob_currentFrameIndex = 1;
         back->gob_doitFunc = NULL;
         back->gob_drawFunc = GOB_DisplayObject;
-        GOB_SetObjectDisplayPriority(back,2);
+        GOB_SetObjectDisplayPriority(back, 2);
     }
-    front = GOB_AddObject(OBT_SCENERY,obj->gob_xpos,obj->gob_ypos,obj->gob_objectLoadData);
+    front = GOB_AddObject(OBT_SCENERY, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
     if (front != NULL) {
         obj->pbk_front = front;
         front->gob_currentFrameIndex = 2;
         front->gob_doitFunc = NULL;
         front->gob_drawFunc = GOB_DisplayObject;
-        GOB_SetObjectDisplayPriority(front,6);
+        GOB_SetObjectDisplayPriority(front, 6);
     }
-    GOB_SetObjectDisplayPriority((GXObject *)obj,3);
+    GOB_SetObjectDisplayPriority((GXObject *)obj, 3);
     obj->pbk_platFlags = 0x10080;
 }
 
@@ -61,14 +61,13 @@ void PerspBlockDoit(PerspBlock *obj)
     obj->gob_bottomEdge = 0;
     back = obj->pbk_back;
     front = obj->pbk_front;
-    flags2 = (flags2 * 2 ^ flags2) & OB2_WAS_IN_WATER ^ flags2;
+    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
     obj->gob_flags2 = flags2;
     obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    dy = OBI_CheckRemoveObject((GXObject *)obj);
-    if (dy == 0) {
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         /* Back edge: half as far from the middle of the screen */
-        dx = (obj->gob_xpos - iCameraX) + -0xa00000;
-        dy = (obj->gob_ypos - iCameraY) + -0x780000;
+        dx = obj->gob_xpos - iCameraX - 0xa00000;
+        dy = obj->gob_ypos - iCameraY - 0x780000;
         if (back != NULL) {
             back->gob_xpos = obj->gob_xpos - (dx >> 1);
             back->gob_ypos = obj->gob_ypos - (dy >> 1);
@@ -101,37 +100,28 @@ void PerspBlockDraw(PerspBlock *obj)
     int relX;
     int angleB;
     int relY;
-    FrameInfo *p;
     FrameInfo edgesB;
     FrameInfo edgesA;
     GXObject *front;
 
     relX = obj->gob_xpos - iCameraX;
     relY = obj->gob_ypos - iCameraY;
-                                        /* Left of the middle you see the right side, else the left side */
+    /* Left of the middle you see the right side, else the left side */
     /* Above the middle of the screen you see the bottom, below it the top */
     front = obj->pbk_front;
     if (obj->pbk_back == NULL) {
-        p = &edgesA;
-        for (angleB = 10; angleB != 0; angleB--) {
-            p->fi_frame = NULL;
-            p = (FrameInfo *)&p->fi_angle;
-        }
+        memset(&edgesA, 0, sizeof(edgesA));
     }
     else {
-        CLD_ComputeAngleEdges(obj->pbk_back,&edgesA);
+        CLD_ComputeAngleEdges(obj->pbk_back, &edgesA);
     }
     if (front == NULL) {
-        p = &edgesB;
-        for (angleB = 10; angleB != 0; angleB--) {
-            p->fi_frame = NULL;
-            p = (FrameInfo *)&p->fi_angle;
-        }
+        memset(&edgesB, 0, sizeof(edgesB));
     }
     else {
-        CLD_ComputeAngleEdges(front,&edgesB);
+        CLD_ComputeAngleEdges(front, &edgesB);
     }
-    if (relY + -0x780000 < 1) {
+    if (relY - 0x780000 <= 0) {
         angleB = edgesB.fi_bottom - iCameraY;
         relY = edgesA.fi_bottom;
     }
@@ -139,19 +129,24 @@ void PerspBlockDraw(PerspBlock *obj)
         angleB = edgesB.fi_top - iCameraY;
         relY = edgesA.fi_top;
     }
-    GOB_DisplayCelToQuad ((GXObject *)obj,0,edgesA.fi_left - iCameraX,relY - iCameraY,edgesA.fi_right - iCameraX, relY - iCameraY,edgesB.fi_right - iCameraX,angleB,edgesB.fi_left - iCameraX,angleB);
-    if (relX + -0xa00000 < 1) {
-        GOB_DisplayCelToQuad ((GXObject *)obj,1,edgesA.fi_right - iCameraX,edgesA.fi_top - iCameraY, edgesB.fi_right - iCameraX,edgesB.fi_top - iCameraY,edgesB.fi_right - iCameraX, edgesB.fi_bottom - iCameraY,edgesA.fi_right - iCameraX,edgesA.fi_bottom - iCameraY);
+    GOB_DisplayCelToQuad((GXObject *)obj, 0, edgesA.fi_left - iCameraX, relY - iCameraY, edgesA.fi_right - iCameraX,
+                         relY - iCameraY, edgesB.fi_right - iCameraX, angleB, edgesB.fi_left - iCameraX, angleB);
+    if (relX - 0xa00000 <= 0) {
+        GOB_DisplayCelToQuad((GXObject *)obj, 1, edgesA.fi_right - iCameraX, edgesA.fi_top - iCameraY,
+                             edgesB.fi_right - iCameraX, edgesB.fi_top - iCameraY, edgesB.fi_right - iCameraX,
+                             edgesB.fi_bottom - iCameraY, edgesA.fi_right - iCameraX, edgesA.fi_bottom - iCameraY);
         return;
     }
-    GOB_DisplayCelToQuad ((GXObject *)obj,1,edgesA.fi_left - iCameraX,edgesA.fi_top - iCameraY, edgesB.fi_left - iCameraX,edgesB.fi_top - iCameraY,edgesB.fi_left - iCameraX, edgesB.fi_bottom - iCameraY,edgesA.fi_left - iCameraX,edgesA.fi_bottom - iCameraY);
+    GOB_DisplayCelToQuad((GXObject *)obj, 1, edgesA.fi_left - iCameraX, edgesA.fi_top - iCameraY,
+                         edgesB.fi_left - iCameraX, edgesB.fi_top - iCameraY, edgesB.fi_left - iCameraX,
+                         edgesB.fi_bottom - iCameraY, edgesA.fi_left - iCameraX, edgesA.fi_bottom - iCameraY);
 }
 
 /* 0x43ABC0
    Object type 371 collision (platform) */
 void PerspBlockClid(PerspBlock *obj, CollideInfo *clid)
 {
-    PlatformClid((Platform *)obj,clid);
+    PlatformClid((Platform *)obj, clid);
 }
 
 /* 0x43ABE0
@@ -169,7 +164,7 @@ void BonusClockInit(BonusClock *obj, int bRemoved)
 {
     if (bRemoved == 0) {
         iBonusCountdownClock = obj->bcl_seconds;
-        obj->bcl_ticks = 0x1e;
+        obj->bcl_ticks = 30;
         obj->gob_removeDist = 0x30000000;
         return;
     }
@@ -183,17 +178,14 @@ void BonusClockInit(BonusClock *obj, int bRemoved)
    Bonus stage clock: counts seconds in state 2; at 0 state 3 = lost */
 void BonusClockDoit(BonusClock *obj)
 {
-    int ticksLeft;
-
     if (iBonusState == 2) {
-        ticksLeft = obj->bcl_ticks + -1;
-        obj->bcl_ticks = ticksLeft;
-        if (ticksLeft == 0) {
+        obj->bcl_ticks--;
+        if (obj->bcl_ticks == 0) {
             iBonusCountdownClock--;
             if (iBonusCountdownClock == 0) {
                 iBonusState = 3;
             }
-            obj->bcl_ticks = 0x1e;
+            obj->bcl_ticks = 30;
         }
     }
 }
@@ -229,8 +221,9 @@ void LightningDoit(Lightning *obj)
     int value;
 
     nLightningTicks++;
-    if ((((anThunderTime[0] == nLightningTicks) || (anThunderTime[1] == nLightningTicks)) || (anThunderTime[2] == nLightningTicks)) || (anThunderTime[3] == nLightningTicks)) {
-        SND_PlaySound2D(0xb5,0xff);
+    if (anThunderTime[0] == nLightningTicks || anThunderTime[1] == nLightningTicks ||
+        anThunderTime[2] == nLightningTicks || anThunderTime[3] == nLightningTicks) {
+        SND_PlaySound2D(181, 255);
     }
     if (bFading == 0) {
         value = rand();
@@ -240,18 +233,18 @@ void LightningDoit(Lightning *obj)
             }
         }
         else if (bLightningWhite == 0) {
-            SND_PlaySound2D(0xb4,0xff);
+            SND_PlaySound2D(180, 255);
             value = iLightningNext + 1;
             iLightningNext = value;
-            anThunderTime[value - 1] = nLightningTicks + 0x1e;
-            if (3 < value) {
+            anThunderTime[value - 1] = nLightningTicks + 30;
+            if (value > 3) {
                 iLightningNext = 0;
             }
-            PAL_StartFade(1,0xff,0,0xff,0,0xff,0);
+            PAL_StartFade(1, 255, 0, 255, 0, 255, 0);
             bLightningWhite = 1;
             return;
         }
-        PAL_StartFade(4,0,0xff,0,0xff,0,0xff);
+        PAL_StartFade(4, 0, 255, 0, 255, 0, 255);
         bLightningWhite = 0;
     }
 }
@@ -308,7 +301,7 @@ void RedPulseInit(RedPulse *obj, int bRemove)
     if (pRedPulseController == (GXObject *)obj) {
         pRedPulseController = NULL;
         nRedPulsesOnScreen = 0;
-        PAL_StartFade(0,0,0xff,0,0xff,0,0xff);
+        PAL_StartFade(0, 0, 255, 0, 255, 0, 255);
     }
 }
 
@@ -320,35 +313,40 @@ void RedPulseDoit(RedPulse *obj)
     int level;
 
     if (obj->rpl_bOnScreen != 0) {
-        if ((((obj->gob_xpos < iCameraX) || (iCameraX + 0x1400000 < obj->gob_xpos)) || (obj->gob_ypos < iCameraY)) || (iCameraY + 0xf00000 < obj->gob_ypos)) {
+        if (obj->gob_xpos < iCameraX || iCameraX + 0x1400000 < obj->gob_xpos || obj->gob_ypos < iCameraY ||
+            iCameraY + 0xf00000 < obj->gob_ypos) {
             nRedPulsesOnScreen--;
             goto LAB_0043af82;
         }
-        if (obj->rpl_bOnScreen != 0) goto LAB_0043af82;
+        if (obj->rpl_bOnScreen != 0) {
+            goto LAB_0043af82;
+        }
     }
-    if (((iCameraX <= obj->gob_xpos) && (obj->gob_xpos <= iCameraX + 0x1400000)) && ((iCameraY <= obj->gob_ypos && (obj->gob_ypos <= iCameraY + 0xf00000)))) {
+    if (iCameraX <= obj->gob_xpos && obj->gob_xpos <= iCameraX + 0x1400000 && iCameraY <= obj->gob_ypos &&
+        obj->gob_ypos <= iCameraY + 0xf00000) {
         nRedPulsesOnScreen++;
     }
 LAB_0043af82:
-    if (((pRedPulseController == (GXObject *)obj) && (bFading == 0)) && (bPortalEffect == 0)) {
+    if (pRedPulseController == (GXObject *)obj && bFading == 0 && bPortalEffect == 0) {
         level = nRedPulsesOnScreen << 7;
-        if (level < 1) {
+        if (level <= 0) {
             level = 0;
         }
-        level = 0xff - level;
-        if (level < 1) {
+        level = 255 - level;
+        if (level <= 0) {
             level = 0;
         }
         if (bRedPulseUp == 0) {
-            PAL_StartFade(0x12,0xff - level,0xff,0,0xff,0,0xff);
+            PAL_StartFade(18, 255 - level, 255, 0, 255, 0, 255);
             bRedPulseUp = 1;
         }
         else {
-            PAL_StartFade(0x12,0,0xff,0,0xff,0,0xff);
+            PAL_StartFade(18, 0, 255, 0, 255, 0, 255);
             bRedPulseUp = 0;
         }
     }
-    if ((((obj->gob_xpos < iCameraX) || (iCameraX + 0x1400000 < obj->gob_xpos)) || (obj->gob_ypos < iCameraY)) || (iCameraY + 0xf00000 < obj->gob_ypos)) {
+    if (obj->gob_xpos < iCameraX || iCameraX + 0x1400000 < obj->gob_xpos || obj->gob_ypos < iCameraY ||
+        iCameraY + 0xf00000 < obj->gob_ypos) {
         obj->rpl_bOnScreen = 0;
         return;
     }
@@ -383,14 +381,7 @@ void Obj308Draw(GXObject *obj)
    Type 287 init: no drops yet, sets the density */
 void RainInit(Rain *obj)
 {
-    int i;
-    int *pActive;
-
-    pActive = abRainDropActive;
-    for (i = 0x40; i != 0; i--) {
-        *pActive = 0;
-        pActive++;
-    }
+    memset(abRainDropActive, 0, sizeof(abRainDropActive));
     obj->gob_currentFrameGroup = 2;
     obj->gob_currentFrameIndex = 0;
     iRainDensity = obj->rai_density;
@@ -412,57 +403,54 @@ void RainDoit(void)
     int off;
 
     nSpawn = rand();
-    if (nSpawn % 100 - iRainDensity < 1) {
-        nSpawn = (iRainDensity - nSpawn % 100 >> 3) + 1;
+    if (nSpawn % 100 - iRainDensity <= 0) {
+        nSpawn = ((iRainDensity - nSpawn % 100) >> 3) + 1;
     }
     else {
         nSpawn = 0;
     }
     /* off = drop number * 4, byte offset into the aiRainDrop arrays */
-    off = 0;
     camX = iCameraX;
     camY = iCameraY;
-    do {
-        if (*(int *)((int)abRainDropActive + off) == 0) {
+    for (off = 0; off < 64; off++) {
+        if (abRainDropActive[off] == 0) {
             if (nSpawn != 0) {
                 nSpawn--;
                 r = rand();
-                sign = (int)r >> 0x1f;
-                speed = ((r ^ sign) - sign & 0x7ffff ^ sign) - sign;
+                sign = (int)r >> 31;
+                speed = ((((r ^ sign) - sign) & 0x7ffff) ^ sign) - sign;
                 edgePos = rand();
                 camX = iCameraX;
                 camY = iCameraY;
-                edgePos = edgePos % 0x230;
-                *(uint *)((int)abRainDropActive + off) = 1;
-                if (edgePos < 0x140) {
+                edgePos %= 560;
+                abRainDropActive[off] = 1;
+                if (edgePos < 320) {
                     x = edgePos * 0x10000 + camX;
                 }
                 else {
                     x = camX + 0x1400000;
                 }
-                *(int *)((int)aiRainDropX + off) = x;
-                if (edgePos < 0x140) {
-                    *(int *)((int)aiRainDropY + off) = camY;
+                aiRainDropX[off] = x;
+                if (edgePos < 320) {
+                    aiRainDropY[off] = camY;
                 }
                 else {
-                    *(int *)((int)aiRainDropY + off) = (edgePos + -0x140) * 0x10000 + camY;
+                    aiRainDropY[off] = (edgePos - 320) * 0x10000 + camY;
                 }
-                *(int *)((int)aiRainDropVelY + off) = speed + 0x100000;
-                *(int *)((int)aiRainDropVelX + off) = -0x100000 - speed;
-                *(int *)((int)aiRainDropFrame + off) = speed >> 0x11;
+                aiRainDropVelY[off] = speed + 0x100000;
+                aiRainDropVelX[off] = -0x100000 - speed;
+                aiRainDropFrame[off] = speed >> 17;
             }
         }
         else {
-            speed = *(int *)((int)aiRainDropVelX + off) + *(int *)((int)aiRainDropX + off);
-            *(int *)((int)aiRainDropX + off) = speed;
-            edgePos = *(int *)((int)aiRainDropVelY + off) + *(int *)((int)aiRainDropY + off);
-            *(int *)((int)aiRainDropY + off) = edgePos;
-            if ((speed < camX + -0xa0000) || (camY + 0xfa0000 < edgePos)) {
-                *(uint *)((int)abRainDropActive + off) = 0;
+            speed = aiRainDropVelX[off] + aiRainDropX[off];
+            aiRainDropX[off] = speed;
+            aiRainDropY[off] += aiRainDropVelY[off];
+            if (speed < camX - 0xa0000 || camY + 0xfa0000 < aiRainDropY[off]) {
+                abRainDropActive[off] = 0;
             }
         }
-        off += 4;
-    } while (off < 0x100);
+    }
 }
 
 /* 0x43B210
@@ -470,26 +458,22 @@ void RainDoit(void)
 void RainDraw(Rain *obj)
 {
     int off;
-    int next;
     int x;
     int y;
 
     /* off = drop number * 4, byte offset into the aiRainDrop arrays */
-    off = 0;
-    do {
-        x = *(int *)((int)aiRainDropX + off);
-        next = off + 4;
+    for (off = 0; off < 64; off++) {
+        x = aiRainDropX[off];
         obj->gob_xpos = x;
-        y = *(int *)((int)aiRainDropY + off);
+        y = aiRainDropY[off];
         obj->gob_ypos = y;
-        obj->gob_last_x = x - *(int *)((int)aiRainDropVelX + off);
-        x = *(int *)((int)aiRainDropVelY + off);
+        obj->gob_last_x = x - aiRainDropVelX[off];
+        x = aiRainDropVelY[off];
         obj->gob_currentFrameGroup = 0;
         obj->gob_last_y = y - x;
-        obj->gob_currentFrameIndex = *(int *)((int)aiRainDropFrame + off);
+        obj->gob_currentFrameIndex = aiRainDropFrame[off];
         GOB_DisplayObject((GXObject *)obj);
-        off = next;
-    } while (next < 0x100);
+    }
     obj->gob_currentFrameGroup = 2;
     obj->gob_currentFrameIndex = 0;
 }
@@ -501,9 +485,9 @@ void SuctionTubeInit(SuctionTube *obj, int bRemoved)
     uint bPush;
 
     bPush = obj->stu_flags & 1;
-    obj->gob_currentFrameGroup = (uint)(bPush == 0);
-    obj->gob_angle = aiSuctionTubeAngles[(bPush == 0) - 1 & 4 | obj->stu_direction];
-    SND_VoiceAddSituation(0x49);
+    obj->gob_currentFrameGroup = bPush == 0;
+    obj->gob_angle = aiSuctionTubeAngles[(bPush == 0 ? 0 : 4) | obj->stu_direction];
+    SND_VoiceAddSituation(73);
 }
 
 /* 0x43B2D0
@@ -522,7 +506,7 @@ void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid)
     if (clid->cld_small != 0) {
         bSuction = 1;
         bSuctionPull = ~obj->stu_flags & 1;
-        if ((obj->gob_phaClid->gxha_left & 0xffffU) == 8) {
+        if ((obj->gob_phaClid->gxha_left & 0xffff) == 8) {
             bSuctionNear = 1;
             iTubeEntryDir = obj->stu_direction;
         }
@@ -540,19 +524,19 @@ void SuctionTubeDraw(SuctionTube *obj)
 {
     int frame;
 
-    if ((obj->stu_flags & 2U) == 0) {
-        if ((obj->stu_flags & 1U) == 0) {
+    if ((obj->stu_flags & 2) == 0) {
+        if ((obj->stu_flags & 1) == 0) {
             frame = obj->gob_currentFrameIndex - nTubeFrameStepB;
             obj->gob_currentFrameIndex = frame;
             if (frame < 0) {
-                obj->gob_currentFrameIndex = frame + 0x1d;
+                obj->gob_currentFrameIndex = frame + 29;
             }
         }
         else {
             frame = obj->gob_currentFrameIndex + nTubeFrameStepA;
             obj->gob_currentFrameIndex = frame;
-            if (0x1c < frame) {
-                obj->gob_currentFrameIndex = frame + -0x1d;
+            if (frame > 28) {
+                obj->gob_currentFrameIndex = frame - 29;
                 GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
                 return;
             }

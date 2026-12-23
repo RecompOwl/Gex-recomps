@@ -4,18 +4,13 @@
    Makes a new 64 x 32 noise picture (TV static) and sets it as background */
 void GFX_InitStaticNoise(void)
 {
-    ushort *p;
     int n;
 
-    n = 0x200;
-    p = auStaticNoisePixels;
-    do {
-        *p = (ushort)uStaticNoiseSeed;
-        uStaticNoiseSeed = (int)(uStaticNoiseSeed * 0x7d) % 0x2aaaab;
-        n--;
-        p++;
-    } while (n != 0);
-    bStaticNoise = '\x01';
+    for (n = 0; n < 512; n++) {
+        auStaticNoisePixels[n] = (ushort)uStaticNoiseSeed;
+        uStaticNoiseSeed = (int)(uStaticNoiseSeed * 125) % 0x2aaaab;
+    }
+    bStaticNoise = 1;
     uiStaticNoise.cdu_image.cdi_cacheSlot = -1;
     pStaticNoisePlut = apStaticPalettes[iStaticPalette] + 2;
 }
@@ -28,16 +23,16 @@ void GFX_Init(void)
     DEBUG_Printf("GFX_Init()\n");
     ResetGraph();
     SetGraphDebug();
-    SetDefDispEnv(aDispEnv,0,0,0x140,0xf0);
-    SetDefDispEnv(aDispEnv + 1,0,0xf0,0x140,0xf0);
-    SetDefDrawEnv(aDrawEnv,0,0xf0,0x140,0xf0);
-    SetDefDrawEnv(aDrawEnv + 1,0,0,0x140,0xf0);
-    aDrawEnv[1].dfe = '\x01';
-    aDrawEnv[0].dfe = '\x01';
-    aDrawEnv[1].isbg = '\x01';
-    aDrawEnv[0].isbg = '\x01';
-    aDrawEnv[1].dtd = '\0';
-    aDrawEnv[0].dtd = '\0';
+    SetDefDispEnv(aDispEnv, 0, 0, 320, 240);
+    SetDefDispEnv(aDispEnv + 1, 0, 240, 320, 240);
+    SetDefDrawEnv(aDrawEnv, 0, 240, 320, 240);
+    SetDefDrawEnv(aDrawEnv + 1, 0, 0, 320, 240);
+    aDrawEnv[1].dfe = 1;
+    aDrawEnv[0].dfe = 1;
+    aDrawEnv[1].isbg = 1;
+    aDrawEnv[0].isbg = 1;
+    aDrawEnv[1].dtd = 0;
+    aDrawEnv[0].dtd = 0;
     iDisplayBuffer = 0;
 }
 
@@ -46,8 +41,8 @@ void GFX_Init(void)
    [OFFICIAL_STRING] evidence: function prints its own name in the PC build */
 void GFX_OpenGraphics(void)
 {
-    ClearImage(&aDispEnv[0].disp,'\0','\0','\0');
-    ClearImage(&aDispEnv[1].disp,'\0','\0','\0');
+    ClearImage(&aDispEnv[0].disp, '\0', '\0', '\0');
+    ClearImage(&aDispEnv[1].disp, '\0', '\0', '\0');
     DrawSync(0);
     GFX_SetGfxOpen(true);
     DEBUG_Printf("GFX_OpenGraphics\n");
@@ -66,7 +61,7 @@ void GFX_CloseGraphics(void)
    Sets bNoBackground, which nothing reads */
 void GFX_SetNoBackground(void)
 {
-    bNoBackground = '\x01';
+    bNoBackground = 1;
 }
 
 /* 0x43F080
@@ -76,17 +71,14 @@ void GFX_DrawBackground(uint rgb555)
     ushort clut;
     DrawCacheSlot *slot;
     int x;
-    int n;
     int y;
     SPRT *sprite;
     DR_MODE *mode;
-    uint *src;
-    uint *dst;
     DR_MODE *modeB;
     uint vramXY;
 
     if (rgb555 == uBackgroundRgb) {
-        if (bStaticNoise != '\0') {
+        if (bStaticNoise != 0) {
             /* TV static: one 64 x 32 noise picture repeated over 320 x 240 */
             slot = DRAW_CacheImage(&uiStaticNoise);
             clut = DRAW_CacheClut(pStaticNoisePlut);
@@ -100,7 +92,7 @@ void GFX_DrawBackground(uint rgb555)
             }
             WORD_AT(vramXY, 0) = slot->dcs_x;
             WORD_AT(vramXY, 2) = slot->dcs_y;
-            SetDrawMode(mode,0,1,(int)(vramXY & 0x3c0 | 0x800) >> 6 | (vramXY & 0x1000000) >> 0x14);
+            SetDrawMode(mode, 0, 1, ((int)((vramXY & 0x3c0) | 0x800) >> 6) | ((vramXY & 0x1000000) >> 20));
             *pCelListTailA = (uint)mode;
             modeB = mode + 1;
             pCelListTailA = &mode->tag;
@@ -108,11 +100,9 @@ void GFX_DrawBackground(uint rgb555)
             mode[1].code[0] = mode->code[0];
             mode[1].code[1] = mode->code[1];
             *pCelListTailB = (uint)modeB;
-            x = 0;
             pCelListTailB = &modeB->tag;
-            do {
-                y = 0;
-                do {
+            for (x = 0; x < 320; x += 64) {
+                for (y = 0; y < 240; y += 32) {
                     if (pPrimBufEnd < pPrimBufCursor + 10) {
                         sprite = (SPRT *)pPrimBufStart;
                         pPrimBufCursor = pPrimBufStart + 10;
@@ -121,12 +111,11 @@ void GFX_DrawBackground(uint rgb555)
                         sprite = (SPRT *)pPrimBufCursor;
                         pPrimBufCursor += 10;
                     }
-                    sprite->code = 'd';
+                    sprite->code = 100;
                     sprite->x0 = (short)x;
                     sprite->y0 = (short)y;
-                    y += 0x20;
-                    sprite->w = 0x40;
-                    sprite->h = 0x20;
+                    sprite->w = 64;
+                    sprite->h = 32;
                     sprite->u0 = (char)slot->dcs_x << 2;
                     sprite->v0 = (uchar)slot->dcs_y;
                     sprite->clut = clut;
@@ -134,21 +123,13 @@ void GFX_DrawBackground(uint rgb555)
                     sprite->g0 = u8FadeG;
                     sprite->b0 = u8FadeB;
                     *pCelListTailA = (uint)sprite;
-                    n = 5;
-                    src = &sprite->tag;
-                    dst = &sprite[1].tag;
                     pCelListTailA = &sprite->tag;
-                    for (; n != 0; n--) {
-                        *dst = *src;
-                        src++;
-                        dst++;
-                    }
+                    sprite[1] = *sprite;
                     pBgCelTailB = &sprite[1].tag;
                     *pCelListTailB = (uint)(sprite + 1);
                     pCelListTailB = pBgCelTailB;
-                } while (y < 0xf0);
-                x += 0x40;
-            } while (x < 0x140);
+                }
+            }
             pBgCelTailA = pCelListTailA;
             return;
         }
@@ -166,7 +147,7 @@ void GFX_DrawBackground(uint rgb555)
     aDrawEnv[0].r0 = aDrawEnv[1].r0;
     uBackgroundRgb = rgb555;
     /* Plain colour: only the clear colour of both draw environments */
-    bStaticNoise = '\0';
+    bStaticNoise = 0;
     pBgCelTailA = pCelListTailA;
     pBgCelTailB = pCelListTailB;
 }
@@ -187,7 +168,7 @@ void GFX_PresentFrame(int bFlip)
     if (bFlip != 0) {
         GFX_FlipBuffers();
     }
-    bFramePresented = '\x01';
+    bFramePresented = 1;
 }
 
 /* 0x43F2F0

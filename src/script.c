@@ -18,7 +18,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     GXObject *newObj;
     E_OB testedFlags;
     int oldAcc;
-    GXObjectEvent *pEvent;
     uint value;
     uint negated;
     byte *next;
@@ -40,16 +39,16 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         if ((op & 0x80) == 0) {
             /* MOVE dx, dy */
             next = script + 2;
-            obj->gob_xpos += ((int)((uint)op << 0x19) >> 9);
+            obj->gob_xpos += (int)((uint)op << 25) >> 9;
             op = script[1];
-            obj->gob_ypos += ((int)((uint)op << 0x19) >> 9);
+            obj->gob_ypos += (int)((uint)op << 25) >> 9;
             if ((op & 0x80) == 0) {
                 bContinue = false;
             }
         }
         else {
             next = script + 1;
-            switch(op & 0x7f) {
+            switch (op & 0x7f) {
             case 1:
                 /* END: the script stops */
                 next = NULL;
@@ -83,7 +82,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 1);
                 }
-                next = script + 3 + offset + -2;
+                next = script + 3 + offset - 2;
                 break;
             case 10:
                 /* CALL offset: push the return address (no overflow check, 4 levels fit) */
@@ -97,16 +96,16 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 oldAcc = ctx->gas_stackDepth;
                 ctx->gas_stackDepth = oldAcc + 1;
                 ctx->gas_stack[oldAcc + 1] = next;
-                next = next + offset + -2;
+                next = next + offset - 2;
                 break;
             case 0xb:
                 /* RETURN */
                 next = ctx->gas_stack[ctx->gas_stackDepth];
-                ctx->gas_stackDepth = ctx->gas_stackDepth + -1;
+                ctx->gas_stackDepth--;
                 break;
             case 0xc:
                 /* POP: forget one return address. Unused */
-                ctx->gas_stackDepth = ctx->gas_stackDepth + -1;
+                ctx->gas_stackDepth--;
                 break;
             case 0xd:
                 /* FUNC number: call a script function (E_SFUNC); its result becomes the accumulator */
@@ -117,7 +116,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     number = *(ushort *)(script + 1);
                 }
                 iScriptFuncValue = iScriptAcc;
-                next = (*apfnScriptFuncs[number])(script + 3,obj);
+                next = (*apfnScriptFuncs[number])(script + 3, obj);
                 bScriptOverflow = 0;
                 iScriptAcc = iScriptFuncValue;
                 bScriptNegative = iScriptFuncValue < 0;
@@ -137,12 +136,12 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     number = *(ushort *)(script + 1);
                 }
                 next = script + 5;
-                obj->gob_xpos = (uint)number << 0x10;
+                obj->gob_xpos = (uint)number << 16;
                 if (((uint)next & 1) == 0) {
-                    obj->gob_ypos = (uint)*(ushort *)(script + 3) << 0x10;
+                    obj->gob_ypos = (uint) * (ushort *)(script + 3) << 16;
                 }
                 else {
-                    obj->gob_ypos = (uint)*(ushort *)(script + 3) << 0x10;
+                    obj->gob_ypos = (uint) * (ushort *)(script + 3) << 16;
                 }
                 break;
             case 0x10:
@@ -154,18 +153,18 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     number = *(ushort *)(script + 1);
                 }
                 next = script + 5;
-                obj->gob_xpos = (uint)number << 0x10;
+                obj->gob_xpos = (uint)number << 16;
                 if (((uint)next & 1) == 0) {
-                    obj->gob_ypos = (uint)*(ushort *)(script + 3) << 0x10;
+                    obj->gob_ypos = (uint) * (ushort *)(script + 3) << 16;
                 }
                 else {
-                    obj->gob_ypos = (uint)*(ushort *)(script + 3) << 0x10;
+                    obj->gob_ypos = (uint) * (ushort *)(script + 3) << 16;
                 }
                 break;
             case 0x11:
                 /* CREATE type, field: new object at this position. Field 0 = same graphics, else the field that
-                   holds the graphics number. From here on the commands work on the new object, until
-                   CREATE_DONE. Z = creation failed (then they work on this object!) */
+   holds the graphics number. From here on the commands work on the new object, until
+   CREATE_DONE. Z = creation failed (then they work on this object!) */
                 if (((uint)(script + 3) & 1) == 0) {
                     number = *(ushort *)(script + 1);
                 }
@@ -176,13 +175,14 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 next = script + 4;
                 pScriptCreator = obj;
                 if (op == 0) {
-                    newObj = GOB_AddObject((uint)number,obj->gob_xpos,obj->gob_ypos,obj->gob_objectLoadData);
+                    newObj = GOB_AddObject((uint)number, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
                 }
                 else {
-                    newObj = GOB_AddObjectByIndex ((uint)number,obj->gob_xpos,obj->gob_ypos,(ushort)obj->gob_field[op]) ;
+                    newObj =
+                        GOB_AddObjectByIndex((uint)number, obj->gob_xpos, obj->gob_ypos, (ushort)obj->gob_field[op]);
                 }
                 if (newObj != NULL) {
-                    GOB_PutObjectInfrontOfObject(newObj,obj);
+                    GOB_PutObjectInfrontOfObject(newObj, obj);
                     obj = newObj;
                 }
                 bScriptZero = newObj == NULL;
@@ -207,10 +207,10 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 /* LD_VAR offset: variable inside the script data. Unused */
                 next = script + 3;
                 if (((uint)next & 1) == 0) {
-                    value = (uint)*(short *)(script + 1);
+                    value = (uint) * (short *)(script + 1);
                 }
                 else {
-                    value = (uint)*(ushort *)(script + 1);
+                    value = (uint) * (ushort *)(script + 1);
                 }
                 iScriptAcc = *(int *)(next + (value - 4));
                 bScriptNegative = iScriptAcc < 0;
@@ -222,10 +222,10 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 /* ST_VAR offset. Unused */
                 next = script + 3;
                 if (((uint)next & 1) == 0) {
-                    value = (uint)*(short *)(script + 1);
+                    value = (uint) * (short *)(script + 1);
                 }
                 else {
-                    value = (uint)*(ushort *)(script + 1);
+                    value = (uint) * (ushort *)(script + 1);
                 }
                 *(int *)(next + (value - 4)) = iScriptAcc;
                 break;
@@ -286,14 +286,13 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 iScriptAcc += value;
                 bScriptNegative = iScriptAcc < 0;
                 bScriptZero = iScriptAcc == 0;
-                if (((uint)iScriptAcc < (uint)oldAcc) || ((uint)iScriptAcc < value)) {
+                if ((uint)iScriptAcc < (uint)oldAcc || (uint)iScriptAcc < value) {
                     bScriptCarry = 1;
                 }
                 else {
                     bScriptCarry = 0;
                 }
-                if ((((value ^ oldAcc) & 0x80000000) == 0) && (((oldAcc ^ iScriptAcc) & 0x80000000U) != 0))
-                {
+                if (((value ^ oldAcc) & 0x80000000) == 0 && ((oldAcc ^ iScriptAcc) & 0x80000000) != 0) {
                     bScriptOverflow = 1;
                 }
                 else {
@@ -314,8 +313,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 bScriptNegative = iScriptAcc < 0;
                 bScriptZero = iScriptAcc == 0;
                 bScriptCarry = (uint)oldAcc <= value && -oldAcc != operand;
-                if ((((value ^ oldAcc) & 0x80000000) == 0) && (((iScriptAcc ^ oldAcc) & 0x80000000U) != 0))
-                {
+                if (((value ^ oldAcc) & 0x80000000) == 0 && ((iScriptAcc ^ oldAcc) & 0x80000000) != 0) {
                     bScriptOverflow = 1;
                 }
                 else {
@@ -347,9 +345,9 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 negated = -oldAcc;
                 value = iScriptAcc + negated;
                 bScriptZero = value == 0;
-                bScriptNegative = SCARRY4(iScriptAcc,negated) != (int)value < 0;
+                bScriptNegative = SCARRY4(iScriptAcc, negated) != ((int)value < 0);
                 bScriptCarry = (uint)iScriptAcc < negated;
-                if ((((iScriptAcc ^ negated) & 0x80000000) == 0) && (((iScriptAcc ^ value) & 0x80000000) != 0)) {
+                if (((iScriptAcc ^ negated) & 0x80000000) == 0 && ((iScriptAcc ^ value) & 0x80000000) != 0) {
                     bScriptOverflow = 1;
                 }
                 else {
@@ -366,7 +364,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptZero != 0) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x20:
@@ -379,7 +377,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptZero == 0) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x21:
@@ -392,7 +390,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptNegative == 0) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x22:
@@ -405,7 +403,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptNegative != 0) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x23:
@@ -418,7 +416,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptCarry != 0) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x24:
@@ -431,7 +429,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptCarry == 0) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x25:
@@ -443,7 +441,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     testedFlags = *(E_OB *)(script + 1);
                 }
-                testedFlags = obj->gob_flags & testedFlags;
+                testedFlags &= obj->gob_flags;
                 bScriptNegative = (int)testedFlags < 0;
                 bScriptZero = testedFlags == 0;
                 break;
@@ -473,8 +471,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 bScriptNegative = iScriptAcc < 0;
                 bScriptZero = iScriptAcc == 0;
                 bScriptCarry = negated < value;
-                if ((((negated ^ value) & 0x80000000) == 0) && (((iScriptAcc ^ negated) & 0x80000000) != 0))
-                {
+                if (((negated ^ value) & 0x80000000) == 0 && ((iScriptAcc ^ negated) & 0x80000000) != 0) {
                     bScriptOverflow = 1;
                 }
                 else {
@@ -492,7 +489,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 break;
             case 0x2b:
                 /* START_SCRIPT n, offset: script 0 or 1 goes on there. Its wait counter and call stack are not
-                   reset, so a wait that is still running ends first */
+   reset, so a wait that is still running ends first */
                 op = *next;
                 next = script + 4;
                 if (((uint)next & 1) == 0) {
@@ -501,7 +498,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 2);
                 }
-                obj->gob_scripts[op].gas_scriptPtr = next + offset + -2;
+                obj->gob_scripts[op].gas_scriptPtr = next + offset - 2;
                 break;
             case 0x2c:
                 /* SWAP acc and temp. Unused */
@@ -515,7 +512,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 bScriptNegative = (int)value < 0;
                 bScriptZero = value == 0;
                 bScriptCarry = (uint)iScriptAcc <= negated && -iScriptAcc != iScriptTemp;
-                if ((((negated ^ iScriptAcc) & 0x80000000) == 0) && (((iScriptAcc ^ value) & 0x80000000) != 0)) {
+                if (((negated ^ iScriptAcc) & 0x80000000) == 0 && ((iScriptAcc ^ value) & 0x80000000) != 0) {
                     bScriptOverflow = 1;
                 }
                 else {
@@ -531,8 +528,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 1);
                 }
-                if ((bScriptZero == 0) && (bScriptNegative == bScriptOverflow)) {
-                    next = next + offset + -2;
+                if (bScriptZero == 0 && bScriptNegative == bScriptOverflow) {
+                    next = next + offset - 2;
                 }
                 break;
             case 0x32:
@@ -545,7 +542,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptNegative == bScriptOverflow) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x33:
@@ -558,7 +555,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                     offset = *(short *)(script + 1);
                 }
                 if (bScriptNegative != bScriptOverflow) {
-                    next = next + offset + -2;
+                    next = next + offset - 2;
                 }
                 break;
             case 0x34:
@@ -570,8 +567,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 1);
                 }
-                if ((bScriptZero != 0) || (bScriptNegative != bScriptOverflow)) {
-                    next = next + offset + -2;
+                if (bScriptZero != 0 || bScriptNegative != bScriptOverflow) {
+                    next = next + offset - 2;
                 }
                 break;
             case 0x35:
@@ -583,8 +580,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 1);
                 }
-                if ((bScriptZero == 0) && (bScriptCarry != 0)) {
-                    next = next + offset + -2;
+                if (bScriptZero == 0 && bScriptCarry != 0) {
+                    next = next + offset - 2;
                 }
                 break;
             case 0x36:
@@ -596,8 +593,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 1);
                 }
-                if ((bScriptZero != 0) || (bScriptCarry == 0)) {
-                    next = next + offset + -2;
+                if (bScriptZero != 0 || bScriptCarry == 0) {
+                    next = next + offset - 2;
                 }
                 break;
             case 0x37:
@@ -616,19 +613,15 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             case 0x38:
                 /* MESSAGE length, text: debug output only */
                 next = script + 2 + script[1];
-                if (1 < iDebugLevel) {
-                    DEBUG_Printf("SCRIPT MESSAGE : %s\n",script + 2);
+                if (iDebugLevel > 1) {
+                    DEBUG_Printf("SCRIPT MESSAGE : %s\n", script + 2);
                 }
                 break;
             case 0x39:
                 /* CLEAR_EVENTS: all 12 slots. Unused */
-                pEvent = obj->gob_events;
-                oldAcc = 0xc;
-                do {
-                    pEvent->goe_eventType = SEV_NONE;
-                    pEvent++;
-                    oldAcc--;
-                } while (oldAcc != 0);
+                for (oldAcc = 0; oldAcc < 0xc; oldAcc++) {
+                    obj->gob_events[oldAcc].goe_eventType = SEV_NONE;
+                }
                 break;
             case 0x3a:
                 /* ON_EVENT slot, event, offset: run the script there when the event (E_SEVENT) happens */
@@ -641,7 +634,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 else {
                     offset = *(short *)(script + 3);
                 }
-                obj->gob_events[op].goe_eventScript = next + offset + -2;
+                obj->gob_events[op].goe_eventScript = next + offset - 2;
                 break;
             case 0x3b:
                 /* OFF_EVENT slot */
@@ -662,7 +655,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
    Prints a script error to the debugger and ends the program */
 void SCRIPT_Error(char *message)
 {
-    DEBUG_PrintToDebugger("SCRIPT ERROR: %s\n",message);
+    DEBUG_PrintToDebugger("SCRIPT ERROR: %s\n", message);
     /* WARNING: Subroutine does not return */
     exit(-1);
 }

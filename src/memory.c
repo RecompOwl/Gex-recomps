@@ -6,18 +6,15 @@ void *RIMP_Malloc(SIZE_T dwBytes)
 {
     HGLOBAL mem;
     uint *pListCur;
-    void *result;
     int slot;
-    void *ptr;
-    uint *pNext;
 
     do {
-        mem = GlobalAlloc(0x40,dwBytes);
-        if (mem == (HGLOBAL)0x0) {
-            ERR_SpawnErrorBox(1,szErrMsgBuffer);
+        mem = GlobalAlloc(64, dwBytes);
+        if (mem == (HGLOBAL)0) {
+            ERR_SpawnErrorBox(1, szErrMsgBuffer);
         }
         else {
-            if (nRIMPAllocCnt == 0x20) {
+            if (nRIMPAllocCnt == 32) {
                 OutputDebugStringA(szErrAllocsOutOfBounds);
                 /* Breakpoint (int 3): stops in the debugger, else the program ends */
                 __debugbreak();
@@ -28,14 +25,13 @@ void *RIMP_Malloc(SIZE_T dwBytes)
             if (apRimpAllocs[0] != NULL) {
                 pListCur = (uint *)apRimpAllocs;
                 do {
-                    pNext = pListCur + 1;
                     pListCur++;
                     slot++;
-                } while (*pNext != 0);
+                } while (*pListCur != 0);
             }
             apRimpAllocs[slot] = mem;
         }
-    } while (mem == (HGLOBAL)0x0);
+    } while (mem == (HGLOBAL)0);
     return mem;
 }
 
@@ -44,20 +40,15 @@ void *RIMP_Malloc(SIZE_T dwBytes)
 void RIMP_Free(void *hMem)
 {
     int slot;
-    void **pListCur;
 
-    slot = 0;
-    pListCur = apRimpAllocs;
-    do {
-        if (*pListCur == hMem) {
+    for (slot = 0; slot < 32; slot++) {
+        if (apRimpAllocs[slot] == hMem) {
             apRimpAllocs[slot] = NULL;
             nRIMPAllocCnt--;
             GlobalFree(hMem);
             return;
         }
-        pListCur++;
-        slot++;
-    } while (pListCur < apRimpAllocs + 32);
+    }
     OutputDebugStringA(szErrMemFree);
     /* Breakpoint (int 3): stops in the debugger, else the program ends */
     __debugbreak();
@@ -74,15 +65,13 @@ void RIMP_Init(void)
    Frees everything RIMP_Malloc gave out */
 void RIMP_FreeAll(void)
 {
-    void **pListCur;
+    int i;
 
-    pListCur = apRimpAllocs;
-    do {
-        if (*pListCur != (HGLOBAL)0x0) {
-            GlobalFree(*pListCur);
-            *pListCur = (HGLOBAL)0x0;
+    for (i = 0; i < 32; i++) {
+        if (apRimpAllocs[i] != (HGLOBAL)0) {
+            GlobalFree(apRimpAllocs[i]);
+            apRimpAllocs[i] = (HGLOBAL)0;
         }
-        pListCur++;
-    } while (pListCur < apRimpAllocs + 32);
+    }
     nRIMPAllocCnt = 0;
 }

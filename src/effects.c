@@ -9,7 +9,6 @@ void ParticleDraw(Particle *obj)
 {
     int value;
     uint angle;
-    GXObFrame *frame;
     E_PARTICLE effects;
     int origXScale;
     int origY;
@@ -25,39 +24,41 @@ void ParticleDraw(Particle *obj)
     effects = obj->prt_effects;
     if ((effects & 0xf) != 0) {
         if ((effects & PTF_SPIN) != 0) {
-            value = obj->prt_spinAccl + obj->prt_spin;
-            obj->prt_spin = value;
-            angle = value + obj->gob_angle;
+            obj->prt_spin += obj->prt_spinAccl;
+            angle = obj->prt_spin + obj->gob_angle;
             obj->gob_angle = angle;
             obj->gob_angle = angle & 0xff0000;
         }
         if ((effects & PTF_XSCALE) != 0) {
-            value = obj->prt_xScaleAccl + obj->prt_xScaleVel;
-            obj->prt_xScaleVel = value;
-            obj->gob_xScale += value;
+            obj->prt_xScaleVel += obj->prt_xScaleAccl;
+            obj->gob_xScale += obj->prt_xScaleVel;
         }
         if ((effects & PTF_YSCALE) != 0) {
-            value = obj->prt_yScaleAccl + obj->prt_yScaleVel;
-            obj->prt_yScaleVel = value;
-            obj->gob_yScale += value;
+            obj->prt_yScaleVel += obj->prt_yScaleAccl;
+            obj->gob_yScale += obj->prt_yScaleVel;
         }
     }
-    if (((effects & PTF_ANIMATED) != 0) && (value = obj->prt_frameTicks + 1, obj->prt_frameTicks = value, obj->prt_ticksPerFrame <= value) ) {
-        obj->prt_frameTicks = 0;
-        obj->gob_currentFrameIndex++;
-        if ((effects & PTF_REMOVE_AT_END) != 0) {
-            /* Gone after the last frame */
-            frame = GOB_GetFrameNoFallback((GXObject *)obj);
-            if (frame == NULL) {
-                GOB_RemoveAnyObject((GXObject *)obj);
-                return;
+    if ((effects & PTF_ANIMATED) != 0) {
+        obj->prt_frameTicks++;
+        if (obj->prt_ticksPerFrame <= obj->prt_frameTicks) {
+            obj->prt_frameTicks = 0;
+            obj->gob_currentFrameIndex++;
+            if ((effects & PTF_REMOVE_AT_END) != 0) {
+                /* Gone after the last frame */
+                if (GOB_GetFrameNoFallback((GXObject *)obj) == NULL) {
+                    GOB_RemoveAnyObject((GXObject *)obj);
+                    return;
+                }
             }
         }
     }
     /* Or when the time is over */
-    if ((obj->prt_ticksLeft != 0) && (value = obj->prt_ticksLeft + -1, obj->prt_ticksLeft = value, value < 1)) {
-        GOB_RemoveAnyObject((GXObject *)obj);
-        return;
+    if (obj->prt_ticksLeft != 0) {
+        obj->prt_ticksLeft--;
+        if (obj->prt_ticksLeft <= 0) {
+            GOB_RemoveAnyObject((GXObject *)obj);
+            return;
+        }
     }
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
         value = obj->gob_xpos;
@@ -72,7 +73,7 @@ void ParticleDraw(Particle *obj)
         obj->gob_yScale = origYScale;
         return;
     }
-    if ((obj->gob_angle == 0) && ((effects & (PTF_YSCALE|PTF_XSCALE)) == 0)) {
+    if (obj->gob_angle == 0 && (effects & (PTF_YSCALE | PTF_XSCALE)) == 0) {
         GOB_DisplayObject((GXObject *)obj);
         return;
     }
@@ -88,20 +89,20 @@ void EFECT_AddPuff(int x, int y, int direction, int angle, int priority)
 {
     Particle *node;
 
-    node = (Particle *)GOB_AddObject(OBT_PARTICLE,x,y,pPlayerObjectLoadData);
+    node = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
     if (node != NULL) {
-        node->gob_flags = node->gob_flags | direction | (OB_ALLOWYCHANGE|OB_ALLOWXCHANGE);
+        node->gob_flags = node->gob_flags | direction | (OB_ALLOWYCHANGE | OB_ALLOWXCHANGE);
         node->gob_maxxVel = 0x7fff0000;
-        node->gob_xVel = (-(uint)((direction & 0x80000000U) == 0) & 0x20000) - 0x10000;
+        node->gob_xVel = (direction & 0x80000000) == 0 ? 0x10000 : -0x10000;
         node->gob_xAccl = 0;
         node->gob_maxyVel = 0x7fff0000;
         node->gob_yVel = -0x8000;
         node->gob_yAccl = 0;
         node->gob_angle = angle;
-        node->gob_currentFrameGroup = 0x18;
+        node->gob_currentFrameGroup = 24;
         node->prt_ticksPerFrame = 3;
-        node->prt_effects = PTF_REMOVE_AT_END|PTF_ANIMATED;
-        GOB_SetObjectDisplayPriority((GXObject *)node,priority);
+        node->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+        GOB_SetObjectDisplayPriority((GXObject *)node, priority);
         if ((pPlayer->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             node->gob_flags2 |= OB2_SCALED_DRAW;
         }
@@ -168,14 +169,14 @@ void EFECT_AddWhackStar(GXObject *obj, int x, int y)
 {
     Particle *star;
 
-    star = (Particle *)GOB_AddObject(OBT_PARTICLE,x,y,pPlayerObjectLoadData);
+    star = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
     if (star != NULL) {
-        star->gob_currentFrameGroup = 0x19;
-        star->prt_effects |= (PTF_40|PTF_YSCALE|PTF_XSCALE);
+        star->gob_currentFrameGroup = 25;
+        star->prt_effects |= PTF_40 | PTF_YSCALE | PTF_XSCALE;
         star->prt_xScaleVel = iWhackStarScaleStep;
         star->prt_yScaleVel = iWhackStarScaleStep;
         star->prt_ticksLeft = nWhackStarTicks;
-        GOB_SetObjectDisplayPriority((GXObject *)star,8);
+        GOB_SetObjectDisplayPriority((GXObject *)star, 8);
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             star->gob_flags2 |= OB2_SCALED_DRAW;
         }
@@ -195,21 +196,20 @@ void EFECT_AddWhackBetween(GXObject *obj, CollideInfo *clid)
     int otherY;
 
     if (clid == NULL) {
-        midX = CLD_ComputeAngleEdges(obj,&edges);
-        if (midX != 0) {
-            EFECT_AddWhackStar(obj,(edges.fi_right - edges.fi_left >> 1) + edges.fi_left, (edges.fi_bottom - edges.fi_top >> 1) + edges.fi_top);
-            return;
+        if (CLD_ComputeAngleEdges(obj, &edges) != 0) {
+            EFECT_AddWhackStar(obj, ((edges.fi_right - edges.fi_left) >> 1) + edges.fi_left,
+                               ((edges.fi_bottom - edges.fi_top) >> 1) + edges.fi_top);
         }
     }
     else {
-        midX = (clid->cld_g).fi_left;
-        midX = ((clid->cld_g).fi_right - midX >> 1) + midX;
-        midY = (clid->cld_g).fi_top;
-        otherY = (clid->cld_o).fi_top;
-        midY = ((clid->cld_g).fi_bottom - midY >> 1) + midY;
-        otherX = (clid->cld_o).fi_left;
-        otherX = ((clid->cld_o).fi_right - otherX >> 1) + otherX;
-        otherY = ((clid->cld_o).fi_bottom - otherY >> 1) + otherY;
+        midX = clid->cld_g.fi_left;
+        midX += (clid->cld_g.fi_right - midX) >> 1;
+        midY = clid->cld_g.fi_top;
+        otherY = clid->cld_o.fi_top;
+        midY += (clid->cld_g.fi_bottom - midY) >> 1;
+        otherX = clid->cld_o.fi_left;
+        otherX += (clid->cld_o.fi_right - otherX) >> 1;
+        otherY += (clid->cld_o.fi_bottom - otherY) >> 1;
         leftX = midX;
         if (otherX < midX) {
             leftX = otherX;
@@ -220,6 +220,6 @@ void EFECT_AddWhackBetween(GXObject *obj, CollideInfo *clid)
             midX = otherY;
             otherY = midY;
         }
-        EFECT_AddWhackStar(obj,(otherX - leftX >> 1) + leftX,(otherY - midX >> 1) + midX);
+        EFECT_AddWhackStar(obj, ((otherX - leftX) >> 1) + leftX, ((otherY - midX) >> 1) + midX);
     }
 }

@@ -14,53 +14,66 @@ void PAL_StepFade(void)
     if (iFadeR < iFadeTargetR) {
         iFadeR += iFadeStepR;
         if (iFadeTargetR < iFadeR) {
-LAB_0043f35e:
             iFadeR = iFadeTargetR;
         }
-LAB_0043f360:
+    LAB_0043f360:
         bChanged = true;
-        u8FadeR = (uchar)((uint)iFadeR >> 0x10);
+        u8FadeR = (uchar)((uint)iFadeR >> 16);
     }
     else if (iFadeTargetR < iFadeR) {
         iFadeR += iFadeStepR;
-        if (iFadeR < iFadeTargetR) goto LAB_0043f35e;
-        goto LAB_0043f360;
+        if (iFadeR < iFadeTargetR) {
+            iFadeR = iFadeTargetR;
+            goto LAB_0043f360;
+        }
+        bChanged = true;
+        u8FadeR = (uchar)((uint)iFadeR >> 16);
     }
     if (iFadeG < iFadeTargetG) {
         iFadeG += iFadeStepG;
         if (iFadeTargetG < iFadeG) {
-LAB_0043f3ad:
             iFadeG = iFadeTargetG;
         }
-LAB_0043f3af:
+    LAB_0043f3af:
         bChanged = true;
-        u8FadeG = (uchar)((uint)iFadeG >> 0x10);
+        u8FadeG = (uchar)((uint)iFadeG >> 16);
     }
     else if (iFadeTargetG < iFadeG) {
         iFadeG += iFadeStepG;
-        if (iFadeG < iFadeTargetG) goto LAB_0043f3ad;
-        goto LAB_0043f3af;
+        if (iFadeG < iFadeTargetG) {
+            iFadeG = iFadeTargetG;
+            goto LAB_0043f3af;
+        }
+        bChanged = true;
+        u8FadeG = (uchar)((uint)iFadeG >> 16);
     }
     if (iFadeB < iFadeTargetB) {
         iFadeB += iFadeStepB;
         if (iFadeTargetB < iFadeB) {
-LAB_0043f3fc:
             iFadeB = iFadeTargetB;
         }
     }
     else {
-        if (iFadeB <= iFadeTargetB) goto LAB_0043f40d;
+        if (iFadeB <= iFadeTargetB) {
+            if (!bChanged) {
+                /* Nothing left to do */
+                bFading = 0;
+            }
+            uFadeRgb = (uint)CONCAT21(CONCAT11(u8FadeB, u8FadeG), u8FadeR);
+            return;
+        }
         iFadeB += iFadeStepB;
-        if (iFadeB < iFadeTargetB) goto LAB_0043f3fc;
+        if (iFadeB < iFadeTargetB) {
+            iFadeB = iFadeTargetB;
+        }
     }
     bChanged = true;
-    u8FadeB = (uchar)((uint)iFadeB >> 0x10);
-LAB_0043f40d:
+    u8FadeB = (uchar)((uint)iFadeB >> 16);
     if (!bChanged) {
         /* Nothing left to do */
         bFading = 0;
     }
-    uFadeRgb = (uint)CONCAT21(CONCAT11(u8FadeB,u8FadeG),u8FadeR);
+    uFadeRgb = (uint)CONCAT21(CONCAT11(u8FadeB, u8FadeG), u8FadeR);
 }
 
 /* 0x43F450
@@ -68,9 +81,9 @@ LAB_0043f40d:
 void PAL_ResetFade(void)
 {
     uFadeRgb = 0x808080;
-    u8FadeB = 0x80;
-    u8FadeG = 0x80;
-    u8FadeR = 0x80;
+    u8FadeB = 128;
+    u8FadeG = 128;
+    u8FadeR = 128;
     iFadeB = 0x800000;
     iFadeG = 0x800000;
     iFadeR = 0x800000;
@@ -94,10 +107,10 @@ int PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int mi
     iFadeTargetG = (minG + maxG + 1) * 0x8000;
     iFadeTargetB = (minB + maxB + 1) * 0x8000;
     if (fadeInTime == 0) {
-        u8FadeR = (uchar)((uint)iFadeTargetR >> 0x10);
-        u8FadeG = (uchar)((uint)iFadeTargetG >> 0x10);
-        u8FadeB = (uchar)((uint)iFadeTargetB >> 0x10);
-        uFadeRgb = (uint)u8FadeR + ((iFadeTargetB >> 0x10 & 0xffU) * 0x100 + (uint)u8FadeG) * 0x100;
+        u8FadeR = (uchar)((uint)iFadeTargetR >> 16);
+        u8FadeG = (uchar)((uint)iFadeTargetG >> 16);
+        u8FadeB = (uchar)((uint)iFadeTargetB >> 16);
+        uFadeRgb = (uint)u8FadeR + (((iFadeTargetB >> 16) & 0xffU) * 256 + (uint)u8FadeG) * 256;
         return uFadeRgb;
     }
     iFadeStepR = (iFadeTargetR - iFadeR) / fadeInTime;
@@ -127,48 +140,46 @@ void PAL_WaitForFade(void)
     if (pDrawnCelList != NULL) {
         /* The game stands still: the last frame is drawn again, darker or brighter */
         while (bFading != 0) {
-            tag = pDrawnCelList->tag;
             prim = pDrawnCelList;
-            while ((tag & 0xffffff) != 0xffffff) {
+            for (tag = pDrawnCelList->tag; (tag & 0xffffff) != 0xffffff; tag = prim->tag) {
                 prim = (P_TAG *)prim->tag;
                 /* 0xe1 = DR_MODE, it has no colour */
-                if ((prim->code != '\0') && (prim->code != 0xe1)) {
+                if (prim->code != 0 && prim->code != 225) {
                     if (lastR == prim->r0) {
                         c = u8FadeR;
                     }
                     else {
-                        c = (byte)(((uint)u8FadeR * (uint)prim->r0) / (uint)lastR);
+                        c = (byte)((uint)u8FadeR * (uint)prim->r0 / (uint)lastR);
                     }
                     prim->r0 = c;
                     if (lastG == prim->g0) {
                         newG = u8FadeG;
                     }
                     else {
-                        newG = (uchar)(((uint)u8FadeG * (uint)prim->g0) / (uint)lastG);
+                        newG = (uchar)((uint)u8FadeG * (uint)prim->g0 / (uint)lastG);
                     }
                     prim->g0 = newG;
                     if (lastB == prim->b0) {
                         newB = u8FadeB;
                     }
                     else {
-                        newB = (uchar)(((uint)u8FadeB * (uint)prim->b0) / (uint)lastB);
+                        newB = (uchar)((uint)u8FadeB * (uint)prim->b0 / (uint)lastB);
                     }
                     prim->b0 = newB;
                 }
-                tag = prim->tag;
             }
             GFX_DrawCelList(pDrawnCelList);
             lastR = u8FadeR;
             lastG = u8FadeG;
             lastB = u8FadeB;
             /* Never 0, the next round divides by it */
-            if (u8FadeR == '\0') {
+            if (u8FadeR == 0) {
                 lastR = 1;
             }
-            if (u8FadeG == '\0') {
+            if (u8FadeG == 0) {
                 lastG = 1;
             }
-            if (u8FadeB == '\0') {
+            if (u8FadeB == 0) {
                 lastB = 1;
             }
             PAL_StepFade();

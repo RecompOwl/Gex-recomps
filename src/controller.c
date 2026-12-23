@@ -13,19 +13,19 @@ void InitControllers(int count, Controller *controllers)
     int dst;
 
     dst = (int)controllers;
-    for (n = (uint)(count * 0x24) >> 2; n != 0; n--) {
+    for (n = (uint)(count * 36) >> 2; n != 0; n--) {
         ((Controller *)dst)->ctl_type = 0;
         dst = (int)&((Controller *)dst)->ctl_bits;
     }
-    for (rest = 0; rest != 0; rest--) {
+    for (rest = 0; rest < 0; rest++) {
         *(byte *)dst = 0;
         dst++;
     }
     pControllers = controllers;
-    offset = count * 0x24;
+    offset = count * 9;
     do {
-        offset -= 0x24;
-        *(uint *)((int)&pControllers[-1].ctl_type + offset) = 0;
+        offset -= 9;
+        (&pControllers[-1].ctl_type)[offset] = 0;
         offset = offset;
     } while (offset != 0);
 }
@@ -37,14 +37,12 @@ void InitControllers(int count, Controller *controllers)
    3DO retail (LaunchMe) address: 0x09734 */
 uint ReadBitsFromDigital(int nPad)
 {
-    int result;
     uint uBits;
 
-    result = GXINP_GetControlPad(nPad + 1,0,&uBits);
-    if (result < 0) {
+    if (GXINP_GetControlPad(nPad + 1, 0, &uBits) < 0) {
         return 0;
     }
-    return uBits >> 0x1c | uBits & 0xffc000f;
+    return (uBits >> 28) | (uBits & 0xffc000f);
 }
 
 /* 0x40F380
@@ -102,7 +100,7 @@ uint ReadBitsFromAI(int nPad)
 
     bits = 0;
     if (pfnAiInput != NULL) {
-        (*pfnAiInput)(nPad,0,0,(uint *)&bits,NULL,0,0);
+        (*pfnAiInput)(nPad, 0, 0, (uint *)&bits, NULL, 0, 0);
     }
     return bits;
 }
@@ -127,22 +125,19 @@ uint ReadControllerNoPlayback(int nPad)
    3DO retail (LaunchMe) address: 0x09624 */
 void CheckIdle(int bPressed)
 {
-    uint now;
-
     if (bPressed != 0) {
         /* Any button: note the time and wake up */
         uLastInputTime = WIN_GetVblankCount();
-        if ((bIdle != 0) && (pfnOnIdleEnd != NULL)) {
+        if (bIdle != 0 && pfnOnIdleEnd != NULL) {
             (*pfnOnIdleEnd)();
         }
         bIdle = 0;
         return;
     }
     if (bIdle != 0) {
-        now = WIN_GetVblankCount();
         /* Too long without a button (never reached, bIdle stays 0) */
-        if (nIdleLimit < now - uLastInputTime) {
-            if ((pfnOnIdle != NULL) && ((bIdleCallbackOnce == 0 || (bIdle == 0)))) {
+        if (nIdleLimit < WIN_GetVblankCount() - uLastInputTime) {
+            if (pfnOnIdle != NULL && (bIdleCallbackOnce == 0 || bIdle == 0)) {
                 (*pfnOnIdle)();
             }
             bIdle = 1;
@@ -158,7 +153,6 @@ void CheckIdle(int bPressed)
 uint ReadController(int nPad)
 {
     int bits;
-    int offset;
 
     /* A running recording replaces the real controller */
     if (pControllers[nPad].ctl_recording.ir_active == 0) {
@@ -200,8 +194,8 @@ void PlayRecording(InputRecording *rec)
     byte opcode;
 
     /* The last entry still holds */
-    if (1 < rec->ir_ticks) {
-        rec->ir_ticks = rec->ir_ticks + -1;
+    if (rec->ir_ticks > 1) {
+        rec->ir_ticks--;
         return;
     }
     do {
@@ -210,7 +204,9 @@ void PlayRecording(InputRecording *rec)
             args = rec->ir_pos + 1;
             /* 0x80 and up: own function from the table */
             rec->ir_pos = args;
-            if ((opcode & 0x80) == 0) break;
+            if ((opcode & 0x80) == 0) {
+                break;
+            }
             newPos = ((int (*)(byte *))rec->ir_opcodeFuncs[opcode & 0x7f])(args);
             rec->ir_pos = (byte *)newPos;
         }
@@ -227,7 +223,7 @@ void PlayRecording(InputRecording *rec)
             rec->ir_pos = frame + 4;
             byte0 = frame[4];
             rec->ir_pos = frame + 5;
-            rec->ir_bits = ((uint)byte3 << 0x10 | (uint)byte1) << 8 | (uint)byte2 << 0x10 | (uint)byte0;
+            rec->ir_bits = ((((uint)byte3 << 16) | (uint)byte1) << 8) | ((uint)byte2 << 16) | (uint)byte0;
             return;
         }
         /* 2: ticks, then an axis value */
@@ -271,11 +267,11 @@ int ReadAxisFromDigital(int nPad, int axis)
 
     if (axis == 0) {
         bitsX = pControllers[nPad].ctl_bits;
-        return aiDigitalAxis[((bitsX & 2) >> 1) + ((int)(bitsX << 0x1f) >> 0x1f) + 1];
+        return aiDigitalAxis[((bitsX & 2) >> 1) + ((int)(bitsX << 31) >> 31) + 1];
     }
     if (axis == 1) {
         bitsY = pControllers[nPad].ctl_bits;
-        return aiDigitalAxis[((int)(bitsY << 0x1d) >> 0x1f) + ((bitsY & 8) >> 3) + 1];
+        return aiDigitalAxis[((int)(bitsY << 29) >> 31) + ((bitsY & 8) >> 3) + 1];
     }
     return 0;
 }
@@ -335,7 +331,7 @@ int ReadAxisFromAI(int nPad, int axis)
 
     value = 0;
     if (pfnAiInput != NULL) {
-        (*pfnAiInput)(nPad,1,axis,NULL,&value,0,0);
+        (*pfnAiInput)(nPad, 1, axis, NULL, &value, 0, 0);
     }
     return value;
 }

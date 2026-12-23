@@ -31,19 +31,17 @@ void LST_InsertNodeAfter(NodeType *currentNode, NodeType *nodeToInsert)
 void LST_DetachNode(NodeType *node)
 {
     NodeType *before;
-    NodeType *after;
 
     before = node->nd_prev;
-    after = node->nd_next;
-    before->nd_next = after;
-    after->nd_prev = before;
+    before->nd_next = node->nd_next;
+    before->nd_next->nd_prev = before;
 }
 
 /* 0x42CC00
    Puts a node at the end of a list */
 void LST_AddNode(ListType *list, NodeType *obj)
 {
-    LST_InsertNodeBefore((NodeType *)&list->lst_tail,obj);
+    LST_InsertNodeBefore((NodeType *)&list->lst_tail, obj);
 }
 
 /* 0x42CC20
