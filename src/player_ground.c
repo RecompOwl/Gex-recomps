@@ -695,71 +695,60 @@ void InitPlayerStandJumpStart(GXPlayer *player)
 
 /* 0x424BD0
    StandJump (0x0C): rising: holding jump keeps yVel at gob_work1 for gob_work0 frames; air tail/tongue, bounce
-   dive, water re-jump; falls (Fall) once yVel passes -4 px (-2 in water); wall grab, tile breaking, landing */
+   dive, water re-jump; falls (Fall) once yVel passes -2 px (-4 in water); wall grab, tile breaking, landing */
 void PlayerStandJump(GXPlayer *player)
 {
-    int value;
-    bool noDive;
-
     PlayerEaseUpright(player);
     /* Jump held (or forced by gob_work2): keep the rise speed */
     if (abPadHeld.jump == 0 && player->gob_work2 == 0) {
         player->gob_work0 = 0;
     }
-    else {
-        if (player->gob_work0 == 0) {
-            if (player->gob_work2 == 0) {
-                goto LAB_00424c28;
-            }
-        }
-        else {
+    else if (player->gob_work0 != 0 || player->gob_work2 != 0) {
+        if (player->gob_work0 != 0) {
             player->gob_work0--;
         }
         player->gob_yVel = player->gob_work1;
     }
-LAB_00424c28:
     if (player->gob_work2 != 0) {
         player->gob_work2--;
     }
-    if (PlayerCheckAirActions(player) == 0) {
-        if (player->gob_work3 == 0) {
-            player->gob_work3 = -1;
-            noDive = true;
-        }
-        else {
-            noDive = PlayerCheckBounceDive(player) == 0;
-        }
-        if (noDive) {
-            if (PlayerInWater(player) != 0 && abPadPressed.jump != 0) {
-                InitPlayerStandJump(player);
-                return;
-            }
-            value = PlayerInWater(player);
-            /* Top of the jump: fall */
-            if ((value == 0 ? -0x20000 : -0x40000) < player->gob_yVel) {
-                InitPlayerFall(player);
-                return;
-            }
-            PlayerAirSteer(player, 0x10000);
-            PlayerMoveX(player);
-            iWallHitPoints = 0;
-            PlayerCheckWalls(pLevData, player);
-            if (PlayerTryGrabWall(player) == 0) {
-                PlayerMoveY(player);
-                /* Head hit a breakable tile */
-                if (PlayerBreakTilesAtHotspots(player) != 0) {
-                    PlayerHitFloorOrCeiling(player);
-                    StartPlayerFall(player);
-                    return;
-                }
-                TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
-                PlayerCheckSplash(player);
-                value = PlayerCheckBounceRequest(player);
-                if (value == 0 && (value = PlayerCheckLanding(player)) != 0) {
-                    InitPlayerStopFall(player);
-                }
-            }
-        }
+    if (PlayerCheckAirActions(player) != 0) {
+        return;
+    }
+    if (player->gob_work3 == 0) {
+        /* No bounce dive in the first tick */
+        player->gob_work3 = -1;
+    }
+    else if (PlayerCheckBounceDive(player) != 0) {
+        return;
+    }
+    if (PlayerInWater(player) != 0 && abPadPressed.jump != 0) {
+        InitPlayerStandJump(player);
+        return;
+    }
+    /* Top of the jump: fall */
+    if (player->gob_yVel > (PlayerInWater(player) != 0 ? -0x40000 : -0x20000)) {
+        InitPlayerFall(player);
+        return;
+    }
+    PlayerAirSteer(player, 0x10000);
+    PlayerMoveX(player);
+    iWallHitPoints = 0;
+    PlayerCheckWalls(pLevData, player);
+    if (PlayerTryGrabWall(player) != 0) {
+        return;
+    }
+    PlayerMoveY(player);
+    /* Head hit a breakable tile */
+    if (PlayerBreakTilesAtHotspots(player) != 0) {
+        PlayerHitFloorOrCeiling(player);
+        StartPlayerFall(player);
+        return;
+    }
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+    PlayerCheckSplash(player);
+    if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
+        InitPlayerStopFall(player);
     }
 }
 
@@ -814,12 +803,7 @@ void InitPlayerStandJump(GXPlayer *player)
    falling frame; lands in StopFall */
 void PlayerFall(GXPlayer *player)
 {
-    int value;
-    bool noDive;
-
-    noDive = true;
-    value = PlayerInWater(player);
-    if (value != 0 && (value = PlayerCheckBounceDive(player)) == 0 && abPadPressed.jump != 0) {
+    if (PlayerInWater(player) != 0 && PlayerCheckBounceDive(player) == 0 && abPadPressed.jump != 0) {
         InitPlayerStandJumpStart(player);
         return;
     }
@@ -835,40 +819,35 @@ void PlayerFall(GXPlayer *player)
             GOB_KeepOutOfTiles((GXObject *)player);
         }
     }
-    if (player->gob_work0 != 0) {
-        /* Still going up (gob_work0): switch to the falling frame once yVel > 2 px */
-        if (player->gob_yVel > 0x20000) {
-            player->gob_work0 = 0;
-            player->gob_work1 = 0;
-            player->gob_currentFrameGroup = 39;
-            player->gob_currentFrameIndex = 4;
-            GOB_KeepOutOfTiles((GXObject *)player);
-        }
-        if (player->gob_work0 != 0) {
-            goto LAB_00424f5a;
-        }
+    if (player->gob_work0 != 0 && player->gob_yVel > 0x20000) {
+        /* End of the slow part at the top: falling frame */
+        player->gob_work0 = 0;
+        player->gob_work1 = 0;
+        player->gob_currentFrameGroup = 39;
+        player->gob_currentFrameIndex = 4;
+        GOB_KeepOutOfTiles((GXObject *)player);
     }
-    noDive = PlayerCheckBounceDive(player) == 0;
-LAB_00424f5a:
-    if (noDive) {
-        PlayerAirSteer(player, 0x10000);
-        PlayerMoveX(player);
-        iWallHitPoints = 0;
-        PlayerCheckWalls(pLevData, player);
-        if (PlayerTryGrabWall(player) == 0) {
-            PlayerMoveY(player);
-            if (player->gob_yVel < 0 && PlayerBreakTilesAtHotspots(player) != 0) {
-                player->gob_yVel = 0;
-            }
-            bLandedOnTile = 0;
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
-            PlayerNudgeOffLedge(player);
-            PlayerCheckSplash(player);
-            value = PlayerCheckBounceRequest(player);
-            if (value == 0 && (value = PlayerCheckLanding(player)) != 0) {
-                InitPlayerStopFall(player);
-            }
-        }
+    /* No bounce dive in the slow part */
+    if (player->gob_work0 == 0 && PlayerCheckBounceDive(player) != 0) {
+        return;
+    }
+    PlayerAirSteer(player, 0x10000);
+    PlayerMoveX(player);
+    iWallHitPoints = 0;
+    PlayerCheckWalls(pLevData, player);
+    if (PlayerTryGrabWall(player) != 0) {
+        return;
+    }
+    PlayerMoveY(player);
+    if (player->gob_yVel < 0 && PlayerBreakTilesAtHotspots(player) != 0) {
+        player->gob_yVel = 0;
+    }
+    bLandedOnTile = 0;
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+    PlayerNudgeOffLedge(player);
+    PlayerCheckSplash(player);
+    if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
+        InitPlayerStopFall(player);
     }
 }
 
@@ -1137,52 +1116,43 @@ void InitPlayerJumpTongueLash(GXPlayer *player)
    JumpSwallow or Fall */
 void PlayerJumpTongueLashUp(GXPlayer *player)
 {
-    int value;
     FrameInfo fi;
+    bool bStop;
 
     if ((abPadPressed.jump != 0 && PlayerInWater(player) != 0) ||
         (abPadPressed.tail != 0 && abPadPressed.tongue == 0)) {
         PlayerClearMouthFull();
         if (pEatenObject != NULL) {
             InitPlayerJumpSwallow(player);
-            return;
         }
-        if (abPadPressed.jump == 0) {
+        else if (abPadPressed.jump == 0) {
             InitPlayerJumpTailWhack(player);
-            return;
         }
-        InitPlayerFall(player);
+        else {
+            InitPlayerFall(player);
+        }
         return;
     }
     PlayerEaseUpright(player);
     /* Tongue tip inside a solid tile: stop */
-    if (CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0) {
-        M1_GetAttributeFlagsAt(player->gob_xpos - 0xc0000, fi.fi_top);
-        value = M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top);
-        if (value != 0 || (value = M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top)) != 0) {
-            goto LAB_004258b6;
-        }
-    }
-    if (PlayerTryGrabFaceWall(player) == 0) {
-        value = PlayerCheckAirTail(player);
-        if (value == 0 && (value = PlayerCheckBounceDive(player)) == 0) {
-            player->gob_work0++;
-            if (player->gob_work0 > 1) {
-                player->gob_work0 = 0;
-                if (player->gob_currentFrameIndex == 10) {
-                LAB_004258b6:
-                    PlayerClearMouthFull();
-                    if (pEatenObject == NULL) {
-                        InitPlayerFall(player);
-                        return;
-                    }
-                    InitPlayerJumpSwallow(player);
-                    return;
-                }
+    bStop = CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0 &&
+            (M1_IsInsideSolidAt(player->gob_xpos - 0xc0000, fi.fi_top) != 0 ||
+             M1_IsInsideSolidAt(player->gob_xpos + 0xc0000, fi.fi_top) != 0);
+    if (!bStop && PlayerTryGrabFaceWall(player) == 0 && PlayerCheckAirTail(player) == 0 &&
+        PlayerCheckBounceDive(player) == 0) {
+        player->gob_work0++;
+        if (player->gob_work0 > 1) {
+            player->gob_work0 = 0;
+            if (player->gob_currentFrameIndex == 10) {
+                bStop = true;
+            }
+            else {
                 player->gob_currentFrameIndex++;
                 GOB_KeepOutOfTiles((GXObject *)player);
                 PlayerBreatheOrSpit(player);
             }
+        }
+        if (!bStop) {
             PlayerAirSteer(player, 0x10000);
             PlayerMoveX(player);
             iWallHitPoints = 0;
@@ -1190,20 +1160,30 @@ void PlayerJumpTongueLashUp(GXPlayer *player)
             PlayerMoveY(player);
             TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
             PlayerCheckSplash(player);
-            if (PlayerCheckBounceRequest(player) == 0) {
-                if (PlayerCheckLanding(player) != 0) {
-                    if (pEatenObject != NULL) {
-                        PlayerSwallowEatenObject();
-                        PlayerStartPowerUpAnim();
-                    }
-                    InitPlayerStopFall(player);
+            if (PlayerCheckBounceRequest(player) != 0) {
+                if (pEatenObject != NULL) {
+                    PlayerSwallowEatenObject();
+                    PlayerStartPowerUpAnim();
                 }
             }
-            else if (pEatenObject != NULL) {
-                PlayerSwallowEatenObject();
-                PlayerStartPowerUpAnim();
+            else if (PlayerCheckLanding(player) != 0) {
+                if (pEatenObject != NULL) {
+                    PlayerSwallowEatenObject();
+                    PlayerStartPowerUpAnim();
+                }
+                InitPlayerStopFall(player);
             }
         }
+    }
+    if (bStop) {
+        PlayerClearMouthFull();
+        if (pEatenObject == NULL) {
+            InitPlayerFall(player);
+        }
+        else {
+            InitPlayerJumpSwallow(player);
+        }
+        return;
     }
     PlayerHoldEatenObject(player);
 }
@@ -1523,10 +1503,6 @@ void InitPlayerRunJump(GXPlayer *player)
    RunFall (0x0F): running-jump fall; lands in RunStopFall */
 void PlayerRunFall(GXPlayer *player)
 {
-    int value;
-    bool noDive;
-
-    noDive = true;
     PlayerEaseUpright(player);
     if (PlayerInWater(player) != 0 && abPadPressed.jump != 0) {
         InitPlayerRunJumpStart(player);
@@ -1535,35 +1511,30 @@ void PlayerRunFall(GXPlayer *player)
     if (PlayerCheckAirActions(player) != 0) {
         return;
     }
-    if (player->gob_work0 != 0) {
-        /* work0 = still in the slow part at the top. No dive there */
-        if (player->gob_yVel > 0x20000) {
-            player->gob_work0 = 0;
-            player->gob_currentFrameIndex = 4;
-            GOB_KeepOutOfTiles((GXObject *)player);
-        }
-        if (player->gob_work0 != 0) {
-            goto LAB_00426212;
-        }
+    if (player->gob_work0 != 0 && player->gob_yVel > 0x20000) {
+        /* End of the slow part at the top */
+        player->gob_work0 = 0;
+        player->gob_currentFrameIndex = 4;
+        GOB_KeepOutOfTiles((GXObject *)player);
     }
-    noDive = PlayerCheckBounceDive(player) == 0;
-LAB_00426212:
-    if (noDive) {
-        PlayerAirSteer(player, 0x10000);
-        PlayerMoveX(player);
-        iWallHitPoints = 0;
-        PlayerCheckWalls(pLevData, player);
-        if (PlayerTryGrabWall(player) == 0) {
-            PlayerMoveY(player);
-            bLandedOnTile = 0;
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
-            PlayerNudgeOffLedge(player);
-            PlayerCheckSplash(player);
-            value = PlayerCheckBounceRequest(player);
-            if (value == 0 && (value = PlayerCheckLanding(player)) != 0) {
-                InitPlayerRunStopFall(player);
-            }
-        }
+    /* No bounce dive in the slow part */
+    if (player->gob_work0 == 0 && PlayerCheckBounceDive(player) != 0) {
+        return;
+    }
+    PlayerAirSteer(player, 0x10000);
+    PlayerMoveX(player);
+    iWallHitPoints = 0;
+    PlayerCheckWalls(pLevData, player);
+    if (PlayerTryGrabWall(player) != 0) {
+        return;
+    }
+    PlayerMoveY(player);
+    bLandedOnTile = 0;
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+    PlayerNudgeOffLedge(player);
+    PlayerCheckSplash(player);
+    if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
+        InitPlayerRunStopFall(player);
     }
 }
 

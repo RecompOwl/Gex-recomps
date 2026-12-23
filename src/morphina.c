@@ -207,25 +207,19 @@ void MorphinaDoit(Morphina *obj)
    Stays at the same place on the screen; flashes when hit */
 void MorphinaDraw(Morphina *obj)
 {
-    int value;
-    uint sign;
+    int savedPixc;
 
     obj->gob_xpos = obj->mor_screenX + iCameraX;
-    value = obj->gob_flashTime - 1;
-    obj->gob_flashTime = value;
-    if (value < 0) {
-        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        return;
-    }
-    sign = value >> 31;
-    if (((((value ^ sign) - sign) & 1) ^ sign) == sign) {
-        value = obj->gob_pixc;
+    obj->gob_flashTime--;
+    if (obj->gob_flashTime >= 0 && obj->gob_flashTime % 2 == 0) {
+        savedPixc = obj->gob_pixc;
         obj->gob_pixc = 0x1d001d00;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        obj->gob_pixc = value;
-        return;
+        obj->gob_pixc = savedPixc;
     }
-    GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+    else {
+        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+    }
 }
 
 /* 0x43B900

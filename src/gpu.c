@@ -89,10 +89,10 @@ void DrawPrim(P_TAG *prim)
     case 0x66:
         /* SPRT */
         if (bSemi == 0) {
-            (*apfnDrawSprt[iTexDepth])((SPRT *)prim);
+            apfnDrawSprt[iTexDepth]((SPRT *)prim);
         }
         else {
-            (*apfnDrawSprtSemi[iTexDepth])((SPRT *)prim);
+            apfnDrawSprtSemi[iTexDepth]((SPRT *)prim);
         }
         break;
     case 0x60:
@@ -323,7 +323,7 @@ static void GPU_CopySprt(TexelFunc *getTexel, int bSemi)
     row = pVram + iDrawY * 1024 + iDrawX;
     for (y = 0; y < nDrawH; y++) {
         for (x = 0; x < nDrawW; x++) {
-            pixel = (*getTexel)(iDrawU + x, iDrawV + y);
+            pixel = getTexel(iDrawU + x, iDrawV + y);
             if (pixel != 0) {
                 row[x] = bSemi ? GPU_Blend(pixel, row[x]) : pixel;
             }

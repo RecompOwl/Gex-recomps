@@ -295,6 +295,22 @@ int BOSS_ReadWord(byte **seq)
     return (int)value;
 }
 
+static void PadClear(PadButtons *pad)
+{
+    pad->left = 0;
+    pad->right = 0;
+    pad->up = 0;
+    pad->down = 0;
+    pad->tongue = 0;
+    pad->jump = 0;
+    pad->tail = 0;
+    pad->stop = 0;
+    pad->run = 0;
+    pad->rightShift = 0;
+    pad->pause = 0;
+    pad->stop2 = 0;
+}
+
 /* 0x430090
    Rez: follows the fight plan pRezSequence. After each hit the plan goes on with the next phase; the 5th hit
    ends the game.
@@ -304,12 +320,11 @@ int BOSS_ReadWord(byte **seq)
 void RezBossDoit(RezBoss *rez)
 {
     E_SEVENT event;
-    E_OB2 flags2;
-    int value;
     byte *script;
+    E_REZCMD cmd;
+    int value;
     int dy;
-    E_REZCMD state;
-    byte cmd;
+    int i;
 
     nRezTicks++;
     /* Rez talks: a chance every 8 seconds */
@@ -327,43 +342,19 @@ void RezBossDoit(RezBoss *rez)
     GOB_SaveOldState((GXObject *)rez);
     /* Intro: all buttons are ignored */
     if (bRezPadLocked != 0) {
-        abPadHeld.left = 0;
-        abPadHeld.right = 0;
-        abPadHeld.up = 0;
-        abPadHeld.down = 0;
-        abPadHeld.tongue = 0;
-        abPadHeld.jump = 0;
-        abPadHeld.tail = 0;
-        abPadHeld.stop = 0;
-        abPadHeld.run = 0;
-        abPadHeld.rightShift = 0;
-        abPadHeld.pause = 0;
-        abPadHeld.stop2 = 0;
-        abPadPressed.left = 0;
-        abPadPressed.right = 0;
-        abPadPressed.up = 0;
-        abPadPressed.down = 0;
-        abPadPressed.tongue = 0;
-        abPadPressed.jump = 0;
-        abPadPressed.tail = 0;
-        abPadPressed.stop = 0;
-        abPadPressed.run = 0;
-        abPadPressed.rightShift = 0;
-        abPadPressed.pause = 0;
-        abPadPressed.stop2 = 0;
+        PadClear(&abPadHeld);
+        PadClear(&abPadPressed);
         uPadState = 0;
     }
     /* Commands (100 and above) run at once, then one state script per tick */
-    cmd = *pRezSequence;
-    state = (E_REZCMD)cmd;
-    pRezSequence++;
+    cmd = *pRezSequence++;
     iRezOldDepth = rez->rez_depth;
     rez->gob_flags &= ~OB_EVENTMASK;
     ScriptObjMoveX((GXObject *)rez);
     ScriptObjMoveY((GXObject *)rez);
     if (cmd > 100) {
         do {
-            switch (state) {
+            switch (cmd) {
             case RC_CAM_GEX:
                 /* Camera: Gex, Rez, arena part, all; 0x69 / 0x6a = zoomed out at the left / right edge */
                 iZoomMin = 0x10000;
@@ -418,7 +409,7 @@ void RezBossDoit(RezBoss *rez)
             case RC_GOTO:
                 /* Goto */
                 value = BOSS_ReadWord(&pRezSequence);
-                pRezSequence = pRezSequence + value - 2;
+                pRezSequence += value - 2;
                 break;
             case RC_GAME_WON:
                 /* The game is won */
@@ -450,8 +441,7 @@ void RezBossDoit(RezBoss *rez)
                 RezOutObject((GXObject *)pPlayer);
                 break;
             case RC_WAIT:
-                nRezWaitTicks = (int)*pRezSequence;
-                pRezSequence++;
+                nRezWaitTicks = *pRezSequence++;
                 GOB_ResetPlatformHit((GXObject *)rez);
                 return;
             case RC_INVULNERABLE:
@@ -462,14 +452,14 @@ void RezBossDoit(RezBoss *rez)
                 /* Jump unless Gex is high up on the right half */
                 value = BOSS_ReadWord(&pRezSequence);
                 if ((pPlayer->gob_ypos > 0x1a00000 || pPlayer->gob_xpos < 0x1600000) && pPlayer->gob_xpos < 0x3840000) {
-                    pRezSequence = pRezSequence + value - 2;
+                    pRezSequence += value - 2;
                 }
                 break;
             case RC_GOTO_IF_GEX_RIGHT:
                 /* Jump if Gex is right of x = 1200 */
                 value = BOSS_ReadWord(&pRezSequence);
                 if (pPlayer->gob_xpos > 0x4b00000) {
-                    pRezSequence = pRezSequence + value - 2;
+                    pRezSequence += value - 2;
                 }
                 break;
             case RC_SET_NEXT_PHASE:
@@ -489,30 +479,30 @@ void RezBossDoit(RezBoss *rez)
                 rez->gob_flashTime = 0;
                 pRezSequence = pRezNextPhase;
             }
-            cmd = *pRezSequence;
-            state = (E_REZCMD)cmd;
-            pRezSequence++;
-        } while (state != 100 && cmd >= 100);
+            cmd = *pRezSequence++;
+        } while (cmd > 100);
     }
     /* Still running: stay at this step of the plan */
-    if (BOSS_RunStateScript((GXObject *)rez, state) == 0) {
+    if (BOSS_RunStateScript((GXObject *)rez, cmd) == 0) {
         pRezSequence--;
     }
     script = rez->gob_scripts[1].gas_scriptPtr;
     if (script != NULL) {
         rez->gob_scripts[1].gas_scriptPtr = SCRIPT_RunForObject((GXObject *)rez, rez->gob_scripts + 1, script, -1);
     }
-    if (bScriptVar1Counts == 0) {
-        if (bScriptVar2Counts != 0 && (iScriptVar2++, iScriptVar2 > 500)) {
-            iScriptVar2 = 0;
-            bScriptVar2Counts = 0;
-        }
-    }
-    else {
+    /* Clocks of the scripts: 500 ticks */
+    if (bScriptVar1Counts != 0) {
         iScriptVar1++;
         if (iScriptVar1 > 500) {
             iScriptVar1 = 0;
             bScriptVar1Counts = 0;
+        }
+    }
+    else if (bScriptVar2Counts != 0) {
+        iScriptVar2++;
+        if (iScriptVar2 > 500) {
+            iScriptVar2 = 0;
+            bScriptVar2Counts = 0;
         }
     }
     /* Order from the script */
@@ -549,31 +539,24 @@ void RezBossDoit(RezBoss *rez)
     case 10:
         bRezBeamOn = 1;
         break;
-    case 0xb:
+    case 11:
         bRezBeamOn = 0;
     }
-    if (rez->rez_order != 0) {
-        rez->rez_order = 0;
-    }
+    rez->rez_order = 0;
     /* Same event test as SCRIPT_RunObjectScripts, with its own context */
-    for (value = 0; value < 12; value++) {
-        event = rez->gob_events[value].goe_eventType;
-        if (event != SEV_NONE && (dy = (*apfnScriptEvents[event])((GXObject *)rez)) != 0) {
-            SCRIPT_RunForObject((GXObject *)rez, &oRezEventContext, rez->gob_events[value].goe_eventScript, event);
+    for (i = 0; i < 12; i++) {
+        event = rez->gob_events[i].goe_eventType;
+        if (event != SEV_NONE && apfnScriptEvents[event]((GXObject *)rez) != 0) {
+            SCRIPT_RunForObject((GXObject *)rez, &oRezEventContext, rez->gob_events[i].goe_eventScript, event);
         }
-    }
-    if ((iRezOldDepth <= 0x8000 && rez->rez_depth > 0x8000) || (iRezOldDepth > 0x10000 && rez->rez_depth <= 0x10000)) {
-        value = 2;
-    }
-    else {
-        if (iRezOldDepth <= 0 || rez->rez_depth != 0) {
-            GOB_ResetPlatformHit((GXObject *)rez);
-            return;
-        }
-        value = 3;
     }
     /* He passes the depth of the monitors: draw him behind or in front of them */
-    GOB_SetObjectDisplayPriority((GXObject *)rez, value);
+    if ((iRezOldDepth <= 0x8000 && rez->rez_depth > 0x8000) || (iRezOldDepth > 0x10000 && rez->rez_depth <= 0x10000)) {
+        GOB_SetObjectDisplayPriority((GXObject *)rez, 2);
+    }
+    else if (iRezOldDepth > 0 && rez->rez_depth == 0) {
+        GOB_SetObjectDisplayPriority((GXObject *)rez, 3);
+    }
     GOB_ResetPlatformHit((GXObject *)rez);
 }
 
@@ -581,39 +564,31 @@ void RezBossDoit(RezBoss *rez)
    Rez (type 229): draw with zoom, flashes when hit */
 void RezBossDraw(RezBoss *obj)
 {
-    int value;
-    uint sign;
-    int origX;
-    int origXScale;
-    int origY;
-    int origYScale;
+    int savedX;
+    int savedY;
+    int savedXScale;
+    int savedYScale;
+    int savedPixc;
 
-    origY = obj->gob_ypos;
-    origX = obj->gob_xpos;
-    origXScale = obj->gob_xScale;
-    origYScale = obj->gob_yScale;
+    savedX = obj->gob_xpos;
+    savedY = obj->gob_ypos;
+    savedXScale = obj->gob_xScale;
+    savedYScale = obj->gob_yScale;
     ZOOM_ApplyToObjectShifted((GXObject *)obj);
-    value = obj->gob_flashTime - 1;
-    obj->gob_flashTime = value;
-    if (value <= 0) {
+    obj->gob_flashTime--;
+    if (obj->gob_flashTime > 0 && obj->gob_flashTime % 2 == 0) {
+        savedPixc = obj->gob_pixc;
+        obj->gob_pixc = 0x1d001d00;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+        obj->gob_pixc = savedPixc;
     }
     else {
-        sign = value >> 31;
-        if (((((value ^ sign) - sign) & 1) ^ sign) == sign) {
-            value = obj->gob_pixc;
-            obj->gob_pixc = 0x1d001d00;
-            GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-            obj->gob_pixc = value;
-        }
-        else {
-            GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        }
+        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     }
-    obj->gob_xpos = origX;
-    obj->gob_ypos = origY;
-    obj->gob_xScale = origXScale;
-    obj->gob_yScale = origYScale;
+    obj->gob_xpos = savedX;
+    obj->gob_ypos = savedY;
+    obj->gob_xScale = savedXScale;
+    obj->gob_yScale = savedYScale;
     if (bRezBeamOn != 0) {
         RezBossDrawBeam(obj, obj->rez_orderValue);
     }
@@ -811,15 +786,14 @@ void RezArenaMonitorDoit(RezMonitor *obj)
 {
     if (obj->rmo_bStill == 1) {
         obj->gob_currentFrameGroup = 0;
+        obj->gob_currentFrameIndex = 0;
     }
     else {
         obj->gob_currentFrameIndex++;
-        if (obj->gob_currentFrameIndex < 3) {
-            goto LAB_00430e4b;
+        if (obj->gob_currentFrameIndex >= 3) {
+            obj->gob_currentFrameIndex = 0;
         }
     }
-    obj->gob_currentFrameIndex = 0;
-LAB_00430e4b:
     obj->rmo_hoverTicks--;
     if (obj->rmo_hoverTicks <= 0) {
         obj->rmo_hoverTicks = 3;

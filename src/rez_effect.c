@@ -65,7 +65,7 @@ void RezInDraw2(GXObject *obj)
         obj->gob_plut = NULL;
         obj->gob_drawFunc = drawFunc;
         obj->gob_flashTime = 0;
-        (*drawFunc)(obj);
+        drawFunc(obj);
     }
     else {
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {

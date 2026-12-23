@@ -1,5 +1,11 @@
 #include "gex.h"
 
+static void CAM_SetWindow(int *window, int start, int end)
+{
+    window[0] = start;
+    window[1] = end;
+}
+
 /* 0x40FE00
    Object type 206 init: camera barrier. Saves the object offset from the camera and snaps the camera once
    (CAM_ApplyStop with snap) */
@@ -24,162 +30,51 @@ void CAM_ApplyStop(CamStop *obj, int unused, int snap)
 {
     int relX;
     int relY;
-    int prevRelY;
     int prevRelX;
-    int objY;
-    bool hold;
-    int objX;
+    int prevRelY;
+    bool bCorner;
 
-    objX = obj->gob_xpos;
-    objY = obj->gob_ypos;
-    relX = objX - iCameraX;
-    relY = objY - iCameraY;
-    prevRelX = objX - iPrevCameraX;
-    prevRelY = objY - iPrevCameraY;
+    relX = obj->gob_xpos - iCameraX;
+    relY = obj->gob_ypos - iCameraY;
+    prevRelX = obj->gob_xpos - iPrevCameraX;
+    prevRelY = obj->gob_ypos - iPrevCameraY;
     switch (obj->cst_side) {
     case 0:
-        /* Side 0: object holds the left screen edge (camera may not scroll left past it) */
-        if (relY >= 0 && relY < 0xf00000) {
-            if (relY < 0x140000 || relY > 0xdc0000) {
-                if (relX >= 0) {
-                    if (snap == 0) {
-                        if (relX >= 0x140000 || (hold = true, iCameraDeltaX >= 0)) {
-                            hold = false;
-                        }
-                    }
-                    else {
-                        hold = relX < 0x1400000;
-                    }
-                    if (hold) {
-                        relX = prevRelX;
-                        iCameraX = objX;
-                    }
-                }
-            }
-            else if (relX >= 0) {
-                if (snap == 0) {
-                    if (prevRelX > 0 || (hold = true, iCameraDeltaX >= 0)) {
-                        hold = false;
-                    }
-                }
-                else {
-                    hold = relX < 0x1400000;
-                }
-                if (hold) {
-                    relX = prevRelX;
-                    iCameraX = objX;
-                }
-            }
+        /* Object holds the left screen edge (camera may not scroll left past it). Within 20 pixels of a corner it
+           holds when it is up to 20 pixels inside, elsewhere only when it was outside in the last tick */
+        bCorner = relY < 0x140000 || relY > 0xdc0000;
+        if (relY >= 0 && relY < 0xf00000 && relX >= 0 &&
+            (snap != 0 ? relX < 0x1400000 : iCameraDeltaX < 0 && (bCorner ? relX < 0x140000 : prevRelX <= 0))) {
+            relX = prevRelX;
+            iCameraX = obj->gob_xpos;
         }
         break;
     case 1:
-        /* Side 1: right edge, camera x = object x - 320 */
-        if (relY >= 0 && relY < 0xf00000) {
-            if (relY < 0x140000 || relY > 0xdc0000) {
-                if (relX <= 0x1400000) {
-                    if (snap == 0) {
-                        if (relX <= 0x12c0000 || (hold = true, iCameraDeltaX <= 0)) {
-                            hold = false;
-                        }
-                    }
-                    else {
-                        hold = relX >= 0;
-                    }
-                    if (hold) {
-                        relX = prevRelX;
-                        iCameraX = objX - 0x1400000;
-                    }
-                }
-            }
-            else if (relX <= 0x1400000) {
-                if (snap == 0) {
-                    if (prevRelX < 0x1400000 || (hold = true, iCameraDeltaX <= 0)) {
-                        hold = false;
-                    }
-                }
-                else {
-                    hold = relX >= 0;
-                }
-                if (hold) {
-                    relX = prevRelX;
-                    iCameraX = objX - 0x1400000;
-                }
-            }
+        /* Right edge, camera x = object x - 320 */
+        bCorner = relY < 0x140000 || relY > 0xdc0000;
+        if (relY >= 0 && relY < 0xf00000 && relX <= 0x1400000 &&
+            (snap != 0 ? relX >= 0 : iCameraDeltaX > 0 && (bCorner ? relX > 0x12c0000 : prevRelX >= 0x1400000))) {
+            relX = prevRelX;
+            iCameraX = obj->gob_xpos - 0x1400000;
         }
         break;
     case 2:
-        /* Side 2: top edge */
-        if (relX < 0 || relX >= 0x1400000) {
-            break;
+        /* Top edge */
+        bCorner = relX < 0x140000 || relX > 0x12c0000;
+        if (relX >= 0 && relX < 0x1400000 && relY >= 0 &&
+            (snap != 0 ? relY < 0xf00000 : iCameraDeltaY < 0 && (bCorner ? relY < 0x140000 : prevRelY <= 0))) {
+            relY = prevRelY;
+            iCameraY = obj->gob_ypos;
         }
-        if (relX < 0x140000 || relX > 0x12c0000) {
-            if (relY < 0) {
-                break;
-            }
-            if (snap == 0) {
-                if (relY >= 0x140000 || (hold = true, iCameraDeltaY >= 0)) {
-                    hold = false;
-                }
-            }
-            else {
-                hold = relY < 0xf00000;
-            }
-        }
-        else {
-            if (relY < 0) {
-                break;
-            }
-            if (snap == 0) {
-                if (prevRelY > 0 || (hold = true, iCameraDeltaY >= 0)) {
-                    hold = false;
-                }
-            }
-            else {
-                hold = relY < 0xf00000;
-            }
-        }
-        if (!hold) {
-            break;
-        }
-        goto LAB_00410180;
+        break;
     case 3:
-        /* Side 3: bottom edge, camera y = object y - 240 */
-        if (relX < 0 || relX >= 0x1400000) {
-            break;
+        /* Bottom edge, camera y = object y - 240 */
+        bCorner = relX < 0x140000 || relX > 0x12c0000;
+        if (relX >= 0 && relX < 0x1400000 && relY <= 0xf00000 &&
+            (snap != 0 ? relY >= 0 : iCameraDeltaY > 0 && (bCorner ? relY > 0xdc0000 : prevRelY >= 0xf00000))) {
+            relY = prevRelY;
+            iCameraY = obj->gob_ypos - 0xf00000;
         }
-        if (relX < 0x140000 || relX > 0x12c0000) {
-            if (relY > 0xf00000) {
-                break;
-            }
-            if (snap == 0) {
-                if (relY <= 0xdc0000 || (hold = true, iCameraDeltaY <= 0)) {
-                    hold = false;
-                }
-            }
-            else {
-                hold = relY >= 0;
-            }
-        }
-        else {
-            if (relY > 0xf00000) {
-                break;
-            }
-            if (snap == 0) {
-                if (prevRelY < 0xf00000 || (hold = true, iCameraDeltaY <= 0)) {
-                    hold = false;
-                }
-            }
-            else {
-                hold = relY >= 0;
-            }
-        }
-        if (!hold) {
-            break;
-        }
-        objY -= 0xf00000;
-    LAB_00410180:
-        relY = prevRelY;
-        iCameraY = objY;
     }
     obj->cst_screenX = relX;
     obj->cst_screenY = relY;
@@ -222,365 +117,249 @@ int CAM_ApplyBufferedPosition(void)
     return 0;
 }
 
+/* Writes value into a history of nEntries (a power of 2) values and keeps their sum */
+static void CAM_AddToHistory(int *history, int nEntries, int *index, int *sum, int value)
+{
+    *sum += value - history[*index];
+    history[*index] = value;
+    *index = (*index + 1) & (nEntries - 1);
+}
+
+/* Speed limit for y: average of the last 32 ticks, so the camera starts softly */
+static int CAM_SmoothYSpeed(int speed)
+{
+    CAM_AddToHistory(aCamYSpeedHistory, 32, &iCamYSpeedIndex, &iCamYSpeedSum, speed);
+    return iCamYSpeedSum >> 5;
+}
+
+/* Changes to a moving window, which starts again at its default place */
+static void CAM_TakeMovingWindow(int *window, int *moving, int *defaults)
+{
+    CAM_SetWindow(window, moving[0], moving[1]);
+    CAM_SetWindow(moving, defaults[0], defaults[1]);
+}
+
+/* Window and target on the screen for x. Returns the largest step of the camera */
+static int CAM_FollowPlayerX(int screenX, int playerDx)
+{
+    int lookDir;
+    int maxStep;
+    bool bLooksLeft;
+    bool bLooksRight;
+
+    maxStep = iCamMaxXSpeed + abs(playerDx);
+    if (iCamMode == CAM_GROUND || iCamMode == CAM_DUCK) {
+        bLooksLeft = true;
+        bLooksRight = true;
+        if (iCamPlayerState != PS_RunTurnStop) {
+            /* 6 = Gex looks left, 10 = right */
+            lookDir = CAM_GetPlayerDirection();
+            if (lookDir == 6) {
+                bLooksRight = false;
+            }
+            if (lookDir == 10) {
+                bLooksLeft = false;
+            }
+        }
+        /* Movement of the last 8 ticks; more than 13 pixels to one side moves the window */
+        if (playerDx != 0) {
+            CAM_AddToHistory(aCamPlayerDxHistory, 8, &iCamPlayerDxIndex, &iCamPlayerDxSum, playerDx);
+        }
+        if (playerDx > 0) {
+            if (iCamPlayerDxSum > 0xd0000) {
+                if (bLooksRight) {
+                    CAM_SetWindow(aCamWindowX, aCamWindowXMovingRight[0], aCamWindowXMovingRight[1]);
+                }
+                else {
+                    /* Walks right but looks left: keep him near the middle */
+                    CAM_SetWindow(aCamWindowX, 0x980000, 0xa00000);
+                }
+            }
+            CAM_SetWindow(aCamWindowXMovingRight, aCamWindowXRightDefault[0], aCamWindowXRightDefault[1]);
+        }
+        else if (playerDx < 0) {
+            if (iCamPlayerDxSum < -0xd0000) {
+                if (bLooksLeft) {
+                    CAM_SetWindow(aCamWindowX, aCamWindowXMovingLeft[0], aCamWindowXMovingLeft[1]);
+                }
+                else {
+                    CAM_SetWindow(aCamWindowX, 0xa00000, 0xa80000);
+                }
+            }
+            CAM_SetWindow(aCamWindowXMovingLeft, aCamWindowXLeftDefault[0], aCamWindowXLeftDefault[1]);
+        }
+    }
+    else if (playerDx < 0 && screenX < aCamWindowX[0]) {
+        if (iCamPlayerState == PS_RunTurn) {
+            CAM_TakeMovingWindow(aCamWindowX, aCamWindowXMovingRight, aCamWindowXRightDefault);
+        }
+        else {
+            CAM_TakeMovingWindow(aCamWindowX, aCamWindowXMovingLeft, aCamWindowXLeftDefault);
+        }
+    }
+    else if (playerDx > 0 && screenX > aCamWindowX[1]) {
+        if (iCamPlayerState == PS_RunTurn) {
+            CAM_TakeMovingWindow(aCamWindowX, aCamWindowXMovingLeft, aCamWindowXLeftDefault);
+        }
+        else {
+            CAM_TakeMovingWindow(aCamWindowX, aCamWindowXMovingRight, aCamWindowXRightDefault);
+        }
+    }
+    iCamTargetX = screenX;
+    if (iCamMode == CAM_AIR) {
+        /* In the air: to the middle, when he flies away from it */
+        if (playerDx < 0 && screenX < 0xa00000) {
+            CAM_TakeMovingWindow(aCamWindowX, aCamWindowXMovingLeft, aCamWindowXLeftDefault);
+        }
+        else if (playerDx > 0 && screenX > 0xa00000) {
+            CAM_TakeMovingWindow(aCamWindowX, aCamWindowXMovingRight, aCamWindowXRightDefault);
+        }
+        else {
+            return 0;
+        }
+        iCamTargetX = 0xa00000;
+        return maxStep + 0x40000;
+    }
+    if (screenX < aCamWindowX[0]) {
+        maxStep += 0x40000;
+        iCamTargetX = aCamWindowX[0];
+    }
+    else if (screenX > aCamWindowX[1]) {
+        maxStep += 0x40000;
+        iCamTargetX = aCamWindowX[1];
+    }
+    /* Average speed of the last 32 ticks, so the camera starts softly */
+    CAM_AddToHistory(aCamXSpeedHistory, 32, &iCamXSpeedIndex, &iCamXSpeedSum, maxStep);
+    return iCamXSpeedSum >> 5;
+}
+
+/* The same for y */
+static int CAM_FollowPlayerY(int screenY, int playerDy)
+{
+    int maxStep;
+
+    maxStep = iCamMaxYSpeed + abs(playerDy);
+    if (pCamPlayerPlatform != NULL && (iCamMode == CAM_GROUND || iCamMode == CAM_DUCK)) {
+        /* On a platform: looks ahead in its direction */
+        CAM_AddToHistory(aCamPlayerDyHistory, 2, &iCamPlayerDyIndex, &iCamPlayerDySum, playerDy);
+        if (playerDy < 0 && screenY < aCamWindowY[0]) {
+            CAM_TakeMovingWindow(aCamWindowY, aCamWindowYMovingUp, aCamWindowYDefault);
+            aCamWindowY[0] = 0x640000;
+        }
+        else if (playerDy > 0 && screenY > aCamWindowY[1]) {
+            CAM_TakeMovingWindow(aCamWindowY, aCamWindowYMovingDown, aCamWindowYDefault);
+            aCamWindowY[0] = 0x640000;
+        }
+        if (iCamPlayerDySum > 0x30000) {
+            iCamYState = 2;
+            iCamTargetY = aCamWindowY[0];
+        }
+        else if (iCamPlayerDySum < -0x30000) {
+            iCamYState = 2;
+            iCamTargetY = aCamWindowY[1];
+        }
+        else if (playerDy < 0 && screenY < aCamWindowY[0]) {
+            iCamTargetY = aCamWindowY[0];
+        }
+        else if (playerDy > 0 && screenY > aCamWindowY[1]) {
+            iCamTargetY = aCamWindowY[1];
+        }
+        else {
+            iCamTargetY = screenY;
+        }
+        return CAM_SmoothYSpeed(maxStep);
+    }
+    CAM_AddToHistory(aCamPlayerDyHistory, 2, &iCamPlayerDyIndex, &iCamPlayerDySum, 0);
+    if (iCamPlayerState == PS_Slide45) {
+        iCamTargetY = 0x960000;
+        return maxStep;
+    }
+    if (screenY < aCamWindowY[0]) {
+        iCamTargetY = aCamWindowYMovingUp[0];
+        CAM_TakeMovingWindow(aCamWindowY, aCamWindowYMovingUp, aCamWindowYDefault);
+        return CAM_SmoothYSpeed(maxStep);
+    }
+    if (screenY > aCamWindowY[1]) {
+        iCamTargetY = aCamWindowYMovingDown[1];
+        CAM_TakeMovingWindow(aCamWindowY, aCamWindowYMovingDown, aCamWindowYDefault);
+        return iCamMode == CAM_AIR ? maxStep : CAM_SmoothYSpeed(maxStep);
+    }
+    iCamTargetY = screenY;
+    return iCamMaxYSpeed;
+}
+
+static int CAM_LimitStep(int distance, int maxStep)
+{
+    if (abs(distance) > maxStep) {
+        return distance > 0 ? maxStep : -maxStep;
+    }
+    return distance;
+}
+
 /* 0x410280
    Moves the camera after Gex. Gex may move freely in a window on the screen (aCamWindowX and the y window);
    the window depends on where he looks, on the camera mode and on up/down */
 void CAM_FollowPlayer(void)
 {
-    uint lookDir;
-    int targetX;
-    int playerDy;
-    int screenY;
-    int overY;
-    int xSpeed;
-    int maxStepX;
-    int screenX;
-    int overX;
-    int ySpeedPlatDown;
-    int speedY;
-    int ySpeedPlat;
-    int ySpeedPlatUp;
-    int ySpeed;
-    bool bNotLeft;
     int playerDx;
-    int bLooksRight;
-    int playerY;
+    int playerDy;
+    int screenX;
+    int screenY;
+    int targetX;
     int targetY;
-    int bLooksLeft;
-    int oldDx;
-    int oldXSpeed;
-    int windowTopUp;
-    int oldSpeedDown;
-    int oldSpeedUp;
-    int oldDy;
-    int oldSpeedPlatUp;
-    int oldSpeedPlat;
-    int oldSpeedPlatDown;
-    int mapWidth;
-    int mapHeight;
-    int absDx;
-    uint moveX;
-    uint moveY;
-    PlayerState camPlayerState;
-    bool bMovesRight;
+    int maxStepX;
+    int maxStepY;
 
-    speedY = iCamMaxYSpeed;
-    if (pPlayer != NULL && bCameraFollowEnabled != 0) {
-        iPrevCameraX = iCameraX;
-        iPrevCameraY = iCameraY;
-        /* Here bLooksLeft holds the x of Gex, the compiler uses its register twice */
-        bLooksLeft = pPlayer->gob_xpos;
-        /* How far Gex moved since the last tick */
-        screenX = bLooksLeft - iCameraX + iCamPlayerXOffset;
-        playerY = pPlayer->gob_ypos;
-        screenY = playerY - iCameraY + iCamPlayerYOffset;
-        if (iCamPlayerState == PS_Push) {
-            playerDx = 0;
-        }
-        else {
-            playerDx = bLooksLeft - iPreservedPlayerX;
-        }
-        bNotLeft = playerDx >= 0;
-        bMovesRight = playerDx > 0;
-        if (playerDx < 0) {
-            absDx = -playerDx;
-        }
-        else {
-            absDx = playerDx;
-        }
-        xSpeed = iCamMaxXSpeed + absDx;
-        playerDy = playerY - iPreservedPlayerY;
-        iPreservedPlayerY = pPlayer->gob_ypos;
-        iPreservedPlayerX = bLooksLeft;
-        if (iCamMode == CAM_GROUND || iCamMode == CAM_DUCK) {
-            bLooksRight = bLooksLeft;
-            if (iCamPlayerState != PS_RunTurnStop) {
-                /* 6 = Gex looks left, 10 = right */
-                lookDir = CAM_GetPlayerDirection();
-                if (lookDir == 6) {
-                    bLooksRight = 0;
-                    bLooksLeft = 1;
-                }
-                if (lookDir == 10) {
-                    bLooksRight = 1;
-                    bLooksLeft = 0;
-                }
-            }
-            if (bNotLeft) {
-                if (bMovesRight) {
-                    oldDx = aCamPlayerDxHistory[iCamPlayerDxIndex];
-                    /* Movement of the last 8 ticks; more than 13 pixels to one side moves the window */
-                    aCamPlayerDxHistory[iCamPlayerDxIndex] = playerDx;
-                    iCamPlayerDxSum = iCamPlayerDxSum - oldDx + playerDx;
-                    iCamPlayerDxIndex = (iCamPlayerDxIndex + 1U) & 7;
-                    if (bLooksRight == 0) {
-                        if (iCamPlayerDxSum > 0xd0000) {
-                            /* Walks right but looks left: keep him near the middle */
-                            aCamWindowX[0] = 0x980000;
-                            aCamWindowX[1] = 0xa00000;
-                        }
-                    }
-                    else if (iCamPlayerDxSum > 0xd0000) {
-                        aCamWindowX[0] = aCamWindowXMovingRight[0];
-                        aCamWindowX[1] = aCamWindowXMovingRight[1];
-                    }
-                    aCamWindowXMovingRight[0] = aCamWindowXRightDefault[0];
-                    aCamWindowXMovingRight[1] = aCamWindowXRightDefault[1];
-                }
-            }
-            else {
-                iCamPlayerDxSum -= aCamPlayerDxHistory[iCamPlayerDxIndex];
-                aCamPlayerDxHistory[iCamPlayerDxIndex] = playerDx;
-                iCamPlayerDxSum += playerDx;
-                iCamPlayerDxIndex = (iCamPlayerDxIndex + 1U) & 7;
-                if (bLooksLeft == 0) {
-                    if (iCamPlayerDxSum < -0xd0000) {
-                        /* The same to the left */
-                        aCamWindowX[0] = 0xa00000;
-                        aCamWindowX[1] = 0xa80000;
-                    }
-                }
-                else if (iCamPlayerDxSum < -0xd0000) {
-                    aCamWindowX[0] = aCamWindowXMovingLeft[0];
-                    aCamWindowX[1] = aCamWindowXMovingLeft[1];
-                }
-                aCamWindowXMovingLeft[0] = aCamWindowXLeftDefault[0];
-                aCamWindowXMovingLeft[1] = aCamWindowXLeftDefault[1];
-            }
-        }
-        else if (iCamPlayerState == PS_RunTurn) {
-            if (bNotLeft || aCamWindowX[0] <= screenX) {
-                if (bMovesRight && aCamWindowX[1] < screenX) {
-                    aCamWindowX[0] = aCamWindowXMovingLeft[0];
-                    aCamWindowX[1] = aCamWindowXMovingLeft[1];
-                    aCamWindowXMovingLeft[0] = aCamWindowXLeftDefault[0];
-                    aCamWindowXMovingLeft[1] = aCamWindowXLeftDefault[1];
-                }
-            }
-            else {
-                aCamWindowX[0] = aCamWindowXMovingRight[0];
-                aCamWindowX[1] = aCamWindowXMovingRight[1];
-                aCamWindowXMovingRight[0] = aCamWindowXRightDefault[0];
-                aCamWindowXMovingRight[1] = aCamWindowXRightDefault[1];
-            }
-        }
-        else if (bNotLeft || aCamWindowX[0] <= screenX) {
-            if (bMovesRight && aCamWindowX[1] < screenX) {
-                aCamWindowX[0] = aCamWindowXMovingRight[0];
-                aCamWindowX[1] = aCamWindowXMovingRight[1];
-                aCamWindowXMovingRight[0] = aCamWindowXRightDefault[0];
-                aCamWindowXMovingRight[1] = aCamWindowXRightDefault[1];
-            }
-        }
-        else {
-            aCamWindowX[0] = aCamWindowXMovingLeft[0];
-            aCamWindowX[1] = aCamWindowXMovingLeft[1];
-            aCamWindowXMovingLeft[0] = aCamWindowXLeftDefault[0];
-            aCamWindowXMovingLeft[1] = aCamWindowXLeftDefault[1];
-        }
-        iCamTargetX = screenX;
-        if (iCamMode == CAM_AIR) {
-            if (bNotLeft || screenX >= 0xa00000) {
-                if (!bMovesRight || screenX <= 0xa00000) {
-                    maxStepX = 0;
-                }
-                else {
-                    aCamWindowX[0] = aCamWindowXMovingRight[0];
-                    maxStepX = xSpeed + 0x40000;
-                    aCamWindowX[1] = aCamWindowXMovingRight[1];
-                    aCamWindowXMovingRight[0] = aCamWindowXRightDefault[0];
-                    iCamTargetX = 0xa00000;
-                    aCamWindowXMovingRight[1] = aCamWindowXRightDefault[1];
-                }
-            }
-            else {
-                aCamWindowX[0] = aCamWindowXMovingLeft[0];
-                maxStepX = xSpeed + 0x40000;
-                aCamWindowX[1] = aCamWindowXMovingLeft[1];
-                aCamWindowXMovingLeft[0] = aCamWindowXLeftDefault[0];
-                iCamTargetX = 0xa00000;
-                aCamWindowXMovingLeft[1] = aCamWindowXLeftDefault[1];
-            }
-        }
-        else {
-            if (screenX < aCamWindowX[0]) {
-                xSpeed += 0x40000;
-                iCamTargetX = aCamWindowX[0];
-            }
-            else if (aCamWindowX[1] < screenX) {
-                xSpeed += 0x40000;
-                iCamTargetX = aCamWindowX[1];
-            }
-            oldXSpeed = aCamXSpeedHistory[iCamXSpeedIndex];
-            /* Average speed of the last 32 ticks, so the camera starts softly */
-            aCamXSpeedHistory[iCamXSpeedIndex] = xSpeed;
-            iCamXSpeedSum = iCamXSpeedSum - oldXSpeed + xSpeed;
-            maxStepX = iCamXSpeedSum >> 5;
-            iCamXSpeedIndex = (iCamXSpeedIndex + 1U) & 0x1f;
-        }
-        camPlayerState = iCamPlayerState;
-        overY = playerDy >> 31;
-        if (pCamPlayerPlatform == NULL || (iCamMode != CAM_GROUND && iCamMode != CAM_DUCK)) {
-            iCamPlayerDySum -= aCamPlayerDyHistory[iCamPlayerDyIndex];
-            aCamPlayerDyHistory[iCamPlayerDyIndex] = 0;
-            iCamTargetY = aCamWindowYMovingDown[1];
-            windowTopUp = aCamWindowYMovingUp[0];
-            iCamPlayerDyIndex = (iCamPlayerDyIndex + 1U) & 1;
-            if (camPlayerState == PS_Slide45) {
-                iCamTargetY = 0x960000;
-                speedY = speedY - overY + (playerDy ^ overY);
-            }
-            else if (screenY < aCamWindowY[0]) {
-                aCamWindowY[0] = aCamWindowYMovingUp[0];
-                aCamWindowY[1] = aCamWindowYMovingUp[1];
-                aCamWindowYMovingUp[0] = aCamWindowYDefault[0];
-                aCamWindowYMovingUp[1] = aCamWindowYDefault[1];
-                ySpeed = speedY - overY + (playerDy ^ overY);
-                iCamTargetY = windowTopUp;
-                oldSpeedUp = aCamYSpeedHistory[iCamYSpeedIndex];
-                aCamYSpeedHistory[iCamYSpeedIndex] = ySpeed;
-                iCamYSpeedSum = iCamYSpeedSum - oldSpeedUp + ySpeed;
-                iCamYSpeedIndex = (iCamYSpeedIndex + 1U) & 0x1f;
-                speedY = iCamYSpeedSum >> 5;
-            }
-            else if (aCamWindowY[1] < screenY) {
-                aCamWindowY[0] = aCamWindowYMovingDown[0];
-                aCamWindowY[1] = aCamWindowYMovingDown[1];
-                aCamWindowYMovingDown[0] = aCamWindowYDefault[0];
-                aCamWindowYMovingDown[1] = aCamWindowYDefault[1];
-                speedY = speedY - overY + (playerDy ^ overY);
-                if (iCamMode != CAM_AIR) {
-                    oldSpeedDown = aCamYSpeedHistory[iCamYSpeedIndex];
-                    aCamYSpeedHistory[iCamYSpeedIndex] = speedY;
-                    iCamYSpeedSum = iCamYSpeedSum - oldSpeedDown + speedY;
-                    speedY = iCamYSpeedSum >> 5;
-                    iCamYSpeedIndex = (iCamYSpeedIndex + 1U) & 0x1f;
-                }
-            }
-            else {
-                iCamTargetY = screenY;
-            }
-        }
-        else {
-            oldDy = aCamPlayerDyHistory[iCamPlayerDyIndex];
-            aCamPlayerDyHistory[iCamPlayerDyIndex] = playerDy;
-            iCamPlayerDySum = iCamPlayerDySum - oldDy + playerDy;
-            iCamPlayerDyIndex = (iCamPlayerDyIndex + 1U) & 1;
-            if (playerDy >= 0 || aCamWindowY[0] <= screenY) {
-                if (playerDy > 0 && aCamWindowY[1] < screenY) {
-                    aCamWindowY[1] = aCamWindowYMovingDown[1];
-                    aCamWindowYMovingDown[0] = aCamWindowYDefault[0];
-                    aCamWindowYMovingDown[1] = aCamWindowYDefault[1];
-                    aCamWindowY[0] = 0x640000;
-                }
-            }
-            else {
-                aCamWindowY[1] = aCamWindowYMovingUp[1];
-                aCamWindowYMovingUp[0] = aCamWindowYDefault[0];
-                aCamWindowYMovingUp[1] = aCamWindowYDefault[1];
-                aCamWindowY[0] = 0x640000;
-            }
-            if (iCamPlayerDySum <= 0x30000) {
-                if (iCamPlayerDySum < -0x30000) {
-                    iCamYState = 2;
-                    ySpeedPlat = speedY - overY + (playerDy ^ overY);
-                    iCamTargetY = aCamWindowY[1];
-                    oldSpeedPlat = aCamYSpeedHistory[iCamYSpeedIndex];
-                    aCamYSpeedHistory[iCamYSpeedIndex] = ySpeedPlat;
-                    iCamYSpeedSum = iCamYSpeedSum - oldSpeedPlat + ySpeedPlat;
-                    iCamYSpeedIndex = (iCamYSpeedIndex + 1U) & 0x1f;
-                    speedY = iCamYSpeedSum >> 5;
-                }
-                else {
-                    if (playerDy >= 0 || aCamWindowY[0] <= screenY) {
-                        if (playerDy <= 0 || screenY <= aCamWindowY[1]) {
-                            iCamTargetY = screenY;
-                        }
-                        else {
-                            iCamTargetY = aCamWindowY[1];
-                        }
-                    }
-                    else {
-                        iCamTargetY = aCamWindowY[0];
-                    }
-                    ySpeedPlatUp = speedY - overY + (playerDy ^ overY);
-                    oldSpeedPlatUp = aCamYSpeedHistory[iCamYSpeedIndex];
-                    aCamYSpeedHistory[iCamYSpeedIndex] = ySpeedPlatUp;
-                    iCamYSpeedSum = iCamYSpeedSum - oldSpeedPlatUp + ySpeedPlatUp;
-                    speedY = iCamYSpeedSum >> 5;
-                    iCamYSpeedIndex = (iCamYSpeedIndex + 1U) & 0x1f;
-                }
-            }
-            else {
-                iCamYState = 2;
-                ySpeedPlatDown = speedY - overY + (playerDy ^ overY);
-                iCamTargetY = aCamWindowY[0];
-                oldSpeedPlatDown = aCamYSpeedHistory[iCamYSpeedIndex];
-                aCamYSpeedHistory[iCamYSpeedIndex] = ySpeedPlatDown;
-                iCamYSpeedSum = iCamYSpeedSum - oldSpeedPlatDown + ySpeedPlatDown;
-                iCamYSpeedIndex = (iCamYSpeedIndex + 1U) & 0x1f;
-                speedY = iCamYSpeedSum >> 5;
-            }
-        }
-        if (iCamTargetY == screenY && iCamYState == 1) {
-            iCamYState = 2;
-        }
-        targetX = iCamTargetX;
-        targetY = iCamTargetY;
-        if (iCamMode == CAM_TUBE) {
-            /* In a tube: keep Gex in the middle of the screen */
-            targetX = 0xa00000;
-            targetY = 0x780000;
-            speedY = 0x140000;
-            maxStepX = 0x140000;
-        }
-        /* Go to the target, but not faster than the limit */
-        overX = screenX - targetX;
-        overY = screenY - targetY;
-        moveX = overX;
-        if (maxStepX < abs(overX)) {
-            moveX = maxStepX;
-            if (overX <= 0) {
-                moveX = -maxStepX;
-            }
-        }
-        moveY = overY;
-        if (speedY < (int)abs(overY)) {
-            moveY = speedY;
-            if (overY <= 0) {
-                moveY = -speedY;
-            }
-        }
-        if (iAutoscrollSpeedX == 0) {
-            iCameraX += moveX;
-        }
-        else if (iAutoscrollSpeedX != 0x7fffffff) {
-            iCameraX += iAutoscrollSpeedX;
-        }
-        if (iAutoscrollSpeedY == 0) {
-            iCameraY += moveY;
-        }
-        else if (iAutoscrollSpeedY != 0x7fffffff) {
-            iCameraY += iAutoscrollSpeedY;
-        }
-        if (iCameraX < 0) {
-            iCameraX = 0;
-        }
-        if (iCameraY < 0) {
-            iCameraY = 0;
-        }
-        /* Stay inside the map (320 x 240 view) */
-        mapWidth = pLevData->lvl_map->rmp_width;
-        if (mapWidth - 0x1400000 <= iCameraX) {
-            iCameraX = mapWidth - 0x1410000;
-        }
-        mapHeight = pLevData->lvl_map->rmp_height;
-        if (mapHeight - 0xf00000 <= iCameraY) {
-            iCameraY = mapHeight - 0xf10000;
-        }
-        iCameraDeltaX = iCameraX - iPrevCameraX;
-        iCameraDeltaY = iCameraY - iPrevCameraY;
+    if (pPlayer == NULL || bCameraFollowEnabled == 0) {
+        return;
     }
+    iPrevCameraX = iCameraX;
+    iPrevCameraY = iCameraY;
+    screenX = pPlayer->gob_xpos - iCameraX + iCamPlayerXOffset;
+    screenY = pPlayer->gob_ypos - iCameraY + iCamPlayerYOffset;
+    /* How far Gex moved since the last tick */
+    playerDx = iCamPlayerState == PS_Push ? 0 : pPlayer->gob_xpos - iPreservedPlayerX;
+    playerDy = pPlayer->gob_ypos - iPreservedPlayerY;
+    iPreservedPlayerX = pPlayer->gob_xpos;
+    iPreservedPlayerY = pPlayer->gob_ypos;
+    maxStepX = CAM_FollowPlayerX(screenX, playerDx);
+    maxStepY = CAM_FollowPlayerY(screenY, playerDy);
+    if (iCamTargetY == screenY && iCamYState == 1) {
+        iCamYState = 2;
+    }
+    targetX = iCamTargetX;
+    targetY = iCamTargetY;
+    if (iCamMode == CAM_TUBE) {
+        /* In a tube: keep Gex in the middle of the screen */
+        targetX = 0xa00000;
+        targetY = 0x780000;
+        maxStepX = 0x140000;
+        maxStepY = 0x140000;
+    }
+    /* Go to the target, but not faster than the limit. Autoscroll: 0 = off, 0x7fffffff = stands still */
+    if (iAutoscrollSpeedX == 0) {
+        iCameraX += CAM_LimitStep(screenX - targetX, maxStepX);
+    }
+    else if (iAutoscrollSpeedX != 0x7fffffff) {
+        iCameraX += iAutoscrollSpeedX;
+    }
+    if (iAutoscrollSpeedY == 0) {
+        iCameraY += CAM_LimitStep(screenY - targetY, maxStepY);
+    }
+    else if (iAutoscrollSpeedY != 0x7fffffff) {
+        iCameraY += iAutoscrollSpeedY;
+    }
+    /* Stay inside the map (320 x 240 view) */
+    iCameraX = max(iCameraX, 0);
+    iCameraY = max(iCameraY, 0);
+    if (iCameraX >= pLevData->lvl_map->rmp_width - 0x1400000) {
+        iCameraX = pLevData->lvl_map->rmp_width - 0x1410000;
+    }
+    if (iCameraY >= pLevData->lvl_map->rmp_height - 0xf00000) {
+        iCameraY = pLevData->lvl_map->rmp_height - 0xf10000;
+    }
+    iCameraDeltaX = iCameraX - iPrevCameraX;
+    iCameraDeltaY = iCameraY - iPrevCameraY;
 }
 
 /* 0x410C60
@@ -651,28 +430,21 @@ void CAM_SetSideCrawlWindow(uint flags)
    PlayerDoit: sets the camera speeds, offsets, mode and windows for the current player state */
 void CAM_SetupForPlayerState(GXPlayer *player)
 {
-    int extra;
-    uint orient;
+    int state;
+    int orient;
 
-    if (bSpeedPowerUp == 0 || (auPlayerStateFlags[player->gob_state] & PSF_SPEED_TWICE) == 0) {
-        extra = 0;
+    state = player->gob_state;
+    iCamMaxXSpeed = aiPlayerStateCamXSpeed[state];
+    iCamMaxYSpeed = aiPlayerStateCamYSpeed[state];
+    if (bSpeedPowerUp != 0 && (auPlayerStateFlags[state] & PSF_SPEED_TWICE) != 0) {
+        iCamMaxXSpeed += aiPlayerStateCamYSpeed[state];
+        iCamMaxYSpeed += aiPlayerStateCamXSpeed[state];
     }
-    else {
-        extra = aiPlayerStateCamYSpeed[player->gob_state];
-    }
-    iCamMaxXSpeed = aiPlayerStateCamXSpeed[player->gob_state] + extra;
-    if (bSpeedPowerUp == 0 || (auPlayerStateFlags[player->gob_state] & PSF_SPEED_TWICE) == 0) {
-        extra = 0;
-    }
-    else {
-        extra = aiPlayerStateCamXSpeed[player->gob_state];
-    }
-    iCamMaxYSpeed = aiPlayerStateCamYSpeed[player->gob_state] + extra;
-    iCamPlayerXOffset = aiPlayerStateCamXOffset[player->gob_state];
-    iCamPlayerYOffset = aiPlayerStateYOffset[player->gob_state];
-    iCamPlayerState = player->gob_state;
+    iCamPlayerXOffset = aiPlayerStateCamXOffset[state];
+    iCamPlayerYOffset = aiPlayerStateYOffset[state];
+    iCamPlayerState = state;
     pCamPlayerPlatform = player->gob_platform;
-    iCamMode = auPlayerStateFlags[player->gob_state] >> 28;
+    iCamMode = auPlayerStateFlags[state] >> 28;
     /* Windows per camera mode */
     switch (iCamMode) {
     case CAM_GROUND:
@@ -684,38 +456,28 @@ void CAM_SetupForPlayerState(GXPlayer *player)
         }
         iCamSideOrientDelay = 0;
         iCamSideOrient = -1;
-        aCamWindowXLeftDefault[0] = 0xe00000;
-        aCamWindowXLeftDefault[1] = 0xe80000;
-        aCamWindowXRightDefault[0] = 0x580000;
-        aCamWindowXRightDefault[1] = 0x600000;
-        if (iCamYState == 1) {
-            aCamWindowYDefault[0] = 0xb40000;
-        }
-        else {
-            aCamWindowYDefault[0] = 0x780000;
-        }
-        aCamWindowYDefault[1] = 0xb40000;
-        aCamWindowY[0] = aCamWindowYDefault[0];
-        aCamWindowY[1] = 0xb40000;
+        CAM_SetWindow(aCamWindowXLeftDefault, 0xe00000, 0xe80000);
+        CAM_SetWindow(aCamWindowXRightDefault, 0x580000, 0x600000);
+        CAM_SetWindow(aCamWindowYDefault, iCamYState == 1 ? 0xb40000 : 0x780000, 0xb40000);
+        CAM_SetWindow(aCamWindowY, aCamWindowYDefault[0], aCamWindowYDefault[1]);
         iCamWindowYUnused = 0xb40000;
         break;
+    case CAM_AIR:
+        iCamYState = 0;
+        /* fall through */
     case CAM_DUCK:
         iCamSideOrientDelay = 0;
         iCamSideOrient = -1;
-        aCamWindowXLeftDefault[0] = 0xe00000;
-        aCamWindowYDefault[0] = 0x780000;
-        aCamWindowYDefault[1] = 0xb40000;
-        aCamWindowY[0] = 0x780000;
-        aCamWindowY[1] = 0xb40000;
-        aCamWindowXLeftDefault[1] = 0xe80000;
-        aCamWindowXRightDefault[0] = 0x580000;
-        aCamWindowXRightDefault[1] = 0x600000;
+        CAM_SetWindow(aCamWindowXLeftDefault, 0xe00000, 0xe80000);
+        CAM_SetWindow(aCamWindowXRightDefault, 0x580000, 0x600000);
+        CAM_SetWindow(aCamWindowYDefault, 0x780000, 0xb40000);
+        CAM_SetWindow(aCamWindowY, 0x780000, 0xb40000);
         iCamWindowYUnused = 0xb40000;
         break;
     case CAM_SIDE_CRAWL:
         iCamYState = 0;
         /* Side crawl: follow a new orientation only after it held a few frames */
-        orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+        orient = PlayerGetOrientation(player);
         iCamSideOrientDelay--;
         if (orient == iCamSideOrient) {
             iCamSideOrientDelay = 0;
@@ -723,53 +485,28 @@ void CAM_SetupForPlayerState(GXPlayer *player)
         else if (iCamSideOrientDelay <= 0) {
             iCamSideOrient = orient;
         }
-        else {
-            orient = iCamSideOrient;
-        }
-        CAM_SetSideCrawlWindow(auCamSideWindowFlags[orient]);
+        CAM_SetSideCrawlWindow(auCamSideWindowFlags[iCamSideOrient]);
         iCamWindowYUnused = 0;
         break;
     case CAM_FACE_CRAWL:
-        iCamSideOrientDelay = 0;
-        aCamWindowXLeftDefault[0] = 0x960000;
-        aCamWindowXLeftDefault[1] = 0xaa0000;
-        aCamWindowXRightDefault[0] = 0x960000;
-        aCamWindowXRightDefault[1] = 0xaa0000;
-        aCamWindowYDefault[0] = 0x960000;
-        aCamWindowYDefault[1] = 0xaa0000;
-        aCamWindowX[0] = 0x960000;
-        aCamWindowX[1] = 0xaa0000;
-        aCamWindowY[0] = 0x960000;
-        iCamSideOrient = -1;
-        aCamWindowY[1] = 0xaa0000;
-        goto LAB_004110e2;
-    case CAM_AIR:
-        iCamSideOrient = -1;
-        aCamWindowXLeftDefault[0] = 0xe00000;
-        aCamWindowXLeftDefault[1] = 0xe80000;
-        aCamWindowXRightDefault[0] = 0x580000;
         iCamYState = 0;
         iCamSideOrientDelay = 0;
-        aCamWindowYDefault[1] = 0xb40000;
-        aCamWindowYDefault[0] = 0x780000;
-        aCamWindowY[0] = 0x780000;
-        aCamWindowY[1] = 0xb40000;
-        iCamWindowYUnused = 0xb40000;
-        aCamWindowXRightDefault[1] = 0x600000;
+        iCamSideOrient = -1;
+        CAM_SetWindow(aCamWindowXLeftDefault, 0x960000, 0xaa0000);
+        CAM_SetWindow(aCamWindowXRightDefault, 0x960000, 0xaa0000);
+        CAM_SetWindow(aCamWindowYDefault, 0x960000, 0xaa0000);
+        CAM_SetWindow(aCamWindowX, 0x960000, 0xaa0000);
+        CAM_SetWindow(aCamWindowY, 0x960000, 0xaa0000);
+        iCamWindowYUnused = 0;
         break;
     case CAM_TUBE:
-    LAB_004110e2:
         iCamYState = 0;
         iCamWindowYUnused = 0;
     }
     if (bCamResetMovingWindows != 0) {
-        aCamWindowXMovingLeft[0] = aCamWindowXLeftDefault[0];
-        aCamWindowXMovingLeft[1] = aCamWindowXLeftDefault[1];
-        aCamWindowXMovingRight[0] = aCamWindowXRightDefault[0];
-        aCamWindowXMovingRight[1] = aCamWindowXRightDefault[1];
-        aCamWindowYMovingUp[0] = aCamWindowYDefault[0];
-        aCamWindowYMovingUp[1] = aCamWindowYDefault[1];
-        aCamWindowYMovingDown[0] = aCamWindowYDefault[0];
-        aCamWindowYMovingDown[1] = aCamWindowYDefault[1];
+        CAM_SetWindow(aCamWindowXMovingLeft, aCamWindowXLeftDefault[0], aCamWindowXLeftDefault[1]);
+        CAM_SetWindow(aCamWindowXMovingRight, aCamWindowXRightDefault[0], aCamWindowXRightDefault[1]);
+        CAM_SetWindow(aCamWindowYMovingUp, aCamWindowYDefault[0], aCamWindowYDefault[1]);
+        CAM_SetWindow(aCamWindowYMovingDown, aCamWindowYDefault[0], aCamWindowYDefault[1]);
     }
 }

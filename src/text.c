@@ -141,20 +141,17 @@ void TXT_DrawPrintFP(int x, int y, char *txt, ...)
    3DO retail (LaunchMe) address: 0x6EB4C */
 int TXT_PixelLength(char *text)
 {
-    int textWidth;
+    FONTType *font;
+    int width;
     uint ch;
 
-    textWidth = 0;
+    font = pLoadedFontType;
+    width = 0;
     for (; *text != '\0'; text++) {
         ch = (uint)*text;
-        if (pLoadedFontType->firstChar <= ch) {
-            if (ch <= pLoadedFontType->lastChar) {
-                /* +0x28 = fnt_glyphs[0] width (glyph table at 0x24, 8 bytes per character) */
-                textWidth = textWidth +
-                            (int)*(short *)((int)pLoadedFontType->data + (ch - pLoadedFontType->firstChar) * 8 + 40) +
-                            pLoadedFontType->charXAdjust;
-            }
+        if (ch >= font->firstChar && ch <= font->lastChar) {
+            width += font->data->fnt_glyphs[ch - font->firstChar].fgl_width + font->charXAdjust;
         }
     }
-    return textWidth << 16;
+    return width << 16;
 }

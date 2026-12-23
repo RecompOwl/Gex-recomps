@@ -63,48 +63,39 @@ void MnuZoomTransitionDoit(MnuZoom *obj)
    then ends the game mode. Widescreen: hard-coded 320x240 screen. */
 void MnuZoomTransitionDraw(MnuZoom *obj)
 {
-    uint t;
-    int size;
+    int frame;
 
-    size = 0;
-    if (obj->mz_mode == 3) {
-        size = obj->mz_frame >> 16;
-    }
-    GOB_DisplayFrameAt((GXObject *)obj, 0, size, obj->gob_xpos, obj->gob_ypos);
+    frame = obj->mz_mode == 3 ? obj->mz_frame >> 16 : 0;
+    GOB_DisplayFrameAt((GXObject *)obj, 0, frame, obj->gob_xpos, obj->gob_ypos);
     /* 4 px wider and higher per tick, up to 320 */
     if (obj->mz_width != 320) {
-        obj->mz_width += 4;
-        if (obj->mz_width > 320) {
-            obj->mz_width = 320;
-        }
-        obj->gob_xScale = (uint)(0x1400000 / (__int64)obj->mz_width) & 0xffffffc0;
+        obj->mz_width = min(obj->mz_width + 4, 320);
+        obj->gob_xScale = (0x1400000 / obj->mz_width) & ~0x3f;
     }
     if (obj->mz_height != 320) {
-        obj->mz_height += 4;
-        if (obj->mz_height > 320) {
-            obj->mz_height = 320;
-        }
-        obj->gob_yScale = (uint)(0x1400000 / (__int64)obj->mz_height) & 0xffffffc0;
+        obj->mz_height = min(obj->mz_height + 4, 320);
+        obj->gob_yScale = (0x1400000 / obj->mz_height) & ~0x3f;
     }
-    if (obj->mz_mode == 3) {
-        if (obj->mz_bLastPart == 1) {
-            if ((int)(obj->mz_frame & 0xffff0000U) < 0x10000) {
-                obj->mz_frame += 0x2000;
-            }
-            else {
-                /* Finished: leave the menu and start */
-                iAppState = APP_GAME;
-                iGameMode = GM_END;
-                MNU_RestorePadMap();
-            }
+    if (obj->mz_mode != 3) {
+        return;
+    }
+    if (obj->mz_bLastPart == 1) {
+        if (obj->mz_frame < 0x10000) {
+            obj->mz_frame += 0x2000;
         }
-        if (obj->mz_mode == 3 && obj->mz_width == 320 && obj->mz_height == 320 && obj->mz_bLastPart == 0) {
-            t = obj->mz_frame + 0x2000;
-            obj->mz_frame = t;
-            if ((t & 0xffff0000) == 0x40000) {
-                obj->mz_frame = 0;
-                obj->mz_bLastPart = 1;
-            }
+        else {
+            /* Finished: leave the menu and start */
+            iAppState = APP_GAME;
+            iGameMode = GM_END;
+            MNU_RestorePadMap();
+        }
+    }
+    else if (obj->mz_bLastPart == 0 && obj->mz_width == 320 && obj->mz_height == 320) {
+        /* Full size: frames 0-3, 8 ticks each */
+        obj->mz_frame += 0x2000;
+        if (obj->mz_frame >> 16 == 4) {
+            obj->mz_frame = 0;
+            obj->mz_bLastPart = 1;
         }
     }
 }

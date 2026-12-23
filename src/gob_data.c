@@ -127,7 +127,7 @@ void GOB_DoitObjectList(GXObject *obj)
     for (ndNext = obj->gob_node.nd_next; ndNext != NULL; ndNext = nextObj->gob_node.nd_next) {
         if ((obj->gob_flags & OB_REMOVED) == 0) {
             if (obj->gob_doitFunc != NULL) {
-                (*obj->gob_doitFunc)(obj);
+                obj->gob_doitFunc(obj);
             }
             nextObj = (GXObject *)obj->gob_node.nd_next;
         }
@@ -151,7 +151,7 @@ void GOB_DrawObjectList(GXObject *obj)
     for (ndNext = obj->gob_node.nd_next; ndNext != NULL; ndNext = nextObj->gob_node.nd_next) {
         if ((obj->gob_flags & OB_REMOVED) == 0) {
             if (obj->gob_drawFunc != NULL) {
-                (*obj->gob_drawFunc)(obj);
+                obj->gob_drawFunc(obj);
             }
             if ((obj->gob_flags2 & OB2_LAST_POS_SET) == 0) {
                 obj->gob_last_x = obj->gob_xpos;

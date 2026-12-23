@@ -73,6 +73,12 @@ static __inline void GOB_ResetPlatformHit(GXObject *obj)
     obj->gob_platHitType = -1;
 }
 
+/* Direction of Gex on a wall: bits 0-2 = gob_angle in steps of 45 degrees, bit 3 = flipped */
+static __inline uint PlayerGetOrientation(GXPlayer *player)
+{
+    return ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+}
+
 /* Colour of a texel of the current texture page (pTexPage, palette pDrawClut). 0 = transparent */
 typedef ushort TexelFunc(int u, int v);
 

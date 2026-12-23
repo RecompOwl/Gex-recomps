@@ -65,120 +65,91 @@ void PAR_DrawObject(ParallaxObject *obj)
    3DO retail (LaunchMe) address: 0x15024 */
 void PAR_DrawParallax(Parallax *par, int camX, int camY)
 {
-    ParaObject *obj;
-    int scroll;
-    int next;
-    int timer;
-    int step;
-    int windowY;
-    int idx;
-    uint wrapY;
-    int firstIdx;
-    uint height;
-    int oldCamY;
-    ParaStrip **pStrip;
     ParaStrip *strip;
-    bool visible;
+    ParaObject *obj;
+    int windowY;
+    int drawY;
+    int oldCamY;
+    int step;
+    int x;
+    int i;
+    int s;
+    bool bVisible;
+    bool bFirstRound;
 
     oldCamY = par->par_oldYPos;
     par->par_oldYPos = camY;
-    height = par->par_height;
-    windowY = par->par_yPos % height;
-    /* Strip visible in the 240-line window? */
-    strip = par->par_strips[0];
-    pStrip = par->par_strips;
-    do {
-        if (strip == NULL) {
-            return;
-        }
-        visible = false;
-        strip = *pStrip;
-        scroll = strip->prs_ySpeed * ((camY >> 16) - (oldCamY >> 16)) + strip->prs_yVel;
-        strip->prs_yPos -= scroll;
-        strip->prs_yPos2 -= scroll;
+    windowY = par->par_yPos % par->par_height;
+    drawY = windowY;
+    for (s = 0; (strip = par->par_strips[s]) != NULL; s++) {
+        /* Scroll in y, wrapped by the height of the set */
+        step = strip->prs_ySpeed * ((camY >> 16) - (oldCamY >> 16)) + strip->prs_yVel;
+        strip->prs_yPos -= step;
+        strip->prs_yPos2 -= step;
         while (strip->prs_yPos < 0) {
             strip->prs_yPos += par->par_height;
             strip->prs_yPos2 += par->par_height;
         }
-        if (par->par_height <= strip->prs_yPos) {
-            do {
-                strip->prs_yPos -= par->par_height;
-                strip->prs_yPos2 -= par->par_height;
-            } while (par->par_height <= strip->prs_yPos);
+        while (strip->prs_yPos >= par->par_height) {
+            strip->prs_yPos -= par->par_height;
+            strip->prs_yPos2 -= par->par_height;
         }
-        if (strip->prs_yPos2 < windowY || (int)(windowY + 0xf00000) < strip->prs_yPos) {
-            if ((int)(windowY + height) <= strip->prs_yPos2 && strip->prs_yPos <= (int)(height + 0xf00000 + windowY)) {
-                wrapY = windowY - par->par_height;
-                visible = true;
-            }
+        /* Strip visible in the 240-line window, or in the one above it? */
+        bVisible = true;
+        if (strip->prs_yPos2 >= windowY && strip->prs_yPos <= windowY + 0xf00000) {
+            drawY = windowY;
+        }
+        else if (strip->prs_yPos2 >= windowY + par->par_height &&
+                 strip->prs_yPos <= windowY + par->par_height + 0xf00000) {
+            drawY = windowY - par->par_height;
         }
         else {
-            wrapY = windowY;
-            visible = true;
+            /* drawY keeps the value of the strip before */
+            bVisible = false;
         }
-        i16ParInterpDy = (short)((int)(strip->prs_yPos - strip->prs_yold + wrapY) >> 17);
-        strip->prs_yold = strip->prs_yPos + wrapY;
-        if (visible) {
-            scroll = strip->prs_xold;
-            strip->prs_xold = camX;
-            step = strip->prs_xSpeed * ((camX >> 16) - (scroll >> 16)) + strip->prs_xVel;
-            scroll = strip->prs_xOffset + step;
-            strip->prs_xOffset = scroll;
-            i16ParInterpDx = (short)(-step >> 17);
-            while (scroll < 0) {
-                if (strip->prs_firstImageNdx == 0) {
-                    step = strip->prs_lastImageNdx;
-                }
-                else {
-                    step = strip->prs_firstImageNdx - 1;
-                }
-                strip->prs_firstImageNdx = step;
-                scroll += strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
-                strip->prs_xOffset = scroll;
-            }
-            if (strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist <= scroll) {
-                do {
-                    step = strip->prs_firstImageNdx;
-                    scroll -= strip->prs_objects[step]->gdo_dist;
-                    if (strip->prs_lastImageNdx == step) {
-                        strip->prs_firstImageNdx = 0;
-                    }
-                    else {
-                        strip->prs_firstImageNdx = step + 1;
-                    }
-                    strip->prs_xOffset = scroll;
-                } while (strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist <= scroll);
-            }
-            scroll = -scroll;
-            idx = strip->prs_firstImageNdx;
-            step = strip->prs_yPos;
-            firstIdx = idx;
-            do {
-                next = idx + 1;
-                obj = strip->prs_objects[idx];
-                if (firstIdx >= 0) {
-                    timer = obj->gdo_animSpeed + obj->gdo_animTimer;
-                    obj->gdo_animTimer = timer;
-                    if (timer > 0x10000) {
-                        obj->gdo_animTimer = timer - 0x10000;
-                        obj->gdo_currentFrameNdx++;
-                    }
-                }
-                PAR_DrawParaObject(obj, obj->gdo_xoffset + scroll, wrapY + step + obj->gdo_yoffset);
-                scroll += obj->gdo_dist;
-                idx = next;
-                if (strip->prs_lastImageNdx < next) {
-                    idx = 0;
-                }
-                if (firstIdx == idx) {
-                    firstIdx = -1;
-                }
-                /* Draw objects across the strip until the right screen edge (320) */
-            } while (scroll < 0x1400000);
+        i16ParInterpDy = (short)((strip->prs_yPos - strip->prs_yold + drawY) >> 17);
+        strip->prs_yold = strip->prs_yPos + drawY;
+        if (!bVisible) {
+            continue;
         }
-        pStrip++;
-        strip = *pStrip;
-    } while (true);
+        /* Scroll in x: prs_firstImageNdx = object at the left edge, prs_xOffset = how far it is outside */
+        step = strip->prs_xSpeed * ((camX >> 16) - (strip->prs_xold >> 16)) + strip->prs_xVel;
+        strip->prs_xold = camX;
+        strip->prs_xOffset += step;
+        i16ParInterpDx = (short)(-step >> 17);
+        while (strip->prs_xOffset < 0) {
+            strip->prs_firstImageNdx =
+                strip->prs_firstImageNdx == 0 ? strip->prs_lastImageNdx : strip->prs_firstImageNdx - 1;
+            strip->prs_xOffset += strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
+        }
+        while (strip->prs_xOffset >= strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist) {
+            strip->prs_xOffset -= strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
+            strip->prs_firstImageNdx =
+                strip->prs_firstImageNdx == strip->prs_lastImageNdx ? 0 : strip->prs_firstImageNdx + 1;
+        }
+        /* Draw objects across the strip until the right screen edge (320) */
+        i = strip->prs_firstImageNdx;
+        bFirstRound = true;
+        for (x = -strip->prs_xOffset; x < 0x1400000; x += obj->gdo_dist) {
+            obj = strip->prs_objects[i];
+            if (bFirstRound) {
+                /* Animate every object once */
+                obj->gdo_animTimer += obj->gdo_animSpeed;
+                if (obj->gdo_animTimer > 0x10000) {
+                    obj->gdo_animTimer -= 0x10000;
+                    obj->gdo_currentFrameNdx++;
+                }
+            }
+            PAR_DrawParaObject(obj, x + obj->gdo_xoffset, strip->prs_yPos + drawY + obj->gdo_yoffset);
+            i++;
+            if (i > strip->prs_lastImageNdx) {
+                i = 0;
+            }
+            if (i == strip->prs_firstImageNdx) {
+                bFirstRound = false;
+            }
+        }
+    }
 }
 
 /* 0x420190

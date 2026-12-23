@@ -27,7 +27,7 @@ int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
             bTileHitInFront = 1;
             obj->gob_xpos += 0x12f0000 - (fi.fi_right - iCameraX);
             if (pfnHit != NULL) {
-                (*pfnHit)(obj, NULL);
+                pfnHit(obj, NULL);
             }
             obj->gob_leftEdge = iCameraX + 0x12f0000;
             if (obj->gob_rightEdge != 0) {
@@ -39,7 +39,7 @@ int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
             bTileHitInFront = 1;
             obj->gob_xpos += 0x110000 - (fi.fi_left - iCameraX);
             if (pfnHit != NULL) {
-                (*pfnHit)(obj, NULL);
+                pfnHit(obj, NULL);
             }
             obj->gob_rightEdge = iCameraX + 0x110000;
             if (obj->gob_leftEdge != 0) {
@@ -67,7 +67,7 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
         if (fi.fi_bottom - iCameraY >= 0xf00000) {
             obj->gob_ypos = obj->gob_ypos + (fi.fi_bottom - iCameraY) - 0xf00001;
             if (pfnHit != NULL) {
-                (*pfnHit)(obj, NULL);
+                pfnHit(obj, NULL);
             }
             /* BUG (tested): should be iCameraY */
             obj->gob_topEdge = iCameraX + 0xf00000;
@@ -79,7 +79,7 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
         if (fi.fi_top - iCameraY < 0) {
             obj->gob_ypos -= fi.fi_top - iCameraY;
             if (pfnHit != NULL) {
-                (*pfnHit)(obj, NULL);
+                pfnHit(obj, NULL);
             }
             obj->gob_bottomEdge = iCameraY;
             if (obj->gob_topEdge != 0) {
@@ -155,10 +155,10 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
             else {
                 handler = aTileAttributes[attr].til_rightFunc;
             }
-            if (handler != NULL && (bPushed = (*handler)(obj, block)) != 0) {
+            if (handler != NULL && (bPushed = handler(obj, block)) != 0) {
                 bTileHitInFront = 1;
                 if (pfnHit != NULL) {
-                    (*pfnHit)(obj, block);
+                    pfnHit(obj, block);
                 }
             }
         }
@@ -181,7 +181,7 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
                 obj->gob_xpos += 0x110000 - edgeX;
                 bTileHitInFront = 1;
                 if (pfnHit != NULL) {
-                    (*pfnHit)(obj, NULL);
+                    pfnHit(obj, NULL);
                 }
             }
         }
@@ -189,7 +189,7 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
             obj->gob_xpos += 0x12f0000 - edgeX;
             bTileHitInFront = 1;
             if (pfnHit != NULL) {
-                (*pfnHit)(obj, NULL);
+                pfnHit(obj, NULL);
                 return 0;
             }
         }
@@ -235,7 +235,7 @@ static M1Block *TILES_HitTileAt(GXObject *obj, int x, int y, TileSide side)
     default:
         handler = tile->til_downFunc;
     }
-    if (handler == NULL || (*handler)(obj, block) == 0) {
+    if (handler == NULL || handler(obj, block) == 0) {
         return NULL;
     }
     return block;
@@ -278,7 +278,7 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
         if (block != NULL && pfnHit != NULL) {
             bTileHitInFront = 1;
             /* The callback returns 0 to stop */
-            if ((*pfnHit)(obj, block) == 0) {
+            if (pfnHit(obj, block) == 0) {
                 break;
             }
         }
@@ -302,7 +302,7 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
             block = TILES_HitTileAt(obj, fi.fi_left, y, TILESIDE_LEFT);
         }
         if (block != NULL && pfnHit != NULL) {
-            (*pfnHit)(obj, block);
+            pfnHit(obj, block);
         }
         if (y == yLast) {
             break;
@@ -351,7 +351,7 @@ int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
                 block = TILES_HitTileAt(obj, x, fi.fi_bottom, TILESIDE_DOWN);
             }
             /* The callback returns 0 to stop */
-            if (block != NULL && pfnHit != NULL && (*pfnHit)(obj, block) == 0) {
+            if (block != NULL && pfnHit != NULL && pfnHit(obj, block) == 0) {
                 break;
             }
             if (x == xLast) {

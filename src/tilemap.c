@@ -269,14 +269,13 @@ M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
    Map cell pointer at (x, y) in 16.16 world units, 0 when the screen is empty */
 ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
 {
-    RM_Screen *pScreen;
+    RM_Screen *screen;
 
-    pScreen = *(RM_Screen **)((int)map->rmp_screens + ((int)(y & 0xff3fffff) >> 22) * map->rmp_screensAcross +
-                              ((int)(x & 0xff3fffff) >> 22));
-    if (pScreen == NULL) {
+    screen = map->rmp_screens[((int)y >> 24) * map->rmp_screensAcross + ((int)x >> 24)];
+    if (screen == NULL) {
         return NULL;
     }
-    return &pScreen->rms_Rows[0].rmr_plots[((x & 0xe00000) >> 21) + ((y & 0xe00000) >> 18)];
+    return &screen->rms_Rows[(y >> 21) & 7].rmr_plots[(x >> 21) & 7];
 }
 
 /* 0x440510

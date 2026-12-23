@@ -1,71 +1,58 @@
 #include "gex.h"
 
+/* Surface of a contour at column x of its block: 1 = top, 0 = no surface. contourID bit 0x4000 = x flip, 0x8000 = y
+   flip */
+static byte M1_GetContourColumn(M1Contour *contour, uint contourID, int x)
+{
+    int column;
+    byte surface;
+
+    column = (x >> 16) & 0x1f;
+    if ((contourID & 0x4000) != 0) {
+        column = 31 - column;
+    }
+    surface = (*contour)[column];
+    if ((contourID & 0x8000) != 0 && surface != 0) {
+        surface = 33 - surface;
+    }
+    return surface;
+}
+
 /* 0x40F030
    Distance from y down to the contour surface inside the block at (x,y); NO_CONTOUR (-0x7f000000) when the
    block has none */
 int M1_GetContourDistAt(M1Level *lev, int x, int y)
 {
-    RM_Map *map;
-    byte value;
     M1Contour *contour;
-    ushort contourID;
+    uint contourID;
+    int surface;
 
-    if (x < 0 || y < 0) {
-        return -0x7f000000;
+    if (x < 0 || y < 0 || x >= lev->lvl_map->rmp_width || y >= lev->lvl_map->rmp_height) {
+        return NO_CONTOUR;
     }
-    map = lev->lvl_map;
-    if (map->rmp_width <= x || map->rmp_height <= y) {
-        return -0x7f000000;
-    }
-    contourID = RM_GetBlockAt(map, lev->lvl_blocks, x, y)->blk_contourID;
+    contourID = RM_GetBlockAt(lev->lvl_map, lev->lvl_blocks, x, y)->blk_contourID;
     contour = lev->lvl_contours[contourID & 0x3fff];
     if (contour == NULL) {
-        return -0x7f000000;
+        return NO_CONTOUR;
     }
-    /* 32 bytes, one per column: surface y + 1, 0 = no surface */
-    if ((contourID & 0x4000) == 0) {
-        value = (*contour)[(x & 0x1f0000U) >> 16];
+    surface = M1_GetContourColumn(contour, contourID, x);
+    if (surface == 0) {
+        return NO_CONTOUR;
     }
-    else {
-        value = *(byte *)((int)contour + (0x1f - ((x & 0x1f0000U) >> 16)));
-    }
-    if ((contourID & 0x8000) != 0) {
-        if (value == 0) {
-            return -0x7f000000;
-        }
-        value = 33 - value;
-    }
-    if (value == 0) {
-        return -0x7f000000;
-    }
-    return (value - 1) * 0x10000 - (y & 0x1f0000U);
+    return (surface - 1) * 0x10000 - (y & 0x1f0000);
 }
 
 /* 0x40F100
    Height (16.16) of contour contourID (bit 0x4000 x-flip, 0x8000 y-flip) at column x of its block */
 int M1_GetContourHeight(M1Level *lev, uint contourID, int x)
 {
-    byte value;
     M1Contour *contour;
 
     contour = lev->lvl_contours[contourID & 0xffff3fff];
     if (contour == NULL) {
         return 0;
     }
-    /* 32 bytes, one per column: surface y + 1, 0 = no surface */
-    if ((contourID & 0x4000) == 0) {
-        value = (*contour)[(x & 0x1f0000U) >> 16];
-        if ((contourID & 0x8000) != 0 && value != 0) {
-            return (uint)(byte)(33 - value) << 16;
-        }
-    }
-    else {
-        value = *(byte *)((int)contour + (0x1f - ((x & 0x1f0000U) >> 16)));
-        if ((contourID & 0x8000) != 0 && value != 0) {
-            value = 33 - value;
-        }
-    }
-    return (uint)value << 16;
+    return M1_GetContourColumn(contour, contourID, x) << 16;
 }
 
 /* 0x40F170

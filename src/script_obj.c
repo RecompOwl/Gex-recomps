@@ -136,11 +136,9 @@ void ScriptPlatformClid(GXObject *obj, CollideInfo *clid)
    Runs both scripts of an object, then tests its 12 events with apfnScriptEvents */
 void SCRIPT_RunObjectScripts(GXObject *obj)
 {
-    int n;
-    byte *script;
-    int happened;
-    E_SEVENT eventId;
+    E_SEVENT event;
     E_OB oldFlags;
+    int i;
 
     if (obj->gob_parent == NULL && OBI_CheckRemoveObject(obj) != 0) {
         return;
@@ -153,18 +151,16 @@ void SCRIPT_RunObjectScripts(GXObject *obj)
     if ((obj->gob_flags & OB_ALLOWYCHANGE) != 0) {
         ScriptObjMoveY(obj);
     }
-    script = obj->gob_scripts[0].gas_scriptPtr;
-    if (script != NULL) {
-        obj->gob_scripts[0].gas_scriptPtr = SCRIPT_RunForObject(obj, obj->gob_scripts, script, 0);
+    for (i = 0; i < 2; i++) {
+        if (obj->gob_scripts[i].gas_scriptPtr != NULL) {
+            obj->gob_scripts[i].gas_scriptPtr =
+                SCRIPT_RunForObject(obj, &obj->gob_scripts[i], obj->gob_scripts[i].gas_scriptPtr, -i);
+        }
     }
-    script = obj->gob_scripts[1].gas_scriptPtr;
-    if (script != NULL) {
-        obj->gob_scripts[1].gas_scriptPtr = SCRIPT_RunForObject(obj, obj->gob_scripts + 1, script, -1);
-    }
-    for (n = 0; n < 12; n++) {
-        eventId = obj->gob_events[n].goe_eventType;
-        if (eventId != SEV_NONE && (happened = (*apfnScriptEvents[eventId])(obj)) != 0) {
-            SCRIPT_RunForObject(obj, &EventScriptCtx, obj->gob_events[n].goe_eventScript, eventId);
+    for (i = 0; i < 12; i++) {
+        event = obj->gob_events[i].goe_eventType;
+        if (event != SEV_NONE && apfnScriptEvents[event](obj) != 0) {
+            SCRIPT_RunForObject(obj, &EventScriptCtx, obj->gob_events[i].goe_eventScript, event);
         }
     }
 }

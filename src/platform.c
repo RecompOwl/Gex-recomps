@@ -262,10 +262,10 @@ void PlatformDoit(Platform *plat)
     GOB_SaveOldState((GXObject *)plat);
     if (OBI_CheckRemoveObject((GXObject *)plat) == 0) {
         if (plat->gob_newState < 0) {
-            (*apfnPlatformState[plat->gob_state])((GXObject *)plat);
+            apfnPlatformState[plat->gob_state]((GXObject *)plat);
         }
         else {
-            (*apfnPlatformStateInit[plat->gob_newState])((GXObject *)plat);
+            apfnPlatformStateInit[plat->gob_newState]((GXObject *)plat);
             plat->gob_newState = -1;
         }
         value = plat->plt_frameSpeed + plat->gob_yVel;

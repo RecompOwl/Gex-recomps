@@ -28,76 +28,73 @@ void M1_SwapToAlternateBlock(int x, int y)
 int M1_BreakTilesAt(int x, int y)
 {
     M1Block *block;
-    int idx;
-    int xLeft;
     Particle *piece;
-    uint attr;
-    int x2;
-    int y2;
-    int offset;
-    int nCols;
-    int nRows;
+    int surface;
+    int corner;
+    int left;
+    int top;
+    int kind;
+    int row;
+    int col;
+    int i;
 
     block = M1_GetBlockAt(pLevData, x, y);
     /* Above the contour: missed */
     if (block->blk_contourID != 0) {
-        idx = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, x);
-        if (idx != 0 && (int)(y & 0x1f0000U) < idx - 0x10000) {
+        surface = M1_GetContourHeight(pLevData, block->blk_contourID, x);
+        if (surface != 0 && (y & 0x1f0000) < surface - 0x10000) {
             return 0;
         }
     }
-    attr = (uint)block->blk_attributeID;
     /* Only attributes 0x40-0x4b and 0x78-0x7a */
-    if ((aTileAttributes[attr].til_flags & TIL_BREAKABLE) == 0) {
+    if ((aTileAttributes[block->blk_attributeID].til_flags & TIL_BREAKABLE) == 0) {
         return 0;
     }
-    idx = attr - 64;
-    if (idx > 11) {
-        if ((y & 0x1f0000U) < 0x100000) {
+    corner = block->blk_attributeID - 0x40;
+    if (corner > 11) {
+        /* 0x78-0x7a: only the lower half can be hit */
+        if ((y & 0x1f0000) < 0x100000) {
             return 0;
         }
-        idx = attr - 120;
+        corner = block->blk_attributeID - 0x78;
     }
     /* Top left tile of the 3x3 block */
-    xLeft = (x & 0xffe00000U) + aBreakCornerOffset[idx].x;
-    y2 = (y & 0xffe00000U) + aBreakCornerOffset[idx].y;
-    idx = M1_GetAttributeAt(pLevData, xLeft + 0x200000, y2 + 0x200000);
-    /* The centre tile says which graphics the pieces use */
-    idx -= 72;
-    if (idx < 0 || idx > 3) {
-        DEBUG_PrintToDebugger("Error: Breakable center not found at (%ld, %ld)\n", xLeft / 0x200000 + 1,
-                              y2 / 0x200000 + 1);
+    left = (x & 0xffe00000) + aBreakCornerOffset[corner].x;
+    top = (y & 0xffe00000) + aBreakCornerOffset[corner].y;
+    /* The centre tile (0x48-0x4b) says which graphics the pieces use */
+    kind = M1_GetAttributeAt(pLevData, left + 0x200000, top + 0x200000) - 0x48;
+    if (kind < 0 || kind > 3) {
+        DEBUG_PrintToDebugger("Error: Breakable center not found at (%ld, %ld)\n", left / 0x200000 + 1,
+                              top / 0x200000 + 1);
         return 1;
     }
-    if (apBreakableLoadData[idx] == NULL) {
-        DEBUG_PrintToDebugger("Error: no breakable object for break type %ld\n", idx);
+    if (apBreakableLoadData[kind] == NULL) {
+        DEBUG_PrintToDebugger("Error: no breakable object for break type %ld\n", kind);
         return 1;
     }
-    /* offset = number of the piece * 4, byte offset into aiBreakPieceXVel / YVel */
-    offset = 0;
     SND_PlaySound2D(131, 128);
-    for (nRows = 0; nRows < 3; nRows++) {
-        x2 = xLeft;
-        for (nCols = 0; nCols < 3; nCols++) {
+    i = 0;
+    for (row = 0; row < 3; row++) {
+        y = top + row * 0x200000;
+        for (col = 0; col < 3; col++) {
+            x = left + col * 0x200000;
             /* Every tile becomes its alternate block and throws a piece */
-            M1_SwapToAlternateBlock(x2, y2);
-            piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x2 + 0x100000, y2 + 0x100000, apBreakableLoadData[idx]);
+            M1_SwapToAlternateBlock(x, y);
+            piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x + 0x100000, y + 0x100000, apBreakableLoadData[kind]);
             if (piece != NULL) {
                 piece->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
                 piece->gob_maxxVel = 0x7fff0000;
-                piece->gob_xVel = aiBreakPieceXVel[offset];
+                piece->gob_xVel = aiBreakPieceXVel[i];
                 piece->gob_xAccl = 0;
                 piece->gob_maxyVel = 0x7fff0000;
-                piece->gob_yVel = aiBreakPieceYVel[offset];
+                piece->gob_yVel = aiBreakPieceYVel[i];
                 piece->gob_yAccl = iBreakPieceYAccl;
                 piece->prt_ticksPerFrame = iBreakPieceWork0;
                 piece->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
                 GOB_SetObjectDisplayPriority((GXObject *)piece, 4);
             }
-            offset++;
-            x2 += 0x200000;
+            i++;
         }
-        y2 += 0x200000;
     }
     return 1;
 }

@@ -20,7 +20,7 @@ void InitPlayerSideCrawl(GXPlayer *player)
     /* Orientation 0-15: low 3 bits = angle in steps of 45 degrees, bit 3 = mirrored */
     player->gob_work0 = 0;
     iBumperChain = 0;
-    switch (((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)) {
+    switch (PlayerGetOrientation(player)) {
     case 0:
     case 0xc:
         x = player->gob_xpos | 0x1f0000;
@@ -150,7 +150,7 @@ void PlayerPlatSideCrawl(GXPlayer *player)
     y = player->gob_ypos;
     backHeld = abPadHeld.up;
     /* Orientation (see InitPlayerSideCrawl). 0 and 8: up the wall, 4 and 12: down, 2 and 14: along the ceiling */
-    switch (((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)) {
+    switch (PlayerGetOrientation(player)) {
     case 0:
         if (abPadHeld.up != 0) {
             newY = y - speed - 0x180000;
@@ -398,7 +398,7 @@ void PlayerSideInside45Trans(GXPlayer *player)
         player->gob_work0 = value + 0x8000;
         if (player->gob_work0 > 0x10000) {
             frame = player->gob_currentFrameIndex;
-            orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+            orient = PlayerGetOrientation(player);
             player->gob_work0 = value - 0x8000;
             player->gob_currentFrameIndex = frame + 1;
             x = aSideIn45Steps[aSideIn45Rows[orient].xy_x][frame + 1] + player->gob_xpos;
@@ -437,7 +437,7 @@ void InitPlayerSideInside45Trans(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_SideInside45Trans;
     player->gob_currentFrameGroup = 79;
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     player->gob_work0 = 0;
     player->gob_currentFrameIndex = 0;
     x = player->gob_xpos & 0xffe00000;
@@ -482,7 +482,7 @@ void PlayerSideOutside45Trans(GXPlayer *player)
         player->gob_work0 = value + 0x8000;
         if (player->gob_work0 > 0x10000) {
             frame = player->gob_currentFrameIndex;
-            orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+            orient = PlayerGetOrientation(player);
             player->gob_work0 = value - 0x8000;
             player->gob_currentFrameIndex = frame + 1;
             x = aSideOut45Steps[aSideOut45Rows[orient].xy_x][frame + 1] + player->gob_xpos;
@@ -518,7 +518,7 @@ void InitPlayerSideOutside45Trans(GXPlayer *player)
     uint y;
     uint orient;
 
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     PlayerBeginState(player);
     player->gob_work0 = 0;
     player->gob_currentFrameIndex = 0;
@@ -554,72 +554,49 @@ void InitPlayerSideOutside45TransBackward(GXPlayer *player)
    snapped to the tile or climb object (gob_work4/5), and SideCrawl */
 void PlayerSideInside90Trans(GXPlayer *player)
 {
-    int value;
-    uint x;
-    E_OB flags;
-    uint orient;
     FrameInfo fi;
+    int orient;
 
     PlayerFollowClimbObject(player);
     if (PlayerRecordCrushSide(player) == 0) {
         return;
     }
-    value = player->gob_work0;
-    player->gob_work0 = value + 0x8000;
     /* Next frame every 2 ticks */
+    player->gob_work0 += 0x8000;
     if (player->gob_work0 <= 0x10000) {
         return;
     }
-    player->gob_work0 = value - 0x8000;
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
-    value = player->gob_currentFrameIndex;
-    player->gob_currentFrameIndex = value + 1;
-    x = aSideIn90Steps[aSideIn90Rows[orient].xy_x][value + 1] + player->gob_xpos;
-    player->gob_xpos = x;
-    player->gob_ypos += aSideIn90Steps[aSideIn90Rows[orient].xy_y][value + 1];
-    if (value + 1 < 4) {
+    player->gob_work0 -= 0x10000;
+    orient = PlayerGetOrientation(player);
+    player->gob_currentFrameIndex++;
+    player->gob_xpos += aSideIn90Steps[aSideIn90Rows[orient].xy_x][player->gob_currentFrameIndex];
+    player->gob_ypos += aSideIn90Steps[aSideIn90Rows[orient].xy_y][player->gob_currentFrameIndex];
+    if (player->gob_currentFrameIndex < 4) {
         return;
     }
     /* After the last frame: orientation on the new wall */
     orient = aSideIn90Orient[orient];
-    flags = player->gob_flags & ~OB_FLIPX;
     player->gob_angle = (orient & 7) << 21;
-    player->gob_flags = flags;
+    player->gob_flags &= ~OB_FLIPX;
     if ((orient & 8) != 0) {
-        player->gob_flags = flags | OB_FLIPX;
+        player->gob_flags |= OB_FLIPX;
     }
-    /* Snap x to the wall: 2 = edge of the climb object, else the tile */
-    if (player->gob_work4 != 0) {
-        if (player->gob_work4 == 2) {
-            if (pClimbObject == NULL || CLD_ComputeAngleEdges(pClimbObject, &fi) == 0) {
-                goto LAB_00411f6f;
-            }
-            if (orient == 0) {
-                fi.fi_left = fi.fi_right;
-            }
+    /* Snap x and y to the wall: 2 = edge of the climb object, else the tile */
+    if (player->gob_work4 == 2) {
+        if (pClimbObject != NULL && CLD_ComputeAngleEdges(pClimbObject, &fi) != 0) {
+            player->gob_xpos = orient == 0 ? fi.fi_right : fi.fi_left;
         }
-        else {
-            x &= 0xffe00000;
-            player->gob_xpos = x;
-            fi.fi_left = aSideIn90Snap[orient].xy_x | x;
-        }
-        player->gob_xpos = fi.fi_left;
     }
-LAB_00411f6f:
-    /* The same for y */
-    if (player->gob_work5 != 0) {
-        if (player->gob_work5 == 2) {
-            if (pClimbObject == NULL || CLD_ComputeAngleEdges(pClimbObject, &fi) == 0) {
-                InitPlayerSideCrawl(player);
-                return;
-            }
+    else if (player->gob_work4 != 0) {
+        player->gob_xpos = (player->gob_xpos & 0xffe00000) | aSideIn90Snap[orient].xy_x;
+    }
+    if (player->gob_work5 == 2) {
+        if (pClimbObject != NULL && CLD_ComputeAngleEdges(pClimbObject, &fi) != 0) {
+            player->gob_ypos = fi.fi_bottom;
         }
-        else {
-            x = player->gob_ypos & 0xffe00000;
-            player->gob_ypos = x;
-            fi.fi_bottom = aSideIn90Snap[orient].xy_y | x;
-        }
-        player->gob_ypos = fi.fi_bottom;
+    }
+    else if (player->gob_work5 != 0) {
+        player->gob_ypos = (player->gob_ypos & 0xffe00000) | aSideIn90Snap[orient].xy_y;
     }
     InitPlayerSideCrawl(player);
 }
@@ -646,7 +623,7 @@ void StartPlayerSideInside90Trans(GXPlayer *player, int snapX, int snapY)
     PlayerBeginState(player);
     player->gob_state = PS_SideInside90Trans;
     player->gob_currentFrameGroup = 81;
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     player->gob_work0 = 0;
     player->gob_currentFrameIndex = 0;
     if (snapX == 1) {
@@ -680,7 +657,7 @@ void StartPlayerSideInside90TransFromFloor(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_work0 = 0;
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     player->gob_currentFrameIndex = 0;
     player->gob_state = PS_SideInside90Trans;
     player->gob_currentFrameGroup = 81;
@@ -712,7 +689,7 @@ void StartPlayerSideInside90TransOnObject(GXPlayer *player, int alongX, int alon
     if (pClimbObject != NULL) {
         if (CLD_ComputeAngleEdges(pClimbObject, &box) != 0) {
             if (alongX != 0) {
-                if ((((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)) == 0xe) {
+                if (PlayerGetOrientation(player) == 0xe) {
                     box.fi_left = box.fi_right + 0x180000;
                 }
                 else {
@@ -756,7 +733,7 @@ void PlayerSideOutside90Trans(GXPlayer *player)
         player->gob_work0 = value + 0x8000;
         if (player->gob_work0 > 0x10000) {
             player->gob_work0 = value - 0x8000;
-            orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+            orient = PlayerGetOrientation(player);
             value = player->gob_currentFrameIndex;
             player->gob_currentFrameIndex = value + 1;
             x = aSideOut90Steps[aSideOut90Rows[orient].xy_x][value + 1] + player->gob_xpos;
@@ -799,7 +776,7 @@ void InitPlayerSideOutside90Trans(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_currentFrameGroup = 82;
     player->gob_currentFrameIndex = 0;
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     if (pClimbObject == NULL) {
         player->gob_xpos &= 0xffe00000;
         player->gob_ypos &= 0xffe00000;
@@ -876,7 +853,7 @@ void InitPlayerSideGetup(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_SideGetup;
     player->gob_currentFrameGroup = 77;
-    if ((((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)) == 8) {
+    if (PlayerGetOrientation(player) == 8) {
         player->gob_flags |= OB_FLIPX;
     }
     dx = aSideGetupX[0];
@@ -913,7 +890,7 @@ void PlayerSideUTurn(GXPlayer *player)
                 }
                 if (frame > 3) {
                     flags = player->gob_flags & ~OB_FLIPX;
-                    newOrient = aSideUTurnOrient[((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)];
+                    newOrient = aSideUTurnOrient[PlayerGetOrientation(player)];
                     player->gob_flags = flags;
                     player->gob_angle = (newOrient & 7) << 21;
                     if ((newOrient & 8) != 0) {
@@ -1051,7 +1028,7 @@ void InitPlayerSideTongueLash(GXPlayer *player)
     uint wallDir;
 
     padDir = iPadDirection;
-    wallDir = aSideWallDir[((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)];
+    wallDir = aSideWallDir[PlayerGetOrientation(player)];
     PlayerBeginState(player);
     if (padDir != 0) {
         awayDir = 0;
@@ -1407,7 +1384,7 @@ void InitPlayerSideSpin(GXPlayer *player)
     uint wallDir;
 
     padDir = iPadDirection;
-    wallDir = aSideWallDir[((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)];
+    wallDir = aSideWallDir[PlayerGetOrientation(player)];
     PlayerBeginState(player);
     wallDirCw = (wallDir & 7) + 1;
     wallDirCcw = ((wallDir - 2) & 7) + 1;
@@ -1738,7 +1715,7 @@ void InitPlayerSideJump(GXPlayer *player)
     player->gob_yVel = 0;
     player->gob_xAccl = 0;
     player->gob_maxxVel = 0xa0000;
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     player->gob_yAccl = 0x14000;
     player->gob_maxyVel = 0xe0000;
     leap = aSideJump[orient].dirFlags;
@@ -2070,7 +2047,7 @@ void InitPlayerAirToSideCrawl(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_AirToSideCrawl;
     player->gob_currentFrameGroup = 89;
-    switch (((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)) {
+    switch (PlayerGetOrientation(player)) {
     case 0:
     case 0xc:
         player->gob_ypos -= 0x200000;
@@ -2127,7 +2104,7 @@ void InitPlayerPlatAirToSideCrawl(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_PlatAirToSideCrawl;
     player->gob_currentFrameGroup = 89;
-    switch (((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)) {
+    switch (PlayerGetOrientation(player)) {
     case 0:
     case 0xc:
         player->gob_ypos -= 0x200000;

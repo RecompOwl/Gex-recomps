@@ -2932,8 +2932,8 @@ struct PadButtons {
 struct ParaObject {
     uint gdo_flags;
     GXLoadObject *gdo_objectLoadData;
-    uint gdo_currentFrameGroup;
-    uint gdo_currentFrameNdx;
+    int gdo_currentFrameGroup;
+    int gdo_currentFrameNdx;
     int gdo_xoffset;
     int gdo_yoffset;
     int gdo_dist;  /* width: next object starts this far to the right, 16.16 */

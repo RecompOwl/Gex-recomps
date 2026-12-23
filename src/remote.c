@@ -342,60 +342,47 @@ void RemoteInit(Remote *obj)
    Object type 114 doit: TV remote; the boss remote ends the level */
 void RemoteDoit(Remote *obj)
 {
-    E_OB2 flags2;
-    int value;
-    int *pAnimTimer;
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        value = obj->rem_dropState;
         /* Drop: fall and land */
-        if (value == 1) {
+        switch (obj->rem_dropState) {
+        case 1:
             obj->gob_yVel = -0x30000;
             obj->gob_yAccl = 0xa000;
             obj->gob_xScale = 0xa000;
             obj->gob_yScale = 0xa000;
             obj->rem_dropState = 2;
-        }
-        else if (value == 2) {
-            obj->gob_yVel += obj->gob_yAccl;
-            if (obj->gob_yVel > 0xf0000) {
-                obj->gob_yVel = 0xf0000;
-            }
+            break;
+        case 2:
+            obj->gob_yVel = min(obj->gob_yVel + obj->gob_yAccl, 0xf0000);
             obj->gob_ypos += obj->gob_yVel;
-            obj->gob_xScale = (0x30000 - obj->gob_yVel) >> 4;
-            if (obj->gob_xScale < 0) {
-                obj->gob_xScale = 0;
-            }
-            obj->gob_xScale = 0x10000 - obj->gob_xScale;
+            obj->gob_xScale = 0x10000 - max((0x30000 - obj->gob_yVel) >> 4, 0);
             obj->gob_yScale = obj->gob_xScale;
             if (GOB_CheckLanding((GXObject *)obj, 0xc0000) != 0) {
                 obj->gob_yVel = 0;
                 obj->gob_yAccl = 0;
                 obj->rem_dropState = 255;
             }
-        }
-        else if (value == 3) {
+            break;
+        case 3:
             obj->rem_dropState = 4;
             RezInObject((GXObject *)obj);
         }
         if (obj->rem_dropState != 0) {
             obj->rem_takenTimer--;
             if (obj->rem_takenTimer == 0) {
-                /* Boss remote taken: level done, tally screen, then the level in rem_nextLevel */
+                /* Boss remote taken: level done, tally screen (boss version), then the level in rem_nextLevel */
                 iGameMode = GM_TALLY;
                 abLevelProgress[iCurrentLevel] |= LVP_FINISHED;
                 iCurrentLevel = obj->rem_nextLevel;
                 eExitTransition = ET_FADE;
-                /* Flag 0x200 on the tally level: boss version */
-                BYTE_AT(aLevelInfo[68].flags, 1) = BYTE_AT(aLevelInfo[68].flags, 1) | (LVF_BOSS >> 8);
+                aLevelInfo[LV_TALLY].flags |= LVF_BOSS;
                 M1_ClearPlayingLevelCheckpoint();
                 GOB_RemoveAnyObject((GXObject *)obj);
             }
         }
-        pAnimTimer = &obj->rem_animTimer;
-        (*pAnimTimer)--;
-        if (*pAnimTimer < 0 && (obj->rem_dropState == 0 || obj->rem_takenTimer < 0)) {
+        obj->rem_animTimer--;
+        if (obj->rem_animTimer < 0 && (obj->rem_dropState == 0 || obj->rem_takenTimer < 0)) {
             obj->rem_animTimer = nRemoteFrameTicks;
             obj->gob_currentFrameIndex++;
         }

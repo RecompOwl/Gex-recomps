@@ -86,7 +86,7 @@ uint ReadBitsFromAI(int nPad)
 
     bits = 0;
     if (pfnAiInput != NULL) {
-        (*pfnAiInput)(nPad, 0, 0, (uint *)&bits, NULL, 0, 0);
+        pfnAiInput(nPad, 0, 0, (uint *)&bits, NULL, 0, 0);
     }
     return bits;
 }
@@ -115,7 +115,7 @@ void CheckIdle(int bPressed)
         /* Any button: note the time and wake up */
         uLastInputTime = WIN_GetVblankCount();
         if (bIdle != 0 && pfnOnIdleEnd != NULL) {
-            (*pfnOnIdleEnd)();
+            pfnOnIdleEnd();
         }
         bIdle = 0;
         return;
@@ -124,7 +124,7 @@ void CheckIdle(int bPressed)
         /* Too long without a button (never reached, bIdle stays 0) */
         if (nIdleLimit < WIN_GetVblankCount() - uLastInputTime) {
             if (pfnOnIdle != NULL && (bIdleCallbackOnce == 0 || bIdle == 0)) {
-                (*pfnOnIdle)();
+                pfnOnIdle();
             }
             bIdle = 1;
         }
@@ -316,7 +316,7 @@ int ReadAxisFromAI(int nPad, int axis)
 
     value = 0;
     if (pfnAiInput != NULL) {
-        (*pfnAiInput)(nPad, 1, axis, NULL, &value, 0, 0);
+        pfnAiInput(nPad, 1, axis, NULL, &value, 0, 0);
     }
     return value;
 }

@@ -22,7 +22,7 @@ void SND_FillMusicHalf(int half)
     else {
         nLeft = MUSIC_HALF;
     }
-    result = (*pMusicBuffer->lpVtbl->Lock)(pMusicBuffer, nLeft, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0);
+    result = pMusicBuffer->lpVtbl->Lock(pMusicBuffer, nLeft, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0);
     if (result != DS_OK) {
         OutputDebugStringA("DS lock failed\n");
         return;
@@ -53,7 +53,7 @@ void SND_FillMusicHalf(int half)
         dst += nChunk;
         nLeft -= nChunk;
     } while (nLeft != 0);
-    (*pMusicBuffer->lpVtbl->Unlock)(pMusicBuffer, part1, nPart1, part2, nPart2);
+    pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
 }
 
 /* 0x4026D0
@@ -142,14 +142,14 @@ void SND_SilenceMusicBuffer(uint offset, uint nBytes)
     void *part2;
     uint nPart1;
 
-    result = (*pMusicBuffer->lpVtbl->Lock)(pMusicBuffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
+    result = pMusicBuffer->lpVtbl->Lock(pMusicBuffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
     if (result != DS_OK) {
         OutputDebugStringA("DS Lock 2 failed\n");
         return;
     }
     dst = part1;
     memset(dst, 128, nBytes);
-    (*pMusicBuffer->lpVtbl->Unlock)(pMusicBuffer, part1, nPart1, part2, nPart2);
+    pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
 }
 
 /* 0x402940
@@ -171,7 +171,7 @@ int SND_CreateMusicBuffer(void)
     desc.dwSize = 20;
     desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_LOCSOFTWARE;
     desc.dwBufferBytes = STREAM_RATE;
-    result = (*pDirectSound->lpVtbl->CreateSoundBuffer)(pDirectSound, &desc, &pMusicBuffer, NULL);
+    result = pDirectSound->lpVtbl->CreateSoundBuffer(pDirectSound, &desc, &pMusicBuffer, NULL);
     if (result == DS_OK) {
         SND_SilenceMusicBuffer(0, STREAM_RATE);
         return 1;
@@ -201,8 +201,8 @@ void SND_StartMusicStream(void)
             CloseHandle(hMusicFile);
             hMusicFile = NULL;
         }
-        (*pMusicBuffer->lpVtbl->Stop)(pMusicBuffer);
-        (*pMusicBuffer->lpVtbl->SetCurrentPosition)(pMusicBuffer, 0);
+        pMusicBuffer->lpVtbl->Stop(pMusicBuffer);
+        pMusicBuffer->lpVtbl->SetCurrentPosition(pMusicBuffer, 0);
         /* Also gets here with -1 when music is stopped twice: no such file, no harm */
         wsprintfA(szPath, "MUS\\GEX%.3d.MUS", iStreamMusicRequest);
         hMusicFile = CreateFileA(szPath, 0x80000000, 1, NULL, 3, 0x8000000, NULL);
@@ -219,7 +219,7 @@ void SND_StartMusicStream(void)
             hMusicFile = NULL;
             return;
         }
-        result = (*pMusicBuffer->lpVtbl->Lock)(pMusicBuffer, 0, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0);
+        result = pMusicBuffer->lpVtbl->Lock(pMusicBuffer, 0, MUSIC_HALF, &part1, &nPart1, &part2, &nPart2, 0);
         if (result != DS_OK) {
             OutputDebugStringA("DS Lock 3 failed\n");
             CloseHandle(hMusicFile);
@@ -234,14 +234,14 @@ void SND_StartMusicStream(void)
             dst += 4;
         }
         *dst = *src;
-        (*pMusicBuffer->lpVtbl->Unlock)(pMusicBuffer, part1, nPart1, part2, nPart2);
+        pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
         /* 56 KB are read, the first half second is in the buffer */
         nMusicRingWrite = 0xe000;
         nMusicRingRead = MUSIC_HALF;
         iMusicHalfToFill = 1;
         nMusicRingBytes = 0xb4ef;
-        (*pMusicBuffer->lpVtbl->SetVolume)(pMusicBuffer, iMusicVolumeSet);
-        (*pMusicBuffer->lpVtbl->Play)(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
+        pMusicBuffer->lpVtbl->SetVolume(pMusicBuffer, iMusicVolumeSet);
+        pMusicBuffer->lpVtbl->Play(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
     }
 }
 
@@ -250,16 +250,13 @@ void SND_StartMusicStream(void)
    iMusicVolume */
 uint __stdcall SND_StreamThreadProc(LPVOID lpThreadParameter)
 {
-    DWORD tStart;
-    HRESULT result;
     uint status;
+    int tStart;
+    int tWait;
 
     /* Wait until the game runs */
     bStreamThreadActive = 1;
-    while (bGameActive == 0) {
-        if (bStreamThreadQuit != 0) {
-            goto LAB_00402ddf;
-        }
+    while (bGameActive == 0 && bStreamThreadQuit == 0) {
         Sleep(0);
     }
     while (bStreamThreadQuit == 0) {
@@ -269,57 +266,54 @@ uint __stdcall SND_StreamThreadProc(LPVOID lpThreadParameter)
             iStreamVoiceRequest = 0;
         }
         else {
-            if (iStreamMusicRequest == 0) {
-                if (iStreamVoiceRequest == 0) {
-                    /* Free the voice buffer once the clip is over */
-                    if (pVoiceBuffer != NULL) {
-                        result = (*pVoiceBuffer->lpVtbl->GetStatus)(pVoiceBuffer, &status);
-                        if (result != DS_OK || (status & 1) == 0) {
-                            (*pVoiceBuffer->lpVtbl->Release)(pVoiceBuffer);
-                            pVoiceBuffer = NULL;
-                        }
-                    }
-                    SND_UpdateMusicBuffer();
-                    SND_ReadMusicAhead();
-                }
-                else {
-                    SND_UpdateMusicBuffer();
-                    /* New voice clip */
-                    SND_StartVoice();
-                    iStreamVoiceRequest = 0;
-                }
-            }
-            else if (iStreamMusicRequest == -1 && pMusicBuffer != NULL) {
-                (*pMusicBuffer->lpVtbl->Release)(pMusicBuffer);
+            if (iStreamMusicRequest == -1 && pMusicBuffer != NULL) {
+                /* Stop the music */
+                pMusicBuffer->lpVtbl->Release(pMusicBuffer);
                 pMusicBuffer = NULL;
                 iStreamMusicRequest = 0;
             }
-            else {
+            else if (iStreamMusicRequest != 0) {
                 /* New track */
                 SND_StartMusicStream();
                 iStreamMusicRequest = 0;
             }
+            else if (iStreamVoiceRequest != 0) {
+                /* New voice clip */
+                SND_UpdateMusicBuffer();
+                SND_StartVoice();
+                iStreamVoiceRequest = 0;
+            }
+            else {
+                /* Free the voice buffer once the clip is over */
+                if (pVoiceBuffer != NULL && (pVoiceBuffer->lpVtbl->GetStatus(pVoiceBuffer, &status) != DS_OK ||
+                                             (status & DSBSTATUS_PLAYING) == 0)) {
+                    pVoiceBuffer->lpVtbl->Release(pVoiceBuffer);
+                    pVoiceBuffer = NULL;
+                }
+                SND_UpdateMusicBuffer();
+                SND_ReadMusicAhead();
+            }
             if (iMusicVolumeSet != iMusicVolume) {
                 iMusicVolumeSet = iMusicVolume;
                 if (pMusicBuffer != NULL) {
-                    (*pMusicBuffer->lpVtbl->SetVolume)(pMusicBuffer, iMusicVolume);
+                    pMusicBuffer->lpVtbl->SetVolume(pMusicBuffer, iMusicVolume);
                 }
             }
         }
-        /* One round every 100 ms */
         if (bStreamPauseRequest == 0) {
-            tStart = tStart - GetTickCount() + 100;
-            if ((int)tStart > 0) {
-                Sleep(tStart);
+            /* One round every 100 ms */
+            tWait = tStart + 100 - GetTickCount();
+            if (tWait > 0) {
+                Sleep(tWait);
             }
         }
         else {
+            /* Pause: stop both, wait, then play on */
             if (pMusicBuffer != NULL) {
-                /* Pause: stop both, wait, then play on */
-                (*pMusicBuffer->lpVtbl->Stop)(pMusicBuffer);
+                pMusicBuffer->lpVtbl->Stop(pMusicBuffer);
             }
             if (pVoiceBuffer != NULL) {
-                (*pVoiceBuffer->lpVtbl->Stop)(pVoiceBuffer);
+                pVoiceBuffer->lpVtbl->Stop(pVoiceBuffer);
             }
             bStreamThreadActive = 0;
             while (bStreamPauseRequest != 0 && bStreamThreadQuit == 0) {
@@ -330,20 +324,19 @@ uint __stdcall SND_StreamThreadProc(LPVOID lpThreadParameter)
                 break;
             }
             if (pMusicBuffer != NULL && iStreamMusicRequest == 0) {
-                (*pMusicBuffer->lpVtbl->Play)(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
+                pMusicBuffer->lpVtbl->Play(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
             }
             if (pVoiceBuffer != NULL) {
-                (*pVoiceBuffer->lpVtbl->Play)(pVoiceBuffer, 0, 0, 0);
+                pVoiceBuffer->lpVtbl->Play(pVoiceBuffer, 0, 0, 0);
             }
         }
     }
-LAB_00402ddf:
     if (pMusicBuffer != NULL) {
-        (*pMusicBuffer->lpVtbl->Release)(pMusicBuffer);
+        pMusicBuffer->lpVtbl->Release(pMusicBuffer);
         pMusicBuffer = NULL;
     }
     if (pVoiceBuffer != NULL) {
-        (*pVoiceBuffer->lpVtbl->Release)(pVoiceBuffer);
+        pVoiceBuffer->lpVtbl->Release(pVoiceBuffer);
         pVoiceBuffer = NULL;
     }
     iStreamMusicRequest = 0;

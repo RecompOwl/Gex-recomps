@@ -172,11 +172,10 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
    paths in turn */
 void TurtleChooseAttackDirection(GXObject *obj)
 {
-    int dy;
     int dx;
+    int dy;
     int mouthX;
     int mouthY;
-    bool bFarInFront;
 
     dx = pPlayer->gob_xpos - obj->gob_xpos;
     dy = pPlayer->gob_ypos - obj->gob_ypos;
@@ -194,45 +193,23 @@ void TurtleChooseAttackDirection(GXObject *obj)
             dx -= mouthX;
             dy -= mouthY;
         }
-        if (dy < -0x1fffff || dy >= 0x200000) {
-            if (dy < -0x200000) {
-                /* Gex is more than 32 pixels higher */
-                iTurtlePath = 2;
-            }
-            else {
-                if (dy > 0x200000) {
-                    if ((obj->gob_flags & OB_FLIPX) == 0) {
-                        bFarInFront = dx > 0x400000;
-                    }
-                    else {
-                        bFarInFront = dx < -0x400000;
-                    }
-                    if (bFarInFront) {
-                        iTurtlePath = 3;
-                        if ((obj->gob_flags & OB_FLIPX) == 0) {
-                            iTurtleReachX = aiTurtleReachX[iTurtlePath] << 16;
-                        }
-                        else {
-                            iTurtleReachX = aiTurtleReachX[iTurtlePath] * -0x10000;
-                        }
-                        iTurtleReachY = aiTurtleReachY[iTurtlePath] << 16;
-                        return;
-                    }
-                }
-                iTurtlePath = 4;
-            }
-        }
-        else {
+        if (dy > -0x200000 && dy < 0x200000) {
             iTurtlePath = 1;
         }
+        else if (dy < -0x200000) {
+            /* Gex is more than 32 pixels higher */
+            iTurtlePath = 2;
+        }
+        else if (dy > 0x200000 && ((obj->gob_flags & OB_FLIPX) == 0 ? dx > 0x400000 : dx < -0x400000)) {
+            /* Lower and more than 64 pixels in front */
+            iTurtlePath = 3;
+        }
+        else {
+            iTurtlePath = 4;
+        }
     }
-    if ((obj->gob_flags & OB_FLIPX) == 0) {
-        iTurtleReachX = aiTurtleReachX[iTurtlePath] << 16;
-    }
-    else {
-        iTurtleReachX = aiTurtleReachX[iTurtlePath] * -0x10000;
-    }
-    iTurtleReachY = aiTurtleReachY[iTurtlePath] << 16;
+    iTurtleReachX = aiTurtleReachX[iTurtlePath] * ((obj->gob_flags & OB_FLIPX) == 0 ? 0x10000 : -0x10000);
+    iTurtleReachY = aiTurtleReachY[iTurtlePath] * 0x10000;
 }
 
 /* 0x437B20

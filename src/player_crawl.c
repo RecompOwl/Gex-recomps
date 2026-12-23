@@ -31,7 +31,7 @@ void PlayerSideCrawl(GXPlayer *player)
         return;
     }
     /* Direction of the head in steps of 45 degrees (0 = up, 2 = right ...), +8 when flipped */
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     /* Jump, script, or off the wall: leap off */
     if (abPadPressed.jump != 0 || bScriptNoCrawl != 0 ||
         (orient != 6 && orient != 10 && PlayerCheckStillOnWall(player) == 0)) {

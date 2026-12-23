@@ -362,62 +362,42 @@ void RainInit(Rain *obj)
 void RainDoit(void)
 {
     int nSpawn;
+    int edgePos;
     int speed;
     int r;
-    int x;
-    int camX;
-    int edgePos;
-    uint sign;
-    int camY;
-    int off;
+    int i;
 
-    nSpawn = rand();
-    if (nSpawn % 100 - iRainDensity <= 0) {
-        nSpawn = ((iRainDensity - nSpawn % 100) >> 3) + 1;
+    nSpawn = 0;
+    r = rand() % 100;
+    if (r <= iRainDensity) {
+        nSpawn = (iRainDensity - r) / 8 + 1;
     }
-    else {
-        nSpawn = 0;
-    }
-    /* off = drop number * 4, byte offset into the aiRainDrop arrays */
-    camX = iCameraX;
-    camY = iCameraY;
-    for (off = 0; off < 64; off++) {
-        if (abRainDropActive[off] == 0) {
-            if (nSpawn != 0) {
-                nSpawn--;
-                r = rand();
-                sign = r >> 31;
-                speed = ((((r ^ sign) - sign) & 0x7ffff) ^ sign) - sign;
-                edgePos = rand();
-                camX = iCameraX;
-                camY = iCameraY;
-                edgePos %= 560;
-                abRainDropActive[off] = 1;
-                if (edgePos < 320) {
-                    x = edgePos * 0x10000 + camX;
-                }
-                else {
-                    x = camX + 0x1400000;
-                }
-                aiRainDropX[off] = x;
-                if (edgePos < 320) {
-                    aiRainDropY[off] = camY;
-                }
-                else {
-                    aiRainDropY[off] = (edgePos - 320) * 0x10000 + camY;
-                }
-                aiRainDropVelY[off] = speed + 0x100000;
-                aiRainDropVelX[off] = -0x100000 - speed;
-                aiRainDropFrame[off] = speed >> 17;
+    for (i = 0; i < 64; i++) {
+        if (abRainDropActive[i] != 0) {
+            aiRainDropX[i] += aiRainDropVelX[i];
+            aiRainDropY[i] += aiRainDropVelY[i];
+            if (aiRainDropX[i] < iCameraX - 0xa0000 || aiRainDropY[i] > iCameraY + 0xfa0000) {
+                abRainDropActive[i] = 0;
             }
         }
-        else {
-            speed = aiRainDropVelX[off] + aiRainDropX[off];
-            aiRainDropX[off] = speed;
-            aiRainDropY[off] += aiRainDropVelY[off];
-            if (speed < camX - 0xa0000 || camY + 0xfa0000 < aiRainDropY[off]) {
-                abRainDropActive[off] = 0;
+        else if (nSpawn != 0) {
+            nSpawn--;
+            speed = rand() % 0x80000;
+            edgePos = rand() % 560;
+            abRainDropActive[i] = 1;
+            if (edgePos < 320) {
+                /* Top edge */
+                aiRainDropX[i] = iCameraX + edgePos * 0x10000;
+                aiRainDropY[i] = iCameraY;
             }
+            else {
+                /* Right edge */
+                aiRainDropX[i] = iCameraX + 0x1400000;
+                aiRainDropY[i] = iCameraY + (edgePos - 320) * 0x10000;
+            }
+            aiRainDropVelX[i] = -0x100000 - speed;
+            aiRainDropVelY[i] = 0x100000 + speed;
+            aiRainDropFrame[i] = speed >> 17;
         }
     }
 }

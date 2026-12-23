@@ -333,18 +333,18 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
             pfnPlayerDoit = pPlayer->gob_doitFunc;
             pPlayer->gob_doitFunc = NULL;
         }
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[0].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[1].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[2].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[3].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[4].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[5].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[6].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[7].lst_head);
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[8].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[0].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[1].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[2].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[3].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[4].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[5].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[6].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[7].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[8].lst_head);
         if (pPlayer != NULL) {
             pPlayer->gob_doitFunc = pfnPlayerDoit;
-            (*pfnPlayerDoit)((GXObject *)pPlayer);
+            pfnPlayerDoit((GXObject *)pPlayer);
         }
         DEBUG_Printf("Process Collisions\n");
         /* collisions see positions after every object has moved */
@@ -352,7 +352,7 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
         DEBUG_Printf("Set Scroll Position\n");
         CAM_FollowPlayer();
         /* list 9 updates after the camera has moved */
-        (*pfnObjectUpdate)((GXObject *)alstActiveObjs[9].lst_head);
+        pfnObjectUpdate((GXObject *)alstActiveObjs[9].lst_head);
         CAM_Clamp();
     }
     /* snap camera to whole pixels inside the map; half the movement scrolls parallax */
@@ -382,8 +382,8 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
     }
     if (bObjDrawingEnabled != 0 && bGameDrawingDisabled == 0) {
         /* draw back to front: lists 0-1 behind the tiles */
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[0].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[1].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[0].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[1].lst_head);
     }
     pDrawBlockList = pLevData->lvl_blocks;
     DEBUG_Printf("Draw Tiles\n");
@@ -394,12 +394,12 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
     }
     DEBUG_Printf("Draw Objects Mid\n");
     if (bObjDrawingEnabled != 0 && bGameDrawingDisabled == 0) {
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[2].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[3].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[4].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[5].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[6].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[7].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[2].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[3].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[4].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[5].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[6].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[7].lst_head);
     }
     if (bTileDrawingDisabled == 0 && bGameDrawingDisabled == 0) {
         /* tiles in front of lists 2-7 */
@@ -408,8 +408,8 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
     DEBUG_Printf("Draw Objects Hi\n");
     if (bObjDrawingEnabled != 0 && bGameDrawingDisabled == 0) {
         /* lists 8-9 in front of everything */
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[8].lst_head);
-        (*pfnObjectDraw)((GXObject *)alstActiveObjs[9].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[8].lst_head);
+        pfnObjectDraw((GXObject *)alstActiveObjs[9].lst_head);
     }
     CAM_ApplyBufferedPosition();
     if (pPlayer != NULL && bWorldMapMode == 0) {

@@ -127,15 +127,12 @@ int BLOC_BlockLoader(void)
    3DO retail (LaunchMe) address: 0x080E4 */
 void **BLOC_AddBlocks(void **list, void *mem, int nBlocks)
 {
-    if (nBlocks <= 0) {
-        return list;
+    int i;
+
+    for (i = 0; i < nBlocks; i++) {
+        list[i] = (byte *)mem + i * 0x2000;
     }
-    for (; nBlocks != 0; nBlocks--) {
-        *list = mem;
-        list++;
-        mem = (void *)((int)mem + 0x2000);
-    }
-    return list;
+    return nBlocks > 0 ? list + nBlocks : list;
 }
 
 /* 0x40B6F0

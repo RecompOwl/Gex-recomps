@@ -74,11 +74,11 @@ void PlayerDoit2(GXPlayer *player)
     }
     /* Run the state: begin handler on a state change, else its doit */
     if (player->gob_newState < PS_Stand) {
-        (*apfnPlayerStateDoit[player->gob_state])(player);
+        apfnPlayerStateDoit[player->gob_state](player);
     }
     else {
         player->gob_objectLoadData = pPlayerObjectLoadData;
-        (*apfnPlayerStateBegin[player->gob_newState])(player);
+        apfnPlayerStateBegin[player->gob_newState](player);
         player->gob_newState = PS_None;
     }
     TILES_CheckHorizForcedScroll((GXObject *)player, NULL);

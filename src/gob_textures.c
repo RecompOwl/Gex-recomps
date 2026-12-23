@@ -5,93 +5,55 @@
    Widescreen: hard-coded 320x240 screen. */
 void PAR_DrawParaObject(ParaObject *obj, int x, int y)
 {
+    GXObFrame *frame;
+    GXObImage *img;
     CD_UIMAGE *image;
     uint flipFlags;
-    GXObFrame *frame;
-    int val;
-    int sx;
-    GXObImage **ppImage;
-    GXObImage *img;
-    GXObFrame **frames;
-    int edge;
-    int h;
-    uint imgFlags;
-    uint imgOffset;
-    uint objFlags;
+    int width;
+    int height;
+    int imgX;
+    int imgY;
+    int left;
+    int top;
+    int i;
 
-    if (((obj->gdo_currentFrameNdx | obj->gdo_currentFrameGroup) & 0x80000000) == 0) {
-        frames = obj->gdo_objectLoadData->gxlob_anims[obj->gdo_currentFrameGroup];
-        frame = frames[obj->gdo_currentFrameNdx];
-        if (frame == NULL) {
-            frame = *frames;
-            obj->gdo_currentFrameNdx = 0;
+    if (obj->gdo_currentFrameNdx < 0 || obj->gdo_currentFrameGroup < 0) {
+        return;
+    }
+    frame = obj->gdo_objectLoadData->gxlob_anims[obj->gdo_currentFrameGroup][obj->gdo_currentFrameNdx];
+    if (frame == NULL) {
+        frame = obj->gdo_objectLoadData->gxlob_anims[obj->gdo_currentFrameGroup][0];
+        obj->gdo_currentFrameNdx = 0;
+    }
+    x &= 0xffff0000;
+    y &= 0xffff0000;
+    for (i = 0; (img = frame->gxfrm_images[i]) != NULL; i++) {
+        image = img->gximg_image;
+        if (image->cdu_parts[0].cdp_dataOffset == 0) {
+            continue;
         }
-        ppImage = frame->gxfrm_images;
-        while ((img = *ppImage) != NULL) {
-            ppImage++;
-            image = img->gximg_image;
-            imgFlags = img->gximg_flags;
-            val = image->cdu_image.cdi_width;
-            objFlags = obj->gdo_flags;
-            h = image->cdu_image.cdi_height;
-            if (image->cdu_parts[0].cdp_dataOffset != 0) {
-                imgOffset = img->gximg_offset;
-                if ((imgFlags & 0x80000000) == 0) {
-                    sx = image->cdu_image.cdi_xOffset;
-                }
-                else {
-                    sx = val - image->cdu_image.cdi_xOffset;
-                }
-                if ((objFlags & 0x80000000) == 0) {
-                    sx = sx + (imgOffset & 0xffff0000) + (x & 0xffff0000U);
-                }
-                else {
-                    sx = (x & 0xffff0000U) - sx - (imgOffset & 0xffff0000);
-                }
-                flipFlags = objFlags ^ imgFlags;
-                if ((flipFlags & 0x80000000) == 0) {
-                    edge = sx;
-                    if (val + sx >= 0) {
-                        goto joined_r0x00440dc4;
-                    }
-                }
-                else if (sx >= 0) {
-                    edge = sx - val;
-                joined_r0x00440dc4:
-                    /* Skip pictures outside the 320 x 240 screen */
-                    if (edge < 0x1400000) {
-                        if ((imgFlags & 0x40000000) == 0) {
-                            val = image->cdu_image.cdi_yOffset;
-                        }
-                        else {
-                            val = h - image->cdu_image.cdi_yOffset;
-                        }
-                        if ((objFlags & 0x40000000) == 0) {
-                            val = val + imgOffset * 0x10000 + (y & 0xffff0000U);
-                        }
-                        else {
-                            val = (y & 0xffff0000U) - val + imgOffset * -0x10000;
-                        }
-                        if ((flipFlags & 0x40000000) == 0) {
-                            edge = val;
-                            if (h + val >= 0) {
-                                if (edge < 0xf00000) {
-                                    DRAW_AddImageCels(image, (short)((uint)sx >> 16), (short)((uint)val >> 16),
-                                                      img->gximg_plut, img->gximg_pixc, flipFlags, i16ParInterpDx,
-                                                      i16ParInterpDy);
-                                }
-                            }
-                        }
-                        else if (val >= 0) {
-                            if (val - h < 0xf00000) {
-                                DRAW_AddImageCels(image, (short)((uint)sx >> 16), (short)((uint)val >> 16),
-                                                  img->gximg_plut, img->gximg_pixc, flipFlags, i16ParInterpDx,
-                                                  i16ParInterpDy);
-                            }
-                        }
-                    }
-                }
-            }
+        width = image->cdu_image.cdi_width;
+        height = image->cdu_image.cdi_height;
+        /* Place of the picture: gximg_offset = x << 16 | y. 0x80000000 = x flip, 0x40000000 = y flip */
+        imgX = image->cdu_image.cdi_xOffset;
+        if ((img->gximg_flags & 0x80000000) != 0) {
+            imgX = width - imgX;
+        }
+        imgX += img->gximg_offset & 0xffff0000;
+        imgX = (obj->gdo_flags & 0x80000000) != 0 ? x - imgX : x + imgX;
+        imgY = image->cdu_image.cdi_yOffset;
+        if ((img->gximg_flags & 0x40000000) != 0) {
+            imgY = height - imgY;
+        }
+        imgY += img->gximg_offset << 16;
+        imgY = (obj->gdo_flags & 0x40000000) != 0 ? y - imgY : y + imgY;
+        /* Skip pictures outside the 320 x 240 screen. A flipped one extends to the left / upwards */
+        flipFlags = obj->gdo_flags ^ img->gximg_flags;
+        left = (flipFlags & 0x80000000) != 0 ? imgX - width : imgX;
+        top = (flipFlags & 0x40000000) != 0 ? imgY - height : imgY;
+        if (left + width >= 0 && left < 0x1400000 && top + height >= 0 && top < 0xf00000) {
+            DRAW_AddImageCels(image, (short)(imgX >> 16), (short)(imgY >> 16), img->gximg_plut, img->gximg_pixc,
+                              flipFlags, i16ParInterpDx, i16ParInterpDy);
         }
     }
 }

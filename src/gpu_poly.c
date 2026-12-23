@@ -98,10 +98,10 @@ static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFun
             if (y >> 16 >= clipRect.cr_y0 && y >> 16 < clipRect.cr_y1) {
                 /* Always draw from left to right */
                 if (edgeB.x < edgeA.x) {
-                    (*drawSpan)(edgeB.x, edgeA.x, edgeB.u, edgeB.v, edgeA.u, edgeA.v, y, bSemi);
+                    drawSpan(edgeB.x, edgeA.x, edgeB.u, edgeB.v, edgeA.u, edgeA.v, y, bSemi);
                 }
                 else {
-                    (*drawSpan)(edgeA.x, edgeB.x, edgeA.u, edgeA.v, edgeB.u, edgeB.v, y, bSemi);
+                    drawSpan(edgeA.x, edgeB.x, edgeA.u, edgeA.v, edgeB.u, edgeB.v, y, bSemi);
                 }
             }
             y += 0x10000;
@@ -230,7 +230,7 @@ static void GPU_DrawUprightQuad(POLY_FT4 *prim, int bSemi, int nColours, TexelFu
         dst = pVram + (iDrawY + y * yStep) * 1024 + iDrawX;
         u = iDrawU * 0x10000 + clipU * uStep;
         for (x = 0; x < nDrawW; x++) {
-            pixel = (*getTexel)(u >> 16, v >> 16);
+            pixel = getTexel(u >> 16, v >> 16);
             if (pixel != 0) {
                 *dst = bSemi ? GPU_Blend(pixel, *dst) : pixel;
             }
@@ -288,7 +288,7 @@ static void GPU_DrawTexSpan(int xFrom, int xTo, int u, int v, int uTo, int vTo, 
     dst = pVram + (y >> 16) * 1024 + x0;
     /* Both ends are drawn */
     for (n = 0; n <= width; n++) {
-        pixel = (*getTexel)(u >> 16, v >> 16);
+        pixel = getTexel(u >> 16, v >> 16);
         if (pixel != 0) {
             dst[n] = bSemi ? GPU_Blend(pixel, dst[n]) : pixel;
         }

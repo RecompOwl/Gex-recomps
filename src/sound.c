@@ -19,7 +19,7 @@ int SND_CreateBuffer(IDirectSound *ds, IDirectSoundBuffer **ppBuffer, uint nByte
     desc.dwBufferBytes = nBytes;
     desc.dwSize = 20;
     desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_LOCSOFTWARE;
-    result = (*pDirectSound->lpVtbl->CreateSoundBuffer)(pDirectSound, &desc, ppBuffer, NULL);
+    result = pDirectSound->lpVtbl->CreateSoundBuffer(pDirectSound, &desc, ppBuffer, NULL);
     if (result == DS_OK) {
         return 1;
     }
@@ -39,10 +39,10 @@ int SND_WriteBuffer(IDirectSoundBuffer *buffer, uint offset, byte *data, uint nB
     uint nPart2;
     byte *part1;
 
-    result = (*buffer->lpVtbl->Lock)(buffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
+    result = buffer->lpVtbl->Lock(buffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
     if (result == DSERR_BUFFERLOST) {
-        (*buffer->lpVtbl->Restore)(buffer);
-        result = (*buffer->lpVtbl->Lock)(buffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
+        buffer->lpVtbl->Restore(buffer);
+        result = buffer->lpVtbl->Lock(buffer, offset, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
     }
     if (result == DS_OK) {
         memcpy(part1, data, nPart1);
@@ -51,7 +51,7 @@ int SND_WriteBuffer(IDirectSoundBuffer *buffer, uint offset, byte *data, uint nB
             dst = part2;
             memcpy(dst, src, nPart2);
         }
-        result = (*buffer->lpVtbl->Unlock)(buffer, part1, nPart1, part2, nPart2);
+        result = buffer->lpVtbl->Unlock(buffer, part1, nPart1, part2, nPart2);
         if (result == DS_OK) {
             return 1;
         }
@@ -72,10 +72,10 @@ int SND_ReadFileToBuffer(IDirectSoundBuffer *buffer, void *hFile, uint nBytes)
     LPVOID part1;
     DWORD nRead;
 
-    result = (*buffer->lpVtbl->Lock)(buffer, 0, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
+    result = buffer->lpVtbl->Lock(buffer, 0, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
     if (result == DSERR_BUFFERLOST) {
-        (*buffer->lpVtbl->Restore)(buffer);
-        result = (*buffer->lpVtbl->Lock)(buffer, 0, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
+        buffer->lpVtbl->Restore(buffer);
+        result = buffer->lpVtbl->Lock(buffer, 0, nBytes, &part1, &nPart1, &part2, &nPart2, 0);
     }
     if (result == DS_OK) {
         bRead = ReadFile(hFile, part1, nPart1, &nRead, NULL);
@@ -87,7 +87,7 @@ int SND_ReadFileToBuffer(IDirectSoundBuffer *buffer, void *hFile, uint nBytes)
                 bRead2 = ReadFile(hFile, part2, nPart2, &nRead, NULL);
             }
             if (bRead2 != 0) {
-                result = (*buffer->lpVtbl->Unlock)(buffer, part1, nPart1, part2, nPart2);
+                result = buffer->lpVtbl->Unlock(buffer, part1, nPart1, part2, nPart2);
                 if (result == DS_OK) {
                     return 1;
                 }
@@ -121,7 +121,7 @@ void SND_StartVoice(void)
     CHAR szPath[256];
 
     if (pVoiceBuffer != NULL) {
-        (*pVoiceBuffer->lpVtbl->Release)(pVoiceBuffer);
+        pVoiceBuffer->lpVtbl->Release(pVoiceBuffer);
         pVoiceBuffer = NULL;
     }
     /* The whole file is read here, on the stream thread */
@@ -132,11 +132,11 @@ void SND_StartVoice(void)
         if (SND_CreateBuffer(pDirectSound, &pVoiceBuffer, nBytes, STREAM_RATE) != 0) {
             if (SND_ReadFileToBuffer(pVoiceBuffer, hFile, nBytes) != 0) {
                 CloseHandle(hFile);
-                (*pVoiceBuffer->lpVtbl->SetVolume)(pVoiceBuffer, iVoiceVolume);
-                (*pVoiceBuffer->lpVtbl->Play)(pVoiceBuffer, 0, 0, 0);
+                pVoiceBuffer->lpVtbl->SetVolume(pVoiceBuffer, iVoiceVolume);
+                pVoiceBuffer->lpVtbl->Play(pVoiceBuffer, 0, 0, 0);
                 return;
             }
-            (*pVoiceBuffer->lpVtbl->Release)(pVoiceBuffer);
+            pVoiceBuffer->lpVtbl->Release(pVoiceBuffer);
         }
         pVoiceBuffer = NULL;
         CloseHandle(hFile);
@@ -210,15 +210,15 @@ void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int u
         /* 8 sounds at a time: a new one cuts off the oldest */
         oldBuffer = apSfxBuffers[iNextSfxBuffer];
         if (oldBuffer != NULL) {
-            (*oldBuffer->lpVtbl->Release)(oldBuffer);
+            oldBuffer->lpVtbl->Release(oldBuffer);
             apSfxBuffers[iNextSfxBuffer] = NULL;
         }
         if (SND_CreateBuffer(pDirectSound, &buffer, anSfxSize[sndNo], SFX_RATE) != 0) {
             if (SND_WriteBuffer(buffer, 0, apSfxData[sndNo], anSfxSize[sndNo]) != 0) {
                 /* Pan 128 = 20 dB, positive = right */
-                (*buffer->lpVtbl->SetVolume)(buffer, dsVolume);
-                (*buffer->lpVtbl->SetPan)(buffer, (pan * 2000) >> 7);
-                (*buffer->lpVtbl->Play)(buffer, 0, 0, 0);
+                buffer->lpVtbl->SetVolume(buffer, dsVolume);
+                buffer->lpVtbl->SetPan(buffer, (pan * 2000) >> 7);
+                buffer->lpVtbl->Play(buffer, 0, 0, 0);
             }
             iNextSfxBuffer++;
             bWrap = iNextSfxBuffer == 8;
@@ -242,20 +242,20 @@ void SND_PlayTestSound(int snd, int dsVolume)
         if (pTestSoundBuffer != NULL) {
             if (sndNo == iTestSound) {
                 /* Still playing: only change its volume */
-                (*pTestSoundBuffer->lpVtbl->GetStatus)(pTestSoundBuffer, &status);
+                pTestSoundBuffer->lpVtbl->GetStatus(pTestSoundBuffer, &status);
                 if ((status & 1) != 0) {
-                    (*pTestSoundBuffer->lpVtbl->SetVolume)(pTestSoundBuffer, dsVolume);
+                    pTestSoundBuffer->lpVtbl->SetVolume(pTestSoundBuffer, dsVolume);
                     return;
                 }
             }
-            (*pTestSoundBuffer->lpVtbl->Release)(pTestSoundBuffer);
+            pTestSoundBuffer->lpVtbl->Release(pTestSoundBuffer);
             pTestSoundBuffer = NULL;
         }
         iTestSound = sndNo;
         if (SND_CreateBuffer(pDirectSound, &pTestSoundBuffer, anSfxSize[sndNo], SFX_RATE) != 0) {
             if (SND_WriteBuffer(pTestSoundBuffer, 0, apSfxData[sndNo], anSfxSize[sndNo]) != 0) {
-                (*pTestSoundBuffer->lpVtbl->SetVolume)(pTestSoundBuffer, dsVolume);
-                (*pTestSoundBuffer->lpVtbl->Play)(pTestSoundBuffer, 0, 0, 0);
+                pTestSoundBuffer->lpVtbl->SetVolume(pTestSoundBuffer, dsVolume);
+                pTestSoundBuffer->lpVtbl->Play(pTestSoundBuffer, 0, 0, 0);
             }
         }
     }
@@ -400,7 +400,7 @@ void SND_Init(void)
     Sleep(500);
     n = DirectSoundCreate(NULL, &pDirectSound, NULL);
     if (n == 0) {
-        (*pDirectSound->lpVtbl->SetCooperativeLevel)(pDirectSound, hMainWindow, DSSCL_NORMAL);
+        pDirectSound->lpVtbl->SetCooperativeLevel(pDirectSound, hMainWindow, DSSCL_NORMAL);
         return;
     }
     pDirectSound = NULL;
@@ -419,16 +419,16 @@ void SND_Shutdown(void)
         for (i = 0; i < 8; i++) {
             buffer = apSfxBuffers[i];
             if (buffer != NULL) {
-                (*buffer->lpVtbl->Release)(buffer);
+                buffer->lpVtbl->Release(buffer);
                 apSfxBuffers[i] = NULL;
             }
         }
         if (pVoiceBuffer != NULL) {
-            (*pVoiceBuffer->lpVtbl->Release)(pVoiceBuffer);
+            pVoiceBuffer->lpVtbl->Release(pVoiceBuffer);
             pVoiceBuffer = NULL;
         }
         if (pMusicBuffer != NULL) {
-            (*pMusicBuffer->lpVtbl->Release)(pMusicBuffer);
+            pMusicBuffer->lpVtbl->Release(pMusicBuffer);
             pMusicBuffer = NULL;
         }
         if (hMusicFile != NULL) {
@@ -436,10 +436,10 @@ void SND_Shutdown(void)
             hMusicFile = NULL;
         }
         if (pTestSoundBuffer != NULL) {
-            (*pTestSoundBuffer->lpVtbl->Release)(pTestSoundBuffer);
+            pTestSoundBuffer->lpVtbl->Release(pTestSoundBuffer);
             pTestSoundBuffer = NULL;
         }
-        (*pDirectSound->lpVtbl->Release)(pDirectSound);
+        pDirectSound->lpVtbl->Release(pDirectSound);
         pDirectSound = NULL;
         SND_ResumeStreamThread();
     }
@@ -472,30 +472,30 @@ void SND_SetAppActive(int bActive)
                 bSoundWasOn = 1;
                 if (pMusicBuffer != NULL) {
                     bMusicWasOn = 1;
-                    (*pMusicBuffer->lpVtbl->GetCurrentPosition)(pMusicBuffer, &nMusicResumePos, &writePos);
+                    pMusicBuffer->lpVtbl->GetCurrentPosition(pMusicBuffer, &nMusicResumePos, &writePos);
                 }
                 i = 0;
                 do {
                     buffer = apSfxBuffers[i];
                     if (buffer != NULL) {
-                        (*buffer->lpVtbl->Release)(buffer);
+                        buffer->lpVtbl->Release(buffer);
                         apSfxBuffers[i] = NULL;
                     }
                     i++;
                 } while (i < 8);
                 if (pVoiceBuffer != NULL) {
-                    (*pVoiceBuffer->lpVtbl->Release)(pVoiceBuffer);
+                    pVoiceBuffer->lpVtbl->Release(pVoiceBuffer);
                     pVoiceBuffer = NULL;
                 }
                 if (pMusicBuffer != NULL) {
-                    (*pMusicBuffer->lpVtbl->Release)(pMusicBuffer);
+                    pMusicBuffer->lpVtbl->Release(pMusicBuffer);
                     pMusicBuffer = NULL;
                 }
                 if (pTestSoundBuffer != NULL) {
-                    (*pTestSoundBuffer->lpVtbl->Release)(pTestSoundBuffer);
+                    pTestSoundBuffer->lpVtbl->Release(pTestSoundBuffer);
                     pTestSoundBuffer = NULL;
                 }
-                (*pDirectSound->lpVtbl->Release)(pDirectSound);
+                pDirectSound->lpVtbl->Release(pDirectSound);
                 pDirectSound = NULL;
             }
         }
@@ -508,14 +508,14 @@ void SND_SetAppActive(int bActive)
                     break;
                 }
                 if (pDirectSound != NULL) {
-                    (*pDirectSound->lpVtbl->Release)(pDirectSound);
+                    pDirectSound->lpVtbl->Release(pDirectSound);
                     pDirectSound = NULL;
                 }
                 /* Retry or Cancel; after Cancel the game stays silent */
                 n = MessageBoxA(NULL, szSoundDeviceInUse, szSoundErrorTitle, 0x2035);
             } while (n != 2);
             if (pDirectSound != NULL &&
-                ((*pDirectSound->lpVtbl->SetCooperativeLevel)(pDirectSound, hMainWindow, DSSCL_NORMAL),
+                (pDirectSound->lpVtbl->SetCooperativeLevel(pDirectSound, hMainWindow, DSSCL_NORMAL),
                  bMusicWasOn != 0)) {
                 format.wf.nSamplesPerSec = STREAM_RATE;
                 format.wf.wFormatTag = 1;
@@ -528,10 +528,10 @@ void SND_SetAppActive(int bActive)
                 desc.dwBufferBytes = STREAM_RATE;
                 desc.dwSize = 20;
                 desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_LOCSOFTWARE;
-                result = (*pDirectSound->lpVtbl->CreateSoundBuffer)(pDirectSound, &desc, &pMusicBuffer, NULL);
+                result = pDirectSound->lpVtbl->CreateSoundBuffer(pDirectSound, &desc, &pMusicBuffer, NULL);
                 if (result == DS_OK) {
                     result =
-                        (*pMusicBuffer->lpVtbl->Lock)(pMusicBuffer, 0, STREAM_RATE, &part1, &i, &part2, &nPart2, 0);
+                        pMusicBuffer->lpVtbl->Lock(pMusicBuffer, 0, STREAM_RATE, &part1, &i, &part2, &nPart2, 0);
                     if (result == DS_OK) {
                         /* All zeros: nothing ever fills this copy */
                         src = (uint *)abMusicResumeData;
@@ -542,9 +542,9 @@ void SND_SetAppActive(int bActive)
                             dst++;
                         }
                         *(short *)dst = (short)*src;
-                        (*pMusicBuffer->lpVtbl->Unlock)(pMusicBuffer, part1, i, part2, nPart2);
-                        (*pMusicBuffer->lpVtbl->SetCurrentPosition)(pMusicBuffer, nMusicResumePos);
-                        (*pMusicBuffer->lpVtbl->SetVolume)(pMusicBuffer, iMusicVolumeSet);
+                        pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, i, part2, nPart2);
+                        pMusicBuffer->lpVtbl->SetCurrentPosition(pMusicBuffer, nMusicResumePos);
+                        pMusicBuffer->lpVtbl->SetVolume(pMusicBuffer, iMusicVolumeSet);
                     }
                 }
             }

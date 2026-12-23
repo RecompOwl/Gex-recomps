@@ -14,7 +14,7 @@ uint CAM_GetPlayerDirection(void)
         case CAM_AIR:
             return (pPlayer->gob_flags & OB_FLIPX) == 0 ? 6 : 10;
         case CAM_SIDE_CRAWL:
-            return ((pPlayer->gob_flags & OB_FLIPX) >> 28) | (pPlayer->gob_angle >> 21);
+            return PlayerGetOrientation(pPlayer);
         case CAM_FACE_CRAWL:
         case CAM_TUBE:
             dir = aiSurfaceDirections[pPlayer->gob_angle >> 22];
@@ -45,7 +45,7 @@ void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit)
    Tile at (x,y) has TIL_SOLID */
 int M1_IsSolidAt(int x, int y)
 {
-    return aTileAttributes[M1_GetBlockAt(pLevData, x, y)->blk_attributeID].til_flags >> 31;
+    return (aTileAttributes[M1_GetBlockAt(pLevData, x, y)->blk_attributeID].til_flags & TIL_SOLID) != 0;
 }
 
 /* 0x420820
@@ -781,7 +781,7 @@ int PlayerAtNoLeapTile(GXPlayer *player)
     int attr;
     uint orient;
 
-    orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    orient = PlayerGetOrientation(player);
     attr = M1_GetAttributeAt(pLevData, aFacingTileOffset[orient].x + player->gob_xpos,
                              aFacingTileOffset[orient].y + player->gob_ypos);
     return (uint)(attr == 87);
@@ -1027,7 +1027,7 @@ int PlayerRecordCrushSide(GXPlayer *player)
 {
     uint sides;
 
-    sides = auCrushSides[((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21)];
+    sides = auCrushSides[PlayerGetOrientation(player)];
     if ((sides & 0x1000) != 0) {
         player->gob_leftEdge = player->gob_xpos;
     }
@@ -1043,83 +1043,74 @@ int PlayerRecordCrushSide(GXPlayer *player)
     return 1;
 }
 
+/* On pClimbObject: 24 px of its side must be free above and below Gex */
+static int PlayerIsOnClimbObject(GXPlayer *player, int orient)
+{
+    FrameInfo fi;
+    GXContour *contour;
+    int leftTop;
+    int rightTop;
+    int swap;
+
+    if (CLD_ComputeAngleEdges(pClimbObject, &fi) == 0) {
+        return 0;
+    }
+    /* A frame with a contour: its sides start lower than the box */
+    leftTop = 0;
+    rightTop = 0;
+    if ((fi.fi_frame->gxfrm_left & 2) != 0) {
+        contour = fi.fi_frame->gxfrm_contour;
+        leftTop = (contour->gxcon_data[0] - 1) * 0x10000 + contour->gxcon_yoffset;
+        rightTop = (contour->gxcon_data[contour->gxcon_width] - 1) * 0x10000 + contour->gxcon_yoffset;
+        if (fi.fi_xflip != 0) {
+            swap = leftTop;
+            leftTop = rightTop;
+            rightTop = swap;
+        }
+    }
+    switch (orient) {
+    case 0:
+    case 12:
+        /* Right side */
+        return fi.fi_top + rightTop <= player->gob_ypos - 0x180000 && player->gob_ypos + 0x180000 <= fi.fi_bottom &&
+               player->gob_xpos - 0x10000 <= fi.fi_right && fi.fi_right <= player->gob_xpos + 0x10000;
+    case 2:
+    case 14:
+        /* Bottom */
+        return fi.fi_left <= player->gob_xpos - 0x180000 && player->gob_xpos + 0x180000 <= fi.fi_right &&
+               player->gob_ypos - 0x10000 <= fi.fi_bottom && fi.fi_bottom <= player->gob_ypos + 0x10000;
+    case 4:
+    case 8:
+        /* Left side */
+        return fi.fi_top + leftTop <= player->gob_ypos - 0x180000 && player->gob_ypos + 0x180000 <= fi.fi_bottom &&
+               player->gob_xpos - 0x10000 <= fi.fi_left && fi.fi_left <= player->gob_xpos + 0x10000;
+    }
+    return 0;
+}
+
 /* 0x421F90
    While side-crawling: still on pClimbObject or the climbable tiles (3 probes); rides conveyors and suction; 0
    = fell off */
 int PlayerCheckStillOnWall(GXPlayer *player)
 {
-    int topLeft;
-    E_TILE EVar1;
-    int angle;
-    int topEnd;
-    int topRight;
-    uint orient;
-    FrameInfo fi;
-    GXContour *contour;
-    E_OB flags;
+    CrawlProbe *probe;
+    int orient;
 
-    /* On an object: 24 px of its side must be free above and below Gex */
-    flags = player->gob_flags;
+    orient = PlayerGetOrientation(player);
     if (pClimbObject != NULL) {
-        angle = player->gob_angle;
         PlayerFollowClimbObject(player);
-        if (CLD_ComputeAngleEdges(pClimbObject, &fi) != 0) {
-            topRight = 0;
-            topLeft = 0;
-            if ((fi.fi_frame->gxfrm_left & 2) != 0) {
-                contour = fi.fi_frame->gxfrm_contour;
-                topLeft = (contour->gxcon_data[0] - 1) * 0x10000 + contour->gxcon_yoffset;
-                topEnd = (contour->gxcon_data[contour->gxcon_width] - 1) * 0x10000 + contour->gxcon_yoffset;
-                topRight = topEnd;
-                if (fi.fi_xflip != 0) {
-                    topRight = topLeft;
-                    topLeft = topEnd;
-                }
-            }
-            switch (((flags & OB_FLIPX) >> 28) | (angle >> 21)) {
-            case 0:
-            case 0xc:
-                if (fi.fi_top + topRight <= player->gob_ypos - 0x180000 &&
-                    player->gob_ypos + 0x180000 <= fi.fi_bottom && player->gob_xpos - 0x10000 <= fi.fi_right &&
-                    fi.fi_right <= player->gob_xpos + 0x10000) {
-                    return 1;
-                }
-                break;
-            case 2:
-            case 0xe:
-                if (fi.fi_left <= player->gob_xpos - 0x180000 && player->gob_xpos + 0x180000 <= fi.fi_right &&
-                    player->gob_ypos - 0x10000 <= fi.fi_bottom && fi.fi_bottom <= player->gob_ypos + 0x10000) {
-                    return 1;
-                }
-                break;
-            case 4:
-            case 8:
-                if (fi.fi_top + topLeft <= player->gob_ypos - 0x180000 && player->gob_ypos + 0x180000 <= fi.fi_bottom &&
-                    player->gob_xpos - 0x10000 <= fi.fi_left && fi.fi_left <= player->gob_xpos + 0x10000) {
-                    return 1;
-                }
-            }
-        }
-        return 0;
+        return PlayerIsOnClimbObject(player, orient);
     }
     /* On tiles: at Gex and 24 px to both sides */
-    orient = ((flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
-    if (aCrawlProbes[orient].flags != M1_GetSolidFlagsAt(pLevData, player->gob_xpos, player->gob_ypos)) {
+    probe = &aCrawlProbes[orient];
+    if (M1_GetSolidFlagsAt(pLevData, player->gob_xpos, player->gob_ypos) != probe->flags ||
+        M1_GetSolidFlagsAt(pLevData, player->gob_xpos + probe->x, player->gob_ypos + probe->y) != probe->flags ||
+        M1_GetSolidFlagsAt(pLevData, player->gob_xpos - probe->x, player->gob_ypos - probe->y) != probe->flags) {
         return 0;
     }
-    EVar1 = M1_GetSolidFlagsAt(pLevData, aCrawlProbes[orient].x + player->gob_xpos,
-                               aCrawlProbes[orient].y + player->gob_ypos);
-    if (aCrawlProbes[orient].flags != EVar1) {
-        return 0;
-    }
-    EVar1 = M1_GetSolidFlagsAt(pLevData, player->gob_xpos - aCrawlProbes[orient].x,
-                               player->gob_ypos - aCrawlProbes[orient].y);
-    if (aCrawlProbes[orient].flags != EVar1) {
-        return 0;
-    }
+    /* Crawling on a conveyor: 3 px per frame */
     switch (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos)) {
     case 0x2d:
-        /* Crawling on a conveyor: 3 px per frame */
         player->gob_xpos -= 0x30000;
         TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
         break;
@@ -1128,24 +1119,23 @@ int PlayerCheckStillOnWall(GXPlayer *player)
         TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
         break;
     case 0x4e:
-        angle = player->gob_ypos - 0x30000;
-        goto LAB_00422260;
+        player->gob_ypos -= 0x30000;
+        TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
+        break;
     case 0x4f:
-        angle = player->gob_ypos + 0x30000;
-    LAB_00422260:
-        player->gob_ypos = angle;
+        player->gob_ypos += 0x30000;
         TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
     }
     switch (orient) {
     case 0:
     case 4:
     case 8:
-    case 0xc:
+    case 12:
         PlayerApplySuctionY(player);
         TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
         break;
     case 2:
-    case 0xe:
+    case 14:
         PlayerApplySuctionX(player);
         TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
     }
@@ -1308,14 +1298,14 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
         PlayerScaleProjectileSpeed(proj);
         return;
     case PS_SideTongueLash:
-        orient = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+        orient = PlayerGetOrientation(player);
         proj->gob_xVel = aSideTongueAim[orient].pra_xVel;
         proj->gob_yVel = aSideTongueAim[orient].pra_yVel;
         proj->gob_angle = aSideTongueAim[orient].pra_angle;
         PlayerScaleProjectileSpeed(proj);
         return;
     case PS_SideTongueLash90:
-        orient90 = ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+        orient90 = PlayerGetOrientation(player);
         proj->gob_xVel = aSideTongue90Aim[orient90].pra_xVel;
         proj->gob_yVel = aSideTongue90Aim[orient90].pra_yVel;
         proj->gob_angle = aSideTongue90Aim[orient90].pra_angle;
@@ -1974,78 +1964,36 @@ int PlayerCheckBounceDive(GXPlayer *player)
    bResetPlayerScale */
 void PlayerEaseUpright(GXPlayer *player)
 {
-    int step;
-    int newX;
-    int newYUp;
-    int newYDown;
     int turn;
-    int yScale;
-    uint angle;
-    int xScale;
+    int step;
 
-    angle = player->gob_angle;
-    if (angle != 0) {
+    if (player->gob_angle != 0) {
         /* Shorter way round, up to 32 of 256 steps per tick */
-        turn = -angle;
+        turn = -player->gob_angle;
         step = abs(turn);
         if (step > 0x800000) {
-            turn = angle;
+            turn = player->gob_angle;
         }
-        if (step >= 0x200000) {
-            step = 0x200000;
-        }
-        if (turn <= 0) {
-            player->gob_angle = angle - step;
-        }
-        else {
-            player->gob_angle = step + angle;
-        }
-        player->gob_angle &= 0xff0000;
+        step = min(step, 0x200000);
+        player->gob_angle = (player->gob_angle + (turn > 0 ? step : -step)) & 0xff0000;
         GOB_KeepOutOfTiles((GXObject *)player);
     }
     if (bResetPlayerScale == 0) {
         return;
     }
     /* Back to normal size, 1/8 per tick */
-    xScale = player->gob_xScale;
-    if (xScale < 0x10000) {
-        newX = xScale + 0x2000;
-        player->gob_xScale = newX;
-        if (newX >= 0x10000) {
-            newX = 0x10000;
-        }
+    if (player->gob_xScale < 0x10000) {
+        player->gob_xScale = min(player->gob_xScale + 0x2000, 0x10000);
     }
-    else {
-        if (xScale <= 0x10000) {
-            goto LAB_00423c2d;
-        }
-        newX = xScale - 0x2000;
-        player->gob_xScale = newX;
-        if (newX <= 0x10000) {
-            newX = 0x10000;
-        }
+    else if (player->gob_xScale > 0x10000) {
+        player->gob_xScale = max(player->gob_xScale - 0x2000, 0x10000);
     }
-    player->gob_xScale = newX;
-LAB_00423c2d:
-    yScale = player->gob_yScale;
-    if (yScale < 0x10000) {
-        newYUp = yScale + 0x2000;
-        player->gob_yScale = newYUp;
-        if (newYUp <= 0x10000) {
-            newYUp = 0x10000;
-        }
-        /* BUG (tested): the test is the wrong way round, a small y scale jumps to 1.0 in one tick (x grows by
-   1/8) */
-        player->gob_yScale = newYUp;
-        return;
+    if (player->gob_yScale < 0x10000) {
+        /* BUG (tested): max instead of min, a small y scale jumps to 1.0 in one tick (x grows by 1/8) */
+        player->gob_yScale = max(player->gob_yScale + 0x2000, 0x10000);
     }
-    if (yScale > 0x10000) {
-        newYDown = yScale - 0x2000;
-        player->gob_yScale = newYDown;
-        if (newYDown <= 0x10000) {
-            newYDown = 0x10000;
-        }
-        player->gob_yScale = newYDown;
+    else if (player->gob_yScale > 0x10000) {
+        player->gob_yScale = max(player->gob_yScale - 0x2000, 0x10000);
     }
 }
 

@@ -91,7 +91,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_FUNC:
             /* number: call a script function (E_SFUNC); its result becomes the accumulator */
             iScriptFuncValue = iScriptAcc;
-            next = (*apfnScriptFuncs[*(ushort *)args])(args + 2, obj);
+            next = apfnScriptFuncs[*(ushort *)args](args + 2, obj);
             iScriptAcc = iScriptFuncValue;
             bScriptNegative = iScriptAcc < 0;
             bScriptZero = iScriptAcc == 0;

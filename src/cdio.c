@@ -109,25 +109,20 @@ int CDIO_CloseDirectory(CDIO_Directory *dir)
    3DO retail (LaunchMe) address: 0x68FA8 */
 int CDIO_OpenDirectory(CDIO_Directory *rootDir, CDIO_Directory *dir, int fileNo)
 {
-    HANDLE hFile;
-    CHAR fileName[256];
-    HGLOBAL idleFile;
+    char fileName[256];
 
-    /* Number 13 is the idle animation file, already in memory */
     if (fileNo == 13) {
-        /* The file starts with the number of the last part, then the table */
+        /* Number 13 is the idle animation file, already in memory: number of the last part, then the table */
         dir->cdd_lastPart = *(int *)pIdleFileData;
-        idleFile = pIdleFileData;
         dir->cdd_hFile = (HANDLE)2;
-        dir->cdd_entries = (CDIO_DirEntry *)((int)idleFile + 4);
+        dir->cdd_entries = (CDIO_DirEntry *)((int *)pIdleFileData + 1);
     }
     else {
         dir->cdd_lastPart = 0;
         dir->cdd_entries = NULL;
         dir->cdd_hFile = NULL;
         wsprintfA(fileName, "LEV\\GEX%.3d.LEV", fileNo);
-        hFile = CDIO_Open(fileName);
-        dir->cdd_hFile = hFile;
+        dir->cdd_hFile = CDIO_Open(fileName);
         CDIO_ReadDirectoryTable(dir);
     }
     return 1;

@@ -17,7 +17,7 @@ void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker)
         do {
             /* Bit 0x4000: must exist from the start (Gex, start doors) */
             if ((intro->oin_IndexByYNType & 0x4000) != 0) {
-                (*objIntroTracker->oit_pAddFunc)(intro, objIntroTracker);
+                objIntroTracker->oit_pAddFunc(intro, objIntroTracker);
             }
             intro++;
             i++;
@@ -90,7 +90,7 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         for (i = oit->oit_iXL; OBI_IntroX(&intros[i]) >= xLeft; i--) {
             intro = &intros[i];
             if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                (*oit->oit_pAddFunc)(intro, oit);
+                oit->oit_pAddFunc(intro, oit);
             }
             if (i == 0) {
                 break;
@@ -109,7 +109,7 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         for (i = oit->oit_iXR; OBI_IntroX(&intros[i]) <= xRight; i++) {
             intro = &intros[i];
             if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                (*oit->oit_pAddFunc)(intro, oit);
+                oit->oit_pAddFunc(intro, oit);
             }
             if (i == last) {
                 break;
@@ -128,7 +128,7 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         for (i = oit->oit_iYT; OBI_IntroY(OBI_IntroByY(intros, i)) >= yTop; i--) {
             intro = OBI_IntroByY(intros, i);
             if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                (*oit->oit_pAddFunc)(intro, oit);
+                oit->oit_pAddFunc(intro, oit);
             }
             if (i == 0) {
                 break;
@@ -146,7 +146,7 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         for (i = oit->oit_iYB; OBI_IntroY(OBI_IntroByY(intros, i)) <= yBottom; i++) {
             intro = OBI_IntroByY(intros, i);
             if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                (*oit->oit_pAddFunc)(intro, oit);
+                oit->oit_pAddFunc(intro, oit);
             }
             if (i == last) {
                 break;

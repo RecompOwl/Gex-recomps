@@ -392,14 +392,14 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
                         /* cld_small 1: hit areas touch */
                         info.cld_small = 1;
                         info.cld_type = 1;
-                        (*obj->gob_clidFunc)(obj, &info);
+                        obj->gob_clidFunc(obj, &info);
                     }
                     if (other->gob_clidFunc != NULL) {
                         otherInfo.cld_g = info.cld_o;
                         otherInfo.cld_o = info.cld_g;
                         otherInfo.cld_small = 1;
                         otherInfo.cld_type = 1;
-                        (*other->gob_clidFunc)(other, &otherInfo);
+                        other->gob_clidFunc(other, &otherInfo);
                     }
                     return 1;
                 }
@@ -416,15 +416,130 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
         /* cld_small 0: only the frame boxes touch */
         info.cld_small = 0;
         info.cld_type = 1;
-        (*obj->gob_clidFunc)(obj, &info);
+        obj->gob_clidFunc(obj, &info);
     }
     if (other->gob_clidFunc != NULL) {
         otherInfo.cld_g = info.cld_o;
         otherInfo.cld_o = info.cld_g;
         otherInfo.cld_small = 0;
         otherInfo.cld_type = 1;
-        (*other->gob_clidFunc)(other, &otherInfo);
+        other->gob_clidFunc(other, &otherInfo);
     }
+    return 1;
+}
+
+/* A hit area as its object shows it: flipped, then turned by 90, 180 or 270 degrees. Relative to the object */
+static void CLD_TurnHitArea(FrameInfo *fi, GXHitArea *area, int *left, int *top, int *right, int *bottom)
+{
+    int x1;
+    int y1;
+    int x2;
+    int y2;
+
+    x1 = fi->fi_xflip == 0 ? area->gxha_left : -area->gxha_right;
+    x2 = fi->fi_xflip == 0 ? area->gxha_right : -area->gxha_left;
+    y1 = fi->fi_yflip == 0 ? area->gxha_top : -area->gxha_bottom;
+    y2 = fi->fi_yflip == 0 ? area->gxha_bottom : -area->gxha_top;
+    switch (fi->fi_angle) {
+    case 0x400000:
+        *left = -y2;
+        *top = x1;
+        *right = -y1;
+        *bottom = x2;
+        break;
+    case 0x800000:
+        *left = -x2;
+        *top = -y2;
+        *right = -x1;
+        *bottom = -y1;
+        break;
+    case 0xc00000:
+        *left = y1;
+        *top = -x2;
+        *right = y2;
+        *bottom = -x1;
+        break;
+    default:
+        *left = x1;
+        *top = y1;
+        *right = x2;
+        *bottom = y2;
+    }
+}
+
+/* Calls the collision functions of both objects. bSmall 1: hit areas touch, 0: only the frame boxes touch */
+static void CLD_CallClidFuncs(GXObject *obj, GXObject *other, CollideInfo *info, int bSmall)
+{
+    CollideInfo otherInfo;
+
+    if (obj->gob_clidFunc != NULL) {
+        info->cld_small = bSmall;
+        info->cld_type = 0;
+        obj->gob_clidFunc(obj, info);
+    }
+    if (other->gob_clidFunc != NULL) {
+        /* The other object gets the same data with the sides swapped */
+        otherInfo.cld_g = info->cld_o;
+        otherInfo.cld_o = info->cld_g;
+        otherInfo.cld_small = bSmall;
+        otherInfo.cld_type = 0;
+        other->gob_clidFunc(other, &otherInfo);
+    }
+}
+
+/* Test of the frame boxes and hit areas for CLD_CheckCollisionNormal and CLD_CheckCollisionAngle */
+static int CLD_CheckFrames(GXObject *obj, GXObject *other)
+{
+    CollideInfo info;
+    GXHitArea *area;
+    GXHitArea *otherArea;
+    int left;
+    int top;
+    int right;
+    int bottom;
+    int otherLeft;
+    int otherTop;
+    int otherRight;
+    int otherBottom;
+
+    /* Frame boxes in the world */
+    if (CLD_ComputeAngleEdges(obj, &info.cld_g) == 0 || CLD_ComputeAngleEdges(other, &info.cld_o) == 0) {
+        return 0;
+    }
+    if (info.cld_g.fi_right < info.cld_o.fi_left || info.cld_g.fi_bottom < info.cld_o.fi_top ||
+        info.cld_o.fi_right < info.cld_g.fi_left || info.cld_o.fi_bottom < info.cld_g.fi_top) {
+        return 0;
+    }
+    nCldBoxOverlaps++;
+    /* Hit areas (the list ends with left = 0x80000000): the first pair that touches counts */
+    if (info.cld_g.fi_frame->gxfrm_hitAreas != NULL && info.cld_o.fi_frame->gxfrm_hitAreas != NULL) {
+        for (area = info.cld_g.fi_frame->gxfrm_hitAreas; area->gxha_left != 0x80000000; area++) {
+            CLD_TurnHitArea(&info.cld_g, area, &left, &top, &right, &bottom);
+            for (otherArea = info.cld_o.fi_frame->gxfrm_hitAreas; otherArea->gxha_left != 0x80000000; otherArea++) {
+                CLD_TurnHitArea(&info.cld_o, otherArea, &otherLeft, &otherTop, &otherRight, &otherBottom);
+                if (info.cld_o.fi_xpos + otherLeft <= info.cld_g.fi_xpos + right &&
+                    info.cld_o.fi_ypos + otherTop <= info.cld_g.fi_ypos + bottom &&
+                    info.cld_g.fi_xpos + left <= info.cld_o.fi_xpos + otherRight &&
+                    info.cld_g.fi_ypos + top <= info.cld_o.fi_ypos + otherBottom) {
+                    obj->gob_pgobClidWith = other;
+                    obj->gob_phaClid = area;
+                    obj->gob_phaClidWith = otherArea;
+                    other->gob_pgobClidWith = obj;
+                    other->gob_phaClid = otherArea;
+                    other->gob_phaClidWith = area;
+                    CLD_CallClidFuncs(obj, other, &info, 1);
+                    return 1;
+                }
+            }
+        }
+    }
+    obj->gob_pgobClidWith = other;
+    obj->gob_phaClid = NULL;
+    obj->gob_phaClidWith = NULL;
+    other->gob_pgobClidWith = obj;
+    other->gob_phaClid = NULL;
+    other->gob_phaClidWith = NULL;
+    CLD_CallClidFuncs(obj, other, &info, 0);
     return 1;
 }
 
@@ -435,178 +550,8 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
    3DO retail (LaunchMe) address: 0x21114 */
 int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other)
 {
-    int edge1;
-    int otherLeft;
-    GXHitArea *area;
-    GXHitArea *otherArea;
-    int edge2;
-    int bottom;
-    int otherRight;
-    int right;
-    int edge4;
-    int otherBottom;
-    int edge3;
-    int otherTop;
-    int left;
-    int top;
-    CollideInfo info;
-    CollideInfo otherInfo;
-    ObjectClidFunc *clidFunc;
-    GXHitArea *otherAreas;
-
     nCldAngleChecks++;
-    /* Frame boxes in the world */
-    if (CLD_ComputeAngleEdges(obj, &info.cld_g) == 0) {
-        return 0;
-    }
-    if (CLD_ComputeAngleEdges(other, &info.cld_o) == 0) {
-        return 0;
-    }
-    if (info.cld_g.fi_right < info.cld_o.fi_left || info.cld_g.fi_bottom < info.cld_o.fi_top ||
-        info.cld_o.fi_right < info.cld_g.fi_left || info.cld_o.fi_bottom < info.cld_g.fi_top) {
-        return 0;
-    }
-    nCldBoxOverlaps++;
-    /* Hit areas: the first pair that touches counts */
-    area = info.cld_g.fi_frame->gxfrm_hitAreas;
-    if (area != NULL && (otherAreas = info.cld_o.fi_frame->gxfrm_hitAreas) != NULL) {
-        for (; area->gxha_left != -0x80000000; area++) {
-            if (info.cld_g.fi_xflip == 0) {
-                left = area->gxha_left;
-                edge1 = area->gxha_right;
-            }
-            else {
-                left = -area->gxha_right;
-                edge1 = -area->gxha_left;
-            }
-            if (info.cld_g.fi_yflip == 0) {
-                top = area->gxha_top;
-                edge2 = area->gxha_bottom;
-            }
-            else {
-                top = -area->gxha_bottom;
-                edge2 = -area->gxha_top;
-            }
-            edge3 = top;
-            bottom = edge2;
-            right = edge1;
-            if (info.cld_g.fi_angle != 0) {
-                if (info.cld_g.fi_angle == 0x400000) {
-                    top = left;
-                    bottom = edge1;
-                    right = -edge3;
-                    left = -edge2;
-                }
-                else if (info.cld_g.fi_angle == 0x800000) {
-                    bottom = -top;
-                    right = -left;
-                    left = -edge1;
-                    top = -edge2;
-                }
-                else if (info.cld_g.fi_angle == 0xc00000) {
-                    bottom = -left;
-                    left = top;
-                    right = edge2;
-                    top = -edge1;
-                }
-            }
-            if (otherAreas->gxha_left != -0x80000000) {
-                otherInfo.cld_small = info.cld_g.fi_xpos + right;
-                otherArea = otherAreas;
-                do {
-                    if (info.cld_o.fi_xflip == 0) {
-                        edge1 = otherArea->gxha_left;
-                        edge2 = otherArea->gxha_right;
-                    }
-                    else {
-                        edge1 = -otherArea->gxha_right;
-                        edge2 = -otherArea->gxha_left;
-                    }
-                    if (info.cld_o.fi_yflip == 0) {
-                        edge3 = otherArea->gxha_top;
-                        edge4 = otherArea->gxha_bottom;
-                    }
-                    else {
-                        edge3 = -otherArea->gxha_bottom;
-                        edge4 = -otherArea->gxha_top;
-                    }
-                    otherLeft = edge1;
-                    otherRight = edge2;
-                    otherBottom = edge4;
-                    otherTop = edge3;
-                    if (info.cld_o.fi_angle != 0) {
-                        if (info.cld_o.fi_angle == 0x400000) {
-                            otherLeft = -edge4;
-                            otherRight = -edge3;
-                            otherBottom = edge2;
-                            otherTop = edge1;
-                        }
-                        else if (info.cld_o.fi_angle == 0x800000) {
-                            otherLeft = -edge2;
-                            otherRight = -edge1;
-                            otherBottom = -edge3;
-                            otherTop = -edge4;
-                        }
-                        else if (info.cld_o.fi_angle == 0xc00000) {
-                            otherTop = -edge2;
-                            otherBottom = -edge1;
-                            otherLeft = edge3;
-                            otherRight = edge4;
-                        }
-                    }
-                    if (info.cld_o.fi_xpos + otherLeft <= info.cld_g.fi_xpos + right &&
-                        info.cld_o.fi_ypos + otherTop <= info.cld_g.fi_ypos + bottom &&
-                        info.cld_g.fi_xpos + left <= info.cld_o.fi_xpos + otherRight &&
-                        info.cld_g.fi_ypos + top <= info.cld_o.fi_ypos + otherBottom) {
-                        obj->gob_phaClid = area;
-                        obj->gob_pgobClidWith = other;
-                        obj->gob_phaClidWith = otherArea;
-                        other->gob_pgobClidWith = obj;
-                        other->gob_phaClid = otherArea;
-                        other->gob_phaClidWith = area;
-                        if (obj->gob_clidFunc != NULL) {
-                            /* cld_small 1: hit areas touch */
-                            info.cld_small = 1;
-                            info.cld_type = 0;
-                            (*obj->gob_clidFunc)(obj, &info);
-                        }
-                        clidFunc = other->gob_clidFunc;
-                        if (clidFunc != NULL) {
-                            /* The other object gets the same data with the sides swapped */
-                            otherInfo.cld_g = info.cld_o;
-                            otherInfo.cld_o = info.cld_g;
-                            otherInfo.cld_small = 1;
-                            otherInfo.cld_type = 0;
-                            (*clidFunc)(other, &otherInfo);
-                        }
-                        return 1;
-                    }
-                    otherArea++;
-                } while (otherArea->gxha_left != -0x80000000);
-            }
-        }
-    }
-    obj->gob_phaClid = NULL;
-    obj->gob_pgobClidWith = other;
-    obj->gob_phaClidWith = NULL;
-    other->gob_pgobClidWith = obj;
-    other->gob_phaClid = NULL;
-    other->gob_phaClidWith = NULL;
-    if (obj->gob_clidFunc != NULL) {
-        /* cld_small 0: only the frame boxes touch */
-        info.cld_small = 0;
-        info.cld_type = 0;
-        (*obj->gob_clidFunc)(obj, &info);
-    }
-    clidFunc = other->gob_clidFunc;
-    if (clidFunc != NULL) {
-        otherInfo.cld_g = info.cld_o;
-        otherInfo.cld_o = info.cld_g;
-        otherInfo.cld_small = 0;
-        otherInfo.cld_type = 0;
-        (*clidFunc)(other, &otherInfo);
-    }
-    return 1;
+    return CLD_CheckFrames(obj, other);
 }
 
 /* 0x41E190
@@ -616,135 +561,17 @@ int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other)
    3DO retail (LaunchMe) address: 0x21774 */
 int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
 {
-    int right;
-    int otherLeft;
-    GXHitArea *area;
-    GXHitArea *otherArea;
-    int otherTop;
-    int otherBottom;
-    int otherRight;
-    int bottom;
-    int left;
-    int top;
-    CollideInfo info;
-    CollideInfo otherInfo;
-    ObjectClidFunc *clidFunc;
-    GXHitArea *otherAreas;
-
-    /* Turned by 90, 180 or 270 degrees */
+    /* Other angles than 0, 90, 180 and 270 degrees, or scaled */
     if ((obj->gob_angle & 0x3f0000) != 0 || (other->gob_angle & 0x3f0000) != 0 || obj->gob_xScale != 0x10000 ||
         obj->gob_yScale != 0x10000 || other->gob_xScale != 0x10000 || other->gob_yScale != 0x10000) {
         return CLD_CheckCollisionFunkyAngle(obj, other);
     }
+    /* Turned by 90, 180 or 270 degrees */
     if (((obj->gob_angle + 0x200000U) & 0xc00000) != 0 || ((other->gob_angle + 0x200000U) & 0xc00000) != 0) {
         return CLD_CheckCollisionAngle(obj, other);
     }
-    /* Frame boxes in the world */
     nCldNormalChecks++;
-    if (CLD_ComputeAngleEdges(obj, &info.cld_g) == 0) {
-        return 0;
-    }
-    if (CLD_ComputeAngleEdges(other, &info.cld_o) == 0) {
-        return 0;
-    }
-    if (info.cld_g.fi_right < info.cld_o.fi_left || info.cld_g.fi_bottom < info.cld_o.fi_top ||
-        info.cld_o.fi_right < info.cld_g.fi_left || info.cld_o.fi_bottom < info.cld_g.fi_top) {
-        return 0;
-    }
-    nCldBoxOverlaps++;
-    /* Hit areas: the first pair that touches counts */
-    area = info.cld_g.fi_frame->gxfrm_hitAreas;
-    if (area != NULL && (otherAreas = info.cld_o.fi_frame->gxfrm_hitAreas) != NULL) {
-        for (; area->gxha_left != -0x80000000; area++) {
-            if (info.cld_g.fi_xflip == 0) {
-                left = area->gxha_left;
-                right = area->gxha_right;
-            }
-            else {
-                left = -area->gxha_right;
-                right = -area->gxha_left;
-            }
-            if (info.cld_g.fi_yflip == 0) {
-                top = area->gxha_top;
-                bottom = area->gxha_bottom;
-            }
-            else {
-                top = -area->gxha_bottom;
-                bottom = -area->gxha_top;
-            }
-            if (otherAreas->gxha_left != -0x80000000) {
-                otherInfo.cld_small = info.cld_g.fi_xpos + right;
-                otherArea = otherAreas;
-                do {
-                    if (info.cld_o.fi_xflip == 0) {
-                        otherLeft = otherArea->gxha_left;
-                        otherRight = otherArea->gxha_right;
-                    }
-                    else {
-                        otherLeft = -otherArea->gxha_right;
-                        otherRight = -otherArea->gxha_left;
-                    }
-                    if (info.cld_o.fi_yflip == 0) {
-                        otherTop = otherArea->gxha_top;
-                        otherBottom = otherArea->gxha_bottom;
-                    }
-                    else {
-                        otherTop = -otherArea->gxha_bottom;
-                        otherBottom = -otherArea->gxha_top;
-                    }
-                    if (info.cld_o.fi_xpos + otherLeft <= info.cld_g.fi_xpos + right &&
-                        info.cld_o.fi_ypos + otherTop <= info.cld_g.fi_ypos + bottom &&
-                        info.cld_g.fi_xpos + left <= info.cld_o.fi_xpos + otherRight &&
-                        info.cld_g.fi_ypos + top <= info.cld_o.fi_ypos + otherBottom) {
-                        obj->gob_pgobClidWith = other;
-                        obj->gob_phaClid = area;
-                        obj->gob_phaClidWith = otherArea;
-                        other->gob_pgobClidWith = obj;
-                        other->gob_phaClid = otherArea;
-                        other->gob_phaClidWith = area;
-                        if (obj->gob_clidFunc != NULL) {
-                            /* cld_small 1: hit areas touch */
-                            info.cld_small = 1;
-                            info.cld_type = 0;
-                            (*obj->gob_clidFunc)(obj, &info);
-                        }
-                        clidFunc = other->gob_clidFunc;
-                        if (clidFunc != NULL) {
-                            /* The other object gets the same data with the sides swapped */
-                            otherInfo.cld_small = 1;
-                            otherInfo.cld_g = info.cld_o;
-                            otherInfo.cld_o = info.cld_g;
-                            otherInfo.cld_type = 0;
-                            (*clidFunc)(other, &otherInfo);
-                        }
-                        return 1;
-                    }
-                    otherArea++;
-                } while (otherArea->gxha_left != -0x80000000);
-            }
-        }
-    }
-    obj->gob_phaClid = NULL;
-    obj->gob_pgobClidWith = other;
-    obj->gob_phaClidWith = NULL;
-    other->gob_pgobClidWith = obj;
-    other->gob_phaClid = NULL;
-    other->gob_phaClidWith = NULL;
-    if (obj->gob_clidFunc != NULL) {
-        /* cld_small 0: only the frame boxes touch */
-        info.cld_small = 0;
-        info.cld_type = 0;
-        (*obj->gob_clidFunc)(obj, &info);
-    }
-    clidFunc = other->gob_clidFunc;
-    if (clidFunc != NULL) {
-        otherInfo.cld_g = info.cld_o;
-        otherInfo.cld_o = info.cld_g;
-        otherInfo.cld_small = 0;
-        otherInfo.cld_type = 0;
-        (*clidFunc)(other, &otherInfo);
-    }
-    return 1;
+    return CLD_CheckFrames(obj, other);
 }
 
 /* 0x41E5C0
@@ -866,12 +693,12 @@ void CLD_CollideWithRest(int cldType, CollideObject *clo)
                         if (checkFunc == CLD_CheckCollisionNormal) {
                             checkFunc = obj->gob_pCheckClidFunc;
                             if (checkFunc != NULL) {
-                                (*checkFunc)(obj, other);
+                                checkFunc(obj, other);
                             }
                         }
                         else if (checkFunc != NULL) {
                             first = other;
-                            (*checkFunc)(first, obj);
+                            checkFunc(first, obj);
                         }
                     }
                 }

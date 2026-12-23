@@ -166,6 +166,13 @@ void PAL_HsvToRgb(int *color)
     color[2] = b;
 }
 
+/* Moves value (0-255) by change / 255 of the way to 255, or to 0 for a negative change */
+static int UTL_MoveColourValue(int value, int change)
+{
+    value += change * (change < 0 ? value : 255 - value) / 255;
+    return max(min(value, 255), 0);
+}
+
 /* 0x428FA0
    Copies a palette with changed hue (degrees), saturation and value (percent)
    [OFFICIAL_ALPHA] name verified against alpha 0x638c (also a retail tracer name)
@@ -173,65 +180,34 @@ void PAL_HsvToRgb(int *color)
    3DO retail (LaunchMe) address: 0x07550 */
 void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value)
 {
+    int color[6];
     int satChange;
     int valueChange;
-    int valueRoom;
     int nColours;
-    int color[6];
-    ushort colour;
-    int satRoom;
+    int i;
 
     satChange = saturation * 255 / 100;
     valueChange = value * 255 / 100;
+    /* Palette header: 0 = 16 colours, else 256 */
     *(uint *)(dst - 2) = *(uint *)(src - 2) | 0xffffff00;
-    /* 16 or 256 colours, given by the palette header */
-    if ((hue != 0 || satChange != 0 || valueChange != 0) && (nColours = (char)dst[-2] == 0 ? 0x10 : 0x100) > 0) {
-        do {
-            colour = *src;
-            src++;
-            if (colour == 0) {
-                *dst = 0;
-            }
-            else {
-                color[0] = (colour & 0x1f) * 255 / 31;
-                color[1] = (uint)((colour & 0x3e0) >> 5) * 255 / 31;
-                color[2] = (uint)((colour & 0x7c00) >> 10) * 255 / 31;
-                PAL_RgbToHsv(color);
-                /* Turn the hue, then move saturation and value towards 0 or the maximum */
-                color[3] = (color[3] + 0x168 + hue) % 360;
-                if (satChange < 0) {
-                    satRoom = color[4];
-                }
-                else {
-                    satRoom = 0xff - color[4];
-                }
-                color[4] += satChange * satRoom / 255;
-                if (color[4] > 0xfe) {
-                    color[4] = 0xff;
-                }
-                if (color[4] <= 0) {
-                    color[4] = 0;
-                }
-                if (valueChange < 0) {
-                    valueRoom = color[5];
-                }
-                else {
-                    valueRoom = 0xff - color[5];
-                }
-                color[5] += valueChange * valueRoom / 255;
-                if (color[5] > 0xfe) {
-                    color[5] = 0xff;
-                }
-                if (color[5] <= 0) {
-                    color[5] = 0;
-                }
-                PAL_HsvToRgb(color);
-                *dst = (((((ushort)color[2] & 0xfff8) << 5) | ((ushort)color[1] & 0xfff8) | 0xe000) << 2) |
-                       (ushort)(color[0] >> 3);
-            }
-            dst++;
-            nColours--;
-        } while (nColours != 0);
+    if (hue == 0 && satChange == 0 && valueChange == 0) {
+        return;
+    }
+    nColours = (byte)dst[-2] == 0 ? 16 : 256;
+    for (i = 0; i < nColours; i++) {
+        if (src[i] == 0) {
+            dst[i] = 0;
+            continue;
+        }
+        color[0] = (src[i] & 0x1f) * 255 / 31;
+        color[1] = ((src[i] >> 5) & 0x1f) * 255 / 31;
+        color[2] = ((src[i] >> 10) & 0x1f) * 255 / 31;
+        PAL_RgbToHsv(color);
+        color[3] = (color[3] + 360 + hue) % 360;
+        color[4] = UTL_MoveColourValue(color[4], satChange);
+        color[5] = UTL_MoveColourValue(color[5], valueChange);
+        PAL_HsvToRgb(color);
+        dst[i] = (ushort)(0x8000 | (color[2] >> 3) << 10 | (color[1] >> 3) << 5 | color[0] >> 3);
     }
 }
 

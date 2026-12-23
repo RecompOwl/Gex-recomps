@@ -1036,6 +1036,35 @@ void MapTvPictureDraw(MapTvPicture *obj)
     }
 }
 
+/* What Gex says on the map depends on the world (mpl_packed & 0xf); nothing on map 5, Planet X */
+static void MapPlayerSpeak(MapPlayer *player)
+{
+    int voice;
+
+    switch (player->mpl_packed & 0xf) {
+    case 1:
+        voice = 8;
+        break;
+    case 2:
+        voice = 46;
+        break;
+    case 3:
+        voice = 30;
+        break;
+    case 4:
+    case 7:
+        voice = 57;
+        break;
+    case 6:
+        voice = 39;
+        break;
+    default:
+        return;
+    }
+    SND_VoiceAddSituation(voice);
+    SND_VoicePlay(voice);
+}
+
 /* 0x42B530
    Gex on the world map (type 223). mpl_steps = steps since the start of the path, mpl_tvAndNextPath = TV id |
    next path << 16,
@@ -1046,7 +1075,7 @@ void MapTvPictureDraw(MapTvPicture *obj)
 void MapPlayerInit(MapPlayer *player)
 {
     RemoteBar *bar;
-    int value;
+    int i;
 
     nMapPathPointsPerTick = 4;
     iMapWarpState = 0;
@@ -1074,53 +1103,22 @@ void MapPlayerInit(MapPlayer *player)
     bar->rba_targetY = -0x400000;
     bar->rba_nRemotes = M1_CountBarRemotes();
     bar->rba_flyLevel = -1;
-    for (value = 0; value < 144; value++) {
+    for (i = 0; i < 144; i++) {
         /* Start every remote in the bar with another frame */
-        abBarRemoteFrame[value] = (byte)UTL_ReallyRandom32() & 0x1f;
+        abBarRemoteFrame[i] = UTL_ReallyRandom32() & 0x1f;
     }
     /* All 5 pieces found: gives the remote for level 0x35 (Planet X) */
-    if (uRemotePieces == 31 && M1_GetLevelRemoteState(53) == 0) {
+    if (uRemotePieces == 0x1f && M1_GetLevelRemoteState(0x35) == 0) {
         PlayerAddHeldRemote(0x1003500);
     }
     /* World 0x32 open but 0x31 not: gives the remote for 0x31 */
-    value = M1_GetLevelRemoteState(50);
-    if (value != 0 && (value = M1_GetLevelRemoteState(49)) == 0) {
+    if (M1_GetLevelRemoteState(0x32) != 0 && M1_GetLevelRemoteState(0x31) == 0) {
         PlayerAddHeldRemote(0x1003100);
     }
     iBarScrollFrame = 0;
     player->mpl_packed &= 0xffff000f;
     SND_VoiceAddSituation(7);
-    /* What Gex says depends on the world (mpl_packed & 0xf); none on map 5, Planet X */
-    switch (player->mpl_packed & 0xf) {
-    case 1:
-        SND_VoiceAddSituation(8);
-        value = 8;
-        break;
-    case 2:
-        SND_VoiceAddSituation(46);
-        value = 46;
-        break;
-    case 3:
-        SND_VoiceAddSituation(30);
-        value = 30;
-        break;
-    case 4:
-    case 7:
-        SND_VoiceAddSituation(57);
-        value = 57;
-        break;
-    default:
-        if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0 && bShowGuideBoxes != 0) {
-            bGuideEnterLevelShown = 1;
-            MNU_InGameDialogBox(0xa00000, 0x640000, pszGuideEnterLevel, 3);
-        }
-        MNU_SaveAndResetPadMap();
-        return;
-    case 6:
-        SND_VoiceAddSituation(39);
-        value = 39;
-    }
-    SND_VoicePlay(value);
+    MapPlayerSpeak(player);
     /* First map of a new game: explains how to enter a level */
     if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0 && bShowGuideBoxes != 0) {
         bGuideEnterLevelShown = 1;
@@ -1225,7 +1223,6 @@ void MapPlayerDoit(MapPlayer *obj)
     MapTv *tv;
     MapNode *node;
     int nodeId;
-    int voice;
     int oldNewState;
 
     /* Warping: MapPlayerDraw does it all */
@@ -1277,30 +1274,7 @@ void MapPlayerDoit(MapPlayer *obj)
         obj->mpl_packed = (obj->mpl_packed & 0xffff000f) | ((obj->mpl_packed + 0x10) & 0xfff0);
     }
     else {
-        switch (obj->mpl_packed & 0xf) {
-        case 1:
-            voice = 8;
-            break;
-        case 2:
-            voice = 46;
-            break;
-        case 3:
-            voice = 30;
-            break;
-        case 4:
-        case 7:
-            voice = 57;
-            break;
-        case 6:
-            voice = 39;
-            break;
-        default:
-            voice = 0;
-        }
-        if (voice != 0) {
-            SND_VoiceAddSituation(voice);
-            SND_VoicePlay(voice);
-        }
+        MapPlayerSpeak(obj);
         obj->mpl_packed &= 0xffff000f;
     }
     /* The jump into the TV is over: load the level */
@@ -1393,40 +1367,42 @@ int MapPlayerPlaceAtTv(MapPlayer *player, int tvId)
     MapTv *tv;
     GXObject *node;
     int nodeId;
-    MapTv *gexTv;
 
     if (tvId == 0) {
-        gexTv = M1_FindTvForLevel(iPrevLevel);
-        if (gexTv != NULL) {
-            goto LAB_0042c04a;
+        tv = M1_FindTvForLevel(iPrevLevel);
+        if (tv == NULL) {
+            /* Unknown level: the TV to the main map */
+            tv = M1_FindTvForLevel(LV_MAP_DOME);
         }
-        /* Unknown level: the TV to the main map */
-        tv = M1_FindTvForLevel(55);
     }
     else {
         tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, tvId);
     }
-    gexTv = tv;
     if (tv == NULL) {
         DEBUG_PrintToDebugger("ERROR: Couldn't find TV for level #%ld\n", iPrevLevel);
-        gexTv = M1_FindMarkedTv();
-        if (gexTv == NULL) {
-            gexTv = (MapTv *)M1_FindObjectByType(OBT_MAP_TV);
+        tv = M1_FindMarkedTv();
+        if (tv == NULL) {
+            tv = (MapTv *)M1_FindObjectByType(OBT_MAP_TV);
         }
     }
-LAB_0042c04a:
-    node = NULL;
     /* The place of the first path, so he stands beside the TV */
-    nodeId = gexTv->mtv_pathDown;
-    if (nodeId > 0 || (nodeId = gexTv->mtv_pathLeft) > 0 || (nodeId = gexTv->mtv_pathRight) > 0) {
+    nodeId = tv->mtv_pathDown;
+    if (nodeId <= 0) {
+        nodeId = tv->mtv_pathLeft;
+    }
+    if (nodeId <= 0) {
+        nodeId = tv->mtv_pathRight;
+    }
+    node = NULL;
+    if (nodeId > 0) {
         node = GOB_FindByTypeAndId(OBT_MAP_NODE, nodeId);
     }
     if (node == NULL) {
-        node = (GXObject *)gexTv;
+        node = (GXObject *)tv;
     }
     player->gob_xpos = node->gob_xpos;
     player->gob_ypos = node->gob_ypos;
-    return gexTv->mtv_id;
+    return tv->mtv_id;
 }
 
 /* 0x42C0A0

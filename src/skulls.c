@@ -363,61 +363,28 @@ void CyanSkullDraw(CyanSkull *obj)
    Only the skulls in front hurt Gex; a hit makes one vanish until the next round */
 void CyanSkullClid(CyanSkull *obj, CollideInfo *clid)
 {
-    uint otherClass;
-    uint otherArea;
-    uint ownArea;
+    int ownArea;
+    int otherArea;
+    bool bPlayer;
 
-    if (clid->cld_small == 0) {
+    if (clid->cld_small == 0 || obj->gob_flashTime > 0) {
         return;
     }
-    if (obj->gob_flashTime > 0) {
-        return;
-    }
-    if (obj->skl_angle <= 16) {
-        return;
-    }
-    if (obj->skl_angle >= 112) {
+    if (obj->skl_angle <= 16 || obj->skl_angle >= 112) {
         return;
     }
     ownArea = obj->gob_phaClid->gxha_left & 0xffff;
     otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
-    otherClass = (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) >> 8;
-    if (otherClass == 2) {
-        if (bInvincibilityPowerUp == 0) {
-            if (otherArea == ownArea || ownArea == 1) {
-                PlayerTakeHit();
-                return;
-            }
-            goto LAB_0043cc5c;
-        }
-        if (otherClass == 2) {
-            if (otherArea != 3) {
-                /* Gex broke it: empty frame */
-                GOB_MakeSoundDefault((GXObject *)pMorphina, 277);
-                obj->gob_currentFrameIndex = 0;
-            }
-            return;
-        }
-    }
-    else {
-    LAB_0043cc5c:
-        if (bInvincibilityPowerUp != 0) {
-            if (otherClass == 2) {
-                if (otherArea != 3) {
-                    /* Gex broke it: empty frame */
-                    GOB_MakeSoundDefault((GXObject *)pMorphina, 277);
-                    obj->gob_currentFrameIndex = 0;
-                }
-                return;
-            }
-        }
-    }
-    if (ownArea != 2 && otherArea != 1) {
+    bPlayer = (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER;
+    if (bPlayer && bInvincibilityPowerUp == 0 && (otherArea == ownArea || ownArea == 1)) {
+        PlayerTakeHit();
         return;
     }
-    if (otherArea != 3) {
-        /* Gex broke it: empty frame */
-        GOB_MakeSoundDefault((GXObject *)pMorphina, 277);
-        obj->gob_currentFrameIndex = 0;
+    if ((bPlayer && bInvincibilityPowerUp != 0) || ownArea == 2 || otherArea == 1) {
+        if (otherArea != 3) {
+            /* Gex broke it: empty frame */
+            GOB_MakeSoundDefault((GXObject *)pMorphina, 277);
+            obj->gob_currentFrameIndex = 0;
+        }
     }
 }

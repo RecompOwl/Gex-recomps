@@ -41,6 +41,6 @@ void GOB_MoveY(GXObject *obj)
 void GOB_ExecInitFunc(GXObject *obj, int isRemoving)
 {
     if (obj->gob_initFunc != NULL) {
-        (*obj->gob_initFunc)(obj, isRemoving);
+        obj->gob_initFunc(obj, isRemoving);
     }
 }

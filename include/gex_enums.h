@@ -924,6 +924,9 @@ enum E_TILE_values {
     TIL_SOLID = 0x80000000
 };
 typedef unsigned int E_TILE; /* flags use bit 31: must be unsigned */
+/* Result of M1_GetContourDistAt when the block has no contour */
+#define NO_CONTOUR (-0x7f000000)
+
 #define TIL_SLOPE_BITS (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_CEIL_SOLID_TL | TIL_CEIL_SOLID_TR)
 
 typedef enum PlayerState {

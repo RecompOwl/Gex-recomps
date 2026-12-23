@@ -12,7 +12,7 @@ E_ColorMode GFX_DetectColorMode(void)
     mode = ColorMode_RGB555;
     memset(&ddsd, 0, sizeof(ddsd));
     ddsd.dwSize = 108;
-    hr = (*pDirectDraw->lpVtbl->GetDisplayMode)(pDirectDraw, &ddsd);
+    hr = pDirectDraw->lpVtbl->GetDisplayMode(pDirectDraw, &ddsd);
     if (hr == 0) {
         /* DDPF_PALETTEINDEXED8 */
         if ((ddsd.ddpfPixelFormat.dwFlags & 0x20) != 0) {
@@ -39,7 +39,7 @@ int GFX_MakeDirectDrawInterface(void)
 
     hr = DirectDrawCreate(NULL, &pDirectDraw, NULL);
     if (hr == 0) {
-        (*pDirectDraw->lpVtbl->SetCooperativeLevel)(pDirectDraw, hMainWindow, 8);
+        pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow, 8);
         iVideoMode = GFX_DetectColorMode();
         eDesktopColorMode = iVideoMode;
         return 1;
@@ -55,7 +55,7 @@ int GFX_FreeDirectDrawIfNull(void)
 
     refCount = 0;
     if (pDirectDraw != NULL) {
-        refCount = (*pDirectDraw->lpVtbl->Release)(pDirectDraw);
+        refCount = pDirectDraw->lpVtbl->Release(pDirectDraw);
         pDirectDraw = NULL;
     }
     return refCount;
