@@ -8,7 +8,7 @@ void PowerUpClid(PowerUp *obj, CollideInfo *pClid)
     int value;
 
     if (pClid->cld_small != 0) {
-        if (obj->gob_state == 0 && (obj->gob_phaClidWith->gxha_left & 0xffff) == 1) {
+        if (obj->gob_state == 0 && HIT_AREA_TYPE(obj->gob_phaClidWith) == HA_ATTACK) {
             obj->gob_state = 1;
             value = aiPowerUpColour[obj->pup_kind];
             obj->gob_currentFrameIndex = 0;

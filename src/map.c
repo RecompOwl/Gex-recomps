@@ -55,7 +55,7 @@ void MapTvDoit(MapTv *obj)
     if ((tvFlags & MTV_ONLY_WHEN_OPEN) != 0 && (tvFlags & MTV_HIDDEN) != 0 &&
         (abLevelProgress[obj->mtv_level] & LVP_OPEN) != 0) {
         if ((tvFlags & MTV_NO_PICTURE) == 0) {
-            SND_PlaySound2D(SFX_MAP_TV_APPEARS, 255);
+            SND_PlaySound2D(SFX_MAP_TV_APPEARS, SFX_2D_FULL_VOLUME);
             obj->gob_currentFrameIndex = 0;
             RezInObject((GXObject *)obj);
         }
@@ -233,7 +233,7 @@ static void RemoteBarIdle(RemoteBar *bar)
             bRemoteBarBusy = 1;
             bar->rba_targetY = GEX_POS(24);
             bar->gob_state = 1;
-            SND_PlaySound2D(SFX_REMOTE_BAR, 255);
+            SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
             return;
         }
         RemoteBarSlide(bar);
@@ -253,7 +253,7 @@ static void RemoteBarIdle(RemoteBar *bar)
         }
         bar->rba_targetY = GEX_POS(-64);
         bar->gob_state = 6;
-        SND_PlaySound2D(SFX_REMOTE_BAR, 255);
+        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         tv = M1_FindMarkedTv();
         if (tv == NULL) {
             bar->rba_pieceXStep = 0;
@@ -283,7 +283,7 @@ static void RemoteBarIdle(RemoteBar *bar)
         bRemoteBarBusy = 1;
         bar->gob_state = 7;
         if (bar->rba_y != bar->rba_targetY) {
-            SND_PlaySound2D(SFX_REMOTE_BAR, 255);
+            SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         }
         bar->rba_selected = RemoteBarSlotOf(bar, bar->rba_flyLevel);
         bar->rba_flyX = player->gob_xpos;
@@ -319,12 +319,12 @@ static int RemoteBarFire(RemoteBar *bar)
         DEBUG_PrintToDebugger("ERROR: Remote is not for TV in this level!!!\n");
         return 0;
     }
-    SND_PlaySound2D(SFX_REMOTE_ACCEPTED, 255);
+    SND_PlaySound2D(SFX_REMOTE_ACCEPTED, SFX_2D_FULL_VOLUME);
     bar->rba_firedLevel = level;
     bar->rba_targetY = GEX_POS(-64);
     bar->rba_targetTv = tv;
     bar->gob_state = 4;
-    SND_PlaySound2D(SFX_REMOTE_BAR, 255);
+    SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
     return 1;
 }
 
@@ -336,7 +336,7 @@ static void RemoteBarChoose(RemoteBar *bar)
 
     if (abPadPressed.tail != 0 || cLastKey == VK_TAB || cLastKey == VK_ESCAPE) {
         bar->rba_targetY = GEX_POS(-64);
-        SND_PlaySound2D(SFX_REMOTE_BAR, 255);
+        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         bar->gob_state = 3;
     }
     else if (abPadPressed.left != 0) {
@@ -367,7 +367,7 @@ static void RemoteBarChoose(RemoteBar *bar)
         }
         bar->rba_targetY = GEX_POS(-64);
         bar->gob_state = 3;
-        SND_PlaySound2D(SFX_REMOTE_BAR, 255);
+        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         bProgressCheatUsed = 1;
     }
     else if (u8CheatToActivate == CHEAT_LEVEL_SELECT) {
@@ -439,7 +439,7 @@ void RemoteBarDoit(RemoteBar *bar)
     case 4:
         /* Once the bar is hidden: laser for 30 ticks (RemoteBarDraw counts them) */
         if (RemoteBarSlide(bar) != 0) {
-            SND_PlaySound2D(SFX_REMOTE_LASER, 255);
+            SND_PlaySound2D(SFX_REMOTE_LASER, SFX_2D_FULL_VOLUME);
             bar->rba_laserTicks = 30;
             bar->gob_state = 5;
         }
@@ -470,7 +470,7 @@ void RemoteBarDoit(RemoteBar *bar)
         /* The bar slides in for the new remote */
         if (RemoteBarSlide(bar) != 0) {
             bar->gob_state = 8;
-            SND_PlaySound2D(SFX_REMOTE_LASER, 255);
+            SND_PlaySound2D(SFX_REMOTE_LASER, SFX_2D_FULL_VOLUME);
         }
         break;
     case 8:
@@ -872,7 +872,7 @@ void MapTvPictureDoit(MapTvPicture *obj)
             MapTvPictureSetState(obj, 3);
         }
         else {
-            SND_PlaySound2D(SFX_LEVEL_OPENS, 255);
+            SND_PlaySound2D(SFX_LEVEL_OPENS, SFX_2D_FULL_VOLUME);
             obj->gob_currentFrameIndex = aiTvPicFirstFrame[9];
             if ((obj->mtp_state & 0x10) != 0) {
                 RezInObject((GXObject *)obj);
@@ -891,7 +891,7 @@ void MapTvPictureDoit(MapTvPicture *obj)
             MapTvPictureSetState(obj, 3);
         }
         else {
-            SND_PlaySound2D(SFX_LEVEL_FINISHED, 255);
+            SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
             MapTvPictureSetState(obj, 4);
             obj->gob_currentFrameIndex = aiTvPicFirstFrame[10];
             MapTvPictureSetFrames(obj, aiTvPicFirstFrame[10], anTvPicFrames[10]);
@@ -909,7 +909,7 @@ static void MapTvPictureAnimEnd(MapTvPicture *obj)
 
     switch (obj->mtp_state & 0xf) {
     case 2:
-        SND_PlaySound2D(aiTvSounds[obj->mtp_kind & 0xf], 255);
+        SND_PlaySound2D(aiTvSounds[obj->mtp_kind & 0xf], SFX_2D_FULL_VOLUME);
         MapTvPictureSetState(obj, 3);
         kind = obj->mtp_kind & 0xf;
         MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
@@ -955,7 +955,7 @@ void MapTvPictureDraw(MapTvPicture *obj)
     if (state == 2 && (obj->mtp_frameClock & 0xffff) == 0 &&
         ((obj->gob_currentFrameIndex - aiTvPicFirstFrame[9]) & 7) == 0) {
         /* A sound every 8 frames while it turns on */
-        SND_PlaySound2D(SFX_TV_TURNS_ON, 255);
+        SND_PlaySound2D(SFX_TV_TURNS_ON, SFX_2D_FULL_VOLUME);
     }
     GOB_DisplayObject((GXObject *)obj);
     state = obj->mtp_state & 0xf;
@@ -987,7 +987,7 @@ void MapTvPictureDraw(MapTvPicture *obj)
             /* Time for a burst of static. It is only heard when Gex stands at this TV */
             player = (MapPlayer *)M1_FindObjectByType(OBT_MAP_PLAYER);
             if ((player->mpl_tvAndNextPath & 0xffff) == (obj->mtp_tvAndLevel & 0xffff)) {
-                SND_PlaySound2D(SFX_TV_STATIC, 255);
+                SND_PlaySound2D(SFX_TV_STATIC, SFX_2D_FULL_VOLUME);
             }
             /* Remember the frame and the state for the end of it */
             obj->mtp_burstTime = obj->mtp_frameClock;
@@ -1088,7 +1088,7 @@ void MapPlayerInit(MapPlayer *player)
     }
     iBarScrollFrame = 0;
     player->mpl_packed &= 0xffff000f;
-    SND_VoiceAddSituation(VS_MAP_WORLD_4);
+    SND_VoiceAddSituation(VS_MAP_REZ_WORLD);
     MapPlayerSpeak(player);
     /* First map of a new game: explains how to enter a level */
     if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0 && bShowGuideBoxes != 0) {
@@ -1204,7 +1204,7 @@ void MapPlayerDoit(MapPlayer *obj)
     if (bMapPlayerPlaced == 0) {
         bMapPlayerPlaced = 1;
         obj->mpl_tvAndNextPath = (obj->mpl_tvAndNextPath & 0xffff0000) | MapPlayerPlaceAtTv(obj, 0);
-        SND_PlaySound2D(SFX_MAP_FALL_OUT, 255);
+        SND_PlaySound2D(SFX_MAP_FALL_OUT, SFX_2D_FULL_VOLUME);
         tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
         bMapJumpingIn = 1;
         if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
@@ -1250,7 +1250,7 @@ void MapPlayerDoit(MapPlayer *obj)
     }
     /* The jump into the TV is over: load the level */
     if (obj->mpl_move == -2) {
-        SND_PlaySound2D(SFX_MAP_JUMP_IN, 255);
+        SND_PlaySound2D(SFX_MAP_JUMP_IN, SFX_2D_FULL_VOLUME);
         tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
         iExitDestLevel = tv->mtv_level;
         iDoorIdx = tv->mtv_door;
@@ -1587,17 +1587,17 @@ void MapPlayerDraw(MapPlayer *obj)
             tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
             level = tv->mtv_level;
             if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_FINISHED) != 0) {
-                SND_PlaySound2D(SFX_LEVEL_FINISHED, 255);
+                SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
             }
             else if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_OPEN) != 0) {
                 kind = aLevelInfo[level].flags & 0xf;
-                SND_PlaySound2D(aiTvSounds[kind], 255);
+                SND_PlaySound2D(aiTvSounds[kind], SFX_2D_FULL_VOLUME);
                 if (kind == 4) {
-                    SND_VoicePlay(VS_MAP_WORLD_4);
+                    SND_VoicePlay(VS_MAP_REZ_WORLD);
                 }
             }
             else {
-                SND_PlaySound2D(SFX_TV_LOCKED, 255);
+                SND_PlaySound2D(SFX_TV_LOCKED, SFX_2D_FULL_VOLUME);
             }
             obj->mpl_steps = nMapTrailFilled - 1;
             obj->mpl_dir = obj->mpl_wantedDir;
@@ -1622,7 +1622,7 @@ void MapPlayerDraw(MapPlayer *obj)
             /* A map TV can be without a level (-1). The original reads aLevelInfo[-1] then: no sound either */
             if (tv->mtv_level >= 0 && (aLevelInfo[tv->mtv_level].flags & 0xf) == 2 &&
                 (abLevelProgress[tv->mtv_level] & LVP_OPEN) != 0) {
-                SND_PlaySound2D(SFX_TV_LEAVE_CARTOON, 255);
+                SND_PlaySound2D(SFX_TV_LEAVE_CARTOON, SFX_2D_FULL_VOLUME);
             }
             obj->mpl_steps = 0;
             obj->mpl_move = 0;

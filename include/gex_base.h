@@ -16,6 +16,7 @@
 #include <prsht.h>
 #include <ddraw.h>
 #include <dsound.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>

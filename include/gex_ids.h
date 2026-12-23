@@ -47,7 +47,6 @@ typedef enum E_SFX {
     SFX_LEVEL_OPENS = 155,
     SFX_TV_STATIC = 156,
     SFX_TV_LOCKED = 157,
-    SFX_TV_CARTOON = 159,
     SFX_TV_LEAVE_CARTOON = 160,
     SFX_REMOTE_TAKEN = 172,
     SFX_LIGHTNING_1 = 180,
@@ -69,10 +68,14 @@ typedef enum E_SFX {
     SFX_SNAKE_DIES = 324
 } E_SFX;
 
+/* Volumes: as loud as set in the options. SND_PlaySound2D halves its number first */
+#define SFX_FULL_VOLUME 128
+#define SFX_2D_FULL_VOLUME 255
+
 /* What Gex talks about: SND_VoicePlay, SND_VoiceAddSituation. Each situation has several clips */
 typedef enum E_VOICE {
     VS_TITLE = 1,
-    VS_MAP_WORLD_4 = 7,
+    VS_MAP_REZ_WORLD = 7,
     VS_SIDE_JUMP = 12,
     VS_LONG_FALL = 13,
     VS_HARD_LANDING = 15,
@@ -94,7 +97,7 @@ typedef enum E_VOICE {
     VS_ICE_BREATH = 78,
     VS_FROZE_SOMEBODY = 79,
     VS_FLY = 80,
-    VS_LEVEL_START = 81,
+    VS_WATER = 81,
     VS_ELECTRIC_BREATH = 82,
     VS_20_FLIES = 84,
     VS_HURT = 85,
@@ -183,6 +186,24 @@ typedef enum E_GEXANIM {
     GXA_ATTACK_BOX = 92,
     GXA_ALT_BOX = 93
 } E_GEXANIM;
+
+/* Kinds of hit areas: lower half of gxha_left. The game compares the kinds of the two areas that touch */
+#define HIT_AREA_TYPE(area) ((area)->gxha_left & 0xffff)
+
+typedef enum E_HITAREA {
+    HA_BODY = 0,
+    /* Hurts the other one: Gex's tail while he attacks, dangerous parts of an enemy */
+    HA_ATTACK = 1,
+    /* Is hurt by every touch */
+    HA_VULNERABLE = 2,
+    /* Tip of Gex's tongue */
+    HA_MOUTH = 3,
+    HA_IGNORED = 5,
+    /* The same three, but Gex's tail does not bounce off */
+    HA_VULNERABLE_NO_BOUNCE = 6,
+    HA_ATTACK_NO_BOUNCE = 7,
+    HA_BODY_NO_BOUNCE = 8
+} E_HITAREA;
 
 /* Tile kinds: blk_attributeID, index into aTileAttributes. The code checks only these by number */
 typedef enum E_TILEATTR {

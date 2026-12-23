@@ -46,10 +46,10 @@ GXLoadObject *GOB_ResolveObjectData(void **blockList, uint objectPtr)
             frame = BLOC_ResolvePtr(blockList, (uint)frames[n]);
             frames[n] = frame;
             /* Low bits of gxfrm_left are flags: 1 = has a path, 2 = has a contour */
-            if ((frame->gxfrm_left & 1) != 0 && ((uint)frame->gxfrm_path & 1) != 0) {
+            if ((frame->gxfrm_left & FRM_HAS_PATH) != 0 && ((uint)frame->gxfrm_path & 1) != 0) {
                 frame->gxfrm_path = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_path);
             }
-            if ((frame->gxfrm_left & 2) != 0 && ((uint)frame->gxfrm_contour & 1) != 0) {
+            if ((frame->gxfrm_left & FRM_HAS_CONTOUR) != 0 && ((uint)frame->gxfrm_contour & 1) != 0) {
                 frame->gxfrm_contour = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_contour);
             }
             hotspots = NULL;

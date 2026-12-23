@@ -13,20 +13,20 @@ void GOB_AddSpark(GXObject *obj, int bStill)
             spark->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             spark->gob_maxxVel = SPEED_NO_LIMIT;
             if (UTL_ReallyRandom(2) == 0) {
-                vel = UTL_ReallyRandom(0x30000);
+                vel = UTL_ReallyRandom(GEX_POS(3));
                 vel = -vel;
             }
             else {
-                vel = UTL_ReallyRandom(0x30000);
+                vel = UTL_ReallyRandom(GEX_POS(3));
             }
             spark->gob_xVel = vel;
             spark->gob_maxyVel = SPEED_NO_LIMIT;
             if (UTL_ReallyRandom(2) == 0) {
-                vel = UTL_ReallyRandom(0x30000);
+                vel = UTL_ReallyRandom(GEX_POS(3));
                 vel = -vel;
             }
             else {
-                vel = UTL_ReallyRandom(0x30000);
+                vel = UTL_ReallyRandom(GEX_POS(3));
             }
             spark->gob_yVel = vel;
             spark->prt_ticksPerFrame = 3;
@@ -61,7 +61,7 @@ void RezBossThrowRemote(RezBoss *rez)
     int y;
     int x;
 
-    if (GOB_GetHotSpot((GXObject *)rez, 0, 0, &x, &y) != 0) {
+    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &x, &y) != 0) {
         x += rez->gob_xpos;
         y += rez->gob_ypos;
         remote = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
@@ -120,7 +120,7 @@ void RezBossShoot(RezBoss *rez)
     int y;
     int x;
 
-    if (GOB_GetHotSpot((GXObject *)rez, 0, 0, &x, &y) != 0) {
+    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &x, &y) != 0) {
         x += rez->gob_xpos;
         y += rez->gob_ypos;
         bolt = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
@@ -170,7 +170,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     int origX;
     int origY;
 
-    if (GOB_GetHotSpot((GXObject *)rez, 0, 0, &spotX, &spotY) == 0) {
+    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &spotX, &spotY) == 0) {
         return;
     }
     handX = spotX + rez->gob_xpos;
@@ -181,7 +181,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     handY2 = handY + GEX_POS(1);
     iRezBeamY0 = handY;
     /* Way to the side: height * tangent */
-    cosine = UTL_Cos(angle) >> 8;
+    cosine = FIXED8(UTL_Cos(angle));
     if (cosine == 0) {
         cosine = 1;
     }
@@ -197,7 +197,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     if (spark != NULL) {
         spark->gob_flags |= OB_ALLOWYCHANGE;
         spark->gob_maxyVel = SPEED_NO_LIMIT;
-        spark->gob_yVel = -UTL_ReallyRandom(0x40000);
+        spark->gob_yVel = -UTL_ReallyRandom(GEX_POS(4));
         spark->gob_yAccl = GEX_POS(0.25);
         spark->gob_currentFrameGroup = GXA_BURN_PUFF;
         spark->prt_ticksPerFrame = 6;
@@ -579,7 +579,7 @@ void RezBossDraw(RezBoss *obj)
     obj->gob_flashTime--;
     if (obj->gob_flashTime > 0 && obj->gob_flashTime % 2 == 0) {
         savedPixc = obj->gob_pixc;
-        obj->gob_pixc = 0x1d001d00;
+        obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
         obj->gob_pixc = savedPixc;
     }
@@ -688,10 +688,10 @@ void RezBossClid(RezBoss *obj, CollideInfo *clid)
         }
     }
     else {
-        ownArea = obj->gob_phaClid->gxha_left & 0xffff;
-        otherClass = (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) >> 8;
+        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+        otherClass = CLD_TYPE(obj->gob_pgobClidWith->gob_flags);
         /* The beam: exact test of the line */
-        if (ownArea == 5) {
+        if (ownArea == HA_IGNORED) {
             if (RezBossBeamHitsGex() != 0) {
                 PlayerTakeHit();
             }
@@ -702,7 +702,7 @@ void RezBossClid(RezBoss *obj, CollideInfo *clid)
             return;
         }
         if (otherClass == 2 && bInvincibilityPowerUp == 0 &&
-            ((obj->gob_phaClidWith->gxha_left & 0xffff) == ownArea || ownArea == 1)) {
+            (HIT_AREA_TYPE(obj->gob_phaClidWith) == ownArea || ownArea == HA_ATTACK)) {
             if (iDebugLevel > 1) {
                 DEBUG_Printf("Damage To GEX\n");
             }
@@ -819,7 +819,7 @@ void RezArenaTvDoit(RezTv *obj)
         obj->gob_xpos += obj->gob_xVel;
         obj->gob_ypos += obj->gob_yVel;
         obj->gob_angle = GEX_ANGLE_WRAP(obj->gob_angle + obj->rtv_spin);
-        if (GOB_GetHotSpot((GXObject *)obj, 0, rnd % 4, &x, &y) != 0) {
+        if (GOB_GetHotSpot((GXObject *)obj, HS_ATTACK, rnd % 4, &x, &y) != 0) {
             x += obj->gob_xpos;
             y += obj->gob_ypos;
             smoke = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
@@ -846,7 +846,7 @@ void RezArenaTvDoit(RezTv *obj)
         /* The script wants it to explode: 6 pieces, one from each hot spot */
         obj->rtv_bExplode = 0;
         for (spot = 0; spot < 6; spot++) {
-            if (GOB_GetHotSpot((GXObject *)obj, 0, spot, &x, &y) == 0) {
+            if (GOB_GetHotSpot((GXObject *)obj, HS_ATTACK, spot, &x, &y) == 0) {
                 continue;
             }
             x += obj->gob_xpos;
@@ -1055,8 +1055,8 @@ void RezArenaTurretClid(RezTurret *obj, CollideInfo *clid)
     int n;
 
     if (clid->cld_small != 0 && obj->rtu_part == RZP_TURRET &&
-        ((byte)(obj->gob_pgobClidWith->gob_flags >> 8) & 0xf) == 2 && (obj->gob_phaClidWith->gxha_left & 0xffff) == 1 &&
-        obj->rtu_coverTicks < 0) {
+        ((byte)(obj->gob_pgobClidWith->gob_flags >> 8) & 0xf) == 2 &&
+        HIT_AREA_TYPE(obj->gob_phaClidWith) == HA_ATTACK && obj->rtu_coverTicks < 0) {
         /* Read by the object inside */
         bRezTurretHit = 1;
         for (n = 0; n < 20; n++) {

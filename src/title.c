@@ -144,7 +144,7 @@ static void MNU_TitleChoose(int id)
     case 2:
         /* Exit */
         WIN_RequestClose();
-        SND_PlaySound2D(SFX_MENU_LEAVE, 255);
+        SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
         break;
     case 3:
         /* Password: hide Start and Exit, show the line and the key help */
@@ -160,7 +160,7 @@ static void MNU_TitleChoose(int id)
         bPassScreenDrawn = 1;
         bWrongPassword = 0;
         bTypingPassword = 1;
-        SND_PlaySound2D(SFX_MENU_LEAVE, 255);
+        SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
     }
 }
 
@@ -189,7 +189,7 @@ void MNU_PrintPassScreen(TitleScreen *obj)
     if (obj->tit_selectedId != 0 && move != 0) {
         obj->tit_selectedId = MNU_TextCommand(obj->tit_selectedId, move | 4);
         MNU_TextCommand(obj->tit_selectedId, 10);
-        SND_PlaySound2D(SFX_MENU_MOVE, 255);
+        SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
     }
     MNU_TitleCheckCheats();
     if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
@@ -406,7 +406,7 @@ static void PasswordChangeLetter(int step)
         letter = 'Z';
     }
     szPasswordEntry[iPasswordCursor] = letter;
-    SND_PlaySound2D(SFX_MENU_MOVE, 255);
+    SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
 }
 
 /* Esc or tail: back to the password menu */
@@ -426,7 +426,7 @@ static void PasswordLeaveEntry(MenuItem *item)
     helpItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 4);
     helpItem->mi_flags |= MIF_HIDDEN;
     helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
-    SND_PlaySound2D(SFX_MENU_LEAVE, 255);
+    SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
     bTypingPassword = 0;
 }
 
@@ -434,7 +434,7 @@ static void PasswordLeaveEntry(MenuItem *item)
 static void PasswordTry(void)
 {
     if (PASS_Check(szPasswordEntry) == 0) {
-        SND_PlaySound2D(SFX_HURT, 255);
+        SND_PlaySound2D(SFX_HURT, SFX_2D_FULL_VOLUME);
         bWrongPassword = 1;
         uWrongPasswordUntil = uTimer + 30;
         return;
@@ -467,13 +467,13 @@ static void PasswordHandleKeys(MenuItem *item)
     else if (abPadPressed.left != 0 || cLastKey == VK_LEFT || cLastKey == VK_BACK) {
         if (iPasswordCursor != 0) {
             iPasswordCursor--;
-            SND_PlaySound2D(SFX_MENU_MOVE, 255);
+            SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
         }
     }
     else if (abPadPressed.right != 0 || cLastKey == VK_RIGHT) {
         if (iPasswordCursor < 7) {
             iPasswordCursor++;
-            SND_PlaySound2D(SFX_MENU_MOVE, 255);
+            SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
         }
     }
     else if ((cLastKey >= 'A' && cLastKey <= 'Z') || (cLastKey >= 'a' && cLastKey <= 'z')) {
@@ -481,7 +481,7 @@ static void PasswordHandleKeys(MenuItem *item)
             cLastKey -= 'a' - 'A';
         }
         if (iPasswordCursor != 7 || (byte)szPasswordEntry[7] != cLastKey) {
-            SND_PlaySound2D(SFX_MENU_MOVE, 255);
+            SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
         }
         szPasswordEntry[iPasswordCursor] = cLastKey;
         if (iPasswordCursor < 7) {

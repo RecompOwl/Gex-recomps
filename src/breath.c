@@ -65,30 +65,28 @@ int BreathCheckWalls(Breath *obj)
 void BreathSpawnPuffs(Breath *obj, int bIce)
 {
     Particle *puff;
-    E_OB flags;
-    int angle;
+    int forward;
     int breathSpeed;
     int speed;
     int dir;
     int n;
 
-    angle = GEX_ANGLE_STEP(obj->gob_angle);
-    flags = obj->gob_flags;
+    /* Angle 0 = to the right, flipped to the left. Rounded down to 45 degrees */
+    forward = GEX_ANGLE_FLOOR_45(GEX_ANGLE_STEP(obj->gob_angle));
+    forward += (obj->gob_flags & OB_FLIPX) == 0 ? DEGREES(90) : DEGREES(270);
     breathSpeed = abs(obj->gob_xVel) + abs(obj->gob_yVel);
     for (n = 0; n < 6; n++) {
         puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
         if (puff != NULL) {
-            /* Random direction within an eighth of a turn to both sides */
-            dir = UTL_ReallyRandom32();
-            dir = (angle & 0xe0) + ((flags & OB_FLIPX) == 0 ? 0x40 : 0xc0) - 0x20 + (dir & 0x3f);
+            /* Flies on in the direction of the breath, up to 45 degrees to both sides */
+            dir = forward - DEGREES(45) + (UTL_ReallyRandom32() & (DEGREES(90) - 1));
             /* Speed of the breath + up to 3 px */
-            speed = UTL_ReallyRandom(4);
-            speed = (FIXED(speed) >> 8) + (breathSpeed >> 8);
+            speed = FIXED8(GEX_POS(UTL_ReallyRandom(4))) + FIXED8(breathSpeed);
             puff->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             puff->gob_maxxVel = SPEED_NO_LIMIT;
-            puff->gob_xVel = ((UTL_Sin(dir) >> 8) * speed) >> 2;
+            puff->gob_xVel = (FIXED8(UTL_Sin(dir)) * speed) >> 2;
             puff->gob_maxyVel = SPEED_NO_LIMIT;
-            puff->gob_yVel = -((UTL_Cos(dir) >> 8) * speed) >> 2;
+            puff->gob_yVel = -(FIXED8(UTL_Cos(dir)) * speed) >> 2;
             puff->gob_yAccl = GEX_POS(0.25);
             puff->gob_currentFrameGroup = bIce == 0 ? GXA_BURN_PUFF : GXA_ICE_SPARKLE;
             puff->prt_ticksPerFrame = 6;
@@ -122,7 +120,6 @@ void FireBreathInit(Breath *obj)
 void FireBreathDoit(Breath *obj)
 {
     Particle *puff;
-    int *puffTimer;
 
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
@@ -138,17 +135,16 @@ void FireBreathDoit(Breath *obj)
             obj->brt_frameTicks = 0;
             obj->gob_currentFrameIndex++;
         }
-        puffTimer = &obj->brt_puffTimer;
         /* Leaves a puff behind every few ticks */
-        (*puffTimer)--;
-        if (*puffTimer == 0) {
+        obj->brt_puffTimer--;
+        if (obj->brt_puffTimer == 0) {
             obj->brt_puffTimer = UTL_ReallyRandom(5) + 1;
             puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
             if (puff != NULL) {
                 puff->gob_flags |= OB_ALLOWYCHANGE;
                 puff->gob_maxyVel = SPEED_NO_LIMIT;
                 /* The puff rises and slows down */
-                puff->gob_yVel = -UTL_ReallyRandom(0x40000);
+                puff->gob_yVel = -UTL_ReallyRandom(GEX_POS(4));
                 puff->gob_yAccl = GEX_POS(0.25);
                 puff->gob_currentFrameGroup = GXA_BURN_PUFF;
                 puff->prt_ticksPerFrame = 6;
@@ -190,7 +186,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         return 0;
     }
     obj->gob_plut = obj->gob_workPLUT;
-    obj->gob_yScale -= 0x100;
+    obj->gob_yScale -= FIXED(1) / 256;
     if (obj->brn_nColours != 32) {
         obj->brn_nColours++;
     }
@@ -201,9 +197,9 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         if (ember != NULL) {
             ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             ember->gob_maxxVel = SPEED_NO_LIMIT;
-            ember->gob_xVel = (UTL_ReallyRandom32() & 0xf) * 0x8000 - 0x38000;
+            ember->gob_xVel = (UTL_ReallyRandom32() & 0xf) * GEX_POS(0.5) - GEX_POS(3.5);
             ember->gob_maxyVel = SPEED_NO_LIMIT;
-            ember->gob_yVel = -UTL_ReallyRandom(0x40000);
+            ember->gob_yVel = -UTL_ReallyRandom(GEX_POS(4));
             ember->gob_yAccl = GEX_POS(0.25);
             ember->gob_currentFrameGroup = GXA_BURN_PUFF;
             ember->prt_ticksPerFrame = 6;
@@ -217,17 +213,16 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     if (frame->gxfrm_images != NULL && frame->gxfrm_images[0] != NULL) {
         image = frame->gxfrm_images[0];
         nBurned = obj->brn_nColours;
-        ramp = apBurnPalettes[paletteSet] + obj->brn_step + 2;
-        if (ramp[nBurned] == 0xffff) {
+        ramp = apBurnPalettes[paletteSet] + obj->brn_step + PLUT_HEADER;
+        if (ramp[nBurned] == COLOUR_LIST_END) {
             /* The ramp is used up: the object is gone */
             if ((obj->gob_flags2 & OB2_KEEP_BURNED) == 0) {
                 GOB_RemoveAnyObject((GXObject *)obj);
             }
             return 1;
         }
-        /* Low byte of the 4-byte header before the palette: 0 = 16 colours, 1 = 256 colours */
-        if ((byte)image->gximg_plut[-2] == 0) {
-            obj->gob_dummy_for_pluts = 0xffffff00;
+        if ((byte)image->gximg_plut[-PLUT_HEADER] == PLUT_IS_16) {
+            obj->gob_dummy_for_pluts = PLUT_NOT_CACHED | PLUT_IS_16;
             obj->gob_workPLUT[0] = 0;
             for (i = 1; i < max(nBurned, 16); i++) {
                 obj->gob_workPLUT[i] = i < nBurned ? ramp[i - 1] : image->gximg_plut[i];
@@ -236,7 +231,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         else {
             /* 256 colours: 8 rows of 32, the first colours of each row burn */
             obj->gob_plut = oBurnPlut.colours;
-            oBurnPlut.header = 0xffffff01;
+            oBurnPlut.header = PLUT_NOT_CACHED | PLUT_IS_256;
             for (row = 0; row < 256; row += 32) {
                 for (i = 0; i < 32; i++) {
                     oBurnPlut.colours[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
@@ -359,7 +354,7 @@ static void FireBreathAddFlames(BurningObj *victim, GXHitArea *area)
         if (flame != NULL) {
             flame->gob_flags |= OB_ALLOWYCHANGE;
             flame->gob_maxxVel = victim->gob_maxxVel;
-            flame->gob_maxyVel = 0x7fffffff;
+            flame->gob_maxyVel = INT_MAX;
             flame->gob_yVel = GEX_POS(-0.1875);
             flame->gob_currentFrameGroup = GXA_FLAMES;
             flame->gob_currentFrameIndex = UTL_ReallyRandom32() & 7;
@@ -384,14 +379,15 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
     if (clid->cld_small == 0 || CLD_CheckAboveContour((GXObject *)obj, clid) != 0) {
         return;
     }
-    areaType = obj->gob_phaClidWith->gxha_left & 0xffff;
-    if (areaType == 0 || areaType == 2) {
+    areaType = HIT_AREA_TYPE(obj->gob_phaClidWith);
+    if (areaType == HA_BODY || areaType == HA_VULNERABLE) {
         /* Only hit areas 0 and 2 can be burned */
         victim = (BurningObj *)obj->gob_pgobClidWith;
         victim->gob_flags2 |= OB2_EVENT_FLAMED;
         if ((victim->gob_flags & OB_BREATH_KILLS) != 0 && (victim->gob_flags2 & OB2_NOT_BURNED) == 0) {
             /* Direction of the flight, in steps of 1/8 turn */
-            angle = (GEX_ANGLE_STEP(obj->gob_angle) + ((obj->gob_flags & OB_FLIPX) != 0 ? 192 : 64)) & 0xe0;
+            angle = GEX_ANGLE_STEP(obj->gob_angle) + ((obj->gob_flags & OB_FLIPX) != 0 ? DEGREES(270) : DEGREES(90));
+            angle = GEX_ANGLE_FLOOR_45(angle);
             GOB_MakeSoundDefault((GXObject *)obj, SFX_BURN);
             GOB_AddObjectScore((GXObject *)victim, 0, 0);
             BurnObjectTree(victim, angle);
@@ -441,7 +437,7 @@ void ElectricBreathDoit(Breath *obj)
                 spark->gob_xScale = FIXED(0.5);
                 spark->gob_yScale = FIXED(0.5);
                 spark->gob_angle = FIXED(1);
-                spark->gob_pixc = 0x1f801f00;
+                spark->gob_pixc = PIXC_SPARK;
                 GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);
             }
             GOB_RemoveObject((GXObject *)obj);
@@ -483,7 +479,7 @@ void ShockedObjDraw(ShockedObj *obj)
     spark.gob_flags = 0;
     spark.gob_angle = 0;
     spark.gob_objectLoadData = pPlayerObjectLoadData;
-    spark.gob_pixc = 0x1f801f00;
+    spark.gob_pixc = PIXC_SPARK;
     spark.gob_plut = oShockPlutWhite.colours;
     spark.gob_xScale = FIXED(1);
     spark.gob_yScale = FIXED(1);
@@ -556,8 +552,8 @@ void ElectricBreathClid(Breath *obj, CollideInfo *clid)
 
     if (clid->cld_small != 0) {
         if (CLD_CheckAboveContour((GXObject *)obj, clid) == 0) {
-            areaType = obj->gob_phaClidWith->gxha_left & 0xffff;
-            if (areaType == 2 || areaType == 0) {
+            areaType = HIT_AREA_TYPE(obj->gob_phaClidWith);
+            if (areaType == HA_VULNERABLE || areaType == HA_BODY) {
                 target = obj->gob_pgobClidWith;
                 if ((target->gob_flags & OB_BREATH_KILLS) != 0) {
                     GOB_MakeSoundDefault(target, SFX_ELECTRIC_HIT);
@@ -652,7 +648,7 @@ void UnfreezeObjectTree(FrozenObj *obj)
     obj->gob_drawFunc = obj->frz_drawFunc;
     obj->gob_clidFunc = obj->frz_clidFunc;
     obj->gob_flags = obj->frz_flags;
-    CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, (obj->frz_flags & OB_CLDTYPE_MASK) >> 8,
+    CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, CLD_TYPE(obj->frz_flags),
                            (checkClidFunc *)obj->gob_pCheckClidFunc);
 }
 
@@ -757,9 +753,10 @@ void IceBlockBreak(IceBlock *obj)
 void IceBlockClid(IceBlock *obj, CollideInfo *clid)
 {
     FrameInfo fi;
+    int middle;
 
     if (clid->cld_small != 0) {
-        if ((obj->gob_phaClidWith->gxha_left & 0xffff) == 1) {
+        if (HIT_AREA_TYPE(obj->gob_phaClidWith) == HA_ATTACK) {
             IceBlockBreak(obj);
             return;
         }
@@ -774,8 +771,8 @@ void IceBlockClid(IceBlock *obj, CollideInfo *clid)
                     IceBlockBreak(obj);
                     return;
                 }
-                if ((M1_GetAttributeFlagsAt(((fi.fi_right - fi.fi_left) >> 1) + fi.fi_left, fi.fi_top) & TIL_SOLID) !=
-                    0) {
+                middle = fi.fi_left + ((fi.fi_right - fi.fi_left) >> 1);
+                if ((M1_GetAttributeFlagsAt(middle, fi.fi_top) & TIL_SOLID) != 0) {
                     IceBlockBreak(obj);
                     return;
                 }
@@ -794,7 +791,7 @@ void FrozenObjDraw(FrozenObj *obj)
 
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     pixc = obj->gob_pixc;
-    obj->gob_pixc = 0x1f801f80;
+    obj->gob_pixc = PIXC_GLOW;
     plut = obj->gob_plut;
     obj->gob_plut = oFrozenPlut.colours;
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -852,9 +849,9 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         return;
     }
     bFrozen = false;
-    areaType = obj->gob_phaClidWith->gxha_left & 0xffff;
+    areaType = HIT_AREA_TYPE(obj->gob_phaClidWith);
     victim = obj->gob_pgobClidWith;
-    if ((areaType == 0 || areaType == 2) && (victim->gob_flags & OB_BREATH_KILLS) != 0) {
+    if ((areaType == HA_BODY || areaType == HA_VULNERABLE) && (victim->gob_flags & OB_BREATH_KILLS) != 0) {
         bFrozen = true;
         SND_VoicePlay(VS_FROZE_SOMEBODY);
         GOB_MakeSoundDefault(victim, SFX_FREEZE);
@@ -875,7 +872,7 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         obj->gob_yScale = FIXED(1);
         obj->gob_angle = 0;
         obj->gob_plut = NULL;
-        obj->gob_pixc = 0x90c090c1;
+        obj->gob_pixc = PIXC_ICE;
         obj->ibl_bCrackSound = 1;
         obj->ibl_pFrozen = victim;
         obj->ibl_ticksLeft = 120;
@@ -887,7 +884,7 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         }
         GOB_PutObjectInfrontOfObject((GXObject *)obj, victim);
         /* From now on Gex can stand on it */
-        CLD_SetObjectCollisionType((GXObject *)obj, 3);
+        CLD_SetObjectCollisionType((GXObject *)obj, CLD_TYPE(OB_CLD_PLATFORM));
     }
     /* Splinters fly away */
     for (i = 0; i < 8; i++) {
@@ -982,8 +979,8 @@ void Breath369Clid(Breath *obj, CollideInfo *clid)
 
     if (clid->cld_small != 0) {
         above = CLD_CheckAboveContour((GXObject *)obj, clid);
-        if (above == 0 && (areaType = obj->gob_phaClidWith->gxha_left & 0xffff) != 5) {
-            if (areaType == 2 || areaType == 0) {
+        if (above == 0 && (areaType = HIT_AREA_TYPE(obj->gob_phaClidWith)) != 5) {
+            if (areaType == HA_VULNERABLE || areaType == HA_BODY) {
                 obj->gob_pgobClidWith->gob_flags2 |= OB2_EVENT_FLAMED;
                 Breath369OnHit();
             }

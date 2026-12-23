@@ -94,7 +94,7 @@ void GFX_DrawBackground(uint rgb555)
         for (x = 0; x < 320; x += 64) {
             for (y = 0; y < 240; y += 32) {
                 sprt = DRAW_AllocPrim(10);
-                sprt->code = 0x64;
+                sprt->code = PRIM_SPRT;
                 sprt->x0 = x;
                 sprt->y0 = y;
                 sprt->w = 64;

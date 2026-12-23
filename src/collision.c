@@ -347,13 +347,13 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
     dx = (objX - otherX) >> 8;
     dy = (objY - otherY) >> 8;
     /* obj seen from the unrotated other object */
-    sine = UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))) >> 8;
-    cosine = UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))) >> 8;
+    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
+    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
     objXRotated = otherX + cosine * dx - sine * dy;
     objYRotated = otherY + sine * dx + cosine * dy;
     /* The other object seen from the unrotated obj */
-    sine = UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))) >> 8;
-    cosine = UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))) >> 8;
+    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
+    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
     otherXRotated = objX - cosine * dx + sine * dy;
     otherYRotated = objY - sine * dx - cosine * dy;
     if (CLD_ComputeAnglePointsWithFrame(obj, objXRotated, objYRotated,
@@ -607,7 +607,7 @@ void CLD_ProcessCollisions(void)
                                   obj->gob_type);
         }
         /* BUG: classes 12 to 15 are behind the table. Objects with garbage flags in level 42 crash the game here */
-        LST_AddNode(&alstCloByClass[(clo->clo_pgobThis->gob_flags & OB_CLDTYPE_MASK) >> 8], &clo->clo_node);
+        LST_AddNode(&alstCloByClass[CLD_TYPE(clo->clo_pgobThis->gob_flags)], &clo->clo_node);
     }
     /* Class by class, every object against the rest */
     for (cldType = 0; cldType < 12; cldType++) {
@@ -853,7 +853,7 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
         fiOther = clid->cld_o;
     }
     /* gxfrm_left bit 1: the frame has a contour */
-    if ((fiOther.fi_frame->gxfrm_left & 2) == 0) {
+    if ((fiOther.fi_frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
         return 0;
     }
     contour = fiOther.fi_frame->gxfrm_contour;

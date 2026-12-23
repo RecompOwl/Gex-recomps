@@ -279,7 +279,7 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
     int doorId;
 
     /* Touched by Gex's body? */
-    if (clid->cld_small == 0 || (obj->gob_phaClidWith->gxha_left & 0xffff) != 1 ||
+    if (clid->cld_small == 0 || HIT_AREA_TYPE(obj->gob_phaClidWith) != HA_ATTACK ||
         (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) != OB_CLD_PLAYER) {
         return;
     }

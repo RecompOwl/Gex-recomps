@@ -448,7 +448,7 @@ void CAM_SetupForPlayerState(GXPlayer *player)
     iCamPlayerYOffset = aiPlayerStateYOffset[state];
     iCamPlayerState = state;
     pCamPlayerPlatform = player->gob_platform;
-    iCamMode = auPlayerStateFlags[state] >> 28;
+    iCamMode = PSF_CAM_MODE(auPlayerStateFlags[state]);
     /* Windows per camera mode */
     switch (iCamMode) {
     case CAM_GROUND:

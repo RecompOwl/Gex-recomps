@@ -207,7 +207,7 @@ void LightningDoit(Lightning *obj)
     nLightningTicks++;
     if (anThunderTime[0] == nLightningTicks || anThunderTime[1] == nLightningTicks ||
         anThunderTime[2] == nLightningTicks || anThunderTime[3] == nLightningTicks) {
-        SND_PlaySound2D(SFX_LIGHTNING_2, 255);
+        SND_PlaySound2D(SFX_LIGHTNING_2, SFX_2D_FULL_VOLUME);
     }
     if (bFading == 0) {
         value = rand();
@@ -217,7 +217,7 @@ void LightningDoit(Lightning *obj)
             }
         }
         else if (bLightningWhite == 0) {
-            SND_PlaySound2D(SFX_LIGHTNING_1, 255);
+            SND_PlaySound2D(SFX_LIGHTNING_1, SFX_2D_FULL_VOLUME);
             value = iLightningNext + 1;
             iLightningNext = value;
             anThunderTime[value - 1] = nLightningTicks + 30;
@@ -449,7 +449,7 @@ void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid)
     if (clid->cld_small != 0) {
         bSuction = 1;
         bSuctionPull = ~obj->stu_flags & 1;
-        if ((obj->gob_phaClid->gxha_left & 0xffff) == 8) {
+        if (HIT_AREA_TYPE(obj->gob_phaClid) == HA_BODY_NO_BOUNCE) {
             bSuctionNear = 1;
             iTubeEntryDir = obj->stu_direction;
         }

@@ -50,11 +50,11 @@ void M1_TransitionWipe(void)
         GFX_InitStaticNoise();
         GFX_DrawBackground(0);
         GXINP_ReadPads();
-        DrawARect(cWipeCel0, 0, 0, GEX_POS(160), y, uWipeColour, 0x1f001f00);
-        DrawARect(cWipeCel1, GEX_POS(160), 0, GEX_POS(160), y, uWipeColour, 0x1f001f00);
-        DrawARect(cWipeCel2, 0, GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour, 0x1f001f00);
+        DrawARect(cWipeCel0, 0, 0, GEX_POS(160), y, uWipeColour, PIXC_NORMAL);
+        DrawARect(cWipeCel1, GEX_POS(160), 0, GEX_POS(160), y, uWipeColour, PIXC_NORMAL);
+        DrawARect(cWipeCel2, 0, GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour, PIXC_NORMAL);
         DrawARect(cWipeCel3, GEX_POS(160), GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour,
-                  0x1f001f00);
+                  PIXC_NORMAL);
         /* Bars close in on the middle, easing out */
         y += (GEX_POS(120) - y) / iWipeEase;
         if (y >= GEX_POS(119)) {
@@ -106,12 +106,12 @@ void M1_TransitionGexAnim(void)
         }
         GFX_DrawBackground(0);
         /* Everything black, except a line in the middle */
-        DrawARect(cShrinkCel0, 0, 0, GEX_POS(160), GEX_POS(119), uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel1, GEX_POS(160), 0, GEX_POS(160), GEX_POS(119), uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel2, 0, GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel3, GEX_POS(160), GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel4, 0, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, 0x1f001f00);
-        DrawARect(cShrinkCel5, GEX_POS(321) - barW, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, 0x1f001f00);
+        DrawARect(cShrinkCel0, 0, 0, GEX_POS(160), GEX_POS(119), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel1, GEX_POS(160), 0, GEX_POS(160), GEX_POS(119), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel2, 0, GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel3, GEX_POS(160), GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel4, 0, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel5, GEX_POS(321) - barW, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, PIXC_NORMAL);
         if (zoomPhase) {
             GOB_DisplayObjectScaleAndRotate(&gex);
             /* Phase 2: Gex spins and gets bigger */

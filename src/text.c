@@ -88,7 +88,7 @@ void TXT_DrawPrint(char *str)
         }
         glyph = &pLoadedFontType->data->fnt_glyphs[ch - pLoadedFontType->firstChar];
         sprt = DRAW_AllocPrim(10);
-        sprt->code = 0x64;
+        sprt->code = PRIM_SPRT;
         sprt->x0 = (short)iTxtDrawX;
         sprt->y0 = (short)iTxtDrawY;
         sprt->w = glyph->fgl_width;

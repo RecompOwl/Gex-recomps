@@ -204,6 +204,32 @@ typedef enum E_LEVEL {
 } E_LEVEL;
 #define NUM_LEVELS 144
 
+/* aLevelInfo[level].flags & LVF_WORLD_MASK */
+typedef enum E_WORLD {
+    WORLD_NONE = 0,
+    WORLD_GRAVE = 1,
+    WORLD_CARTOON = 2,
+    WORLD_JUNGLE = 3,
+    WORLD_REZ = 4,
+    WORLD_SCIFI = 5,
+    WORLD_KUNGFU = 6,
+    WORLD_DOME = 7
+} E_WORLD;
+#define LEVEL_WORLD(level) (aLevelInfo[level].flags & LVF_WORLD_MASK)
+/* The map level of a world */
+#define WORLD_MAP(world) ((world) - WORLD_GRAVE + LV_MAP_GRAVE)
+
+/* How Gex leaves the level: iExitRequest, iExitType, iScriptExitType. 2 and 3 do the same as 0 */
+typedef enum E_EXIT {
+    EXIT_NONE = -1,
+    EXIT_PORTAL = 0,
+    EXIT_TO_MAP_AT_ONCE = 1,
+    EXIT_PORTAL_2 = 2,
+    EXIT_PORTAL_3 = 3,
+    /* Portal to the map, first the tally screen */
+    EXIT_LEVEL_FINISHED = 4
+} E_EXIT;
+
 enum E_MAPTV_values {
     MTV_CORNER = 0x100,
     MTV_ONLY_WHEN_OPEN = 0x200,
@@ -282,6 +308,12 @@ enum E_OB_values {
     OB_FLIPX = 0x80000000
 };
 typedef unsigned int E_OB; /* flags use bit 31: must be unsigned */
+
+/* Collision type as a number, as the CLD functions want it: CLD_TYPE(OB_CLD_PLAYER) = 2 */
+#define CLD_TYPE(flags) (((flags) & OB_CLDTYPE_MASK) >> 8)
+#define CLD_TYPE_OFF 0
+/* Collision priority as a number */
+#define CLD_PRIORITY(flags) (((flags) & OB_CLDPRIO_MASK) >> 4)
 
 typedef enum E_OB2 {
     OB2_HARMLESS = 0x4,
@@ -632,9 +664,11 @@ enum E_PSF_values {
     PSF_CAM_SIDE = 0x20000000,
     PSF_CAM_FACE = 0x30000000,
     PSF_CAM_AIR = 0x40000000,
-    PSF_CAM_TUBE = 0x50000000
+    PSF_CAM_TUBE = 0x50000000,
+    PSF_CAM_MASK = 0xf0000000
 };
-typedef unsigned int E_PSF; /* >> 28 gives the camera mode: must be unsigned */
+typedef unsigned int E_PSF; /* must be unsigned for PSF_CAM_MODE */
+#define PSF_CAM_MODE(flags) ((flags) >> 28)
 
 typedef enum E_REZCMD {
     RC_NONE = 0,
@@ -1029,5 +1063,83 @@ typedef enum PlayerState {
     PS_ComeOutTube = 88,
     PS_BounceUnFall = 89
 } PlayerState;
+
+/* PlayerGetOrientation: direction of Gex on a wall, steps of 45 degrees + 8 when he is flipped */
+#define ORIENT(degrees) ((degrees) / 45)
+#define ORIENT_FLIPPED 8
+/* CAM_GetPlayerDirection uses the same numbers */
+#define LOOKS_LEFT ORIENT(270)
+#define LOOKS_RIGHT (ORIENT_FLIPPED | ORIENT(90))
+
+#define ORIENT_ANGLE(orient) (((orient) & 7) << 21)
+
+/* Sides in auCrushSides (where the wall is when Gex climbs) and aSideJump (which way he leaps) */
+#define SIDE_LEFT 0x1000
+#define SIDE_RIGHT 0x100
+#define SIDE_TOP 0x10
+#define SIDE_BOTTOM 1
+/* aSideJump: also upwards, higher with up held */
+#define LEAP_UP 0x10000
+
+/* aSidePlatCornerIn, aSidePlatCornerOut: corner of a climb object */
+#define CORNER_NONE (-1)
+#define CORNER_RIGHT 1
+#define CORNER_BOTTOM 0x10
+
+/* gob_work1 in PS_SideUTurn: orientation, and this bit: 5 px back in every frame */
+#define UTURN_NUDGE 0x10
+
+/* iPadDirection, aSideWallDir: directions clockwise */
+typedef enum E_DIR {
+    DIR_NONE = 0,
+    DIR_UP = 1,
+    DIR_UP_RIGHT = 2,
+    DIR_RIGHT = 3,
+    DIR_DOWN_RIGHT = 4,
+    DIR_DOWN = 5,
+    DIR_DOWN_LEFT = 6,
+    DIR_LEFT = 7,
+    DIR_UP_LEFT = 8
+} E_DIR;
+/* Turned clockwise by a number of steps of 45 degrees */
+#define DIR_TURN(dir, steps) ((((dir) - DIR_UP + (steps)) & 7) + DIR_UP)
+
+/* Hot spots of the pictures of Gex: number of the table */
+typedef enum E_HOTSPOT {
+    /* Point of the attack. Other objects have only this table */
+    HS_ATTACK = 0,
+    /* Tip of the tongue */
+    HS_TONGUE = 1,
+    /* Bubbles and sparks appear here */
+    HS_BUBBLES = 2,
+    /* 0 = where breath and spat objects start, 1 = a second point that breaks tiles */
+    HS_MOUTH = 3
+} E_HOTSPOT;
+
+/* The ten power-up objects follow each other in the order of E_POWERUP */
+#define IS_POWERUP(type) ((type) >= OBT_PU_EXTRA_LIFE && (type) < OBT_PU_EXTRA_LIFE + 10)
+#define NUM_TILE_ATTRIBUTES 126
+
+/* Lowest bits of gxfrm_left: what the picture has besides images and hit areas */
+#define FRM_HAS_PATH 1
+#define FRM_HAS_CONTOUR 2
+
+/* iBreathElement: index of the breath tables */
+typedef enum E_BREATH {
+    BE_FIRE = 0,
+    BE_ELECTRIC = 1,
+    BE_ICE = 2,
+    BE_FOURTH = 3
+} E_BREATH;
+
+/* Limits */
+#define MAX_LIVES 99
+#define MAX_PAW_CONTAINERS 6
+/* The game stops when Gex is hit */
+#define HURT_FREEZE_TICKS 20
+/* Copies of Gex behind him with the speed power-up */
+#define MAX_GHOSTS 8
+/* auHeldRemotes: remotes that Gex carries */
+#define MAX_HELD_REMOTES 6
 
 #endif

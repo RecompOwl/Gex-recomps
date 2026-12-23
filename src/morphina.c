@@ -213,7 +213,7 @@ void MorphinaDraw(Morphina *obj)
     obj->gob_flashTime--;
     if (obj->gob_flashTime >= 0 && obj->gob_flashTime % 2 == 0) {
         savedPixc = obj->gob_pixc;
-        obj->gob_pixc = 0x1d001d00;
+        obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
         obj->gob_pixc = savedPixc;
     }

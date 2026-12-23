@@ -4,6 +4,7 @@
 
 #include "gex_base.h"
 #include "gex_units.h"
+#include "gex_draw.h"
 #include "gex_ids.h"
 #include "gex_types.h"
 #include "gex_functions.h"

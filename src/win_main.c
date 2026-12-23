@@ -1933,9 +1933,8 @@ void GFX_CreateDisplayBuffers(void)
         bitmapInfo.bmiHeader.biClrUsed = 0;
         bitmapInfo.bmiHeader.biClrImportant = 0;
         hMemoryDC = CreateCompatibleDC(hMainWindowDC);
-        hDispBitmap8bit =
-            CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
-                             hDisplayMemoryMapping, 0);
+        hDispBitmap8bit = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
+                                           hDisplayMemoryMapping, 0);
         pVram = pDibBits;
 
         /* Font of the FPS text */
@@ -1958,17 +1957,15 @@ void GFX_CreateDisplayBuffers(void)
         ((DWORD *)bitmapInfo.bmiColors)[0] = 0x7c00;
         ((DWORD *)bitmapInfo.bmiColors)[1] = 0x3e0;
         ((DWORD *)bitmapInfo.bmiColors)[2] = 0x1f;
-        hDispBitmap16bit555 =
-            CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
-                             hDisplayMemoryMapping, 0);
+        hDispBitmap16bit555 = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
+                                               hDisplayMemoryMapping, 0);
         pVram = pDibBits;
 
         /* 16 bits, red F800, green 07E0, blue 001F */
         ((DWORD *)bitmapInfo.bmiColors)[0] = 0xf800;
         ((DWORD *)bitmapInfo.bmiColors)[1] = 0x7e0;
-        hDispBitmap16bit565 =
-            CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
-                             hDisplayMemoryMapping, 0);
+        hDispBitmap16bit565 = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
+                                               hDisplayMemoryMapping, 0);
         pVram = pDibBits;
 
         /* Use the one of the current mode */

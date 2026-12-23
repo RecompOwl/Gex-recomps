@@ -30,8 +30,8 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
     byte w;
     byte h;
 
-    isStatic = image->cdu_image.cdi_flags & 0x40;
-    depth = image->cdu_image.cdi_flags & 3;
+    isStatic = image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE;
+    depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
     if (isStatic) {
         texInfo = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
     }
@@ -41,7 +41,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
     else {
         slot = DRAW_CacheImageMulti(image);
     }
-    if (depth != 2) {
+    if (depth != TEX_16BIT) {
         clut = DRAW_CacheClut(plut);
     }
     rgb = DRAW_PixcToRGB(pixc);
@@ -59,8 +59,8 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
             v = slot->dcs_v;
             slot = slot->dcs_prev;
         }
-        if ((pixc & 1) == 0) {
-            tpage |= 0x20;
+        if ((pixc & PIXC_HALF_AND_HALF) == 0) {
+            tpage |= TPAGE_ADD;
         }
         w = part->cdp_width;
         h = part->cdp_height;
@@ -71,7 +71,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
             sprt->r0 = (uchar)rgb;
             sprt->g0 = (uchar)(rgb >> 8);
             sprt->b0 = (uchar)(rgb >> 16);
-            sprt->code = (pixc & 0x8080) == 0 ? 0x64 : 0x66;
+            sprt->code = (pixc & PIXC_TRANSPARENT) == 0 ? PRIM_SPRT : PRIM_SPRT | PRIM_TRANSPARENT;
             sprt->clut = clut;
             sprt->x0 = part->cdp_x + x;
             sprt->y0 = part->cdp_y + y;
@@ -119,7 +119,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
             if (u != 0) {
                 u--;
             }
-            else if (depth == 1) {
+            else if (depth == TEX_8BIT) {
                 /* 8 bit: last column of the texture page before this one */
                 tpage--;
                 u = 127;
@@ -140,7 +140,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
         poly->r0 = (uchar)rgb;
         poly->g0 = (uchar)(rgb >> 8);
         poly->b0 = (uchar)(rgb >> 16);
-        poly->code = (pixc & 0x8080) == 0 ? 0x2c : 0x2e;
+        poly->code = (pixc & PIXC_TRANSPARENT) == 0 ? PRIM_POLY_FT4 : PRIM_POLY_FT4 | PRIM_TRANSPARENT;
         poly->clut = clut;
         poly->tpage = tpage;
         poly->x0 = left;
@@ -314,10 +314,10 @@ void DRAW_CacheClear(int bResetAll)
 /* Bytes of w x h pixels. depth 0 = 4 bits, 1 = 8 bits, 2 = 16 bits per pixel */
 static int DRAW_PixelBytes(int w, int h, int depth)
 {
-    if (depth == 1) {
+    if (depth == TEX_8BIT) {
         return w * h;
     }
-    if (depth == 2) {
+    if (depth == TEX_16BIT) {
         return w * h * 2;
     }
     return w * h / 2;
@@ -369,9 +369,9 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
         DRAW_UnlinkSlot(slot);
     }
     else {
-        depth = image->cdu_image.cdi_flags & 3;
+        depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
         base = (byte *)image;
-        if ((image->cdu_image.cdi_flags & 4) != 0) {
+        if ((image->cdu_image.cdi_flags & IMG_PACKED) != 0) {
             /* Packed: unpack into the primitive buffer. The pixels start behind the 0 entry of the part list, and
                cdp_dataOffset counts from the start of the image */
             size = DRAW_PixelBytes((image->cdu_parts[0].cdp_width + 7) & 0xf8, image->cdu_parts[0].cdp_height, depth);
@@ -464,14 +464,14 @@ void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, byte *data, i
     slot->dcs_v = (uchar)rect->y;
     /* The width counts in 16 bit pixels */
     width = (part->cdp_width + 7) & 0xf8;
-    if (depth == 1) {
+    if (depth == TEX_8BIT) {
         rect->width = width / 2;
         if (width < 32) {
             rect->x++;
         }
         slot->dcs_u = (rect->x & 0x3f) * 2;
     }
-    else if (depth == 2) {
+    else if (depth == TEX_16BIT) {
         rect->width = width;
         if (width < 14) {
             rect->x += 2;
@@ -517,9 +517,9 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
         return NULL;
     }
     if (slotNo < 0) {
-        depth = image->cdu_image.cdi_flags & 3;
+        depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
         base = (byte *)image;
-        if ((image->cdu_image.cdi_flags & 4) != 0) {
+        if ((image->cdu_image.cdi_flags & IMG_PACKED) != 0) {
             /* Unpacked size: parts with the same offset count once */
             size = 0;
             maxOffset = 0;

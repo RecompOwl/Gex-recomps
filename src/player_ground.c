@@ -888,7 +888,6 @@ void InitPlayerFall(GXPlayer *player)
    hard landing (gob_work1 < 0) is StopFalling */
 void PlayerFalling(GXPlayer *player)
 {
-    int value;
 
     if (PlayerInWater(player) != 0 && abPadPressed.jump != 0) {
         InitPlayerStandJumpStart(player);
@@ -901,10 +900,9 @@ void PlayerFalling(GXPlayer *player)
     PlayerEaseUpright(player);
     if (PlayerCheckAirActions(player) == 0) {
         if (PlayerCheckBounceDive(player) == 0) {
-            value = player->gob_work0;
-            player->gob_work0 = value + 0x5556;
-            if (player->gob_work0 >= 0x10000) {
-                player->gob_work0 = value - 0xaaaa;
+            player->gob_work0 += FIXED(0.333344);
+            if (player->gob_work0 >= FIXED(1)) {
+                player->gob_work0 -= FIXED(1);
                 player->gob_currentFrameIndex++;
             }
             PlayerAirSteer(player, GEX_POS(1));
@@ -1320,17 +1318,15 @@ void InitPlayerStopFall(GXPlayer *player)
    StopFalling (0x2D): hard landing, 4 half-speed frames; any input walks on, else Stand */
 void PlayerStopFalling(GXPlayer *player)
 {
-    int value;
 
     if (abPadHeld.left != 0 || abPadHeld.right != 0 || abPadPressed.jump != 0 || abPadPressed.tail != 0 ||
         abPadPressed.tongue != 0) {
         InitPlayerWalk(player);
         return;
     }
-    value = player->gob_work0;
-    player->gob_work0 = value + 0x8000;
-    if (player->gob_work0 >= 0x10000) {
-        player->gob_work0 = value - 0x8000;
+    player->gob_work0 += FIXED(0.5);
+    if (player->gob_work0 >= FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
         if (player->gob_currentFrameIndex == 3) {
             InitPlayerStand(player);
             return;
@@ -2202,10 +2198,9 @@ void PlayerTurn(GXPlayer *player)
     }
     if (abPadPressed.tongue == 0) {
         /* One turn frame every 0x10000 of gob_work0 (one tick) */
-        frame = player->gob_work0;
-        player->gob_work0 = frame + 0x10000;
-        if (player->gob_work0 > 0x10000) {
-            player->gob_work0 = frame;
+        player->gob_work0 += FIXED(1);
+        if (player->gob_work0 > FIXED(1)) {
+            player->gob_work0 -= FIXED(1);
             frame = player->gob_work1 - 1;
             player->gob_work1 = frame;
             if (frame == 0) {

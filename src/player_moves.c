@@ -275,10 +275,9 @@ void PlayerDuckSpin(GXPlayer *player)
         return;
     }
     bAltHitboxActive = 1;
-    value = player->gob_work0;
-    player->gob_work0 = value + 0x8000;
-    if (player->gob_work0 >= 0x10000) {
-        player->gob_work0 = value - 0x8000;
+    player->gob_work0 += FIXED(0.5);
+    if (player->gob_work0 >= FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
         player->gob_currentFrameIndex++;
         if (player->gob_currentFrameIndex > 1) {
             InitPlayerDuckSpinAround(player);
@@ -334,10 +333,9 @@ void PlayerDuckSpinAround(GXPlayer *player)
     if (abPadHeld.tail == 0) {
         player->gob_work3 = 1;
     }
-    value = player->gob_work0;
-    player->gob_work0 = value + 0x10000;
-    if (player->gob_work0 >= 0x10000) {
-        player->gob_work0 = value;
+    player->gob_work0 += FIXED(1);
+    if (player->gob_work0 >= FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
         player->gob_currentFrameIndex++;
         if (player->gob_currentFrameIndex < 9) {
             PlayerBreakTilesAtHotspots(player);
@@ -393,10 +391,9 @@ void PlayerDuckUnspin(GXPlayer *player)
     }
     bAltHitboxActive = 1;
     PlayerBreakTilesAtHotspots(player);
-    value = player->gob_work0;
-    player->gob_work0 = value + 0x8000;
-    if (player->gob_work0 >= 0x10000) {
-        player->gob_work0 = value - 0x8000;
+    player->gob_work0 += FIXED(0.5);
+    if (player->gob_work0 >= FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
         player->gob_currentFrameIndex++;
         if (player->gob_currentFrameIndex > 5) {
             InitPlayerDuck(player);
@@ -507,11 +504,10 @@ void PlayerRezPortal(GXPlayer *player)
     int scale;
     int i;
 
-    scale = player->gob_work2;
-    player->gob_work2 = scale + 0x5556;
+    player->gob_work2 += FIXED(0.333344);
     /* Next frame every 3 ticks */
-    if (player->gob_work2 >= 0x10000) {
-        player->gob_work2 = scale - 0xaaaa;
+    if (player->gob_work2 >= FIXED(1)) {
+        player->gob_work2 -= FIXED(1);
         player->gob_currentFrameIndex++;
     }
     scale = aRezPortalScale[player->gob_work0];
@@ -612,7 +608,7 @@ void InitPlayerRezPortal(GXPlayer *player)
         r0 = 0;
     }
     PAL_StartFade(10, r0, r1, g0, g1, b0, b1);
-    GOB_MakeSound((GXObject *)player, SFX_REZ_OUT, 128, 96);
+    GOB_MakeSound((GXObject *)player, SFX_REZ_OUT, SFX_FULL_VOLUME, 96);
     PlayerRezPortal(player);
 }
 
@@ -669,7 +665,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         iPortalScreenY = iStartDoorY - iCameraY;
         iPortalUnused = 0;
         bSkipLevelFadeIn = 1;
-        GOB_MakeSound((GXObject *)player, SFX_REZ_IN, 128, 96);
+        GOB_MakeSound((GXObject *)player, SFX_REZ_IN, SFX_FULL_VOLUME, 96);
         PlayerRezInFromPortal(player);
         PAL_StartFade(7, 0, 255, 0, 255, 0, 255);
     }
@@ -796,7 +792,7 @@ void InitPlayerShrinkToTube(GXPlayer *player)
     player->gob_state = PS_ShrinkToTube;
     /* work0: 0 = start, 1 = on the way */
     player->gob_work0 = 0;
-    GOB_MakeSound((GXObject *)player, SFX_TUBE_IN, 128, 96);
+    GOB_MakeSound((GXObject *)player, SFX_TUBE_IN, SFX_FULL_VOLUME, 96);
     PlayerShrinkToTube(player);
 }
 
@@ -867,7 +863,7 @@ void PlayerGoThruTube(GXPlayer *player)
             dir = player->gob_work1;
             break;
         default:
-            GOB_MakeSound((GXObject *)player, SFX_TUBE_TURN, 128, 96);
+            GOB_MakeSound((GXObject *)player, SFX_TUBE_TURN, SFX_FULL_VOLUME, 96);
             dir = player->gob_work1;
             leaving = true;
             player->gob_xVel = aTubeMove[dir].xVel;
@@ -883,7 +879,7 @@ void PlayerGoThruTube(GXPlayer *player)
             dir -= 116;
         }
     }
-    if ((uTimer & 7) == 0) {
+    if (uTimer % 8 == 0) {
         GOB_MakeSoundDefault((GXObject *)player, SFX_TUBE_OUT);
     }
     value = player->gob_work1;

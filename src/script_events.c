@@ -48,7 +48,7 @@ void ScriptObjStepX(GXObject *obj, int dx)
     /* Front edge: one probe at the top of the frame, one at the feet */
     bFlipped = (obj->gob_flags & OB_FLIPX) != 0;
     frame = GOB_GetFrame(obj);
-    if ((frame->gxfrm_left & 2) == 0) {
+    if ((frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
         top = (obj->gob_flags & OB_FLIPY) == 0 ? frame->gxfrm_top : -frame->gxfrm_bottom;
     }
     else {
@@ -62,8 +62,8 @@ void ScriptObjStepX(GXObject *obj, int dx)
         xEdge = -xEdge;
     }
     if ((obj->gob_flags2 & OB2_SCALED_PROBES) != 0) {
-        top = (obj->gob_yScale >> 8) * (top >> 8);
-        xEdge = (obj->gob_xScale >> 8) * (xEdge >> 8);
+        top = FIXED_MUL(obj->gob_yScale, top);
+        xEdge = FIXED_MUL(obj->gob_xScale, xEdge);
     }
     tileTop = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos + top);
     tileFeet = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos - GEX_POS(1));
@@ -189,7 +189,7 @@ static void ScriptObjTestY(GXObject *obj, int dy)
     }
     /* Rising: the top end of a wall */
     if ((obj->gob_flags2 & OB2_SCALED_PROBES) != 0) {
-        top = (obj->gob_yScale >> 8) * (top >> 8);
+        top = FIXED_MUL(obj->gob_yScale, top);
     }
     tileTopRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos + top);
     tileTopLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
@@ -233,7 +233,7 @@ void ScriptObjStepY(GXObject *obj, int dy)
     obj->gob_ypos += dy;
     obj->gob_flags2 &= ~OB2_EVENT_WALLBREAK;
     /* Test at the foot hotspot instead of the position */
-    if ((obj->gob_flags2 & OB2_FOOT_HOTSPOT) != 0 && GOB_GetHotSpot(obj, 0, 0, &spotX, &spotY) != 0) {
+    if ((obj->gob_flags2 & OB2_FOOT_HOTSPOT) != 0 && GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
         obj->gob_xpos += spotX;
         obj->gob_ypos += spotY;
     }

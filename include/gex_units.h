@@ -1,4 +1,4 @@
-/* Units of the game: fixed point numbers, the grid of the map, angles, the screen and colours */
+/* Units of the game: fixed point numbers, the grid of the map, angles and the screen */
 #ifndef GEX_UNITS_H
 #define GEX_UNITS_H
 
@@ -7,6 +7,10 @@
 #define FIXED(x) ((int)((x) * 0x10000))
 #define FIXED_INT(x) ((x) >> 16)
 #define FIXED_FRACTION(x) ((x) & 0xffff)
+/* 16.16 to 24.8: the product of two such numbers is 16.16 again and fits into 32 bits */
+#define FIXED8(x) ((x) >> 8)
+/* Product of two 16.16 numbers in 32 bits: the lowest 8 bits of both are lost */
+#define FIXED_MUL(a, b) (FIXED8(a) * FIXED8(b))
 
 /* Positions and sizes are 16.16 pixels, speeds are 16.16 pixels per tick */
 #define GEX_POS(pixels) FIXED(pixels)
@@ -23,6 +27,8 @@
 #define GEX_POS_TILE(pos) ((pos) >> 21)
 /* Left or upper edge of the tile, and the place inside the tile, with and without fraction */
 #define GEX_POS_TILE_START(pos) ((pos) & 0xffe00000)
+/* The last pixel column or row of the tile */
+#define GEX_POS_TILE_LAST(pos) ((pos) | GEX_POS(TILE_PIXELS - 1))
 #define GEX_POS_IN_TILE(pos) ((pos) & 0x1fffff)
 #define GEX_POS_WHOLE_IN_TILE(pos) ((pos) & 0x1f0000)
 
@@ -36,8 +42,20 @@
 #define GEX_ANGLE_STEP(angle) ((angle) >> 16)
 /* Back into the range of one turn, without the fraction */
 #define GEX_ANGLE_WRAP(angle) ((angle) & 0xff0000)
+/* Rounded down to a multiple of 45 degrees: an angle in whole steps, and to 90 degrees: a 16.16 angle */
+#define GEX_ANGLE_FLOOR_45(steps) ((steps) & 0xe0)
+#define GEX_ANGLE_FLOOR_90(angle) ((angle) & 0xc00000)
+#define GEX_ANGLE_ROUND_90(angle) GEX_ANGLE_FLOOR_90((angle) + GEX_ANGLE(45))
 /* Number of the eighth of a turn: 0 = 0 degrees, 1 = 45 degrees ... */
 #define GEX_ANGLE_EIGHTH(angle) ((angle) >> 21)
+
+/* Number of the quarter of a turn: 0 = 0 degrees, 1 = 90 degrees ... */
+#define GEX_ANGLE_QUARTER(angle) ((angle) >> 22)
+/* Closer to 90 or 270 degrees than to 0 or 180: width and height are swapped */
+#define GEX_ANGLE_IS_SIDEWAYS(angle) ((((angle) + GEX_ANGLE(45)) & GEX_ANGLE(90)) != 0)
+
+/* The game does this many steps a second (uTimer counts them) */
+#define TICKS_PER_SECOND 30
 
 /* The visible picture, in pixels */
 #define SCREEN_WIDTH 320

@@ -100,7 +100,7 @@ void GAME_ModeLevelSelect(void)
             selected -= nRows - 1;
         }
         DrawRect(0x180000, 0xab0000, TXT_PixelLength(entries[selected].lse_name) + 0x1b0000, 0x90000, 0x7f00,
-                 0x1f001f00);
+                 PIXC_NORMAL);
         for (i = 0; i < 9; i++) {
             TXT_DrawPrintFP(0x180000, 0x8c0000 + i * 0x80000, "%3d:%s", row, entries[row].lse_name);
             row++;

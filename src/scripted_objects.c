@@ -217,10 +217,12 @@ void HazardScriptedClid(Platform *obj, CollideInfo *clid)
     uint ownArea;
 
     if (clid->cld_small != 0) {
-        ownArea = obj->gob_phaClid->gxha_left & 0xffff;
-        otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
+        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
         if (obj->gob_pgobClidWith == (GXObject *)pPlayer &&
-            (ownArea == 1 || ownArea == 7 || ((ownArea == 0 || ownArea == 8) && (otherArea == 0 || otherArea == 8)))) {
+            (ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE ||
+             ((ownArea == HA_BODY || ownArea == HA_BODY_NO_BOUNCE) &&
+              (otherArea == HA_BODY || otherArea == HA_BODY_NO_BOUNCE)))) {
             PlayerTakeHit();
         }
     }
@@ -233,7 +235,7 @@ void PlatformPathInit(Platform *obj, int bRemoved)
     GXObFrame *frame;
 
     frame = **obj->gob_objectLoadData->gxlob_anims;
-    if (frame != NULL && (frame->gxfrm_left & 1) != 0) {
+    if (frame != NULL && (frame->gxfrm_left & FRM_HAS_PATH) != 0) {
         obj->plt_path = (ObjPath *)frame->gxfrm_path;
     }
     if (obj->plt_frameSpeed == 0) {
@@ -293,7 +295,7 @@ void HazardPathInit(Platform *obj, int bRemoved)
     bHasScript = false;
     loadData = obj->gob_objectLoadData;
     frame = GOB_GetFrame((GXObject *)obj);
-    if (frame != NULL && (frame->gxfrm_left & 1) != 0) {
+    if (frame != NULL && (frame->gxfrm_left & FRM_HAS_PATH) != 0) {
         obj->plt_path = (ObjPath *)frame->gxfrm_path;
     }
     scripts = loadData->gxlob_scripts;
@@ -360,10 +362,12 @@ void HazardPathClid(Platform *obj, CollideInfo *clid)
     uint ownArea;
 
     if (clid->cld_small != 0) {
-        ownArea = obj->gob_phaClid->gxha_left & 0xffff;
-        otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
+        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
         if (obj->gob_pgobClidWith == (GXObject *)pPlayer &&
-            (ownArea == 1 || ownArea == 7 || ((ownArea == 0 || ownArea == 8) && (otherArea == 0 || otherArea == 8)))) {
+            (ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE ||
+             ((ownArea == HA_BODY || ownArea == HA_BODY_NO_BOUNCE) &&
+              (otherArea == HA_BODY || otherArea == HA_BODY_NO_BOUNCE)))) {
             PlayerTakeHit();
         }
     }

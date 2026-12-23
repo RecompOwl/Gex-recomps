@@ -7,9 +7,8 @@ void M1_ReturnToMap(void)
     E_LEVEL mapLevel;
 
     if (bInBonusLev == 0) {
-        /* Map level of this world: 0x30 + world number */
-        mapLevel = (aLevelInfo[iCurrentLevel].flags & 0xf) + LV_SECRET7;
-        if ((uint)mapLevel <= 48 || (uint)mapLevel > 54) {
+        mapLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
+        if (mapLevel < LV_MAP_GRAVE || mapLevel > LV_MAP_KUNGFU) {
             DEBUG_PrintToDebugger("ERROR: Bad map level #%ld\n", mapLevel);
         }
         iCurrentLevel = mapLevel;
@@ -30,9 +29,11 @@ void M1_ReturnToMap(void)
    3DO retail (LaunchMe) address: 0x3DD30 */
 void PlayerDoit2(GXPlayer *player)
 {
-    int value;
+    int scriptExitType;
+    int onScreen;
+    int mapHeight;
 
-    value = iScriptExitType;
+    scriptExitType = iScriptExitType;
     bDrawFaceShadow = 0;
     bStandInputDone = 0;
     bWalkGroundChecked = 0;
@@ -47,26 +48,26 @@ void PlayerDoit2(GXPlayer *player)
         if (iScriptExitLevel > LV_NONE) {
             iExitDestLevel = iScriptExitLevel;
         }
-        iScriptExitType = -1;
-        iExitRequest = value;
+        iScriptExitType = EXIT_NONE;
+        iExitRequest = scriptExitType;
     }
     /* Exit: rez out through the portal (or back to the map) */
-    if (iExitRequest >= 0) {
+    if (iExitRequest > EXIT_NONE) {
         switch (iExitRequest) {
-        case 0:
-        case 2:
-        case 3:
+        case EXIT_PORTAL:
+        case EXIT_PORTAL_2:
+        case EXIT_PORTAL_3:
             player->gob_newState = PS_RezPortal;
             break;
-        case 1:
+        case EXIT_TO_MAP_AT_ONCE:
             M1_ReturnToMap();
             break;
-        case 4:
-            iExitDestLevel = (aLevelInfo[iCurrentLevel].flags & 0xf) + LV_SECRET7;
+        case EXIT_LEVEL_FINISHED:
+            iExitDestLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
             player->gob_newState = PS_RezPortal;
         }
         iExitType = iExitRequest;
-        iExitRequest = -1;
+        iExitRequest = EXIT_NONE;
     }
     /* Sucked into a tube */
     if (bSuctionNear != 0 && bSuctionPull != 0 && (auPlayerStateFlags[player->gob_state] & PSF_NO_SUCTION) == 0) {
@@ -83,22 +84,22 @@ void PlayerDoit2(GXPlayer *player)
     }
     TILES_CheckHorizForcedScroll((GXObject *)player, NULL);
     TILES_CheckVertForcedScroll((GXObject *)player, NULL);
-    /* Autoscroll: off screen kills */
+    /* Autoscroll: 20 px off the screen kills */
     if (iAutoscrollSpeedX != 0) {
-        value = player->gob_xpos - iCameraX;
-        if (value < -0x140000 || value > 0x1540000) {
+        onScreen = player->gob_xpos - iCameraX;
+        if (onScreen < GEX_POS(-20) || onScreen > GEX_POS(SCREEN_WIDTH + 20)) {
             PlayerKill();
         }
     }
     if (iAutoscrollSpeedY != 0) {
-        value = player->gob_ypos - iCameraY;
-        if (value < -0x140000 || value > 0x1040000) {
+        onScreen = player->gob_ypos - iCameraY;
+        if (onScreen < GEX_POS(-20) || onScreen > GEX_POS(SCREEN_HEIGHT + 20)) {
             PlayerKill();
         }
     }
-    if ((player->gob_flags2 & OB2_IN_WATER) != 0 && (uTimer & 0x7f) == 0) {
-        SND_VoiceAddSituation(VS_LEVEL_START);
-        SND_VoicePlay(VS_LEVEL_START);
+    if ((player->gob_flags2 & OB2_IN_WATER) != 0 && uTimer % 128 == 0) {
+        SND_VoiceAddSituation(VS_WATER);
+        SND_VoicePlay(VS_WATER);
     }
     if (nPlayerPuffs != 0) {
         if (iPlayerPuffTimer == 0) {
@@ -112,9 +113,9 @@ void PlayerDoit2(GXPlayer *player)
     if (player->gob_xpos < 0 || pLevData->lvl_map->rmp_width <= player->gob_xpos) {
         player->gob_xpos = pLevData->lvl_map->rmp_width - 1;
     }
-    value = pLevData->lvl_map->rmp_height;
-    if (value <= player->gob_ypos) {
-        player->gob_ypos = value - 1;
+    mapHeight = pLevData->lvl_map->rmp_height;
+    if (mapHeight <= player->gob_ypos) {
+        player->gob_ypos = mapHeight - 1;
     }
 }
 
@@ -157,9 +158,9 @@ void PlayerDoit(GXObject *obj)
                 }
             }
             if (bLaunchRequest != 0 && bLaunched == 0 && obj->gob_yVel >= 0) {
-                /* Launched by a spring or cannon: new state 0x53 or 0x54 */
+                /* Launched by a spring or cannon */
                 bLaunched = 1;
-                if (obj->gob_state < 3 || obj->gob_state > 5) {
+                if (obj->gob_state < PS_TailBounce || obj->gob_state > PS_BounceRise) {
                     obj->gob_newState = PS_Launch;
                 }
                 else {
@@ -206,27 +207,27 @@ void PlayerDoit(GXObject *obj)
     bSuction = 0;
     bSuctionNear = 0;
     iBounceRequest = 0;
-    bPlayerOnFaceWall = (auPlayerStateFlags[obj->gob_state] & 0xf0000000) == PSF_CAM_FACE;
+    bPlayerOnFaceWall = (auPlayerStateFlags[obj->gob_state] & PSF_CAM_MASK) == PSF_CAM_FACE;
     if (bAltHitboxActive == 0) {
         if (pAltHitbox0->gob_pclo != NULL) {
-            CLD_SetObjectCollisionType(pAltHitbox0, 0);
+            CLD_SetObjectCollisionType(pAltHitbox0, CLD_TYPE_OFF);
             if (pAltHitbox1->gob_pclo != NULL) {
-                CLD_SetObjectCollisionType(pAltHitbox1, 0);
+                CLD_SetObjectCollisionType(pAltHitbox1, CLD_TYPE_OFF);
             }
         }
     }
     else {
         /* Hitboxes on the hot spots 0 and 1 of the picture */
-        if (GOB_GetHotSpot(obj, 0, 0, &spotX, &spotY) != 0) {
+        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
             if (pAltHitbox0->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAltHitbox0, 2);
+                CLD_SetObjectCollisionType(pAltHitbox0, CLD_TYPE(OB_CLD_PLAYER));
             }
             pAltHitbox0->gob_xpos = obj->gob_xpos + spotX;
             pAltHitbox0->gob_ypos = obj->gob_ypos + spotY;
         }
-        if (GOB_GetHotSpot(obj, 0, 1, &spotX, &spotY) != 0) {
+        if (GOB_GetHotSpot(obj, HS_ATTACK, 1, &spotX, &spotY) != 0) {
             if (pAltHitbox1->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAltHitbox1, 2);
+                CLD_SetObjectCollisionType(pAltHitbox1, CLD_TYPE(OB_CLD_PLAYER));
             }
             pAltHitbox1->gob_xpos = obj->gob_xpos + spotX;
             pAltHitbox1->gob_ypos = obj->gob_ypos + spotY;
@@ -234,24 +235,24 @@ void PlayerDoit(GXObject *obj)
     }
     if ((auPlayerStateFlags[obj->gob_state] & PSF_ATTACK_BOXES) == 0) {
         if (pAttackHitbox0->gob_pclo != NULL) {
-            CLD_SetObjectCollisionType(pAttackHitbox0, 0);
+            CLD_SetObjectCollisionType(pAttackHitbox0, CLD_TYPE_OFF);
             if (pAttackHitbox1->gob_pclo != NULL) {
-                CLD_SetObjectCollisionType(pAttackHitbox1, 0);
+                CLD_SetObjectCollisionType(pAttackHitbox1, CLD_TYPE_OFF);
             }
         }
     }
     else {
         /* States that hit (flag 0x80): same for the attack hitboxes */
-        if (GOB_GetHotSpot(obj, 0, 0, &spotX, &spotY) != 0) {
+        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
             if (pAttackHitbox0->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAttackHitbox0, 2);
+                CLD_SetObjectCollisionType(pAttackHitbox0, CLD_TYPE(OB_CLD_PLAYER));
             }
             pAttackHitbox0->gob_xpos = obj->gob_xpos + spotX;
             pAttackHitbox0->gob_ypos = obj->gob_ypos + spotY;
         }
-        if (GOB_GetHotSpot(obj, 0, 1, &spotX, &spotY) != 0) {
+        if (GOB_GetHotSpot(obj, HS_ATTACK, 1, &spotX, &spotY) != 0) {
             if (pAttackHitbox1->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAttackHitbox1, 2);
+                CLD_SetObjectCollisionType(pAttackHitbox1, CLD_TYPE(OB_CLD_PLAYER));
             }
             pAttackHitbox1->gob_xpos = obj->gob_xpos + spotX;
             pAttackHitbox1->gob_ypos = obj->gob_ypos + spotY;
@@ -272,8 +273,8 @@ static void PlayerStartBreath(int powerUp, int element)
     iBreathSparkPos = 0;
 }
 
-/* Activation sphere: a copy of Gex with another animation (21 = back half, 22 = front half), 24 pixels higher in most
-   states */
+/* Activation sphere: a copy of Gex with another animation (GXA_SPHERE_BACK or GXA_SPHERE_FRONT), 24 pixels higher in
+   most states */
 static void PlayerDrawPowerUpSphere(GXObject *playerObj, int group, ushort *plut, uint pixc)
 {
     GXObject effect;
@@ -299,14 +300,15 @@ static void PlayerDrawPowerUpSphere(GXObject *playerObj, int group, ushort *plut
     GOB_DisplayObjectScaleAndRotate(&effect);
 }
 
-/* Invincibility swirl: animation 36 = half behind Gex, 35 = half in front of him */
+/* Invincibility swirl: GXA_SWIRL_BACK = half behind Gex, GXA_SWIRL_FRONT = half in front of him */
 static void PlayerDrawSwirl(GXObject *playerObj, int group)
 {
     GXObject effect;
     FrameInfo bounds;
     uint fit;
 
-    fit = auPlayerStateFlags[playerObj->gob_state] >> 28;
+    /* One size for each camera mode */
+    fit = (auPlayerStateFlags[playerObj->gob_state] & PSF_CAM_MASK) / PSF_CAM_DUCK;
     effect = *playerObj;
     effect.gob_objectLoadData = pPlayerObjectLoadData;
     effect.gob_currentFrameGroup = group;
@@ -321,9 +323,9 @@ static void PlayerDrawSwirl(GXObject *playerObj, int group)
         effect.gob_xpos = (bounds.fi_right + bounds.fi_left) >> 1;
         effect.gob_ypos = (bounds.fi_bottom + bounds.fi_top) >> 1;
     }
-    effect.gob_xScale = (aSwirlFit[fit].swf_xScale >> 8) * (effect.gob_xScale >> 8);
-    effect.gob_yScale = (aSwirlFit[fit].swf_yScale >> 8) * (effect.gob_yScale >> 8);
-    if (fit == 1) {
+    effect.gob_xScale = FIXED_MUL(aSwirlFit[fit].swf_xScale, effect.gob_xScale);
+    effect.gob_yScale = FIXED_MUL(aSwirlFit[fit].swf_yScale, effect.gob_yScale);
+    if (fit == CAM_DUCK) {
         effect.gob_angle = 0;
     }
     GOB_DisplayObjectScaleAndRotate(&effect);
@@ -370,7 +372,7 @@ void PlayerDisplay(GXObject *playerObj)
         startSound = 0;
         switch (iActivatingPowerUp) {
         case PU_EXTRA_LIFE:
-            if (nLives < 99) {
+            if (nLives < MAX_LIVES) {
                 nLives++;
             }
             bAtOnce = true;
@@ -389,7 +391,6 @@ void PlayerDisplay(GXObject *playerObj)
         case PU_ELECTRIC_BREATH:
         case PU_SUPER_JUMP:
         case PU_FOURTH_BREATH:
-            /* 0xb1 = fourth breath */
             startSound = SFX_POWER_UP_ANIM;
             break;
         case PU_DRAGONFLY:
@@ -397,27 +398,27 @@ void PlayerDisplay(GXObject *playerObj)
         case PU_EXTRA_PAW:
             /* One more health container and full health. It also turns on bBouncePowerUp, but only when the animation
                runs, and this kind skips it */
-            if (nPawContainers < 6) {
+            if (nPawContainers < MAX_PAW_CONTAINERS) {
                 nPawContainers++;
                 iHealthPoints = nPawContainers;
             }
             bAtOnce = true;
-            GOB_MakeSound(playerObj, SFX_EAT, 128, 96);
+            GOB_MakeSound(playerObj, SFX_EAT, SFX_FULL_VOLUME, 96);
             break;
         case PU_FULL_HEALTH:
             iHealthPoints = nPawContainers;
             bAtOnce = true;
-            GOB_MakeSound(playerObj, SFX_FULL_HEALTH, 128, 96);
+            GOB_MakeSound(playerObj, SFX_FULL_HEALTH, SFX_FULL_VOLUME, 96);
             break;
         default:
-            GOB_MakeSound(playerObj, SFX_EAT, 128, 96);
+            GOB_MakeSound(playerObj, SFX_EAT, SFX_FULL_VOLUME, 96);
             if (iHealthPoints < nPawContainers) {
                 iHealthPoints++;
             }
             bAtOnce = true;
         }
         if (startSound != 0 && iPowerUpAnimStep == 0) {
-            GOB_MakeSound(playerObj, startSound, 128, 96);
+            GOB_MakeSound(playerObj, startSound, SFX_FULL_VOLUME, 96);
         }
         if (aPowerUpAnim[iPowerUpAnimStep].pas_frame < 0 || bAtOnce) {
             /* Animation over: the game goes on */
@@ -452,17 +453,16 @@ void PlayerDisplay(GXObject *playerObj)
                 case PU_SPEED:
                     bSpeedPowerUp = 1;
                     nGhosts = 0;
-                    /* 20 seconds */
-                    nSpeedPowerUpTicks = 600;
+                    nSpeedPowerUpTicks = 20 * TICKS_PER_SECOND;
                     break;
                 case PU_ICE_BREATH:
-                    PlayerStartBreath(PU_ICE_BREATH, 2);
+                    PlayerStartBreath(PU_ICE_BREATH, BE_ICE);
                     break;
                 case PU_FIRE_BREATH:
-                    PlayerStartBreath(PU_FIRE_BREATH, 0);
+                    PlayerStartBreath(PU_FIRE_BREATH, BE_FIRE);
                     break;
                 case PU_ELECTRIC_BREATH:
-                    PlayerStartBreath(PU_ELECTRIC_BREATH, 1);
+                    PlayerStartBreath(PU_ELECTRIC_BREATH, BE_ELECTRIC);
                     break;
                 case PU_EXTRA_PAW:
                     bBouncePowerUp = 1;
@@ -472,7 +472,7 @@ void PlayerDisplay(GXObject *playerObj)
                     nJumpSparkleTimer = 0;
                     break;
                 case PU_FOURTH_BREATH:
-                    PlayerStartBreath(PU_FOURTH_BREATH, 3);
+                    PlayerStartBreath(PU_FOURTH_BREATH, BE_FOURTH);
                 }
             }
             PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, oSphereBackPlut.colours, uSphereBackPixc);
@@ -483,7 +483,7 @@ void PlayerDisplay(GXObject *playerObj)
         origAngle = playerObj->gob_angle;
         origGroup = playerObj->gob_currentFrameGroup;
         origIndex = playerObj->gob_currentFrameIndex;
-        if ((auPlayerStateFlags[playerObj->gob_state] & 0xf0000000) == PSF_CAM_DUCK) {
+        if ((auPlayerStateFlags[playerObj->gob_state] & PSF_CAM_MASK) == PSF_CAM_DUCK) {
             playerObj->gob_angle = 0;
         }
         playerObj->gob_currentFrameGroup = aiPlayerStateHurtGroup[playerObj->gob_state];
@@ -507,7 +507,7 @@ void PlayerDisplay(GXObject *playerObj)
             origY = playerObj->gob_ypos;
             origPixc = playerObj->gob_pixc;
             playerObj->gob_ypos += GEX_POS(4);
-            playerObj->gob_pixc = 0x810081;
+            playerObj->gob_pixc = PIXC_SHADOW;
             GOB_DisplayObjectScaleAndRotate(playerObj);
             playerObj->gob_xpos = origX;
             playerObj->gob_ypos = origY;
@@ -531,7 +531,7 @@ void PlayerDisplay(GXObject *playerObj)
             bRecolour = 1;
             if (bShake != 0) {
                 /* Shaking effect, never used */
-                if (aiCircleOffsets[iBreathSparkPos] == GEX_POS(-32768)) {
+                if (aiCircleOffsets[iBreathSparkPos] == INT_MIN) {
                     iBreathSparkPos = 0;
                 }
                 playerObj->gob_xpos += aiCircleOffsets[iBreathSparkPos];
@@ -540,34 +540,32 @@ void PlayerDisplay(GXObject *playerObj)
                 iBreathSparkPos++;
             }
             if (bRecolour == 0) {
-                playerObj->gob_plut = apBreathColours[iBreathElement] + 2;
+                playerObj->gob_plut = apBreathColours[iBreathElement] + PLUT_HEADER;
             }
             else {
                 frame = GOB_GetFrame(playerObj);
                 if (frame != NULL) {
-                    if (iBreathElement != 1 || playerObj->gob_currentFrameIndex >= 0) {
-                        /* Colour of this tick; 0xffff = start again */
-                        colour = apBreathColours[iBreathElement][iBreathColour + 2];
-                        if (colour == 0xffff) {
+                    if (iBreathElement != BE_ELECTRIC || playerObj->gob_currentFrameIndex >= 0) {
+                        /* Colour of this tick. At the end of the list it starts again */
+                        colour = apBreathColours[iBreathElement][PLUT_HEADER + iBreathColour];
+                        if (colour == COLOUR_LIST_END) {
                             iBreathColour = 0;
-                            colour = apBreathColours[iBreathElement][3];
+                            colour = apBreathColours[iBreathElement][PLUT_HEADER + 1];
                         }
                         else if (colour == 0) {
-                            colour = apBreathColours[iBreathElement][3];
+                            colour = apBreathColours[iBreathElement][PLUT_HEADER + 1];
                         }
-                        /* A 4-byte header is in front of the palette */
                         plut = frame->gxfrm_images[0]->gximg_plut;
-                        oBreathPlut.header = *(uint *)(plut - 2) | 0xffffff00;
-                        if (iBreathElement != 1) {
+                        oBreathPlut.header = *(uint *)(plut - PLUT_HEADER) | PLUT_NOT_CACHED;
+                        if (iBreathElement != BE_ELECTRIC) {
                             /* Fire, ice, fourth breath: mix every colour half and half with the current one */
                             for (i = 0; i < 256; i++) {
                                 oBreathPlut.colours[i] =
-                                    ((plut[i] >> 1) & 0x3def) + (((colour >> 1) & 0x3def) | 0x8000);
+                                    RGB555_HALF(plut[i]) + (RGB555_HALF(colour) | RGB555_TRANSPARENT);
                             }
                             oBreathPlut.colours[0] = 0;
                         }
-                        else if ((oBreathPlut.header & 0xff) == 0) {
-                            /* Palette with 16 colours */
+                        else if ((oBreathPlut.header & 0xff) == PLUT_IS_16) {
                             for (i = 0; i < 32; i++) {
                                 oBreathPlut.colours[i] = plut[i];
                             }
@@ -581,7 +579,7 @@ void PlayerDisplay(GXObject *playerObj)
                             for (i = 1; i < 16; i++) {
                                 oBreathPlut.colours[iBreathSparkPos * 4 + i] = colour;
                             }
-                            iBreathSparkPos = (iBreathSparkPos + 1) & 0x1f;
+                            iBreathSparkPos = (iBreathSparkPos + 1) % 32;
                         }
                     }
                     playerObj->gob_plut = oBreathPlut.colours;
@@ -606,9 +604,9 @@ void PlayerDisplay(GXObject *playerObj)
                 if (sparkle != NULL) {
                     sparkle->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
                     sparkle->gob_maxxVel = SPEED_NO_LIMIT;
-                    sparkle->gob_xVel = FIXED(3 - UTL_ReallyRandom(6)) >> 1;
+                    sparkle->gob_xVel = GEX_POS(3 - UTL_ReallyRandom(6)) >> 1;
                     sparkle->gob_maxyVel = SPEED_NO_LIMIT;
-                    sparkle->gob_yVel = -UTL_ReallyRandom(0x20000);
+                    sparkle->gob_yVel = -UTL_ReallyRandom(GEX_POS(2));
                     sparkle->gob_yAccl = GEX_POS(0.0625);
                     sparkle->gob_currentFrameGroup = GXA_JUMP_SPARKLE;
                     sparkle->prt_ticksPerFrame = 6;
@@ -619,7 +617,7 @@ void PlayerDisplay(GXObject *playerObj)
             bDrawPlain = true;
         }
         if (bSpeedPowerUp != 0) {
-            if ((uTimer & 7) == 0) {
+            if (uTimer % 8 == 0) {
                 GOB_MakeSoundDefault(playerObj, SFX_SPEED);
             }
             origX = playerObj->gob_xpos;
@@ -632,10 +630,10 @@ void PlayerDisplay(GXObject *playerObj)
             origGroup = playerObj->gob_currentFrameGroup;
             origIndex = playerObj->gob_currentFrameIndex;
             SND_VoicePlay(VS_SPEED);
-            /* Speed power-up: draw the last 8 positions, oldest first */
+            /* Speed power-up: draw the last positions, oldest first */
             ghost = iNextGhost - nGhosts;
             if (ghost < 0) {
-                ghost += 8;
+                ghost += MAX_GHOSTS;
             }
             for (i = 0; i < nGhosts; i++) {
                 playerObj->gob_xpos = aiGhostX[ghost];
@@ -649,7 +647,7 @@ void PlayerDisplay(GXObject *playerObj)
                     playerObj->gob_currentFrameGroup = aiGhostFrameGroup[ghost];
                 }
                 ghost++;
-                if (ghost == 8) {
+                if (ghost == MAX_GHOSTS) {
                     ghost = 0;
                 }
                 GOB_DisplayObjectScaleAndRotate(playerObj);
@@ -678,10 +676,10 @@ void PlayerDisplay(GXObject *playerObj)
                 aiGhostYScale[iNextGhost] = origYScale;
                 apGhostLoadData[iNextGhost] = origLoadData;
                 iNextGhost++;
-                if (iNextGhost == 8) {
+                if (iNextGhost == MAX_GHOSTS) {
                     iNextGhost = 0;
                 }
-                if (nGhosts < 8) {
+                if (nGhosts < MAX_GHOSTS) {
                     nGhosts++;
                 }
             }
@@ -690,18 +688,15 @@ void PlayerDisplay(GXObject *playerObj)
             if (nSpeedPowerUpTicks < 0) {
                 bSpeedPowerUp = 0;
             }
-            else if (nSpeedPowerUpTicks < 90) {
-                nGhosts = nSpeedPowerUpTicks / 10;
-                if (nGhosts > 7) {
-                    nGhosts = 8;
-                }
+            else if (nSpeedPowerUpTicks < 3 * TICKS_PER_SECOND) {
+                nGhosts = min(nSpeedPowerUpTicks / 10, MAX_GHOSTS);
             }
         }
         if (bDrawPlain) {
             GOB_DisplayObjectScaleAndRotate(playerObj);
         }
         if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
-            if ((uTimer & 3) == 0) {
+            if (uTimer % 4 == 0) {
                 GOB_MakeSoundDefault(playerObj, SFX_INVINCIBILITY);
             }
             PlayerDrawSwirl(playerObj, GXA_SWIRL_FRONT);
@@ -754,7 +749,7 @@ static void PlayerAddBubbles(GXObject *obj)
     iBubbleFrameIndex = obj->gob_currentFrameIndex;
     iBubbleFrameGroup = obj->gob_currentFrameGroup;
     for (i = 0; i < 2; i++) {
-        if (GOB_GetHotSpot(obj, 2, i, &spotX, &spotY) == 0) {
+        if (GOB_GetHotSpot(obj, HS_BUBBLES, i, &spotX, &spotY) == 0) {
             return;
         }
         if (nPlayerBubbles >= 10) {
@@ -802,7 +797,7 @@ void PlayerDraw(GXObject *obj)
     int savedYScale;
 
     if (iPlayerSoundRequest >= 0) {
-        GOB_MakeSound(obj, iPlayerSoundRequest, 128, 96);
+        GOB_MakeSound(obj, iPlayerSoundRequest, SFX_FULL_VOLUME, 96);
         iPlayerSoundRequest = -1;
     }
     if ((auPlayerStateFlags[obj->gob_state] & PSF_NOT_DRAWN_HERE) != 0) {
@@ -915,21 +910,21 @@ void AltHitboxClid(GXObject *obj, CollideInfo *clid)
 void PlayerClid(GXPlayer *player, CollideInfo *clid)
 {
     GXObject *obj;
-    uint value;
+    uint ownArea;
+    uint otherArea;
+    E_OB type;
     GXObFrame *frame;
     GXObFrame *oldFrame;
     int top;
     int oldTop;
-    E_OB objFlags;
 
     /* cld_small = 0: only the frame boxes overlap, no hit areas touch */
     if (clid->cld_small != 0) {
-        /* Which of Gex's hit areas was touched: type in the low word (3 =
-           mouth, 1 = body) */
-        /* obj = the object Gex collided with */
+        /* obj = the object Gex collided with. Which of Gex's hit areas was touched? */
         obj = player->gob_pgobClidWith;
-        value = player->gob_phaClid->gxha_left & 0xffff;
-        if (value == 3) {
+        ownArea = HIT_AREA_TYPE(player->gob_phaClid);
+        otherArea = HIT_AREA_TYPE(obj->gob_phaClid);
+        if (ownArea == HA_MOUTH) {
             /* Mouth: catch the object if the mouth is empty and Gex can eat it (OB_EDIBLE) */
             if (pEatenObject == NULL && (obj->gob_flags & OB_EDIBLE) != 0) {
                 pEatenObject = obj;
@@ -939,20 +934,17 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
             }
         }
         else {
-            /* Body: only matters in BounceFall; object hit types 6, 7 and 8 never bounce */
-            if (value == 1 && (value = obj->gob_phaClid->gxha_left & 0xffff) != 6 && value != 7 && value != 8 &&
-                player->gob_state == PS_BounceFall) {
-                /* Collision class of the object (gob_flags bits 8-11) */
-                objFlags = obj->gob_flags;
+            /* The tail: only matters in BounceFall */
+            if (ownArea == HA_ATTACK && otherArea != HA_VULNERABLE_NO_BOUNCE && otherArea != HA_ATTACK_NO_BOUNCE &&
+                otherArea != HA_BODY_NO_BOUNCE && player->gob_state == PS_BounceFall) {
+                type = obj->gob_flags & OB_CLDTYPE_MASK;
                 frame = GOB_GetFrame(obj);
-                value = (objFlags & OB_CLDTYPE_MASK) >> 8;
                 oldFrame = GOB_GetOldFrame(obj);
                 if (oldFrame != NULL && frame != NULL) {
-                    if (value == 3 || value == 11 || value == 10) {
-                        /* Classes 3, 10, 11: no bounce if frame flag 2 is set */
-                        if ((frame->gxfrm_left & 2) == 0) {
-                            if (value == 3) {
-                                /* Class 3: bounce only if the object came down through Gex's top edge this
+                    if (type == OB_CLD_PLATFORM || type == OB_CLD_OBJECT_PLAT || type == OB_CLD_OBJECT) {
+                        if ((frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
+                            if (type == OB_CLD_PLATFORM) {
+                                /* Platform: bounce only if the object came down through Gex's top edge this
                                    frame */
                                 top = clid->cld_g.fi_top;
                                 if (oldFrame == NULL) {
@@ -961,7 +953,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                                 }
                                 else {
                                     oldTop = top;
-                                    if ((oldFrame->gxfrm_left & 2) != 0) {
+                                    if ((oldFrame->gxfrm_left & FRM_HAS_CONTOUR) != 0) {
                                         return;
                                     }
                                 }
@@ -976,7 +968,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                                 }
                             }
                             else {
-                                /* Classes 10, 11: always bounce */
+                                /* Script objects: always bounce */
                                 EFECT_AddWhackBetween((GXObject *)player, clid);
                                 bBouncedOffObject = 1;
                                 player->gob_newState = PS_TailBounce;
@@ -984,18 +976,13 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                         }
                     }
                     else {
-                        /* Other classes: top edge of the object, now and last frame (flipped: -bottom) */
-                        objFlags = obj->gob_flags & OB_FLIPY;
-                        if (objFlags == 0) {
+                        /* Others: top edge of the object, now and last frame (flipped: -bottom) */
+                        if ((obj->gob_flags & OB_FLIPY) == 0) {
                             top = frame->gxfrm_top;
-                        }
-                        else {
-                            top = -frame->gxfrm_bottom;
-                        }
-                        if (objFlags == 0) {
                             oldTop = oldFrame->gxfrm_top;
                         }
                         else {
+                            top = -frame->gxfrm_bottom;
                             oldTop = -oldFrame->gxfrm_bottom;
                         }
                         /* Bounce only if Gex came down through that top edge this frame */
@@ -1026,9 +1013,9 @@ void PlayerTakeHit(void)
     /* Unused god mode flag: hits are ignored */
     if (pPlayer != NULL && iHealthPoints != 0 && bGodMode == 0 && bInvincibilityCheatEnabled == 0) {
         state = pPlayer->gob_state;
-        if ((auPlayerStateFlags[state] & 0xf0000000) != PSF_CAM_TUBE && bInvincibilityPowerUp == 0 &&
+        if ((auPlayerStateFlags[state] & PSF_CAM_MASK) != PSF_CAM_TUBE && bInvincibilityPowerUp == 0 &&
             pPlayer->gob_flashTime == 0 && state != PS_RezPortal && state != PS_RezInFromPortal) {
-            if (iBreathPowerUp < PU_EXTRA_LIFE) {
+            if (iBreathPowerUp <= PU_NONE) {
                 if (iHealthPoints == 1) {
                     PlayerKill();
                     return;
@@ -1040,9 +1027,9 @@ void PlayerTakeHit(void)
             }
             bHurtFreeze++;
             iFreezeTime++;
-            nHurtFreezeTimer = 20;
+            nHurtFreezeTimer = HURT_FREEZE_TICKS;
             bRestoreStoredPowerUp = 1;
-            pPlayer->gob_flashTime = 90;
+            pPlayer->gob_flashTime = 3 * TICKS_PER_SECOND;
             if (SND_VoicePlayIfEnabled(VS_HURT) == 0) {
                 iPlayerSoundRequest = SFX_HURT;
             }
@@ -1056,13 +1043,13 @@ void PlayerTakeHit(void)
 void PlayerKill(void)
 {
     if (pPlayer != NULL && iHealthPoints != 0) {
-        /* freeze the scene for 20 frames (PlayerDraw counts down) and flash Gex */
-        nHurtFreezeTimer = 20;
+        /* freeze the scene (PlayerDraw counts down) and flash Gex */
+        nHurtFreezeTimer = HURT_FREEZE_TICKS;
         if (bHurtFreeze == 0) {
             iFreezeTime++;
             bHurtFreeze = 1;
         }
-        pPlayer->gob_flashTime = 90;
+        pPlayer->gob_flashTime = 3 * TICKS_PER_SECOND;
         /* a death doesn't bring back a stored power-up (PlayerTakeHit sets this to 1) */
         bRestoreStoredPowerUp = 0;
         if (iAutoscrollSpeedX != 0) {
@@ -1070,7 +1057,7 @@ void PlayerKill(void)
             abPadHeld.left = 0;
         }
         if (bInBonusLev == 0) {
-            /* hurt voice line; grunt sound 0x76 when speech is off or busy */
+            /* hurt voice line; grunt when speech is off or busy */
             if (SND_VoicePlayIfEnabled(VS_HURT) == 0) {
                 iPlayerSoundRequest = SFX_HURT;
             }
@@ -1108,7 +1095,7 @@ void M1_CheckPauseAndDrawPlayer(void)
         bGameDrawingDisabled = 2 - (uint)(aiPlayerStateYOffset[pPlayer->gob_state] == 0);
         iFreezeTime++;
         abPadHeld.pause = 0;
-        GOB_MakeSound((GXObject *)pPlayer, SFX_PAUSE, 128, 96);
+        GOB_MakeSound((GXObject *)pPlayer, SFX_PAUSE, SFX_FULL_VOLUME, 96);
         iPowerUp = iBreathPowerUp;
     }
     if ((auPlayerStateFlags[pPlayer->gob_state] & PSF_DRAW_ON_TOP) != 0) {

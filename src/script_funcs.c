@@ -654,7 +654,7 @@ byte *SCRIPT_SnapToContour(byte *script, GXObject *obj)
     int spotX;
     int spotY;
 
-    if (GOB_GetHotSpot(obj, 0, 0, &spotX, &spotY) != 0) {
+    if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
         obj->gob_xpos += spotX;
         obj->gob_ypos += spotY;
         dist = GOB_GetNearestContourDist(pLevData, obj);

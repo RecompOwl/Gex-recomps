@@ -128,13 +128,13 @@ void GOB_ExtraResolve(CD_UIMAGE *image)
     DrawTexInfo *info;
     int depth;
 
-    if (image->cdu_image.cdi_cacheSlot >= 0 || (image->cdu_image.cdi_flags & 0x40) == 0) {
+    if (image->cdu_image.cdi_cacheSlot >= 0 || (image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
         return;
     }
     DEBUG_Printf("GOB_ExtraResolve on %x\n", image);
     /* The slot number is now an index into pObjTexInfo */
     image->cdu_image.cdi_cacheSlot = (short)nObjTexInfo;
-    depth = image->cdu_image.cdi_flags & 3;
+    depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
         DEBUG_Printf("Setting up ot %d prefix %x, header %x, offset %x\n", nObjTexInfo, image, part,
                      (short)part->cdp_dataOffset);
@@ -145,10 +145,10 @@ void GOB_ExtraResolve(CD_UIMAGE *image)
         info->dti_tpage = ((info->dti_x >> 6) & 0xf) | ((info->dti_y >> 4) & 0x10) | (depth << 7);
         info->dti_v = (uchar)info->dti_y;
         /* u in texels: 8-bit, 16-bit or 4-bit image */
-        if (depth == 1) {
+        if (depth == TEX_8BIT) {
             info->dti_u = (info->dti_x & 0x3f) * 2;
         }
-        else if (depth == 2) {
+        else if (depth == TEX_16BIT) {
             info->dti_u = info->dti_x & 0x3f;
         }
         else {

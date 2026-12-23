@@ -69,7 +69,7 @@ void TurtleHeadUpdate(GXObject *headObj)
         eKFBossState = KFBossState_RetractNeck;
         iScriptVar1 = 0;
     }
-    if (GOB_GetHotSpot(pTurtle, 0, 0, &baseX, &baseY) != 0) {
+    if (GOB_GetHotSpot(pTurtle, HS_ATTACK, 0, &baseX, &baseY) != 0) {
         baseX += pTurtle->gob_xpos;
         baseY += pTurtle->gob_ypos;
         alongX = iTurtleReachX * iTurtleHeadAttackTimer / 8;
@@ -118,7 +118,7 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         obj->gob_flags2 = pTurtle->gob_flags2;
-        if (GOB_GetHotSpot(pTurtle, 0, 0, &spotX, &spotY) == 0) {
+        if (GOB_GetHotSpot(pTurtle, HS_ATTACK, 0, &spotX, &spotY) == 0) {
             mouthY = spotX;
             mouthX = spotX;
         }
@@ -188,7 +188,7 @@ void TurtleChooseAttackDirection(GXObject *obj)
         iTurtlePath = iTurtleNextPath;
     }
     else {
-        if (GOB_GetHotSpot(obj, 0, 0, &mouthX, &mouthY) != 0) {
+        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &mouthX, &mouthY) != 0) {
             dx -= mouthX;
             dy -= mouthY;
         }
@@ -263,7 +263,7 @@ int TurtleHeadAttack(GXObject *turtle)
     case KFBossState_Init:
         /* Create head and 10 neck parts at the hot spot of the body */
         TurtleChooseAttackDirection(turtle);
-        if (GOB_GetHotSpot(turtle, 0, 0, &xOffset, &yOffset) != 0) {
+        if (GOB_GetHotSpot(turtle, HS_ATTACK, 0, &xOffset, &yOffset) != 0) {
             obj = TurtleAddNeckObject(turtle, 12, xOffset, yOffset);
             if (obj != NULL) {
                 pTurtleHead = obj;

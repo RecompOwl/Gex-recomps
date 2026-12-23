@@ -1,23 +1,23 @@
 #include "gex.h"
 
 /* 0x4206D0
-   Direction Gex looks at: 6 left, 10 right; other values on walls and ceilings */
+   Direction Gex looks at: LOOKS_LEFT, LOOKS_RIGHT, other values on walls and ceilings */
 uint CAM_GetPlayerDirection(void)
 {
     uint dir;
 
-    dir = 6;
+    dir = LOOKS_LEFT;
     if (pPlayer != NULL) {
-        switch (auPlayerStateFlags[pPlayer->gob_state] >> 28) {
+        switch (PSF_CAM_MODE(auPlayerStateFlags[pPlayer->gob_state])) {
         case CAM_GROUND:
         case CAM_DUCK:
         case CAM_AIR:
-            return (pPlayer->gob_flags & OB_FLIPX) == 0 ? 6 : 10;
+            return (pPlayer->gob_flags & OB_FLIPX) == 0 ? LOOKS_LEFT : LOOKS_RIGHT;
         case CAM_SIDE_CRAWL:
             return PlayerGetOrientation(pPlayer);
         case CAM_FACE_CRAWL:
         case CAM_TUBE:
-            dir = aiSurfaceDirections[pPlayer->gob_angle >> 22];
+            dir = aiSurfaceDirections[GEX_ANGLE_QUARTER(pPlayer->gob_angle)];
         }
     }
     return dir;
@@ -104,10 +104,7 @@ void GOB_PushOutUp(GXObject *obj, FrameInfo *fi)
    'GOB_KeepOutOfTiles: ERROR' string) */
 void GOB_KeepOutOfTiles(GXObject *obj)
 {
-    int topLeft;
-    int topRight;
-    int bottomLeft;
-    int bottomRight;
+    enum { TOP_LEFT = 1, TOP_RIGHT = 2, BOTTOM_LEFT = 4, BOTTOM_RIGHT = 8 };
     uint corners;
     FrameInfo fi;
 
@@ -115,87 +112,58 @@ void GOB_KeepOutOfTiles(GXObject *obj)
         return;
     }
     /* Which corners are in solid tiles? */
-    topLeft = M1_IsSolidAt(fi.fi_left, fi.fi_top);
-    topRight = M1_IsSolidAt(fi.fi_right, fi.fi_top);
-    bottomLeft = M1_IsSolidAt(fi.fi_left, fi.fi_bottom);
-    bottomRight = M1_IsSolidAt(fi.fi_right, fi.fi_bottom);
-    corners = (uint)(topLeft != 0) | (topRight == 0 ? 0 : 0x10) | (bottomLeft == 0 ? 0 : 0x100) |
-              (bottomRight == 0 ? 0 : 0x1000);
-    /* 0x1 top left, 0x10 top right, 0x100 bottom left, 0x1000 bottom right */
-    if (corners <= 0x10) {
-        if (corners == 0x10) {
-            GOB_PushOutLeft(obj, &fi);
-            return;
-        }
-        if (corners != 1) {
-            return;
-        }
+    corners = 0;
+    if (M1_IsSolidAt(fi.fi_left, fi.fi_top) != 0) {
+        corners |= TOP_LEFT;
     }
-    else {
-        if (corners > 0x101) {
-            if (corners <= 0x1000) {
-                if (corners != 0x1000) {
-                    if (corners < 0x110) {
-                        return;
-                    }
-                    if (corners < 0x112) {
-                        GOB_PushOutRight(obj, &fi);
-                        GOB_PushOutDown(obj, &fi);
-                        return;
-                    }
-                    return;
-                }
-                GOB_PushOutLeft(obj, &fi);
-                return;
-            }
-            if (corners <= 0x1010) {
-                if (corners == 0x1010) {
-                    GOB_PushOutLeft(obj, &fi);
-                    return;
-                }
-                if (corners != 0x1001) {
-                    return;
-                }
-            }
-            else {
-                if (corners > 0x1100) {
-                    if (corners == 0x1101) {
-                        GOB_PushOutRight(obj, &fi);
-                        GOB_PushOutUp(obj, &fi);
-                        return;
-                    }
-                    if (corners == 0x1110) {
-                        GOB_PushOutLeft(obj, &fi);
-                        GOB_PushOutUp(obj, &fi);
-                        return;
-                    }
-                    if (corners == 0x1111) {
-                        DEBUG_PrintToDebugger("GOB_KeepOutOfTiles: ERROR : Your inside too many things!!!\n");
-                        return;
-                    }
-                    return;
-                }
-                if (corners == 0x1100) {
-                    GOB_PushOutUp(obj, &fi);
-                    return;
-                }
-                if (corners != 0x1011) {
-                    return;
-                }
-            }
-            GOB_PushOutLeft(obj, &fi);
-            GOB_PushOutDown(obj, &fi);
-            return;
-        }
-        if (corners < 0x100) {
-            if (corners == 0x11) {
-                GOB_PushOutDown(obj, &fi);
-                return;
-            }
-            return;
-        }
+    if (M1_IsSolidAt(fi.fi_right, fi.fi_top) != 0) {
+        corners |= TOP_RIGHT;
     }
-    GOB_PushOutRight(obj, &fi);
+    if (M1_IsSolidAt(fi.fi_left, fi.fi_bottom) != 0) {
+        corners |= BOTTOM_LEFT;
+    }
+    if (M1_IsSolidAt(fi.fi_right, fi.fi_bottom) != 0) {
+        corners |= BOTTOM_RIGHT;
+    }
+    switch (corners) {
+    case TOP_LEFT:
+    case BOTTOM_LEFT:
+    case TOP_LEFT | BOTTOM_LEFT:
+        GOB_PushOutRight(obj, &fi);
+        break;
+    case TOP_RIGHT:
+    case BOTTOM_RIGHT:
+    case TOP_RIGHT | BOTTOM_RIGHT:
+        GOB_PushOutLeft(obj, &fi);
+        break;
+    case TOP_LEFT | TOP_RIGHT:
+        GOB_PushOutDown(obj, &fi);
+        break;
+    case BOTTOM_LEFT | BOTTOM_RIGHT:
+        GOB_PushOutUp(obj, &fi);
+        break;
+    case TOP_RIGHT | BOTTOM_LEFT:
+    case TOP_LEFT | TOP_RIGHT | BOTTOM_LEFT:
+        GOB_PushOutRight(obj, &fi);
+        GOB_PushOutDown(obj, &fi);
+        break;
+    case TOP_LEFT | BOTTOM_RIGHT:
+    case TOP_LEFT | TOP_RIGHT | BOTTOM_RIGHT:
+        GOB_PushOutLeft(obj, &fi);
+        GOB_PushOutDown(obj, &fi);
+        break;
+    case TOP_LEFT | BOTTOM_LEFT | BOTTOM_RIGHT:
+        GOB_PushOutRight(obj, &fi);
+        GOB_PushOutUp(obj, &fi);
+        break;
+    case TOP_RIGHT | BOTTOM_LEFT | BOTTOM_RIGHT:
+        GOB_PushOutLeft(obj, &fi);
+        GOB_PushOutUp(obj, &fi);
+        break;
+    case TOP_LEFT | TOP_RIGHT | BOTTOM_LEFT | BOTTOM_RIGHT:
+        DEBUG_PrintToDebugger("GOB_KeepOutOfTiles: ERROR : Your inside too many things!!!\n");
+        break;
+    }
 }
 
 /* 0x420BC0
@@ -233,8 +201,8 @@ E_TILE M1_GetSolidFlagsAt(M1Level *lev, int x, int y)
 }
 
 /* 0x420C70
-   Sets gob_flags2 0x100 when the tile 8 px above the feet is water (attributes 0x50-0x53); returns gob_flags2
-   bit 0x200 (in water last frame) */
+   Sets OB2_IN_WATER when the tile 8 px above the feet is water; returns 1 when Gex was in water in the last
+   frame */
 int PlayerInWater(GXPlayer *player)
 {
     int attr;
@@ -247,7 +215,7 @@ int PlayerInWater(GXPlayer *player)
             player->gob_flags2 |= OB2_IN_WATER;
         }
     }
-    return (player->gob_flags2 & OB2_WAS_IN_WATER) >> 9;
+    return (player->gob_flags2 & OB2_WAS_IN_WATER) != 0;
 }
 
 /* 0x420CE0
@@ -305,7 +273,7 @@ void BubbleDraw(Bubble *obj)
     else {
         /* Then a new random drift every few ticks */
         obj->bub_driftTicks = nBubbleDriftMin + UTL_ReallyRandom(nBubbleDriftRange);
-        obj->gob_xVel = FIXED(UTL_ReallyRandom(9) - 4) >> 2;
+        obj->gob_xVel = GEX_POS(UTL_ReallyRandom(9) - 4) / 4;
     }
     obj->gob_xpos += obj->gob_xVel;
     obj->gob_ypos += obj->gob_yVel;
@@ -370,7 +338,7 @@ void PlayerSpawnSand(GXPlayer *player)
                 (Particle *)GOB_AddObject(OBT_PARTICLE, player->gob_xpos, player->gob_ypos + GEX_POS(4), pSandLoadData);
             if (obj != NULL) {
                 obj->gob_drawFunc = (ObjectFunc *)SandDraw;
-                if ((uTimer & 0xf) == 0) {
+                if (uTimer % 16 == 0) {
                     SND_VoicePlay(VS_SAND);
                 }
                 GOB_PutObjectInfrontOfObject((GXObject *)obj, (GXObject *)player);
@@ -389,7 +357,7 @@ int PlayerApplyConveyors(GXPlayer *player)
         uConveyorTimer = uTimer;
         switch (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos)) {
         case TA_CONVEYOR_LEFT:
-            if ((uTimer & 0x3f) == 0) {
+            if (uTimer % 64 == 0) {
                 SND_VoiceAddSituation(VS_CONVEYOR);
             }
             SND_VoicePlay(VS_CONVEYOR);
@@ -397,7 +365,7 @@ int PlayerApplyConveyors(GXPlayer *player)
             bOnConveyor = 1;
             return 1;
         case TA_CONVEYOR_RIGHT:
-            if ((uTimer & 0x3f) == 0) {
+            if (uTimer % 64 == 0) {
                 SND_VoiceAddSituation(VS_CONVEYOR);
             }
             SND_VoicePlay(VS_CONVEYOR);
@@ -433,16 +401,16 @@ void PlayerApplySuctionX(GXPlayer *player)
         return;
     }
     /* In pixels, at most 48 */
-    distance = max(min(iSuctionX - player->gob_xpos, 0x300000), -0x300000) >> 16;
+    distance = GEX_POS_PIXEL(max(min(iSuctionX - player->gob_xpos, GEX_POS(48)), GEX_POS(-48)));
     if (distance == 0) {
         return;
     }
     if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) != 0) {
         /* In the air as speed */
-        player->gob_xVel += (bSuctionPull != 0 ? 0x50000 : -0x20000) / distance;
+        player->gob_xVel += (bSuctionPull != 0 ? GEX_POS(5) : GEX_POS(-2)) / distance;
     }
     else {
-        player->gob_xpos += (bSuctionPull != 0 ? 0x50000 : -0x50000) / distance;
+        player->gob_xpos += (bSuctionPull != 0 ? GEX_POS(5) : GEX_POS(-5)) / distance;
     }
 }
 
@@ -458,7 +426,7 @@ void PlayerApplySuctionY(GXPlayer *player)
         return;
     }
     /* More than 10 pixels beside the tube: weaker */
-    xDistance = max(abs(iSuctionX - player->gob_xpos) - 0xa0000, 0);
+    xDistance = max(abs(iSuctionX - player->gob_xpos) - GEX_POS(10), 0);
     distance = iSuctionY - player->gob_ypos;
     if (distance < 0) {
         distance = min(distance - xDistance, -1);
@@ -467,15 +435,15 @@ void PlayerApplySuctionY(GXPlayer *player)
         distance = max(distance + xDistance, 1);
     }
     /* In pixels, at most 48 */
-    distance = max(min(distance, 0x300000), -0x300000) >> 16;
+    distance = GEX_POS_PIXEL(max(min(distance, GEX_POS(48)), GEX_POS(-48)));
     if (distance == 0) {
         distance = 1;
     }
-    force = 0x280000 / distance;
+    force = GEX_POS(40) / distance;
     if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) != 0) {
         /* Fast vertical speed is changed by 1/16 as well */
         if (player->gob_yVel >= GEX_POS(4) || player->gob_yVel <= 0) {
-            force += (player->gob_yVel >> 8) * 16;
+            force += FIXED8(player->gob_yVel) * FIXED8(FIXED(1.0 / 16));
         }
         player->gob_yVel += bSuctionPull != 0 ? force : -force;
     }
@@ -561,13 +529,13 @@ void PlayerMoveX(GXPlayer *player)
     player->gob_xVel += player->gob_xAccl;
     if (player->gob_xVel < 0) {
         if (bFriction) {
-            player->gob_xVel = min(player->gob_xVel + 0x2000, 0);
+            player->gob_xVel = min(player->gob_xVel + GEX_POS(0.125), 0);
         }
         player->gob_xVel = max(player->gob_xVel, -player->gob_maxxVel);
     }
     else if (player->gob_xVel > 0) {
         if (bFriction) {
-            player->gob_xVel = max(player->gob_xVel - 0x2000, 0);
+            player->gob_xVel = max(player->gob_xVel - GEX_POS(0.125), 0);
         }
         player->gob_xVel = min(player->gob_xVel, player->gob_maxxVel);
     }
@@ -604,7 +572,7 @@ void PlayerMoveY(GXPlayer *player)
     }
     else if (player->gob_yVel <= 0) {
         /* In water: up at 1.5 / slowdown, down at 1 / slowdown */
-        player->gob_ypos += (0x18000 / slowdown >> 8) * (player->gob_yVel >> 8);
+        player->gob_ypos += FIXED8(FIXED(1.5) / slowdown) * FIXED8(player->gob_yVel);
     }
     else {
         player->gob_ypos += player->gob_yVel / slowdown;
@@ -719,17 +687,15 @@ void GOB_MakeSplash(GXObject *obj)
 }
 
 /* 0x421740
-   Makes a splash when Gex enters or leaves water (gob_flags2 0x100 differs from 0x200) */
+   Makes a splash when Gex enters or leaves water */
 void PlayerCheckSplash(GXPlayer *player)
 {
-    E_OB2 inWater;
+    bool bInWater;
+    bool bWasInWater;
 
-    inWater = player->gob_flags2 & OB2_IN_WATER;
-    if ((player->gob_flags2 & OB2_WAS_IN_WATER) >> 9 != (uint)(inWater != 0)) {
-        if (inWater != 0) {
-            GOB_MakeSplash((GXObject *)player);
-            return;
-        }
+    bInWater = (player->gob_flags2 & OB2_IN_WATER) != 0;
+    bWasInWater = (player->gob_flags2 & OB2_WAS_IN_WATER) != 0;
+    if (bInWater != bWasInWater) {
         GOB_MakeSplash((GXObject *)player);
     }
 }
@@ -799,14 +765,14 @@ uint PlayerBreakTilesAtHotspots(GXPlayer *player)
     int spotX;
 
     broken = 0;
-    if (GOB_GetHotSpot((GXObject *)player, 0, 0, &spotX, &spotY) != 0) {
+    if (GOB_GetHotSpot((GXObject *)player, HS_ATTACK, 0, &spotX, &spotY) != 0) {
         broken = M1_BreakTilesAt(player->gob_xpos + spotX, player->gob_ypos + spotY);
     }
-    if (GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
+    if (GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) != 0) {
         broken2 = M1_BreakTilesAt(player->gob_xpos + spotX, player->gob_ypos + spotY);
         broken |= broken2;
     }
-    if (GOB_GetHotSpot((GXObject *)player, 3, 1, &spotX, &spotY) != 0) {
+    if (GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 1, &spotX, &spotY) != 0) {
         broken3 = M1_BreakTilesAt(player->gob_xpos + spotX, player->gob_ypos + spotY);
         broken |= broken3;
     }
@@ -935,14 +901,14 @@ void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side)
         return;
     }
     /* BUG: means the state of Gex, not of the platform (that has only states 0-2), so it never matches. Matters
-       only for Gex state 0x50, the others may not grab anyway */
+       only for PS_PlatSideCrawl, the others may not grab anyway */
     switch (plat->gob_state) {
-    case 0x3d:
-    case 0x44:
-    case 0x45:
-    case 0x50:
-    case 0x51:
-    case 0x52:
+    case PS_SideCrawl:
+    case PS_SideOutside90Trans:
+    case PS_SideOutside90TransBackward:
+    case PS_PlatSideCrawl:
+    case PS_PlatSideOutside90Trans:
+    case PS_PlatSideOutside90TransBackward:
         return;
     }
     if (side != 2) {
@@ -1008,16 +974,16 @@ int PlayerRecordCrushSide(GXPlayer *player)
     uint sides;
 
     sides = auCrushSides[PlayerGetOrientation(player)];
-    if ((sides & 0x1000) != 0) {
+    if ((sides & SIDE_LEFT) != 0) {
         player->gob_leftEdge = player->gob_xpos;
     }
-    if ((sides & 0x100) != 0) {
+    if ((sides & SIDE_RIGHT) != 0) {
         player->gob_rightEdge = player->gob_xpos;
     }
-    if ((sides & 0x10) != 0) {
+    if ((sides & SIDE_TOP) != 0) {
         player->gob_topEdge = player->gob_ypos;
     }
-    if ((sides & 1) != 0) {
+    if ((sides & SIDE_BOTTOM) != 0) {
         player->gob_bottomEdge = player->gob_ypos;
     }
     return 1;
@@ -1038,7 +1004,7 @@ static int PlayerIsOnClimbObject(GXPlayer *player, int orient)
     /* A frame with a contour: its sides start lower than the box */
     leftTop = 0;
     rightTop = 0;
-    if ((fi.fi_frame->gxfrm_left & 2) != 0) {
+    if ((fi.fi_frame->gxfrm_left & FRM_HAS_CONTOUR) != 0) {
         contour = fi.fi_frame->gxfrm_contour;
         leftTop = GEX_POS(contour->gxcon_data[0] - 1) + contour->gxcon_yoffset;
         rightTop = GEX_POS(contour->gxcon_data[contour->gxcon_width] - 1) + contour->gxcon_yoffset;
@@ -1049,19 +1015,19 @@ static int PlayerIsOnClimbObject(GXPlayer *player, int orient)
         }
     }
     switch (orient) {
-    case 0:
-    case 12:
+    case ORIENT(0):
+    case ORIENT_FLIPPED | ORIENT(180):
         /* Right side */
         return fi.fi_top + rightTop <= player->gob_ypos - GEX_POS(24) &&
                player->gob_ypos + GEX_POS(24) <= fi.fi_bottom && player->gob_xpos - GEX_POS(1) <= fi.fi_right &&
                fi.fi_right <= player->gob_xpos + GEX_POS(1);
-    case 2:
-    case 14:
+    case ORIENT(90):
+    case ORIENT_FLIPPED | ORIENT(270):
         /* Bottom */
         return fi.fi_left <= player->gob_xpos - GEX_POS(24) && player->gob_xpos + GEX_POS(24) <= fi.fi_right &&
                player->gob_ypos - GEX_POS(1) <= fi.fi_bottom && fi.fi_bottom <= player->gob_ypos + GEX_POS(1);
-    case 4:
-    case 8:
+    case ORIENT(180):
+    case ORIENT_FLIPPED | ORIENT(0):
         /* Left side */
         return fi.fi_top + leftTop <= player->gob_ypos - GEX_POS(24) &&
                player->gob_ypos + GEX_POS(24) <= fi.fi_bottom && player->gob_xpos - GEX_POS(1) <= fi.fi_left &&
@@ -1109,15 +1075,15 @@ int PlayerCheckStillOnWall(GXPlayer *player)
         TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
     }
     switch (orient) {
-    case 0:
-    case 4:
-    case 8:
-    case 12:
+    case ORIENT(0):
+    case ORIENT(180):
+    case ORIENT_FLIPPED | ORIENT(0):
+    case ORIENT_FLIPPED | ORIENT(180):
         PlayerApplySuctionY(player);
         TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
         break;
-    case 2:
-    case 14:
+    case ORIENT(90):
+    case ORIENT_FLIPPED | ORIENT(270):
         PlayerApplySuctionX(player);
         TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
     }
@@ -1175,8 +1141,8 @@ void PlayerStorePowerUp(void)
 }
 
 /* 0x422410
-   Swallows pEatenObject: power-up objects (types 0x39-0x42, 0xea, 0x130) start the power-up animation with
-   iActivatingPowerUp = type - 0x39 */
+   Swallows pEatenObject: power-up objects start the power-up animation with iActivatingPowerUp = number of the
+   power-up */
 void PlayerSwallowEatenObject(void)
 {
     E_OBJTYPE type;
@@ -1184,7 +1150,7 @@ void PlayerSwallowEatenObject(void)
     if (pEatenObject != NULL) {
         iPlayerSoundRequest = SFX_SWALLOW;
         type = pEatenObject->gob_type;
-        if ((type < 57 || type > 66) && type != OBT_PU_HEALTH && type != OBT_REZ_ARENA_TURRET) {
+        if (!IS_POWERUP(type) && type != OBT_PU_HEALTH && type != OBT_REZ_ARENA_TURRET) {
             iScriptVar4 = 1;
             return;
         }
@@ -1195,7 +1161,7 @@ void PlayerSwallowEatenObject(void)
 }
 
 /* 0x422470
-   Swallowed object: a power-up (types 57-66) starts its effect, type 304 gives a health point */
+   Swallowed object: a power-up starts its effect, OBT_PU_HEALTH gives a health point */
 void PlayerEatObject(GXObject *obj)
 {
     E_OBJTYPE type;
@@ -1205,8 +1171,7 @@ void PlayerEatObject(GXObject *obj)
         return;
     }
     type = obj->gob_type;
-    if (type > 56 && type < 67) {
-        /* Types 57-66: power-up 0-9 */
+    if (IS_POWERUP(type)) {
         bPowerUpAnimPending = 1;
         iActivatingPowerUp = obj->gob_type - OBT_PU_EXTRA_LIFE;
         PlayerStartPowerUpAnim();
@@ -1214,8 +1179,8 @@ void PlayerEatObject(GXObject *obj)
         return;
     }
     if (type == OBT_PU_HEALTH) {
-        /* Type 304: one health point */
-        GOB_MakeSound(obj, SFX_EAT, 128, 96);
+        /* One health point */
+        GOB_MakeSound(obj, SFX_EAT, SFX_FULL_VOLUME, 96);
         if (iHealthPoints < nPawContainers) {
             iHealthPoints++;
         }
@@ -1224,16 +1189,16 @@ void PlayerEatObject(GXObject *obj)
 }
 
 /* 0x422500
-   Breath shot: velocity * aBreathSpeed[iBreathElement]/256; spat object: velocity * 8 */
+   Breath shot: velocity * aBreathSpeed[iBreathElement] (24.8); spat object: velocity * 8 */
 void PlayerScaleProjectileSpeed(GXObject *proj)
 {
     if (pMouthObject == NULL) {
-        proj->gob_xVel = aBreathSpeed[iBreathElement] * (proj->gob_xVel >> 8);
-        proj->gob_yVel = aBreathSpeed[iBreathElement] * (proj->gob_yVel >> 8);
+        proj->gob_xVel = aBreathSpeed[iBreathElement] * FIXED8(proj->gob_xVel);
+        proj->gob_yVel = aBreathSpeed[iBreathElement] * FIXED8(proj->gob_yVel);
         return;
     }
-    proj->gob_xVel = (proj->gob_xVel & 0xffffff00U) << 3;
-    proj->gob_yVel = (proj->gob_yVel & 0xffffff00U) << 3;
+    proj->gob_xVel = FIXED8(FIXED(8)) * FIXED8(proj->gob_xVel);
+    proj->gob_yVel = FIXED8(FIXED(8)) * FIXED8(proj->gob_yVel);
 }
 
 /* 0x422580
@@ -1244,12 +1209,11 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
     int direction;
     uint orient;
     uint orient90;
-    E_OB flags;
 
     GOB_SetObjectDisplayPriority(proj, player->gob_flags & OB_LAYER_MASK);
     GOB_PutObjectBehindObject(proj, (GXObject *)player);
-    proj->gob_maxxVel = 0x7fffffff;
-    proj->gob_maxyVel = 0x7fffffff;
+    proj->gob_maxxVel = INT_MAX;
+    proj->gob_maxyVel = INT_MAX;
     switch (player->gob_state) {
     case PS_JumpTongueLashUp:
     case PS_TongueUp:
@@ -1259,10 +1223,9 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
         PlayerScaleProjectileSpeed(proj);
         return;
     default:
-        proj->gob_angle = (player->gob_flags & OB_FLIPX) >> 8;
-        flags = player->gob_flags;
+        proj->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? 0 : GEX_ANGLE(180);
+        proj->gob_xVel = (player->gob_flags & OB_FLIPX) == 0 ? GEX_POS(-1) : GEX_POS(1);
         proj->gob_yVel = 0;
-        proj->gob_xVel = (flags & OB_FLIPX) == 0 ? GEX_POS(-1) : GEX_POS(1);
         PlayerScaleProjectileSpeed(proj);
         proj->gob_xVel += player->gob_xVel;
         if (proj == pMouthObject) {
@@ -1273,7 +1236,7 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
         break;
     case PS_FaceTongueLash:
         /* One of the four directions */
-        direction = player->gob_angle >> 22;
+        direction = GEX_ANGLE_QUARTER(player->gob_angle);
         proj->gob_angle = GEX_ANGLE_WRAP(player->gob_angle + GEX_ANGLE(90));
         proj->gob_xVel = aFaceTongueAim[direction].xy_x;
         proj->gob_yVel = aFaceTongueAim[direction].xy_y;
@@ -1315,7 +1278,7 @@ void PlayerBreatheOrSpit(GXPlayer *player)
 
     if (bMouthFull != 0) {
         /* Mouth full: spit the object, give it its functions back */
-        if (pMouthObject != NULL && GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
+        if (pMouthObject != NULL && GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) != 0) {
             pMouthObject->gob_xpos = player->gob_xpos + spotX;
             pMouthObject->gob_ypos = player->gob_ypos + spotY;
             PlayerAimProjectile(player, pMouthObject);
@@ -1323,26 +1286,26 @@ void PlayerBreatheOrSpit(GXPlayer *player)
             pMouthObject->gob_drawFunc = (ObjectFunc *)pMouthObject->gob_sWork1;
             pMouthObject->gob_clidFunc = (ObjectClidFunc *)pMouthObject->gob_sWork2;
             pMouthObject->gob_flags = pMouthObject->gob_sWork3;
-            CLD_AddObjectCollision(pMouthObject, pMouthObject->gob_ClidPriority,
-                                   (pMouthObject->gob_flags & OB_CLDTYPE_MASK) >> 8,
+            CLD_AddObjectCollision(pMouthObject, pMouthObject->gob_ClidPriority, CLD_TYPE(pMouthObject->gob_flags),
                                    (checkClidFunc *)pMouthObject->gob_pCheckClidFunc);
             pMouthObject->gob_flags2 |= OB2_EVENT_SPIT;
             pMouthObject = NULL;
-            GOB_MakeSound((GXObject *)player, SFX_BREATH, 128, 96);
+            GOB_MakeSound((GXObject *)player, SFX_BREATH, SFX_FULL_VOLUME, 96);
         }
     }
-    else if (bInBonusLev == 0 && bBreathReady != 0 && GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
+    else if (bInBonusLev == 0 && bBreathReady != 0 &&
+             GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) != 0) {
         if (player->gob_work2 == 0) {
             /* Electric breath: 3 shots */
-            for (nShots = iBreathElement == 1 ? 3 : 1; nShots != 0; nShots--) {
+            for (nShots = iBreathElement == BE_ELECTRIC ? 3 : 1; nShots != 0; nShots--) {
                 proj = GOB_AddObject(aBreathObjectType[iBreathElement], player->gob_xpos + spotX,
                                      player->gob_ypos + spotY, pPlayerObjectLoadData);
                 if (proj == NULL) {
                     continue;
                 }
-                GOB_MakeSound((GXObject *)player, aBreathSound[iBreathElement], 128, 96);
+                GOB_MakeSound((GXObject *)player, aBreathSound[iBreathElement], SFX_FULL_VOLUME, 96);
                 PlayerAimProjectile(player, proj);
-                if (iBreathElement == 1) {
+                if (iBreathElement == BE_ELECTRIC) {
                     /* Each of them in another direction */
                     iBreathSpread++;
                     if (iBreathSpread > 2) {
@@ -1359,37 +1322,37 @@ void PlayerBreatheOrSpit(GXPlayer *player)
                     if (sinOld == 0) {
                         newYVel = UTL_FixMul(sinNew, proj->gob_xVel);
                     }
-                    else if (sinOld == 0x10000) {
+                    else if (sinOld == FIXED(1)) {
                         newYVel = UTL_FixMul(sinNew, proj->gob_yVel);
                     }
-                    else if (sinOld == -0x10000) {
+                    else if (sinOld == FIXED(-1)) {
                         newYVel = UTL_FixMul(sinNew, -proj->gob_yVel);
                     }
                     else {
-                        newYVel = (UTL_FixMul(sinNew, proj->gob_yVel) << 8) / (sinOld >> 8);
+                        newYVel = (UTL_FixMul(sinNew, proj->gob_yVel) << 8) / FIXED8(sinOld);
                     }
                     if (cosOld == 0) {
                         newXVel = UTL_FixMul(cosNew, proj->gob_yVel);
                     }
-                    else if (cosOld == 0x10000) {
+                    else if (cosOld == FIXED(1)) {
                         newXVel = UTL_FixMul(cosNew, proj->gob_xVel);
                     }
-                    else if (cosOld == -0x10000) {
+                    else if (cosOld == FIXED(-1)) {
                         newXVel = UTL_FixMul(cosNew, -proj->gob_xVel);
                     }
                     else {
-                        newXVel = (UTL_FixMul(cosNew, proj->gob_xVel) << 8) / (cosOld >> 8);
+                        newXVel = (UTL_FixMul(cosNew, proj->gob_xVel) << 8) / FIXED8(cosOld);
                     }
-                    if (sinOld == -0x10000) {
+                    if (sinOld == FIXED(-1)) {
                         newXVel = -newXVel;
                     }
-                    if (cosOld == -0x10000) {
+                    if (cosOld == FIXED(-1)) {
                         newYVel = -newYVel;
                     }
                     proj->gob_xVel = newXVel;
                     proj->gob_yVel = newYVel;
                 }
-                if (iBreathElement == 3) {
+                if (iBreathElement == BE_FOURTH) {
                     /* The fourth breath works only once */
                     bBreathReady = 0;
                     iBreathPowerUp = PU_NONE;
@@ -1398,7 +1361,7 @@ void PlayerBreatheOrSpit(GXPlayer *player)
         }
         player->gob_work2++;
     }
-    if (GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0 && player->gob_work2 == 0) {
+    if (GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) != 0 && player->gob_work2 == 0) {
         /* Nothing to breathe: only the sound of the tongue */
         iPlayerSoundRequest = SFX_SPIT;
         player->gob_work2++;
@@ -1420,7 +1383,7 @@ void PlayerHoldEatenObject(GXPlayer *player)
     int spotY;
 
     if (pEatenObject != NULL) {
-        if (GOB_GetHotSpot((GXObject *)player, 1, 0, &spotX, &spotY) != 0) {
+        if (GOB_GetHotSpot((GXObject *)player, HS_TONGUE, 0, &spotX, &spotY) != 0) {
             pEatenObject->gob_xpos = player->gob_xpos + spotX;
             pEatenObject->gob_ypos = player->gob_ypos + spotY;
         }
@@ -1471,7 +1434,7 @@ void PlayerScanFaceObject(GXPlayer *player, GXObject *obj)
 
     if (CLD_ComputeAngleEdges(obj, &box) != 0) {
         playerX = player->gob_xpos;
-        if (((player->gob_angle + GEX_ANGLE(45)) & 0x400000) == 0) {
+        if (!GEX_ANGLE_IS_SIDEWAYS(player->gob_angle)) {
             left = playerX - GEX_POS(16);
             right = playerX + GEX_POS(16);
             /* Upright: 32 x 48 pixels, sideways: 48 x 32 */
@@ -1544,7 +1507,7 @@ static bool PlayerCanHoldAt(int x, int y)
         return false;
     }
     block = RM_GetBlockAt(map, pLevData->lvl_blocks, x, y);
-    if (block == NULL || block->blk_attributeID >= 126) {
+    if (block == NULL || block->blk_attributeID >= NUM_TILE_ATTRIBUTES) {
         return false;
     }
     if (block->blk_contourID != 0) {
@@ -1553,8 +1516,8 @@ static bool PlayerCanHoldAt(int x, int y)
             return false;
         }
     }
-    /* TIL_FACE_BR, BL, TR, TL = bits 16-19 */
-    quarter = ((x & 0x100000) == 0 ? 1 : 0) + ((y & 0x100000) == 0 ? 2 : 0);
+    /* The bits TIL_FACE_BR, BL, TR, TL follow each other */
+    quarter = (GEX_POS_IN_TILE(x) < GEX_POS(16) ? 1 : 0) + (GEX_POS_IN_TILE(y) < GEX_POS(16) ? 2 : 0);
     return (aTileAttributes[block->blk_attributeID].til_flags & (TIL_FACE_BR << quarter)) != 0;
 }
 
@@ -1573,7 +1536,7 @@ void PlayerScanFaceTiles(GXPlayer *player)
     int i;
 
     /* Upright: 32 x 48 pixels, sideways: 48 x 32 */
-    if (((player->gob_angle + GEX_ANGLE(45)) & 0x400000) == 0) {
+    if (!GEX_ANGLE_IS_SIDEWAYS(player->gob_angle)) {
         halfW = GEX_POS(16);
         halfH = GEX_POS(24);
     }
@@ -1598,7 +1561,7 @@ void PlayerScanFaceTiles(GXPlayer *player)
         if (x == right) {
             break;
         }
-        x = min(x + 0x100000, right);
+        x = min(x + GEX_POS(16), right);
     }
     /* Left and right edge */
     y = top;
@@ -1612,7 +1575,7 @@ void PlayerScanFaceTiles(GXPlayer *player)
         if (y == bottom) {
             break;
         }
-        y = min(y + 0x100000, bottom);
+        y = min(y + GEX_POS(16), bottom);
     }
 }
 
@@ -1731,7 +1694,7 @@ int PlayerFaceLeftCovered(GXPlayer *player)
     int i;
 
     PlayerScanFaceWall(player);
-    nSamples = ((player->gob_angle + GEX_ANGLE(45)) & 0x400000) == 0 ? 4 : 3;
+    nSamples = GEX_ANGLE_IS_SIDEWAYS(player->gob_angle) ? 3 : 4;
     for (i = 0; i < nSamples; i++) {
         if (abFaceLeft[i] == 0) {
             return 0;
@@ -1748,7 +1711,7 @@ int PlayerFaceRightCovered(GXPlayer *player)
     int i;
 
     PlayerScanFaceWall(player);
-    nSamples = ((player->gob_angle + GEX_ANGLE(45)) & 0x400000) == 0 ? 4 : 3;
+    nSamples = GEX_ANGLE_IS_SIDEWAYS(player->gob_angle) ? 3 : 4;
     for (i = 0; i < nSamples; i++) {
         if (abFaceRight[i] == 0) {
             return 0;
@@ -1765,15 +1728,11 @@ int PlayerFaceTopCovered(GXPlayer *player)
     int i;
 
     PlayerScanFaceWall(player);
-    i = 0;
-    nSamples = 4 - (uint)(((player->gob_angle + GEX_ANGLE(45)) & 0x400000) == 0);
-    if (nSamples > 0) {
-        do {
-            if (abFaceTop[i] == 0) {
-                return 0;
-            }
-            i++;
-        } while (i < nSamples);
+    nSamples = GEX_ANGLE_IS_SIDEWAYS(player->gob_angle) ? 4 : 3;
+    for (i = 0; i < nSamples; i++) {
+        if (abFaceTop[i] == 0) {
+            return 0;
+        }
     }
     return 1;
 }
@@ -1786,15 +1745,11 @@ int PlayerFaceBottomCovered(GXPlayer *player)
     int i;
 
     PlayerScanFaceWall(player);
-    i = 0;
-    nSamples = 4 - (uint)(((player->gob_angle + GEX_ANGLE(45)) & 0x400000) == 0);
-    if (nSamples > 0) {
-        do {
-            if (abFaceBottom[i] == 0) {
-                return 0;
-            }
-            i++;
-        } while (i < nSamples);
+    nSamples = GEX_ANGLE_IS_SIDEWAYS(player->gob_angle) ? 4 : 3;
+    for (i = 0; i < nSamples; i++) {
+        if (abFaceBottom[i] == 0) {
+            return 0;
+        }
     }
     return 1;
 }
@@ -1863,7 +1818,7 @@ int PlayerCheckBounceDive(GXPlayer *player)
 }
 
 /* 0x423B80
-   Turns gob_angle back to 0 by up to 0x200000 a frame (GOB_KeepOutOfTiles) and eases the scale to 1.0 while
+   Turns gob_angle back to 0 by up to 45 degrees a frame (GOB_KeepOutOfTiles) and eases the scale to 1.0 while
    bResetPlayerScale */
 void PlayerEaseUpright(GXPlayer *player)
 {
@@ -1871,13 +1826,13 @@ void PlayerEaseUpright(GXPlayer *player)
     int step;
 
     if (player->gob_angle != 0) {
-        /* Shorter way round, up to 32 of 256 steps per tick */
+        /* Shorter way round */
         turn = -player->gob_angle;
         step = abs(turn);
         if (step > GEX_ANGLE(180)) {
             turn = player->gob_angle;
         }
-        step = min(step, 0x200000);
+        step = min(step, GEX_ANGLE(45));
         player->gob_angle = GEX_ANGLE_WRAP(player->gob_angle + (turn > 0 ? step : -step));
         GOB_KeepOutOfTiles((GXObject *)player);
     }
@@ -1886,17 +1841,17 @@ void PlayerEaseUpright(GXPlayer *player)
     }
     /* Back to normal size, 1/8 per tick */
     if (player->gob_xScale < FIXED(1)) {
-        player->gob_xScale = min(player->gob_xScale + 0x2000, 0x10000);
+        player->gob_xScale = min(player->gob_xScale + FIXED(0.125), FIXED(1));
     }
     else if (player->gob_xScale > FIXED(1)) {
-        player->gob_xScale = max(player->gob_xScale - 0x2000, 0x10000);
+        player->gob_xScale = max(player->gob_xScale - FIXED(0.125), FIXED(1));
     }
     if (player->gob_yScale < FIXED(1)) {
         /* BUG (tested): max instead of min, a small y scale jumps to 1.0 in one tick (x grows by 1/8) */
-        player->gob_yScale = max(player->gob_yScale + 0x2000, 0x10000);
+        player->gob_yScale = max(player->gob_yScale + FIXED(0.125), FIXED(1));
     }
     else if (player->gob_yScale > FIXED(1)) {
-        player->gob_yScale = max(player->gob_yScale - 0x2000, 0x10000);
+        player->gob_yScale = max(player->gob_yScale - FIXED(0.125), FIXED(1));
     }
 }
 

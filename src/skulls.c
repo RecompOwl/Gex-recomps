@@ -182,7 +182,7 @@ void CyanSkullDoit(CyanSkull *obj)
 
     /* Order 2: up by 2 pixels per tick */
     if (bSkullsRise != 0) {
-        if ((uTimer & 0xf) == 0) {
+        if (uTimer % 16 == 0) {
             SND_PlaySound2D(SFX_SKULLS_RISE, 160);
         }
         iSkullOffsetY -= GEX_POS(2);
@@ -252,7 +252,7 @@ void CyanSkullDoit(CyanSkull *obj)
         skull->skl_oldAngle = oldAngle;
         if (bOrbit != 0) {
             skull->skl_angle += step;
-            if (i == 0 && (uTimer & 0xf) == 0) {
+            if (i == 0 && uTimer % 16 == 0) {
                 SND_PlaySound2D(SFX_SKULLS_CIRCLE, 192);
             }
         }
@@ -328,21 +328,21 @@ void CyanSkullDraw(CyanSkull *obj)
 
     angle = obj->skl_angle;
     radius = (iSkullRadius + abs(iWheelSpin << 3)) >> 8;
-    depth = ((UTL_Sin(angle) >> 8) * radius) >> 8;
+    depth = (FIXED8(UTL_Sin(angle)) * radius) >> 8;
     /* Distance to the viewer from the tilt: size */
-    dist = 0x10000 - (((UTL_Cos(iSkullTilt) >> 8) * depth) >> 7);
+    dist = 0x10000 - ((FIXED8(UTL_Cos(iSkullTilt)) * depth) >> 7);
     scale = dist < 16 ? FIXED(4096) : 0x10000000 / (dist >> 4);
     obj->gob_xScale = scale;
     obj->gob_yScale = scale;
-    obj->gob_xpos = pMorphina->gob_xpos + (UTL_Cos(angle) >> 8) * radius;
-    obj->gob_ypos = pMorphina->gob_ypos + (UTL_Sin(iSkullTilt) >> 8) * depth + iSkullOffsetY;
+    obj->gob_xpos = pMorphina->gob_xpos + FIXED8(UTL_Cos(angle)) * radius;
+    obj->gob_ypos = pMorphina->gob_ypos + FIXED8(UTL_Sin(iSkullTilt)) * depth + iSkullOffsetY;
     obj->gob_flashTime--;
     if (obj->gob_flashTime < 0) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
         if (angle > 16 && angle < 112) {
             /* Skulls in front are drawn twice, so they glow */
             savedPixc = obj->gob_pixc;
-            obj->gob_pixc = 0x1f801c80;
+            obj->gob_pixc = PIXC_GLOW_HALF;
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
             obj->gob_pixc = savedPixc;
         }
@@ -353,7 +353,7 @@ void CyanSkullDraw(CyanSkull *obj)
     else {
         /* Hit: flashes every second frame */
         savedPixc = obj->gob_pixc;
-        obj->gob_pixc = 0x1d001d00;
+        obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
         obj->gob_pixc = savedPixc;
     }
@@ -373,15 +373,15 @@ void CyanSkullClid(CyanSkull *obj, CollideInfo *clid)
     if (obj->skl_angle <= 16 || obj->skl_angle >= 112) {
         return;
     }
-    ownArea = obj->gob_phaClid->gxha_left & 0xffff;
-    otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
+    ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+    otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
     bPlayer = (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER;
-    if (bPlayer && bInvincibilityPowerUp == 0 && (otherArea == ownArea || ownArea == 1)) {
+    if (bPlayer && bInvincibilityPowerUp == 0 && (otherArea == ownArea || ownArea == HA_ATTACK)) {
         PlayerTakeHit();
         return;
     }
-    if ((bPlayer && bInvincibilityPowerUp != 0) || ownArea == 2 || otherArea == 1) {
-        if (otherArea != 3) {
+    if ((bPlayer && bInvincibilityPowerUp != 0) || ownArea == HA_VULNERABLE || otherArea == HA_ATTACK) {
+        if (otherArea != HA_MOUTH) {
             /* Gex broke it: empty frame */
             GOB_MakeSoundDefault((GXObject *)pMorphina, SFX_SKULL_BREAKS);
             obj->gob_currentFrameIndex = 0;

@@ -6,21 +6,21 @@
 static __inline int UTL_Sin(int angle)
 {
     angle &= 0xff;
-    if (angle <= 0x40) {
+    if (angle <= DEGREES(90)) {
         return aiSinQuarter[angle];
     }
-    if (angle <= 0x80) {
-        return aiSinQuarter[0x80 - angle];
+    if (angle <= DEGREES(180)) {
+        return aiSinQuarter[DEGREES(180) - angle];
     }
-    if (angle <= 0xc0) {
-        return -aiSinQuarter[angle - 0x80];
+    if (angle <= DEGREES(270)) {
+        return -aiSinQuarter[angle - DEGREES(180)];
     }
-    return -aiSinQuarter[0x100 - angle];
+    return -aiSinQuarter[DEGREES(360) - angle];
 }
 
 static __inline int UTL_Cos(int angle)
 {
-    return UTL_Sin(angle + 0x40);
+    return UTL_Sin(angle + DEGREES(90));
 }
 
 /* Room for nWords in the primitive buffer. When it is full it starts again at the beginning */
@@ -76,7 +76,16 @@ static __inline void GOB_ResetPlatformHit(GXObject *obj)
 /* Direction of Gex on a wall: bits 0-2 = gob_angle in steps of 45 degrees, bit 3 = flipped */
 static __inline uint PlayerGetOrientation(GXPlayer *player)
 {
-    return ((player->gob_flags & OB_FLIPX) >> 28) | (player->gob_angle >> 21);
+    return ((player->gob_flags & OB_FLIPX) >> 28) | GEX_ANGLE_EIGHTH(player->gob_angle);
+}
+
+static __inline void PlayerSetOrientation(GXPlayer *player, uint orient)
+{
+    player->gob_angle = ORIENT_ANGLE(orient);
+    player->gob_flags &= ~OB_FLIPX;
+    if ((orient & ORIENT_FLIPPED) != 0) {
+        player->gob_flags |= OB_FLIPX;
+    }
 }
 
 /* Colour of a texel of the current texture page (pTexPage, palette pDrawClut). 0 = transparent */
@@ -105,7 +114,7 @@ static __inline ushort GPU_GetTexel16bpp(int u, int v)
 static __inline ushort GPU_Blend(ushort pixel, ushort background)
 {
     if ((pixel & 0x8000) != 0) {
-        return ((pixel >> 1) & 0x3def) + ((background >> 1) & 0x3def);
+        return RGB555_HALF(pixel) + RGB555_HALF(background);
     }
     return pixel;
 }

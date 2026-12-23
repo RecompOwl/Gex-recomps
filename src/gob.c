@@ -89,8 +89,8 @@ GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
         obj->gob_clidFunc = aObjectTypeTable[type].gdat_clidFunc;
         obj->gob_doitFunc = aObjectTypeTable[type].gdat_doitFunc;
         obj->gob_drawFunc = aObjectTypeTable[type].gdat_drawFunc;
-        CLD_AddObjectCollision(obj, (aObjectTypeTable[type].gdat_flags & OB_CLDPRIO_MASK) >> 4,
-                               (aObjectTypeTable[type].gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
+        CLD_AddObjectCollision(obj, CLD_PRIORITY(aObjectTypeTable[type].gdat_flags),
+                               CLD_TYPE(aObjectTypeTable[type].gdat_flags), CLD_CheckCollisionNormal);
         GOB_ExecInitFunc(obj, 0);
         nActiveObjects++;
     }
@@ -130,8 +130,8 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
         obj->gob_clidFunc = aObjectTypeTable[type].gdat_clidFunc;
         obj->gob_doitFunc = aObjectTypeTable[type].gdat_doitFunc;
         obj->gob_drawFunc = aObjectTypeTable[type].gdat_drawFunc;
-        CLD_AddObjectCollision(obj, (aObjectTypeTable[type].gdat_flags & OB_CLDPRIO_MASK) >> 4,
-                               (aObjectTypeTable[type].gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
+        CLD_AddObjectCollision(obj, CLD_PRIORITY(aObjectTypeTable[type].gdat_flags),
+                               CLD_TYPE(aObjectTypeTable[type].gdat_flags), CLD_CheckCollisionNormal);
         loadObjIt = paObjectLoadDataTable[id - 1].gte_initData;
         /* Start values of the object from the level file */
         while (loadObjIt->goid_gobPropertyOffset != 0) {
@@ -212,8 +212,8 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     obj->gob_poit = tracker;
     /* Mark the map entry as in use */
     intro->oin_IndexByYNType |= 0x8000;
-    CLD_AddObjectCollision(obj, (typeData->gdat_flags & OB_CLDPRIO_MASK) >> 4,
-                           (typeData->gdat_flags & OB_CLDTYPE_MASK) >> 8, CLD_CheckCollisionNormal);
+    CLD_AddObjectCollision(obj, CLD_PRIORITY(typeData->gdat_flags), CLD_TYPE(typeData->gdat_flags),
+                           CLD_CheckCollisionNormal);
     if (loadId != 0) {
         /* Start values shared by all objects with these graphics */
         for (initData = paObjectLoadDataTable[loadId - 1].gte_initData; initData->goid_gobPropertyOffset != 0;

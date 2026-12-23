@@ -147,7 +147,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 w = part->cdp_width;
                 h = part->cdp_height;
                 texInfo = &pTileTexInfo[image->cdu_image.cdi_cacheSlot];
-                bHalfTransparent = (tile->mt_pixc & 0x8080) != 0;
+                bHalfTransparent = (tile->mt_pixc & PIXC_TRANSPARENT) != 0;
                 if ((tileRef & 0x2000) == 0) {
                     ppTailA = &pTileLoTailA;
                     ppTailB = &pTileLoTailB;
@@ -158,7 +158,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                     ppTailB = &pTileHiTailB;
                     pLastTPage = &aLastTPage[1];
                 }
-                if ((image->cdu_image.cdi_flags & 3) != 2) {
+                if ((image->cdu_image.cdi_flags & IMG_DEPTH_MASK) != TEX_16BIT) {
                     clut = DRAW_CacheClut(tile->mt_plut);
                 }
                 /* The copy for list B is moved by half of the camera movement */
@@ -168,7 +168,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                     sprt->r0 = u8FadeR;
                     sprt->g0 = u8FadeG;
                     sprt->b0 = u8FadeB;
-                    sprt->code = bHalfTransparent ? 0x66 : 0x64;
+                    sprt->code = bHalfTransparent ? PRIM_SPRT | PRIM_TRANSPARENT : PRIM_SPRT;
                     sprt->x0 = sx + part->cdp_x;
                     sprt->y0 = sy + part->cdp_y;
                     sprt->w = w;
@@ -213,7 +213,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 poly->r0 = u8FadeR;
                 poly->g0 = u8FadeG;
                 poly->b0 = u8FadeB;
-                poly->code = bHalfTransparent ? 0x2e : 0x2c;
+                poly->code = bHalfTransparent ? PRIM_POLY_FT4 | PRIM_TRANSPARENT : PRIM_POLY_FT4;
                 poly->tpage = texInfo->dti_tpage;
                 *pLastTPage = texInfo->dti_tpage;
                 poly->clut = clut;
@@ -388,15 +388,15 @@ void RM_ExtraResolve(CD_UIMAGE *image)
     image->cdu_image.cdi_cacheSlot = (short)nTileTexInfo;
     info = &pTileTexInfo[nTileTexInfo];
     nTileTexInfo++;
-    depth = image->cdu_image.cdi_flags & 3;
+    depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
     /* Texture page: x / 64, y / 256, colour depth */
     info->dti_tpage = ((info->dti_x >> 6) & 0xf) | ((info->dti_y >> 4) & 0x10) | (depth << 7);
     info->dti_v = (uchar)info->dti_y;
     /* u in texels: 8-bit, 16-bit or 4-bit image */
-    if (depth == 1) {
+    if (depth == TEX_8BIT) {
         info->dti_u = (info->dti_x & 0x3f) * 2;
     }
-    else if (depth == 2) {
+    else if (depth == TEX_16BIT) {
         info->dti_u = info->dti_x & 0x3f;
     }
     else {

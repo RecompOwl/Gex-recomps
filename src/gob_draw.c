@@ -206,12 +206,12 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
             continue;
         }
         /* On the screen: load texture and palette */
-        depth = image->cdu_image.cdi_flags & 3;
+        depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
         width = image->cdu_image.cdi_width >> 16;
         height = image->cdu_image.cdi_height >> 16;
         pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
         rgbCode = DRAW_PixcToRGB(pixc);
-        if ((image->cdu_image.cdi_flags & 0x40) != 0) {
+        if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
             tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
         }
         else if (image->cdu_parts[1].cdp_dataOffset == 0) {
@@ -220,10 +220,10 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         else {
             slot = DRAW_CacheImageMulti(image);
         }
-        if (depth != 2) {
+        if (depth != TEX_16BIT) {
             clut = DRAW_CacheClut(objPlut != NULL ? objPlut : img->gximg_plut);
         }
-        rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
+        rgbCode |= (pixc & PIXC_TRANSPARENT) == 0 ? 0x2c000000 : 0x2e000000;
         /* Large images have several parts: each gets its share of the quad */
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
             poly = DRAW_AllocPrim(20);
@@ -246,7 +246,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
             point = GOB_PointInQuad(quad, partRight, partBottom, width, height);
             poly->x3 = point.x;
             poly->y3 = point.y;
-            if ((image->cdu_image.cdi_flags & 0x40) == 0) {
+            if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
                 tpage = slot->dcs_tpage;
                 u = slot->dcs_u;
                 v = slot->dcs_v;
@@ -258,8 +258,8 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
                 v = tex->dti_v;
                 tex++;
             }
-            if ((pixc & 1) == 0) {
-                tpage |= 0x20;
+            if ((pixc & PIXC_HALF_AND_HALF) == 0) {
+                tpage |= TPAGE_ADD;
             }
             poly->tpage = tpage;
             u16LastTPage = tpage;
@@ -418,7 +418,7 @@ void GOB_DisplayObjectScaled(GXObject *obj)
             continue;
         }
         /* On the screen: load texture and palette */
-        depth = image->cdu_image.cdi_flags & 3;
+        depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
         width = image->cdu_image.cdi_width >> 16;
         height = image->cdu_image.cdi_height >> 16;
         pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
@@ -433,7 +433,7 @@ void GOB_DisplayObjectScaled(GXObject *obj)
             top = bottom;
             bottom = old;
         }
-        if ((image->cdu_image.cdi_flags & 0x40) != 0) {
+        if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
             tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
         }
         else if (image->cdu_parts[1].cdp_dataOffset == 0) {
@@ -442,10 +442,10 @@ void GOB_DisplayObjectScaled(GXObject *obj)
         else {
             slot = DRAW_CacheImageMulti(image);
         }
-        if (depth != 2) {
+        if (depth != TEX_16BIT) {
             clut = DRAW_CacheClut(objPlut != NULL ? objPlut : img->gximg_plut);
         }
-        rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
+        rgbCode |= (pixc & PIXC_TRANSPARENT) == 0 ? 0x2c000000 : 0x2e000000;
         /* Large images have several parts */
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
             poly = DRAW_AllocPrim(20);
@@ -458,7 +458,7 @@ void GOB_DisplayObjectScaled(GXObject *obj)
             poly->x1 = poly->x3 = left + (part->cdp_x + part->cdp_width) * (right - left) / width;
             poly->y0 = poly->y1 = top + part->cdp_y * (bottom - top) / height;
             poly->y2 = poly->y3 = top + (part->cdp_y + part->cdp_height) * (bottom - top) / height;
-            if ((image->cdu_image.cdi_flags & 0x40) == 0) {
+            if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
                 tpage = slot->dcs_tpage;
                 u = slot->dcs_u;
                 v = slot->dcs_v;
@@ -470,8 +470,8 @@ void GOB_DisplayObjectScaled(GXObject *obj)
                 v = tex->dti_v;
                 tex++;
             }
-            if ((pixc & 1) == 0) {
-                tpage |= 0x20;
+            if ((pixc & PIXC_HALF_AND_HALF) == 0) {
+                tpage |= TPAGE_ADD;
             }
             poly->tpage = tpage;
             u16LastTPage = tpage;
@@ -545,12 +545,12 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     }
     width = image->cdu_image.cdi_width >> 16;
     height = image->cdu_image.cdi_height >> 16;
-    depth = image->cdu_image.cdi_flags & 3;
+    depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
     /* The object's blend setting wins over the image's */
     pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
     rgbCode = DRAW_PixcToRGB(pixc);
     /* 0x40: already in VRAM, otherwise load it into the cache */
-    if ((image->cdu_image.cdi_flags & 0x40) != 0) {
+    if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
         tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
     }
     else if (image->cdu_parts[1].cdp_dataOffset == 0) {
@@ -560,7 +560,7 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
         slot = DRAW_CacheImageMulti(image);
     }
     /* Everything but 16-bit needs a palette */
-    if (depth != 2) {
+    if (depth != TEX_16BIT) {
         clut = DRAW_CacheClut(plut != NULL ? plut : img->gximg_plut);
     }
     /* Corners in whole pixels: top left, top right, bottom left, bottom right */
@@ -572,7 +572,7 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     quad[2].y = (short)GEX_POS_PIXEL(y3);
     quad[3].x = (short)GEX_POS_PIXEL(x2);
     quad[3].y = (short)GEX_POS_PIXEL(y2);
-    rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
+    rgbCode |= (pixc & PIXC_TRANSPARENT) == 0 ? 0x2c000000 : 0x2e000000;
     /* One textured quad per image part */
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
         poly = DRAW_AllocPrim(20);
@@ -595,7 +595,7 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
         point = GOB_PointInQuad(quad, partRight, partBottom, width, height);
         poly->x3 = point.x;
         poly->y3 = point.y;
-        if ((image->cdu_image.cdi_flags & 0x40) == 0) {
+        if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
             tpage = slot->dcs_tpage;
             u = slot->dcs_u;
             v = slot->dcs_v;
@@ -607,9 +607,9 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
             v = tex->dti_v;
             tex++;
         }
-        if ((pixc & 1) == 0) {
+        if ((pixc & PIXC_HALF_AND_HALF) == 0) {
             /* 0x20 = half transparent */
-            tpage |= 0x20;
+            tpage |= TPAGE_ADD;
         }
         poly->tpage = tpage;
         u16LastTPage = tpage;
@@ -760,7 +760,7 @@ void GOB_DisplayObject(GXObject *obj)
 }
 
 /* 0x444800
-   Filled rectangle (16.16 pixels); colour RGB555 with red on top, pixc & 0x8080 = half transparent. cel is not
+   Filled rectangle (16.16 pixels); colour RGB555 with red on top, pixc & PIXC_TRANSPARENT = half transparent. cel is not
    used on PC
    [OFFICIAL_ALPHA] name verified against alpha 0x5954 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x05954
@@ -787,7 +787,7 @@ void DrawARect(void *cel, int x, int y, int w, int h, uint rgb555, uint pixc)
     tile->r0 = (rgb555 >> 7) & 0xf8;
     tile->g0 = (rgb555 >> 2) & 0xf8;
     tile->b0 = (uchar)(rgb555 << 3);
-    if ((pixc & 0x8080) != 0) {
+    if ((pixc & PIXC_TRANSPARENT) != 0) {
         /* Half transparent */
         tile->code |= 2;
     }

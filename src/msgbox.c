@@ -171,7 +171,7 @@ void MsgBoxDoit(MsgBox *obj)
 void MsgBoxClid(MsgBox *obj, CollideInfo *clid)
 {
     if (clid->cld_small != 0 && (obj->mb_state & 0xf) == 0 &&
-        (obj->gob_pgobClidWith->gob_phaClid->gxha_left & 0xffff) == 1) {
+        HIT_AREA_TYPE(obj->gob_pgobClidWith->gob_phaClid) == HA_ATTACK) {
         obj->mb_width = 0;
         obj->mb_height = 0;
         obj->mb_state = (obj->mb_state & 0xfffffff1) | 1;

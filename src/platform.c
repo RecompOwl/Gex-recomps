@@ -443,7 +443,7 @@ static void PlatformUseContourEnd(FrameInfo *fi, bool last)
     GXContour *contour;
     int height;
 
-    if ((fi->fi_frame->gxfrm_left & 2) != 0) {
+    if ((fi->fi_frame->gxfrm_left & FRM_HAS_CONTOUR) != 0) {
         contour = fi->fi_frame->gxfrm_contour;
         height = contour->gxcon_data[last ? contour->gxcon_width - 1 : 0];
         if (height != 0) {
@@ -475,7 +475,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     dyPlat = plat->gob_ypos - plat->gob_yold;
     obj = plat->gob_pgobClidWith;
     isPlayer = (GXObject *)pPlayer == obj;
-    if (clid->cld_small != 0 && (plat->gob_phaClid->gxha_left & 0xffff) == 1 && isPlayer) {
+    if (clid->cld_small != 0 && HIT_AREA_TYPE(plat->gob_phaClid) == HA_ATTACK && isPlayer) {
         /* Hit area type 1 of a platform hurts Gex */
         PlayerTakeHit();
     }
@@ -581,7 +581,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
         obj->gob_ypos += dyPlat;
         TILES_CheckYTileClid(pLevData, obj, NULL);
     }
-    if ((platFrame->gxfrm_left & 2) == 0) {
+    if ((platFrame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
         surfaceY = clid->cld_g.fi_top;
     }
     else {
@@ -611,7 +611,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     if (oldFrame == NULL) {
         oldTop = surfaceY - GEX_POS(16);
     }
-    else if ((oldFrame->gxfrm_left & 2) == 0) {
+    else if ((oldFrame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
         oldTop = clid->cld_g.fi_top;
     }
     else {

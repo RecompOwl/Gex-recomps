@@ -76,17 +76,18 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
     if (clid->cld_small == 0 || obj->gob_flashTime > 0) {
         return;
     }
-    ownArea = obj->gob_phaClid->gxha_left & 0xffff;
-    otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
+    ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+    otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
     ownClidType = obj->gob_flags & OB_CLDTYPE_MASK;
     otherClidType = obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK;
-    if (ownArea == 5) {
+    if (ownArea == HA_IGNORED) {
         return;
     }
     if (obj->gob_pgobClidWith->gob_type == OBT_PLAYER && (obj->gob_flags2 & OB2_HARMLESS) == 0 &&
         otherClidType == OB_CLD_PLAYER && bInvincibilityPowerUp == 0 &&
-        (otherArea == ownArea || ownArea == 1 || ownArea == 7 || otherArea == 2 || otherArea == 6 ||
-         (otherArea == 0 && ownArea == 8) || (otherArea == 8 && ownArea == 0))) {
+        (otherArea == ownArea || ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE || otherArea == HA_VULNERABLE ||
+         otherArea == HA_VULNERABLE_NO_BOUNCE || (otherArea == HA_BODY && ownArea == HA_BODY_NO_BOUNCE) ||
+         (otherArea == HA_BODY_NO_BOUNCE && ownArea == HA_BODY))) {
         /* Event 13 HITGX: Gex is hurt by this object */
         if (iDebugLevel > 1) {
             DEBUG_Printf("Damage To GEX\n");
@@ -96,15 +97,17 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
         return;
     }
     if (otherClidType == OB_CLD_BREATH ||
-        (otherClidType == OB_CLD_PLAYER && otherArea != 3 &&
-         (bInvincibilityPowerUp != 0 || ownArea == 2 || ownArea == 6 || otherArea == 1 || otherArea == 7))) {
+        (otherClidType == OB_CLD_PLAYER && otherArea != HA_MOUTH &&
+         (bInvincibilityPowerUp != 0 || ownArea == HA_VULNERABLE || ownArea == HA_VULNERABLE_NO_BOUNCE ||
+          otherArea == HA_ATTACK || otherArea == HA_ATTACK_NO_BOUNCE))) {
         /* Hit by the tail, a stomp or something Gex spat: event 1 GXHIT, and 18 WHACKED for the tail or an
            invincible Gex */
         pScriptClidArg = clid;
         for (i = 0; i < 12; i++) {
             event = obj->gob_events[i].goe_eventType;
-            if (event == SEV_GXHIT || (event == SEV_WHACKED && ((otherClidType == OB_CLD_PLAYER && otherArea == 1) ||
-                                                                bInvincibilityPowerUp != 0))) {
+            if (event == SEV_GXHIT ||
+                (event == SEV_WHACKED &&
+                 ((otherClidType == OB_CLD_PLAYER && otherArea == HA_ATTACK) || bInvincibilityPowerUp != 0))) {
                 SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[i].goe_eventScript, event);
             }
         }
@@ -229,7 +232,7 @@ void ScriptObjDraw(GXObject *obj)
         else {
             /* Flashing: every second tick with this bright pixel mode */
             origPixc = obj->gob_pixc;
-            obj->gob_pixc = 0x1d001d00;
+            obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
             GOB_DisplayObject(obj);
             obj->gob_pixc = origPixc;
         }
@@ -249,7 +252,7 @@ void ScriptObjDraw(GXObject *obj)
         }
         else {
             origPixc = obj->gob_pixc;
-            obj->gob_pixc = 0x1d001d00;
+            obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
             GOB_DisplayObjectScaleAndRotate(obj);
             obj->gob_pixc = origPixc;
         }

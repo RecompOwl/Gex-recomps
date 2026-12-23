@@ -457,7 +457,7 @@ void GPU_DrawTile(int x, int y, int w, int h, ushort colour, int bSemi)
             }
             else {
                 /* Half of the colour + half of the background */
-                row[n] = ((colour >> 1) & 0x3def) + ((row[n] >> 1) & 0x3def);
+                row[n] = RGB555_HALF(colour) + RGB555_HALF(row[n]);
             }
         }
         row += 1024;

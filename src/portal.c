@@ -55,7 +55,7 @@ void DrawPulsingRed(GXObject *obj)
         iPulseStep++;
     }
     /* Then the same picture in red over it */
-    obj->gob_pixc = 0x1f801f80;
+    obj->gob_pixc = PIXC_GLOW;
     GOB_DisplayObjectScaleAndRotate(obj);
     obj->gob_xpos = savedX;
     obj->gob_ypos = savedY;

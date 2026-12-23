@@ -43,7 +43,7 @@ void GOB_DrawHud(GXObject *obj)
     sprintf(text, "%07ld", iScore);
     HudDrawDigits(obj, text, 7, GEX_POS(28));
     /* Fly picture and number of flies, 100 flies = one life */
-    if ((uTimer & 1) != 0) {
+    if (uTimer % 2 != 0) {
         iHudFlyFrame++;
     }
     obj->gob_currentFrameGroup = 4;

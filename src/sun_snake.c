@@ -532,7 +532,7 @@ void SunSnakeDoit(SunSnake *obj)
         if (SunSnakeUpdate() != 0) {
             nSunSnakeEndTicks = 180;
             iSunSnakeState = 6;
-            SND_PlaySound2D(SFX_SNAKE_DIES, 255);
+            SND_PlaySound2D(SFX_SNAKE_DIES, SFX_2D_FULL_VOLUME);
             return;
         }
         break;
@@ -573,17 +573,17 @@ void SunSnakeClid(SunSnake *obj, CollideInfo *clid)
     uint ownArea;
 
     if (clid->cld_small != 0) {
-        ownArea = obj->gob_phaClid->gxha_left & 0xffff;
-        otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
+        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
         if (((byte)(obj->gob_pgobClidWith->gob_flags >> 8) & 0xf) == 2 && bInvincibilityPowerUp == 0 &&
-            (ownArea == otherArea || ownArea == 1)) {
+            (ownArea == otherArea || ownArea == HA_ATTACK)) {
             if (iDebugLevel > 1) {
                 printf("Damage To GEX\n");
             }
             PlayerTakeHit();
             return;
         }
-        if (otherArea == 1) {
+        if (otherArea == HA_ATTACK) {
             bSunSnakeHit = 1;
         }
     }
