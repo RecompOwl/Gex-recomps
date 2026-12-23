@@ -57,7 +57,7 @@ void TallyDoit(Tally *obj)
             obj->tal_points = obj->tal_points == 0 ? 250 : obj->tal_points * 2;
         }
         GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
-        SND_PlaySound2D(114, 255);
+        SND_PlaySound2D(SFX_TALLY_COUNT, 255);
         obj->gob_xpos += GEX_POS(14);
         TallyPrintNumber(obj->tal_step, obj->tal_points);
         if (bBoss) {
@@ -79,7 +79,7 @@ void TallyDoit(Tally *obj)
             }
             nLives++;
             obj->tal_count++;
-            SND_PlaySound2D(114, 255);
+            SND_PlaySound2D(SFX_TALLY_COUNT, 255);
             TallyPrintNumber(3, obj->tal_count);
             break;
         }
@@ -111,7 +111,7 @@ void TallyDoit(Tally *obj)
             obj->tal_points = obj->tal_points == 0 ? 2000 : obj->tal_points * 2;
         }
         GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
-        SND_PlaySound2D(114, 255);
+        SND_PlaySound2D(SFX_TALLY_COUNT, 255);
         TallyPrintNumber(line, obj->tal_points);
         obj->gob_xpos -= GEX_POS(14);
         break;

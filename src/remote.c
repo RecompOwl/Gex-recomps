@@ -134,7 +134,7 @@ void CameraDoorInit(CameraDoor *obj)
         return;
     }
     if ((uint)(byte)abReachedCheckpoints[iPlayingLevel] != obj->cdr_doorId) {
-        SND_VoiceAddSituation(74);
+        SND_VoiceAddSituation(VS_CHECKPOINT);
         return;
     }
     if (iDoorPosX < 0 || iStartDoorType != 1 || bIntroducingObjectsLock == 0) {
@@ -233,7 +233,7 @@ void CameraDoorDoit(CameraDoor *obj)
         }
         if (obj->cdr_bCloseSound == 0) {
             obj->cdr_bCloseSound = 1;
-            GOB_MakeSoundDefault((GXObject *)obj, 196);
+            GOB_MakeSoundDefault((GXObject *)obj, SFX_CAMERA_CLOSES);
         }
         if (CameraDoorNextFrame(obj) != 0 && obj->gob_currentFrameIndex > 8) {
             obj->cdr_state = 3;
@@ -259,7 +259,7 @@ void CameraDoorDoit(CameraDoor *obj)
                 flash->gob_currentFrameGroup = 3;
                 GOB_SetObjectDisplayPriority((GXObject *)flash, 9);
                 bCameraFlash = 1;
-                GOB_MakeSoundDefault((GXObject *)obj, 195);
+                GOB_MakeSoundDefault((GXObject *)obj, SFX_CAMERA_FLASH);
             }
         }
     }
@@ -297,7 +297,7 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
         obj->cdr_state = 1;
         obj->gob_currentFrameGroup = 0;
         obj->gob_currentFrameIndex = 0;
-        SND_VoicePlay(74);
+        SND_VoicePlay(VS_CHECKPOINT);
     }
 }
 
@@ -396,7 +396,7 @@ void RemoteClid(Remote *obj, CollideInfo *clid)
     /* Remote = level << 8 | kind */
     PlayerAddHeldRemote((((obj->rem_style << 16) | obj->rem_level) << 8) | obj->rem_kind);
     iScriptVar1 = 1;
-    GOB_MakeSoundDefault((GXObject *)obj, 172);
+    GOB_MakeSoundDefault((GXObject *)obj, SFX_REMOTE_TAKEN);
     for (nSparks = 0; nSparks < 20; nSparks++) {
         objLoadData = pPlayerObjectLoadData;
         /* 20 sparks around it */
@@ -414,7 +414,7 @@ void RemoteClid(Remote *obj, CollideInfo *clid)
             value = UTL_ReallyRandom(2);
             rnd = UTL_ReallyRandom(iRemoteSparkYVel);
             spark->gob_yVel = (value == 0 ? 1 : -1) * (iRemoteSparkYVel + rnd);
-            spark->gob_currentFrameGroup = 32;
+            spark->gob_currentFrameGroup = GXA_ICE_SPARKLE;
             spark->prt_ticksPerFrame = nRemoteSparkTicks;
             spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
             GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);

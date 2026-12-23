@@ -63,8 +63,8 @@ void M1_MakePassword(char *password)
     }
     PASS_PutBits(abPasswordBits, uRemotePieces, bitPos + 1, 5);
     /* 2 bits: level 8 (cartoon2) */
-    if ((abLevelProgress[8] & LVP_FINISHED) == 0) {
-        if (abBarRemote[8] != 0 || (level8State = 0, (abLevelProgress[8] & LVP_OPEN) != 0)) {
+    if ((abLevelProgress[LV_CARTOON2] & LVP_FINISHED) == 0) {
+        if (abBarRemote[8] != 0 || (level8State = 0, (abLevelProgress[LV_CARTOON2] & LVP_OPEN) != 0)) {
             level8State = 2;
         }
     }
@@ -127,14 +127,14 @@ int M1_ApplyPassword(char *password)
     uRemotePieces = PASS_GetBits(abPasswordBits, 16, 5);
     level8State = PASS_GetBits(abPasswordBits, 21, 2) & 0xff;
     if (level8State == 1) {
-        abLevelProgress[8] = LVP_FINISHED | LVP_OPEN;
+        abLevelProgress[LV_CARTOON2] = LVP_FINISHED | LVP_OPEN;
     }
     else if (level8State == 2) {
-        abLevelProgress[8] = LVP_OPEN;
+        abLevelProgress[LV_CARTOON2] = LVP_OPEN;
     }
     else {
-        abLevelProgress[8] = 0;
-        abLevelProgress[9] &= ~LVP_FINISHED;
+        abLevelProgress[LV_CARTOON2] = 0;
+        abLevelProgress[LV_CARTOON3] &= ~LVP_FINISHED;
     }
     abLevelProgress[LV_MAP_GRAVE] = LVP_OPEN;
     iPrevLevel = iCurrentLevel == LV_MAP_DOME ? LV_MAP_KUNGFU : LV_MAP_DOME;
@@ -276,7 +276,7 @@ int PASS_Decode(byte *pBits, char *text)
    Clears the progress, applies the typed password and goes to the map */
 void M1_StartFromPassword(void)
 {
-    SND_VoicePlay(1);
+    SND_VoicePlay(VS_TITLE);
     eExitTransition = ET_FADE;
     MNU_RestorePadMap();
     iGameMode = GM_LOAD_SCENE;
@@ -286,17 +286,17 @@ void M1_StartFromPassword(void)
     PlayerClearHeldRemotes();
     /* Bad password: new game; level 3, bonus level 0x3E and the maps are open */
     if (M1_ApplyPassword(szPasswordEntry) == 0) {
-        abLevelProgress[49] = LVP_OPEN;
-        abLevelProgress[3] = LVP_OPEN;
-        abLevelProgress[62] = LVP_OPEN;
+        abLevelProgress[LV_MAP_GRAVE] = LVP_OPEN;
+        abLevelProgress[LV_GRAVE4] = LVP_OPEN;
+        abLevelProgress[LV_BONUS_7] = LVP_OPEN;
         bShowGuideBoxes = 1;
         iCurrentLevel = LV_MAP_DOME;
         iPrevLevel = LV_MAP_GRAVE;
         uRemotePieces = 0;
-        abLevelProgress[55] = LVP_OPEN;
+        abLevelProgress[LV_MAP_DOME] = LVP_OPEN;
         return;
     }
     bShowGuideBoxes = 0;
-    abLevelProgress[55] = LVP_OPEN;
+    abLevelProgress[LV_MAP_DOME] = LVP_OPEN;
     abPadPressed.right = 0;
 }

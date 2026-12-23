@@ -62,7 +62,7 @@ int M1_BreakTilesAt(int x, int y)
     left = GEX_POS_TILE_START(x) + aBreakCornerOffset[corner].x;
     top = GEX_POS_TILE_START(y) + aBreakCornerOffset[corner].y;
     /* The centre tile (0x48-0x4b) says which graphics the pieces use */
-    kind = M1_GetAttributeAt(pLevData, left + GEX_POS(32), top + GEX_POS(32)) - 0x48;
+    kind = M1_GetAttributeAt(pLevData, left + GEX_POS(32), top + GEX_POS(32)) - TA_BREAKABLE_CENTRE;
     if (kind < 0 || kind > 3) {
         DEBUG_PrintToDebugger("Error: Breakable center not found at (%ld, %ld)\n", left / 0x200000 + 1,
                               top / 0x200000 + 1);
@@ -72,7 +72,7 @@ int M1_BreakTilesAt(int x, int y)
         DEBUG_PrintToDebugger("Error: no breakable object for break type %ld\n", kind);
         return 1;
     }
-    SND_PlaySound2D(131, 128);
+    SND_PlaySound2D(SFX_BLOCK_BREAKS, 128);
     i = 0;
     for (row = 0; row < 3; row++) {
         y = top + row * 0x200000;

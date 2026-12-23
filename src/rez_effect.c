@@ -327,7 +327,7 @@ void RezOutAll(GXObject *rezObj)
             }
             nRezOutsInARow++;
             if (nRezOutsInARow > 2) {
-                SND_VoicePlay(21);
+                SND_VoicePlay(VS_THREE_REZZED_OUT);
             }
         }
         rezObj->gob_doitFunc = NULL;

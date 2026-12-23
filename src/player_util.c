@@ -243,7 +243,7 @@ int PlayerInWater(GXPlayer *player)
         pWaterCheckPlayer = player;
         uInWaterTimer = uTimer;
         attr = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - GEX_POS(8));
-        if (attr >= 80 && attr < 84) {
+        if (attr >= TA_WATER && attr < TA_SAND_LEFT) {
             player->gob_flags2 |= OB2_IN_WATER;
         }
     }
@@ -260,7 +260,7 @@ int PlayerGetWaterSlowdown(GXPlayer *player)
         return 0;
     }
     divisor = 2;
-    if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos) == 82) {
+    if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos) == TA_WATER_SLOW) {
         divisor = 8;
     }
     return divisor;
@@ -336,10 +336,10 @@ void SandDraw(SandGrain *obj)
     }
     /* Conveyor tiles carry it 2 pixels left / right */
     switch (M1_GetAttributeAt(pLevData, obj->gob_xpos, obj->gob_ypos)) {
-    case 0x54:
+    case TA_SAND_LEFT:
         obj->gob_xpos -= GEX_POS(2);
         break;
-    case 0x55:
+    case TA_SAND_RIGHT:
         obj->gob_xpos += GEX_POS(2);
         break;
     default:
@@ -371,7 +371,7 @@ void PlayerSpawnSand(GXPlayer *player)
             if (obj != NULL) {
                 obj->gob_drawFunc = (ObjectFunc *)SandDraw;
                 if ((uTimer & 0xf) == 0) {
-                    SND_VoicePlay(25);
+                    SND_VoicePlay(VS_SAND);
                 }
                 GOB_PutObjectInfrontOfObject((GXObject *)obj, (GXObject *)player);
             }
@@ -388,33 +388,33 @@ int PlayerApplyConveyors(GXPlayer *player)
         pConveyorPlayer = player;
         uConveyorTimer = uTimer;
         switch (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos)) {
-        case 0x2d:
+        case TA_CONVEYOR_LEFT:
             if ((uTimer & 0x3f) == 0) {
-                SND_VoiceAddSituation(61);
+                SND_VoiceAddSituation(VS_CONVEYOR);
             }
-            SND_VoicePlay(61);
+            SND_VoicePlay(VS_CONVEYOR);
             player->gob_xpos -= GEX_POS(3);
             bOnConveyor = 1;
             return 1;
-        case 0x2e:
+        case TA_CONVEYOR_RIGHT:
             if ((uTimer & 0x3f) == 0) {
-                SND_VoiceAddSituation(61);
+                SND_VoiceAddSituation(VS_CONVEYOR);
             }
-            SND_VoicePlay(61);
+            SND_VoicePlay(VS_CONVEYOR);
             player->gob_xpos += GEX_POS(3);
             bOnConveyor = 1;
             return 1;
         default:
             bOnConveyor = 0;
             return 0;
-        case 0x54:
-            SND_VoicePlay(25);
+        case TA_SAND_LEFT:
+            SND_VoicePlay(VS_SAND);
             player->gob_xpos -= GEX_POS(1);
             PlayerSpawnSand(player);
             bOnConveyor = 1;
             return 1;
-        case 0x55:
-            SND_VoicePlay(25);
+        case TA_SAND_RIGHT:
+            SND_VoicePlay(VS_SAND);
             PlayerSpawnSand(player);
             player->gob_xpos += GEX_POS(1);
             bOnConveyor = 1;
@@ -683,7 +683,7 @@ int PlayerCheckLanding(GXPlayer *player)
         if (player->gob_yVel >= 0) {
             PlayerFollowGround(pLevData, player);
         }
-        iPlayerSoundRequest = 129;
+        iPlayerSoundRequest = SFX_HARD_LANDING;
         iBumperChain = 0;
     }
     return landed;
@@ -711,7 +711,7 @@ void GOB_MakeSplash(GXObject *obj)
             if (splash != NULL) {
                 splash->prt_ticksPerFrame = 3;
                 splash->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                GOB_MakeSoundDefault((GXObject *)splash, 254);
+                GOB_MakeSoundDefault((GXObject *)splash, SFX_SPLASH);
                 GOB_PutObjectInfrontOfObject((GXObject *)splash, obj);
             }
         }
@@ -785,7 +785,7 @@ int PlayerAtNoLeapTile(GXPlayer *player)
     orient = PlayerGetOrientation(player);
     attr = M1_GetAttributeAt(pLevData, aFacingTileOffset[orient].x + player->gob_xpos,
                              aFacingTileOffset[orient].y + player->gob_ypos);
-    return (uint)(attr == 87);
+    return (uint)(attr == TA_TIGHT);
 }
 
 /* 0x421900
@@ -1092,19 +1092,19 @@ int PlayerCheckStillOnWall(GXPlayer *player)
     }
     /* Crawling on a conveyor: 3 px per frame */
     switch (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos)) {
-    case 0x2d:
+    case TA_CONVEYOR_LEFT:
         player->gob_xpos -= GEX_POS(3);
         TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
         break;
-    case 0x2e:
+    case TA_CONVEYOR_RIGHT:
         player->gob_xpos += GEX_POS(3);
         TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
         break;
-    case 0x4e:
+    case TA_CONVEYOR_UP:
         player->gob_ypos -= GEX_POS(3);
         TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
         break;
-    case 0x4f:
+    case TA_CONVEYOR_DOWN:
         player->gob_ypos += GEX_POS(3);
         TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
     }
@@ -1182,7 +1182,7 @@ void PlayerSwallowEatenObject(void)
     E_OBJTYPE type;
 
     if (pEatenObject != NULL) {
-        iPlayerSoundRequest = 109;
+        iPlayerSoundRequest = SFX_SWALLOW;
         type = pEatenObject->gob_type;
         if ((type < 57 || type > 66) && type != OBT_PU_HEALTH && type != OBT_REZ_ARENA_TURRET) {
             iScriptVar4 = 1;
@@ -1215,7 +1215,7 @@ void PlayerEatObject(GXObject *obj)
     }
     if (type == OBT_PU_HEALTH) {
         /* Type 304: one health point */
-        GOB_MakeSound(obj, 145, 128, 96);
+        GOB_MakeSound(obj, SFX_EAT, 128, 96);
         if (iHealthPoints < nPawContainers) {
             iHealthPoints++;
         }
@@ -1328,7 +1328,7 @@ void PlayerBreatheOrSpit(GXPlayer *player)
                                    (checkClidFunc *)pMouthObject->gob_pCheckClidFunc);
             pMouthObject->gob_flags2 |= OB2_EVENT_SPIT;
             pMouthObject = NULL;
-            GOB_MakeSound((GXObject *)player, 110, 128, 96);
+            GOB_MakeSound((GXObject *)player, SFX_BREATH, 128, 96);
         }
     }
     else if (bInBonusLev == 0 && bBreathReady != 0 && GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
@@ -1400,7 +1400,7 @@ void PlayerBreatheOrSpit(GXPlayer *player)
     }
     if (GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0 && player->gob_work2 == 0) {
         /* Nothing to breathe: only the sound of the tongue */
-        iPlayerSoundRequest = 108;
+        iPlayerSoundRequest = SFX_SPIT;
         player->gob_work2++;
     }
 }

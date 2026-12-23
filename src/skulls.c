@@ -183,7 +183,7 @@ void CyanSkullDoit(CyanSkull *obj)
     /* Order 2: up by 2 pixels per tick */
     if (bSkullsRise != 0) {
         if ((uTimer & 0xf) == 0) {
-            SND_PlaySound2D(274, 160);
+            SND_PlaySound2D(SFX_SKULLS_RISE, 160);
         }
         iSkullOffsetY -= GEX_POS(2);
         if (iSkullOffsetY <= 0) {
@@ -253,7 +253,7 @@ void CyanSkullDoit(CyanSkull *obj)
         if (bOrbit != 0) {
             skull->skl_angle += step;
             if (i == 0 && (uTimer & 0xf) == 0) {
-                SND_PlaySound2D(275, 192);
+                SND_PlaySound2D(SFX_SKULLS_CIRCLE, 192);
             }
         }
         skull->skl_angle &= 0xff;
@@ -383,7 +383,7 @@ void CyanSkullClid(CyanSkull *obj, CollideInfo *clid)
     if ((bPlayer && bInvincibilityPowerUp != 0) || ownArea == 2 || otherArea == 1) {
         if (otherArea != 3) {
             /* Gex broke it: empty frame */
-            GOB_MakeSoundDefault((GXObject *)pMorphina, 277);
+            GOB_MakeSoundDefault((GXObject *)pMorphina, SFX_SKULL_BREAKS);
             obj->gob_currentFrameIndex = 0;
         }
     }

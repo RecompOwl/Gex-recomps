@@ -59,7 +59,7 @@ void GOB_DrawHud(GXObject *obj)
     obj->gob_ypos = iCameraY + GEX_POS(32);
     if (iFlies >= 100) {
         iFlies = 0;
-        SND_PlaySound2D(123, 256);
+        SND_PlaySound2D(SFX_EXTRA_LIFE, 256);
         nLives++;
     }
     sprintf(text, "%02ld", iFlies);
@@ -124,7 +124,7 @@ void GOB_DrawHud(GXObject *obj)
             iBreathIconPixc = 0;
         }
         iBreathIconAngle += FIXED(8);
-        if (iBreathPowerUp == 0xb1) {
+        if (iBreathPowerUp == PU_FOURTH_BREATH) {
             obj->gob_currentFrameIndex = 11;
             obj->gob_xScale = FIXED(0.5);
             obj->gob_yScale = FIXED(0.5);

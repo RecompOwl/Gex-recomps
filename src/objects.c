@@ -207,7 +207,7 @@ void LightningDoit(Lightning *obj)
     nLightningTicks++;
     if (anThunderTime[0] == nLightningTicks || anThunderTime[1] == nLightningTicks ||
         anThunderTime[2] == nLightningTicks || anThunderTime[3] == nLightningTicks) {
-        SND_PlaySound2D(181, 255);
+        SND_PlaySound2D(SFX_LIGHTNING_2, 255);
     }
     if (bFading == 0) {
         value = rand();
@@ -217,7 +217,7 @@ void LightningDoit(Lightning *obj)
             }
         }
         else if (bLightningWhite == 0) {
-            SND_PlaySound2D(180, 255);
+            SND_PlaySound2D(SFX_LIGHTNING_1, 255);
             value = iLightningNext + 1;
             iLightningNext = value;
             anThunderTime[value - 1] = nLightningTicks + 30;
@@ -430,7 +430,7 @@ void SuctionTubeInit(SuctionTube *obj, int bRemoved)
     bPush = obj->stu_flags & 1;
     obj->gob_currentFrameGroup = bPush == 0;
     obj->gob_angle = aiSuctionTubeAngles[(bPush == 0 ? 0 : 4) | obj->stu_direction];
-    SND_VoiceAddSituation(73);
+    SND_VoiceAddSituation(VS_SUCTION_TUBE);
 }
 
 /* 0x43B2D0

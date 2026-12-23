@@ -199,8 +199,10 @@ typedef enum E_LEVEL {
     LV_SCREEN_142 = 142,
     LV_SCREEN_143 = 143,
     LV_SCREEN_144 = 144,
+    /* iCurrentLevel: load the level again although it is the same */
     LV_FORCE_RELOAD = 1000
 } E_LEVEL;
+#define NUM_LEVELS 144
 
 enum E_MAPTV_values {
     MTV_CORNER = 0x100,
@@ -242,18 +244,18 @@ typedef enum E_MIKIND {
 } E_MIKIND;
 
 enum E_OB_values {
-    OB_LAYER_MASK = 15,
-    OB_CLDPRIO_MASK = 240,
-    OB_CLD_PLAYER = 512,
-    OB_CLD_PLATFORM = 768,
-    OB_CLD_HAZARD = 1024,
-    OB_CLD_BREATH = 1280,
-    OB_CLD_TOUCH6 = 1536,
-    OB_CLD_PICKUP = 2048,
-    OB_CLD_TOUCH9 = 2304,
-    OB_CLD_OBJECT = 2560,
-    OB_CLD_OBJECT_PLAT = 2816,
-    OB_CLDTYPE_MASK = 3840,
+    OB_LAYER_MASK = 0xf,
+    OB_CLDPRIO_MASK = 0xf0,
+    OB_CLD_PLAYER = 0x200,
+    OB_CLD_PLATFORM = 0x300,
+    OB_CLD_HAZARD = 0x400,
+    OB_CLD_BREATH = 0x500,
+    OB_CLD_TOUCH6 = 0x600,
+    OB_CLD_PICKUP = 0x800,
+    OB_CLD_TOUCH9 = 0x900,
+    OB_CLD_OBJECT = 0xa00,
+    OB_CLD_OBJECT_PLAT = 0xb00,
+    OB_CLDTYPE_MASK = 0xf00,
     OB_IS_MAPOBJECT = 0x2000,
     OB_ALLOWXCHANGE = 0x4000,
     OB_ALLOWYCHANGE = 0x8000,
@@ -609,7 +611,9 @@ typedef enum E_POWERUP {
     PU_ELECTRIC_BREATH = 6,
     PU_EXTRA_PAW = 7,
     PU_SUPER_JUMP = 8,
-    PU_FULL_HEALTH = 9
+    PU_FULL_HEALTH = 9,
+    /* Cut: a fourth breath, only its code is left */
+    PU_FOURTH_BREATH = 0xb1
 } E_POWERUP;
 
 enum E_PSF_values {
@@ -661,10 +665,10 @@ typedef enum E_REZCMD {
 } E_REZCMD;
 
 typedef enum E_REZPART {
-    RZP_BOSS = 64,
-    RZP_TURRET = 128,
-    RZP_TV_PIECE = 512,
-    RZP_ENERGY = 1024
+    RZP_BOSS = 0x40,
+    RZP_TURRET = 0x80,
+    RZP_TV_PIECE = 0x200,
+    RZP_ENERGY = 0x400
 } E_REZPART;
 
 /* Events of the object scripts (goe_eventType). Names from apszScriptEventNames */

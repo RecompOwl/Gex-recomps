@@ -14,7 +14,7 @@ void PowerUpClid(PowerUp *obj, CollideInfo *pClid)
             obj->gob_currentFrameIndex = 0;
             obj->gob_currentFrameGroup = value + 11;
             obj->pup_frameClock = 0;
-            GOB_MakeSoundDefault((GXObject *)obj, 144);
+            GOB_MakeSoundDefault((GXObject *)obj, SFX_POWER_UP_POPS);
             savedType = obj->gob_type;
             obj->gob_type = OBT_PU_HEALTH;
             /* Touched, not eaten: counts as type 304 (one health point) */
@@ -175,38 +175,38 @@ void PowerUpInit(PowerUp *obj)
     case PU_INVINCIBILITY:
         r = UTL_ReallyRandom32();
         if ((r & 1) == 0) {
-            vsit = 92;
+            vsit = VS_INVINCIBILITY_ANIM_OVER;
         }
         else {
-            vsit = 75;
+            vsit = VS_INVINCIBILITY;
         }
         break;
     case PU_SPEED:
         r = UTL_ReallyRandom32();
         if ((r & 1) == 0) {
-            vsit = 76;
+            vsit = VS_SPEED;
         }
         else {
-            vsit = 93;
+            vsit = VS_SPEED_ANIM;
         }
         break;
     default:
         if (iHealthPoints < nPawContainers) {
             /* Another line when he is hurt */
-            SND_VoiceAddSituation(69);
+            SND_VoiceAddSituation(VS_POWER_UP_WHEN_HURT);
         }
         return;
     case PU_ICE_BREATH:
-        vsit = 78;
+        vsit = VS_ICE_BREATH;
         break;
     case PU_ELECTRIC_BREATH:
-        vsit = 82;
+        vsit = VS_ELECTRIC_BREATH;
     }
     /* Gex can say something about it */
     SND_VoiceAddSituation(vsit);
     if (iHealthPoints < nPawContainers) {
         /* Another line when he is hurt */
-        SND_VoiceAddSituation(69);
+        SND_VoiceAddSituation(VS_POWER_UP_WHEN_HURT);
     }
 }
 
@@ -268,7 +268,7 @@ void GoldenFlyDraw(GoldenFly *obj)
 void CollectFlyClid(GoldenFly *obj, CollideInfo *clid)
 {
     if (clid->cld_small != 0 && obj->gfl_bEaten == 0) {
-        GOB_MakeSoundDefault((GXObject *)obj, 227);
+        GOB_MakeSoundDefault((GXObject *)obj, SFX_FLY);
         nBonusScore++;
         iFlies++;
         nFliesInARow++;
@@ -278,13 +278,13 @@ void CollectFlyClid(GoldenFly *obj, CollideInfo *clid)
         obj->gob_currentFrameIndex = 0;
         obj->gob_flags |= OB_NO_RESPAWN;
         if (nFliesInARow > 19) {
-            SND_VoicePlay(84);
+            SND_VoicePlay(VS_20_FLIES);
         }
         if (nFliesInARow > 9) {
-            SND_VoicePlay(65);
+            SND_VoicePlay(VS_10_FLIES);
             return;
         }
-        SND_VoicePlay(80);
-        SND_VoicePlay(18);
+        SND_VoicePlay(VS_FLY);
+        SND_VoicePlay(VS_FLY_2);
     }
 }

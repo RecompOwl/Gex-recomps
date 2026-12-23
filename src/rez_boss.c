@@ -34,7 +34,7 @@ void GOB_AddSpark(GXObject *obj, int bStill)
         else {
             spark->prt_ticksPerFrame = 8;
         }
-        spark->gob_currentFrameGroup = 32;
+        spark->gob_currentFrameGroup = GXA_ICE_SPARKLE;
         spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             spark->gob_flags2 |= OB2_SCALED_DRAW;
@@ -199,7 +199,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
         spark->gob_maxyVel = SPEED_NO_LIMIT;
         spark->gob_yVel = -UTL_ReallyRandom(0x40000);
         spark->gob_yAccl = GEX_POS(0.25);
-        spark->gob_currentFrameGroup = 27;
+        spark->gob_currentFrameGroup = GXA_BURN_PUFF;
         spark->prt_ticksPerFrame = 6;
         spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
         spark->gob_flags2 |= OB2_SCALED_DRAW;
@@ -329,10 +329,10 @@ void RezBossDoit(RezBoss *rez)
     nRezTicks++;
     /* Rez talks: a chance every 8 seconds */
     if (nRezTicks % 60 == 0) {
-        SND_VoiceAddSituation(68);
+        SND_VoiceAddSituation(VS_REZ_FIGHT);
     }
     if (nRezTicks % 240 == 0) {
-        SND_VoicePlay(68);
+        SND_VoicePlay(VS_REZ_FIGHT);
     }
     /* Command 162: the whole boss waits */
     if (nRezWaitTicks > 0) {
@@ -422,7 +422,7 @@ void RezBossDoit(RezBoss *rez)
                 bRezPadLocked = 1;
                 break;
             case RC_PAD_ON:
-                SND_VoicePlay(90);
+                SND_VoicePlay(VS_REZ_BEATEN);
                 SND_VoiceClearSituation();
                 bRezPadLocked = 0;
                 break;
@@ -828,7 +828,7 @@ void RezArenaTvDoit(RezTv *obj)
                 smoke->gob_maxyVel = SPEED_NO_LIMIT;
                 smoke->gob_yVel = 0;
                 smoke->gob_yAccl = GEX_POS(0.625);
-                smoke->gob_currentFrameGroup = 27;
+                smoke->gob_currentFrameGroup = GXA_BURN_PUFF;
                 smoke->prt_ticksPerFrame = 3;
                 smoke->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
                 smoke->gob_flags2 |= OB2_SCALED_DRAW;

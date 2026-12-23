@@ -144,8 +144,8 @@ void PlayerStand(GXPlayer *player)
         if (player->gob_platform == NULL &&
             (((value > 0x110000 || value < -0x27100000) && (player->gob_flags & OB_FLIPX) != 0) ||
              ((distBehind > GEX_POS(17) || distBehind < GEX_POS(-10000)) && (player->gob_flags & OB_FLIPX) == 0))) {
-            SND_VoicePlay(24);
-            player->gob_currentFrameGroup = 65;
+            SND_VoicePlay(VS_WAITING);
+            player->gob_currentFrameGroup = GXA_BALANCE;
             if (player->gob_currentFrameIndex > 29) {
                 player->gob_currentFrameIndex = 0;
             }
@@ -156,8 +156,8 @@ void PlayerStand(GXPlayer *player)
         player->gob_work0--;
         return;
     }
-    player->gob_work0 = player->gob_currentFrameGroup == 65 ? 1 : 3;
-    if (player->gob_currentFrameGroup == 41 && player->gob_platform == NULL && iCurrentLevel != LV_TALLY) {
+    player->gob_work0 = player->gob_currentFrameGroup == GXA_BALANCE ? 1 : 3;
+    if (player->gob_currentFrameGroup == GXA_STAND && player->gob_platform == NULL && iCurrentLevel != LV_TALLY) {
         /* After 160 idle ticks load a random idle set; once loaded play it (OldMan) */
         value = player->gob_work4 + 1;
         player->gob_work4 = value;
@@ -190,7 +190,7 @@ void InitPlayerStand(GXPlayer *player)
         /* work4 = frames without input, for the idle animations */
         player->gob_work4 = 0;
     }
-    player->gob_currentFrameGroup = 41;
+    player->gob_currentFrameGroup = GXA_STAND;
     player->gob_state = PS_Stand;
     player->gob_currentFrameIndex = 0;
     player->gob_xVel = 0;
@@ -288,7 +288,7 @@ void InitPlayerSlide45(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_Slide45;
-    player->gob_currentFrameGroup = 49;
+    player->gob_currentFrameGroup = GXA_SLIDE_45;
     player->gob_maxxVel = GEX_POS(8);
     /* work1 = frames until the slope speeds Gex up */
     player->gob_work1 = 2;
@@ -317,7 +317,7 @@ void InitPlayerSlide45Jump(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_Slide45Jump;
     player->gob_currentFrameIndex = 0;
-    player->gob_currentFrameGroup = 64;
+    player->gob_currentFrameGroup = GXA_SLIDE_45_JUMP;
     player->gob_maxxVel = iAirMaxXVel;
     player->gob_work0 = 0;
     PlayerSlide45Jump(player);
@@ -383,7 +383,7 @@ void InitPlayerPush(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_Push;
-    player->gob_currentFrameGroup = 56;
+    player->gob_currentFrameGroup = GXA_PUSH;
     player->gob_xAccl = 0;
     PlayerPush(player);
 }
@@ -567,7 +567,7 @@ void StartPlayerWalk(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     /* work1 = distance to the next animation frame */
     player->gob_work1 = 0;
-    player->gob_currentFrameGroup = 37;
+    player->gob_currentFrameGroup = GXA_WALK;
     player->gob_maxxVel = GEX_POS(6);
     player->gob_work0 = 2;
     /* work2 = direction right was held at the start */
@@ -646,7 +646,7 @@ void InitPlayerRun(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_Run;
-    player->gob_currentFrameGroup = 38;
+    player->gob_currentFrameGroup = GXA_RUN;
     player->gob_maxxVel = GEX_POS(9);
     PlayerRun(player);
 }
@@ -686,7 +686,7 @@ void InitPlayerStandJumpStart(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_StandJumpStart;
     player->gob_currentFrameIndex = 0;
-    player->gob_currentFrameGroup = 39;
+    player->gob_currentFrameGroup = GXA_JUMP;
     player->gob_maxxVel = iAirMaxXVel;
     player->gob_work0 = 0;
     player->gob_yVel = -1;
@@ -764,7 +764,7 @@ void StartPlayerStandJump(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_state = PS_StandJump;
-    player->gob_currentFrameGroup = 39;
+    player->gob_currentFrameGroup = GXA_JUMP;
     player->gob_currentFrameIndex = 2;
     player->gob_maxxVel = iAirMaxXVel;
     /* work0 = frames the speed in work1 is held while jump is held; work3 is never counted down */
@@ -814,7 +814,7 @@ void PlayerFall(GXPlayer *player)
     if (player->gob_work1 != 0) {
         player->gob_work1--;
         if (player->gob_work1 == 0) {
-            player->gob_currentFrameGroup = 39;
+            player->gob_currentFrameGroup = GXA_JUMP;
             player->gob_currentFrameIndex = 3;
             GOB_KeepOutOfTiles((GXObject *)player);
         }
@@ -823,7 +823,7 @@ void PlayerFall(GXPlayer *player)
         /* End of the slow part at the top: falling frame */
         player->gob_work0 = 0;
         player->gob_work1 = 0;
-        player->gob_currentFrameGroup = 39;
+        player->gob_currentFrameGroup = GXA_JUMP;
         player->gob_currentFrameIndex = 4;
         GOB_KeepOutOfTiles((GXObject *)player);
     }
@@ -878,7 +878,7 @@ void StartPlayerFall(GXPlayer *player)
    Begin of Fall (0x0D): short fall (group 0x27 frame 4): StartPlayerFall */
 void InitPlayerFall(GXPlayer *player)
 {
-    player->gob_currentFrameGroup = 39;
+    player->gob_currentFrameGroup = GXA_JUMP;
     player->gob_currentFrameIndex = 4;
     StartPlayerFall(player);
 }
@@ -896,7 +896,7 @@ void PlayerFalling(GXPlayer *player)
     }
     player->gob_work1--;
     if (player->gob_work1 == 0) {
-        SND_VoicePlay(13);
+        SND_VoicePlay(VS_LONG_FALL);
     }
     PlayerEaseUpright(player);
     if (PlayerCheckAirActions(player) == 0) {
@@ -947,7 +947,7 @@ void StartPlayerFalling(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_Falling;
-    player->gob_currentFrameGroup = 48;
+    player->gob_currentFrameGroup = GXA_LONG_FALL;
     /* work1 = frames until the scream; below 0 = hard landing */
     player->gob_work1 = 20;
     maxXVel = iAirMaxXVel;
@@ -1024,7 +1024,7 @@ void InitPlayerJumpSwallow(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_JumpSwallow;
-    player->gob_currentFrameGroup = 58;
+    player->gob_currentFrameGroup = GXA_JUMP_SWALLOW;
     PlayerSwallowEatenObject();
     GOB_KeepOutOfTiles((GXObject *)player);
     PlayerJumpSwallow(player);
@@ -1106,7 +1106,7 @@ void InitPlayerJumpTongueLash(GXPlayer *player)
     /* work2 = shots fired in this state */
     player->gob_work2 = 0;
     player->gob_state = PS_JumpTongueLash;
-    player->gob_currentFrameGroup = 57;
+    player->gob_currentFrameGroup = GXA_JUMP_TONGUE;
     GOB_KeepOutOfTiles((GXObject *)player);
     PlayerJumpTongueLash(player);
 }
@@ -1197,7 +1197,7 @@ void InitPlayerJumpTongueLashUp(GXPlayer *player)
     /* work2 = shots fired in this state */
     player->gob_work2 = 0;
     player->gob_state = PS_JumpTongueLashUp;
-    player->gob_currentFrameGroup = 55;
+    player->gob_currentFrameGroup = GXA_LOOK_UP;
     player->gob_currentFrameIndex = 2;
     GOB_KeepOutOfTiles((GXObject *)player);
     PlayerJumpTongueLashUp(player);
@@ -1255,11 +1255,11 @@ void InitPlayerJumpTailWhack(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_JumpTailWhack;
-    player->gob_currentFrameGroup = 59;
+    player->gob_currentFrameGroup = GXA_JUMP_TAIL_WHACK;
     player->gob_yAccl = GEX_POS(1.25);
     player->gob_maxyVel = GEX_POS(14);
-    if (SND_VoicePlayIfEnabled(71) == 0) {
-        iPlayerSoundRequest = 102;
+    if (SND_VoicePlayIfEnabled(VS_TAIL_ATTACK) == 0) {
+        iPlayerSoundRequest = SFX_TAIL_WHIP;
     }
     GOB_KeepOutOfTiles((GXObject *)player);
     PlayerJumpTailWhack(player);
@@ -1304,13 +1304,13 @@ void InitPlayerStopFall(GXPlayer *player)
     player->gob_work0 = 0;
     PlayerResetAngleAndScale(player);
     bPlayerLanded = 1;
-    if (player->gob_currentFrameGroup == 39) {
+    if (player->gob_currentFrameGroup == GXA_JUMP) {
         EFECT_AddPuff(player->gob_xpos + GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                       player->gob_flags & OB_LAYER_MASK);
         EFECT_AddPuff(player->gob_xpos - GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                       player->gob_flags & OB_LAYER_MASK);
     }
-    player->gob_currentFrameGroup = 39;
+    player->gob_currentFrameGroup = GXA_JUMP;
     player->gob_currentFrameIndex = 6;
     PlayerFollowGround(pLevData, player);
     PlayerStopFall(player);
@@ -1352,7 +1352,7 @@ void InitPlayerStopFalling(GXPlayer *player)
     player->gob_yVel = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_StopFalling;
-    player->gob_currentFrameGroup = 47;
+    player->gob_currentFrameGroup = GXA_HARD_LANDING;
     player->gob_maxxVel = GEX_POS(9);
     PlayerResetAngleAndScale(player);
     player->gob_xVel = 0;
@@ -1363,7 +1363,7 @@ void InitPlayerStopFalling(GXPlayer *player)
                   player->gob_flags & OB_LAYER_MASK);
     EFECT_AddPuff(player->gob_xpos - GEX_POS(10), player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                   player->gob_flags & OB_LAYER_MASK);
-    SND_VoicePlay(15);
+    SND_VoicePlay(VS_HARD_LANDING);
     PlayerStopFalling(player);
 }
 
@@ -1395,7 +1395,7 @@ void InitPlayerRunJumpStart(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_RunJumpStart;
-    player->gob_currentFrameGroup = 40;
+    player->gob_currentFrameGroup = GXA_RUN_JUMP;
     player->gob_currentFrameIndex = 0;
     player->gob_maxxVel = GEX_POS(9);
     player->gob_work0 = 2;
@@ -1476,7 +1476,7 @@ void InitPlayerRunJump(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_state = PS_RunJump;
-    player->gob_currentFrameGroup = 40;
+    player->gob_currentFrameGroup = GXA_RUN_JUMP;
     player->gob_currentFrameIndex = 2;
     player->gob_maxxVel = iRunAirMaxXVel;
     /* work0 = frames the speed in work1 is held while jump is held; work3 is never counted down */
@@ -1546,7 +1546,7 @@ void InitPlayerRunFall(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_state = PS_RunFall;
-    player->gob_currentFrameGroup = 40;
+    player->gob_currentFrameGroup = GXA_RUN_JUMP;
     player->gob_currentFrameIndex = 3;
     maxXVel = iRunAirMaxXVel;
     player->gob_yAccl = GEX_POS(1.25);
@@ -1588,7 +1588,7 @@ void InitPlayerRunStopFall(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_RunStopFall;
-    player->gob_currentFrameGroup = 40;
+    player->gob_currentFrameGroup = GXA_RUN_JUMP;
     player->gob_yVel = 0;
     player->gob_currentFrameIndex = 5;
     player->gob_maxxVel = GEX_POS(9);
@@ -1852,8 +1852,8 @@ void PlayerFaceStick(GXPlayer *player)
     }
     if (dx == 0 && dy == 0) {
         /* Not moving: idle animation */
-        if (player->gob_currentFrameGroup != 72) {
-            player->gob_currentFrameGroup = 72;
+        if (player->gob_currentFrameGroup != GXA_FACE_WIGGLE) {
+            player->gob_currentFrameGroup = GXA_FACE_WIGGLE;
             player->gob_currentFrameIndex = 0;
             player->gob_work0 = 0;
         }
@@ -1867,8 +1867,8 @@ void PlayerFaceStick(GXPlayer *player)
     }
     xOld = player->gob_xpos;
     yOld = player->gob_ypos;
-    if (player->gob_currentFrameGroup != 67) {
-        player->gob_currentFrameGroup = 67;
+    if (player->gob_currentFrameGroup != GXA_FACE_CRAWL) {
+        player->gob_currentFrameGroup = GXA_FACE_CRAWL;
         player->gob_currentFrameIndex = 0;
         player->gob_work0 = 0;
     }
@@ -1907,7 +1907,7 @@ void InitPlayerFaceStick(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_FaceStick;
-    player->gob_currentFrameGroup = 67;
+    player->gob_currentFrameGroup = GXA_FACE_CRAWL;
     player->gob_currentFrameIndex = 6;
     iBumperChain = 0;
     PlayerFaceStick(player);
@@ -1959,7 +1959,7 @@ void InitPlayerRunSkidStop(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_RunSkidStop;
-    player->gob_currentFrameGroup = 50;
+    player->gob_currentFrameGroup = GXA_SKID;
     player->gob_currentFrameIndex = 3;
     PlayerRunSkidStop(player);
 }
@@ -2016,7 +2016,7 @@ void InitPlayerRunSkidding(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_state = PS_RunSkidding;
-    player->gob_currentFrameGroup = 50;
+    player->gob_currentFrameGroup = GXA_SKID;
     player->gob_currentFrameIndex = 2;
     player->gob_work0 = 0;
     brake = GEX_POS(-3);
@@ -2068,7 +2068,7 @@ void InitPlayerRunSkid(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_RunSkid;
-    player->gob_currentFrameGroup = 50;
+    player->gob_currentFrameGroup = GXA_SKID;
     /* work1 = direction of travel (1 right, -1 left), also used by RunSkidding and RunTurn */
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
@@ -2109,7 +2109,7 @@ void InitPlayerRunTurnStop(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_RunTurnStop;
-    player->gob_currentFrameGroup = 62;
+    player->gob_currentFrameGroup = GXA_RUN_TURN;
     player->gob_currentFrameIndex = 1;
     PlayerRunTurnStop(player);
 }
@@ -2165,7 +2165,7 @@ void InitPlayerRunTurn(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_RunTurn;
-    player->gob_currentFrameGroup = 62;
+    player->gob_currentFrameGroup = GXA_RUN_TURN;
     player->gob_xAccl = (player->gob_flags & OB_FLIPX) == 0 ? GEX_POS(2.5) : GEX_POS(-2.5);
     PlayerRunTurn(player);
 }
@@ -2261,7 +2261,7 @@ void InitPlayerTurn(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_Turn;
-    player->gob_currentFrameGroup = 42;
+    player->gob_currentFrameGroup = GXA_TURN;
     /* work1 = frames left of the turn */
     player->gob_work1 = 6;
     PlayerTurn(player);
@@ -2339,9 +2339,9 @@ void StartPlayerTailSlash(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_TailSlash;
-    player->gob_currentFrameGroup = 43;
-    if (SND_VoicePlayIfEnabled(71) == 0) {
-        iPlayerSoundRequest = 102;
+    player->gob_currentFrameGroup = GXA_TAIL_SLASH;
+    if (SND_VoicePlayIfEnabled(VS_TAIL_ATTACK) == 0) {
+        iPlayerSoundRequest = SFX_TAIL_WHIP;
     }
     PlayerTailSlash(player);
 }
@@ -2401,7 +2401,7 @@ void InitPlayerDuck(GXPlayer *player)
     player->gob_xAccl = 0;
     player->gob_angle = 0;
     player->gob_state = PS_Duck;
-    player->gob_currentFrameGroup = 44;
+    player->gob_currentFrameGroup = GXA_DUCK;
     player->gob_currentFrameIndex = 1;
     PlayerDuck(player);
 }
@@ -2437,7 +2437,7 @@ void InitPlayerUnDucking(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_UnDucking;
-    player->gob_currentFrameGroup = 44;
+    player->gob_currentFrameGroup = GXA_DUCK;
     player->gob_currentFrameIndex = 2;
     player->gob_work0 = 0;
     PlayerUnDucking(player);
@@ -2477,7 +2477,7 @@ void InitPlayerDucking(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_Ducking;
-    player->gob_currentFrameGroup = 44;
+    player->gob_currentFrameGroup = GXA_DUCK;
     player->gob_xAccl = 0;
     PlayerDucking(player);
 }
@@ -2555,7 +2555,7 @@ void InitPlayerTongueLash(GXPlayer *player)
     /* work2 = shots fired in this state */
     player->gob_work2 = 0;
     player->gob_xAccl = 0;
-    player->gob_currentFrameGroup = 45;
+    player->gob_currentFrameGroup = GXA_TONGUE_LASH;
     PlayerTongueLash(player);
 }
 
@@ -2603,7 +2603,7 @@ void InitPlayerSwallow(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_Swallow;
-    player->gob_currentFrameGroup = 53;
+    player->gob_currentFrameGroup = GXA_SWALLOW;
     player->gob_xAccl = 0;
     PlayerSwallowEatenObject();
     PlayerSwallow(player);

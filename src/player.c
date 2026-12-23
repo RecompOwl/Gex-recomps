@@ -97,8 +97,8 @@ void PlayerDoit2(GXPlayer *player)
         }
     }
     if ((player->gob_flags2 & OB2_IN_WATER) != 0 && (uTimer & 0x7f) == 0) {
-        SND_VoiceAddSituation(81);
-        SND_VoicePlay(81);
+        SND_VoiceAddSituation(VS_LEVEL_START);
+        SND_VoicePlay(VS_LEVEL_START);
     }
     if (nPlayerPuffs != 0) {
         if (iPlayerPuffTimer == 0) {
@@ -160,10 +160,10 @@ void PlayerDoit(GXObject *obj)
                 /* Launched by a spring or cannon: new state 0x53 or 0x54 */
                 bLaunched = 1;
                 if (obj->gob_state < 3 || obj->gob_state > 5) {
-                    obj->gob_newState = 83;
+                    obj->gob_newState = PS_Launch;
                 }
                 else {
-                    obj->gob_newState = 84;
+                    obj->gob_newState = PS_LaunchTailBounce;
                 }
             }
             if (nRandomVoiceTimer < 0) {
@@ -374,23 +374,23 @@ void PlayerDisplay(GXObject *playerObj)
                 nLives++;
             }
             bAtOnce = true;
-            GOB_MakeSoundDefault(playerObj, 123);
+            GOB_MakeSoundDefault(playerObj, SFX_EXTRA_LIFE);
             break;
         case PU_INVINCIBILITY:
-            SND_VoicePlay(75);
-            startSound = 115;
+            SND_VoicePlay(VS_INVINCIBILITY);
+            startSound = SFX_POWER_UP_ANIM;
             break;
         case PU_SPEED:
-            SND_VoicePlay(93);
-            startSound = 115;
+            SND_VoicePlay(VS_SPEED_ANIM);
+            startSound = SFX_POWER_UP_ANIM;
             break;
         case PU_ICE_BREATH:
         case PU_FIRE_BREATH:
         case PU_ELECTRIC_BREATH:
         case PU_SUPER_JUMP:
-        case 0xb1:
+        case PU_FOURTH_BREATH:
             /* 0xb1 = fourth breath */
-            startSound = 115;
+            startSound = SFX_POWER_UP_ANIM;
             break;
         case PU_DRAGONFLY:
             break;
@@ -402,15 +402,15 @@ void PlayerDisplay(GXObject *playerObj)
                 iHealthPoints = nPawContainers;
             }
             bAtOnce = true;
-            GOB_MakeSound(playerObj, 145, 128, 96);
+            GOB_MakeSound(playerObj, SFX_EAT, 128, 96);
             break;
         case PU_FULL_HEALTH:
             iHealthPoints = nPawContainers;
             bAtOnce = true;
-            GOB_MakeSound(playerObj, 147, 128, 96);
+            GOB_MakeSound(playerObj, SFX_FULL_HEALTH, 128, 96);
             break;
         default:
-            GOB_MakeSound(playerObj, 145, 128, 96);
+            GOB_MakeSound(playerObj, SFX_EAT, 128, 96);
             if (iHealthPoints < nPawContainers) {
                 iHealthPoints++;
             }
@@ -426,17 +426,17 @@ void PlayerDisplay(GXObject *playerObj)
             bPowerUpAnimRunning = 0;
             switch (iActivatingPowerUp) {
             case PU_INVINCIBILITY:
-                SND_VoicePlay(92);
+                SND_VoicePlay(VS_INVINCIBILITY_ANIM_OVER);
                 break;
             case PU_ICE_BREATH:
-                SND_VoicePlay(78);
-                SND_VoiceAddSituation(79);
+                SND_VoicePlay(VS_ICE_BREATH);
+                SND_VoiceAddSituation(VS_FROZE_SOMEBODY);
                 break;
             case PU_ELECTRIC_BREATH:
-                SND_VoicePlay(82);
+                SND_VoicePlay(VS_ELECTRIC_BREATH);
                 break;
             case PU_SUPER_JUMP:
-                GOB_MakeSoundDefault(playerObj, 117);
+                GOB_MakeSoundDefault(playerObj, SFX_SUPER_JUMP);
             }
         }
         else {
@@ -471,11 +471,11 @@ void PlayerDisplay(GXObject *playerObj)
                     bJumpPowerUp = 1;
                     nJumpSparkleTimer = 0;
                     break;
-                case 0xb1:
-                    PlayerStartBreath(0xb1, 3);
+                case PU_FOURTH_BREATH:
+                    PlayerStartBreath(PU_FOURTH_BREATH, 3);
                 }
             }
-            PlayerDrawPowerUpSphere(playerObj, 21, oSphereBackPlut.colours, uSphereBackPixc);
+            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, oSphereBackPlut.colours, uSphereBackPixc);
         }
     }
     else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
@@ -518,7 +518,7 @@ void PlayerDisplay(GXObject *playerObj)
             if (iSwirlFrame > 2) {
                 iSwirlFrame = 0;
             }
-            PlayerDrawSwirl(playerObj, 36);
+            PlayerDrawSwirl(playerObj, GXA_SWIRL_BACK);
         }
         playerObj->gob_plut = NULL;
         if (bInBonusLev == 0 && bBreathReady != 0) {
@@ -610,7 +610,7 @@ void PlayerDisplay(GXObject *playerObj)
                     sparkle->gob_maxyVel = SPEED_NO_LIMIT;
                     sparkle->gob_yVel = -UTL_ReallyRandom(0x20000);
                     sparkle->gob_yAccl = GEX_POS(0.0625);
-                    sparkle->gob_currentFrameGroup = 34;
+                    sparkle->gob_currentFrameGroup = GXA_JUMP_SPARKLE;
                     sparkle->prt_ticksPerFrame = 6;
                     sparkle->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
                     GOB_PutObjectBehindObject((GXObject *)sparkle, playerObj);
@@ -620,7 +620,7 @@ void PlayerDisplay(GXObject *playerObj)
         }
         if (bSpeedPowerUp != 0) {
             if ((uTimer & 7) == 0) {
-                GOB_MakeSoundDefault(playerObj, 116);
+                GOB_MakeSoundDefault(playerObj, SFX_SPEED);
             }
             origX = playerObj->gob_xpos;
             origY = playerObj->gob_ypos;
@@ -631,7 +631,7 @@ void PlayerDisplay(GXObject *playerObj)
             origYScale = playerObj->gob_yScale;
             origGroup = playerObj->gob_currentFrameGroup;
             origIndex = playerObj->gob_currentFrameIndex;
-            SND_VoicePlay(76);
+            SND_VoicePlay(VS_SPEED);
             /* Speed power-up: draw the last 8 positions, oldest first */
             ghost = iNextGhost - nGhosts;
             if (ghost < 0) {
@@ -702,9 +702,9 @@ void PlayerDisplay(GXObject *playerObj)
         }
         if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
             if ((uTimer & 3) == 0) {
-                GOB_MakeSoundDefault(playerObj, 122);
+                GOB_MakeSoundDefault(playerObj, SFX_INVINCIBILITY);
             }
-            PlayerDrawSwirl(playerObj, 35);
+            PlayerDrawSwirl(playerObj, GXA_SWIRL_FRONT);
             /* 66 steps of 8 ticks = 17.6 seconds. Stands still while the game is frozen */
             if (iFreezeTime == 0) {
                 nInvincibilityTicks--;
@@ -720,7 +720,7 @@ void PlayerDisplay(GXObject *playerObj)
     }
     if (iFreezeTime != 0) {
         if (bPowerUpAnimRunning != 0) {
-            PlayerDrawPowerUpSphere(playerObj, 22, oSphereFrontPlut.colours, uSphereFrontPixc);
+            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, oSphereFrontPlut.colours, uSphereFrontPixc);
             /* Next step of the animation */
             nPowerUpAnimTimer--;
             if (nPowerUpAnimTimer <= 0) {
@@ -782,7 +782,7 @@ static void PlayerAddBubbles(GXObject *obj)
             /* Away from him */
             bubble->gob_xVel = bubble->gob_xpos > obj->gob_xpos ? speed : -speed;
         }
-        GOB_MakeSoundDefault(obj, 220);
+        GOB_MakeSoundDefault(obj, SFX_BUBBLE);
         GOB_PutObjectInfrontOfObject((GXObject *)bubble, obj);
         nPlayerBubbles++;
     }
@@ -881,10 +881,10 @@ void PlayerInit(GXObject *obj)
         pAttackHitbox1 = GOB_AddObject(OBT_PLAYER_ATTACK_BOX, 0, 0, pPlayerObjectLoadData);
         pAltHitbox0 = GOB_AddObject(OBT_PLAYER_ALT_BOX, 0, 0, pPlayerObjectLoadData);
         pAltHitbox1 = GOB_AddObject(OBT_PLAYER_ALT_BOX, 0, 0, pPlayerObjectLoadData);
-        pAttackHitbox0->gob_currentFrameGroup = 92;
-        pAttackHitbox1->gob_currentFrameGroup = 92;
-        pAltHitbox0->gob_currentFrameGroup = 93;
-        pAltHitbox1->gob_currentFrameGroup = 93;
+        pAttackHitbox0->gob_currentFrameGroup = GXA_ATTACK_BOX;
+        pAttackHitbox1->gob_currentFrameGroup = GXA_ATTACK_BOX;
+        pAltHitbox0->gob_currentFrameGroup = GXA_ALT_BOX;
+        pAltHitbox1->gob_currentFrameGroup = GXA_ALT_BOX;
         return;
     }
     /* Duplicate Gex in the map: report and remove it */
@@ -1043,8 +1043,8 @@ void PlayerTakeHit(void)
             nHurtFreezeTimer = 20;
             bRestoreStoredPowerUp = 1;
             pPlayer->gob_flashTime = 90;
-            if (SND_VoicePlayIfEnabled(85) == 0) {
-                iPlayerSoundRequest = 118;
+            if (SND_VoicePlayIfEnabled(VS_HURT) == 0) {
+                iPlayerSoundRequest = SFX_HURT;
             }
             PlayerClearActivePowerUps(pPlayer);
         }
@@ -1071,8 +1071,8 @@ void PlayerKill(void)
         }
         if (bInBonusLev == 0) {
             /* hurt voice line; grunt sound 0x76 when speech is off or busy */
-            if (SND_VoicePlayIfEnabled(85) == 0) {
-                iPlayerSoundRequest = 118;
+            if (SND_VoicePlayIfEnabled(VS_HURT) == 0) {
+                iPlayerSoundRequest = SFX_HURT;
             }
             /* lose all power-ups and the remotes not yet banked at a level exit */
             iHealthPoints = 0;
@@ -1108,7 +1108,7 @@ void M1_CheckPauseAndDrawPlayer(void)
         bGameDrawingDisabled = 2 - (uint)(aiPlayerStateYOffset[pPlayer->gob_state] == 0);
         iFreezeTime++;
         abPadHeld.pause = 0;
-        GOB_MakeSound((GXObject *)pPlayer, 139, 128, 96);
+        GOB_MakeSound((GXObject *)pPlayer, SFX_PAUSE, 128, 96);
         iPowerUp = iBreathPowerUp;
     }
     if ((auPlayerStateFlags[pPlayer->gob_state] & PSF_DRAW_ON_TOP) != 0) {

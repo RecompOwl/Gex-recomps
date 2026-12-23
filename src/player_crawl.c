@@ -127,8 +127,8 @@ void PlayerSideCrawl(GXPlayer *player)
             return;
         }
         /* Idle animation */
-        if (player->gob_currentFrameGroup != 88) {
-            player->gob_currentFrameGroup = 88;
+        if (player->gob_currentFrameGroup != GXA_SIDE_WAIT) {
+            player->gob_currentFrameGroup = GXA_SIDE_WAIT;
             player->gob_currentFrameIndex = 0;
             player->gob_work0 = 0;
         }
@@ -284,8 +284,8 @@ void PlayerSideCrawl(GXPlayer *player)
     player->gob_ypos = newY;
     /* Crawl animation, 8 frames */
     frameStep = 1;
-    if (player->gob_currentFrameGroup != 73) {
-        player->gob_currentFrameGroup = 73;
+    if (player->gob_currentFrameGroup != GXA_SIDE_CRAWL) {
+        player->gob_currentFrameGroup = GXA_SIDE_CRAWL;
         player->gob_currentFrameIndex = 0;
         player->gob_work0 = 0;
     }
@@ -294,11 +294,11 @@ void PlayerSideCrawl(GXPlayer *player)
         player->gob_work0 -= 0x10000;
         player->gob_currentFrameIndex += frameStep;
         if (player->gob_currentFrameIndex < 0) {
-            iPlayerSoundRequest = 107;
+            iPlayerSoundRequest = SFX_CRAWL_STEP;
             player->gob_currentFrameIndex = 7;
         }
         if (player->gob_currentFrameIndex > 7) {
-            iPlayerSoundRequest = 107;
+            iPlayerSoundRequest = SFX_CRAWL_STEP;
         }
     }
 }

@@ -99,7 +99,7 @@ void EFECT_AddPuff(int x, int y, int direction, int angle, int priority)
         node->gob_yVel = GEX_POS(-0.5);
         node->gob_yAccl = 0;
         node->gob_angle = angle;
-        node->gob_currentFrameGroup = 24;
+        node->gob_currentFrameGroup = GXA_PUFF;
         node->prt_ticksPerFrame = 3;
         node->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
         GOB_SetObjectDisplayPriority((GXObject *)node, priority);
@@ -171,7 +171,7 @@ void EFECT_AddWhackStar(GXObject *obj, int x, int y)
 
     star = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
     if (star != NULL) {
-        star->gob_currentFrameGroup = 25;
+        star->gob_currentFrameGroup = GXA_HIT_STAR;
         star->prt_effects |= PTF_40 | PTF_YSCALE | PTF_XSCALE;
         star->prt_xScaleVel = iWhackStarScaleStep;
         star->prt_yScaleVel = iWhackStarScaleStep;

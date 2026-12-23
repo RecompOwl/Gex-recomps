@@ -219,14 +219,14 @@ int SunSnakeUpdate(void)
         iSunSnakeTravelled += iSunSnakeSpeed;
         if (oldTravelled < iSunSnakeDistance - 0x20000 && iSunSnakeTravelled >= iSunSnakeDistance - 0x20000) {
             /* Lands in the other hole */
-            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, 318);
+            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_LANDS);
         }
         /* Stage 2-9 along the way chooses the frame */
         if (iSunSnakeTravelled >= iSunSnakeDistance - 0x20000) {
             pSunSnakeHead->snk_stage = 9;
         }
         else if (iSunSnakeTravelled < 0xf0000) {
-            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, 319);
+            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_JUMPS);
             pSunSnakeHead->snk_stage = 2;
         }
         else if (iSunSnakeTravelled < 0x1e0000) {
@@ -283,7 +283,7 @@ int SunSnakeUpdate(void)
             else {
                 part->gob_currentFrameIndex++;
                 if (part->gob_currentFrameIndex > 11) {
-                    GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, 320);
+                    GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_WINGS);
                     part->gob_currentFrameIndex = 3;
                 }
             }
@@ -345,10 +345,10 @@ void SunSnakeCameraDoit(GXObject *obj)
 {
     nSunSnakeCameraTicks++;
     if (nSunSnakeCameraTicks % 60 == 0) {
-        SND_VoiceAddSituation(37);
+        SND_VoiceAddSituation(VS_SUN_SNAKE);
     }
     if (nSunSnakeCameraTicks % 240 == 0) {
-        SND_VoicePlay(37);
+        SND_VoicePlay(VS_SUN_SNAKE);
     }
     iCameraX = GEX_POS(32);
     iCameraXFloored = GEX_POS(32);
@@ -532,7 +532,7 @@ void SunSnakeDoit(SunSnake *obj)
         if (SunSnakeUpdate() != 0) {
             nSunSnakeEndTicks = 180;
             iSunSnakeState = 6;
-            SND_PlaySound2D(324, 255);
+            SND_PlaySound2D(SFX_SNAKE_DIES, 255);
             return;
         }
         break;

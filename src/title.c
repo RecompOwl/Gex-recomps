@@ -20,7 +20,7 @@ void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved)
     obj->tit_startTime = uTimer;
     iTitleBlink = 0xa0000;
     obj->tit_selectedId = 0;
-    SND_VoiceAddSituation(1);
+    SND_VoiceAddSituation(VS_TITLE);
     MNU_SaveAndResetPadMap();
     itemStart = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 1);
     itemStart->mi_flags |= MIF_HIDDEN;
@@ -80,14 +80,14 @@ static void MNU_TitleCheckCheats(void)
 {
     if (u8CheatToActivate == CHEAT_9) {
         /* imaloserbaby: finishes Planet X and shows the ending gallery */
-        abLevelProgress[28] |= LVP_FINISHED;
-        abLevelProgress[29] |= LVP_FINISHED;
-        abLevelProgress[30] |= LVP_FINISHED;
-        abLevelProgress[31] |= LVP_FINISHED;
-        abLevelProgress[62] |= LVP_FINISHED;
-        abLevelProgress[136] |= LVP_FINISHED;
-        abLevelProgress[137] |= LVP_FINISHED;
-        abLevelProgress[138] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI1] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI2] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI3] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI4] |= LVP_FINISHED;
+        abLevelProgress[LV_BONUS_7] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI_SL67] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI_SL68] |= LVP_FINISHED;
+        abLevelProgress[LV_SCIFI_SL69] |= LVP_FINISHED;
         u8CheatToActivate = CHEAT_NONE;
         iGameMode = GM_SEQUENCE;
         bProgressCheatUsed = 1;
@@ -144,7 +144,7 @@ static void MNU_TitleChoose(int id)
     case 2:
         /* Exit */
         WIN_RequestClose();
-        SND_PlaySound2D(68, 255);
+        SND_PlaySound2D(SFX_MENU_LEAVE, 255);
         break;
     case 3:
         /* Password: hide Start and Exit, show the line and the key help */
@@ -160,7 +160,7 @@ static void MNU_TitleChoose(int id)
         bPassScreenDrawn = 1;
         bWrongPassword = 0;
         bTypingPassword = 1;
-        SND_PlaySound2D(68, 255);
+        SND_PlaySound2D(SFX_MENU_LEAVE, 255);
     }
 }
 
@@ -189,7 +189,7 @@ void MNU_PrintPassScreen(TitleScreen *obj)
     if (obj->tit_selectedId != 0 && move != 0) {
         obj->tit_selectedId = MNU_TextCommand(obj->tit_selectedId, move | 4);
         MNU_TextCommand(obj->tit_selectedId, 10);
-        SND_PlaySound2D(69, 255);
+        SND_PlaySound2D(SFX_MENU_MOVE, 255);
     }
     MNU_TitleCheckCheats();
     if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
@@ -406,7 +406,7 @@ static void PasswordChangeLetter(int step)
         letter = 'Z';
     }
     szPasswordEntry[iPasswordCursor] = letter;
-    SND_PlaySound2D(69, 255);
+    SND_PlaySound2D(SFX_MENU_MOVE, 255);
 }
 
 /* Esc or tail: back to the password menu */
@@ -426,7 +426,7 @@ static void PasswordLeaveEntry(MenuItem *item)
     helpItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 4);
     helpItem->mi_flags |= MIF_HIDDEN;
     helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
-    SND_PlaySound2D(68, 255);
+    SND_PlaySound2D(SFX_MENU_LEAVE, 255);
     bTypingPassword = 0;
 }
 
@@ -434,7 +434,7 @@ static void PasswordLeaveEntry(MenuItem *item)
 static void PasswordTry(void)
 {
     if (PASS_Check(szPasswordEntry) == 0) {
-        SND_PlaySound2D(118, 255);
+        SND_PlaySound2D(SFX_HURT, 255);
         bWrongPassword = 1;
         uWrongPasswordUntil = uTimer + 30;
         return;
@@ -467,13 +467,13 @@ static void PasswordHandleKeys(MenuItem *item)
     else if (abPadPressed.left != 0 || cLastKey == VK_LEFT || cLastKey == VK_BACK) {
         if (iPasswordCursor != 0) {
             iPasswordCursor--;
-            SND_PlaySound2D(69, 255);
+            SND_PlaySound2D(SFX_MENU_MOVE, 255);
         }
     }
     else if (abPadPressed.right != 0 || cLastKey == VK_RIGHT) {
         if (iPasswordCursor < 7) {
             iPasswordCursor++;
-            SND_PlaySound2D(69, 255);
+            SND_PlaySound2D(SFX_MENU_MOVE, 255);
         }
     }
     else if ((cLastKey >= 'A' && cLastKey <= 'Z') || (cLastKey >= 'a' && cLastKey <= 'z')) {
@@ -481,7 +481,7 @@ static void PasswordHandleKeys(MenuItem *item)
             cLastKey -= 'a' - 'A';
         }
         if (iPasswordCursor != 7 || (byte)szPasswordEntry[7] != cLastKey) {
-            SND_PlaySound2D(69, 255);
+            SND_PlaySound2D(SFX_MENU_MOVE, 255);
         }
         szPasswordEntry[iPasswordCursor] = cLastKey;
         if (iPasswordCursor < 7) {

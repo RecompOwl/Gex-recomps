@@ -706,10 +706,10 @@ void M1_PlayLevelSequence(void)
     M1_StopLevelMusic(1);
     lev = pLevelBuffer;
     /* All 8 Planet X levels done: the 67-screen gallery, else only level 0x45 */
-    if ((abLevelProgress[28] & LVP_FINISHED) != 0 && (abLevelProgress[29] & LVP_FINISHED) != 0 &&
-        (abLevelProgress[30] & LVP_FINISHED) != 0 && (abLevelProgress[31] & LVP_FINISHED) != 0 &&
-        (abLevelProgress[62] & LVP_FINISHED) != 0 && (abLevelProgress[136] & LVP_FINISHED) != 0 &&
-        (abLevelProgress[137] & LVP_FINISHED) != 0 && (abLevelProgress[138] & LVP_FINISHED) != 0) {
+    if ((abLevelProgress[LV_SCIFI1] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI2] & LVP_FINISHED) != 0 &&
+        (abLevelProgress[LV_SCIFI3] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI4] & LVP_FINISHED) != 0 &&
+        (abLevelProgress[LV_BONUS_7] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI_SL67] & LVP_FINISHED) != 0 &&
+        (abLevelProgress[LV_SCIFI_SL68] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI_SL69] & LVP_FINISHED) != 0) {
         i = 0;
     }
     else {
@@ -723,7 +723,7 @@ void M1_PlayLevelSequence(void)
         /* 0 ends the list */
         level = abLevelSequence[i];
         iPrevLevel = iCurrentLevel;
-        if (level == 0) {
+        if (level == LV_GRAVE1) {
             break;
         }
         DRAW_CacheClear(1);

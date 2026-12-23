@@ -95,7 +95,7 @@ void M1_TransitionGexAnim(void)
     gex.gob_ypos = GEX_POS(120);
     gex.gob_angle = GEX_ANGLE(315);
     /* Start in the middle of the screen */
-    gex.gob_currentFrameGroup = 23;
+    gex.gob_currentFrameGroup = GXA_FLIES_AT_SCREEN;
     do {
         done = false;
         frames++;

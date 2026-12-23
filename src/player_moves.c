@@ -48,7 +48,7 @@ void InitPlayerLookup(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_Lookup;
-    player->gob_currentFrameGroup = 55;
+    player->gob_currentFrameGroup = GXA_LOOK_UP;
     player->gob_xAccl = 0;
     PlayerLookup(player);
 }
@@ -119,7 +119,7 @@ void InitPlayerTongueUp(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_TongueUp;
-    player->gob_currentFrameGroup = 55;
+    player->gob_currentFrameGroup = GXA_LOOK_UP;
     player->gob_currentFrameIndex = 2;
     player->gob_work0 = 0;
     if (abPadPressed.tongue == 0 && pMouthObject == NULL) {
@@ -201,7 +201,7 @@ void InitPlayerDuckTongueLash(GXPlayer *player)
     player->gob_xVel = 0;
     player->gob_xAccl = 0;
     player->gob_state = PS_DuckTongueLash;
-    player->gob_currentFrameGroup = 54;
+    player->gob_currentFrameGroup = GXA_DUCK_TONGUE;
     PlayerDuckTongueLash(player);
 }
 
@@ -249,7 +249,7 @@ void InitPlayerDuckSwallow(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_DuckSwallow;
-    player->gob_currentFrameGroup = 52;
+    player->gob_currentFrameGroup = GXA_DUCK_SWALLOW;
     player->gob_xAccl = 0;
     PlayerSwallowEatenObject();
     PlayerDuckSwallow(player);
@@ -302,7 +302,7 @@ void InitPlayerDuckSpin(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_xVel = 0;
     player->gob_state = PS_DuckSpin;
-    player->gob_currentFrameGroup = 51;
+    player->gob_currentFrameGroup = GXA_DUCK_SPIN;
     player->gob_xAccl = 0;
     PlayerDuckSpin(player);
 }
@@ -350,7 +350,7 @@ void PlayerDuckSpinAround(GXPlayer *player)
             }
             player->gob_currentFrameIndex = 3;
             player->gob_work3 = 0;
-            iPlayerSoundRequest = 103;
+            iPlayerSoundRequest = SFX_TAIL_SPIN;
         }
     }
     PlayerMoveX(player);
@@ -365,10 +365,10 @@ void InitPlayerDuckSpinAround(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_DuckSpinAround;
     player->gob_work0 = 0;
-    player->gob_currentFrameGroup = 85;
+    player->gob_currentFrameGroup = GXA_SIDE_SPIN;
     player->gob_currentFrameIndex = 3;
     player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? GEX_ANGLE(270) : GEX_ANGLE(90);
-    iPlayerSoundRequest = 103;
+    iPlayerSoundRequest = SFX_TAIL_SPIN;
     PlayerDuckSpinAround(player);
 }
 
@@ -414,7 +414,7 @@ void InitPlayerDuckUnspin(GXPlayer *player)
     PlayerBeginState(player);
     player->gob_state = PS_DuckUnspin;
     player->gob_work0 = 0;
-    player->gob_currentFrameGroup = 51;
+    player->gob_currentFrameGroup = GXA_DUCK_SPIN;
     player->gob_currentFrameIndex = 2;
     PlayerDuckUnspin(player);
 }
@@ -452,7 +452,7 @@ void InitPlayerFaceSwallow(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_FaceSwallow;
-    player->gob_currentFrameGroup = 71;
+    player->gob_currentFrameGroup = GXA_FACE_SWALLOW;
     PlayerSwallowEatenObject();
     PlayerFaceSwallow(player);
 }
@@ -492,7 +492,7 @@ void InitPlayerSideSwallow(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_SideSwallow;
-    player->gob_currentFrameGroup = 87;
+    player->gob_currentFrameGroup = GXA_SIDE_SWALLOW;
     if (pEatenObject != NULL) {
         PlayerSwallowEatenObject();
     }
@@ -577,7 +577,7 @@ void InitPlayerRezPortal(GXPlayer *player)
     player->gob_work2 = 0;
     player->gob_work4 = 0;
     player->gob_state = PS_RezPortal;
-    player->gob_currentFrameGroup = 48;
+    player->gob_currentFrameGroup = GXA_LONG_FALL;
     player->gob_work5 = 0;
     iPortalScreenX = iDoorPosX - iCameraX;
     iPortalOffsetX = 0;
@@ -612,7 +612,7 @@ void InitPlayerRezPortal(GXPlayer *player)
         r0 = 0;
     }
     PAL_StartFade(10, r0, r1, g0, g1, b0, b1);
-    GOB_MakeSound((GXObject *)player, 138, 128, 96);
+    GOB_MakeSound((GXObject *)player, SFX_REZ_OUT, 128, 96);
     PlayerRezPortal(player);
 }
 
@@ -656,7 +656,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         player->gob_state = PS_RezInFromPortal;
         player->gob_currentFrameIndex = 0;
         player->gob_work1 = 0;
-        player->gob_currentFrameGroup = 48;
+        player->gob_currentFrameGroup = GXA_LONG_FALL;
         /* work0 = position in aRezInPortalScale, goes down by 2 a frame (7 frames); work1 = animation clock,
            work4/5 = movement of the portal */
         player->gob_work0 = 13;
@@ -669,7 +669,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         iPortalScreenY = iStartDoorY - iCameraY;
         iPortalUnused = 0;
         bSkipLevelFadeIn = 1;
-        GOB_MakeSound((GXObject *)player, 137, 128, 96);
+        GOB_MakeSound((GXObject *)player, SFX_REZ_IN, 128, 96);
         PlayerRezInFromPortal(player);
         PAL_StartFade(7, 0, 255, 0, 255, 0, 255);
     }
@@ -699,7 +699,7 @@ void InitPlayerStartFromCamera(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_StartFromCamera;
-    player->gob_currentFrameGroup = 41;
+    player->gob_currentFrameGroup = GXA_STAND;
     player->gob_work0 = 0;
     player->gob_flags |= OB_FLIPX;
     PlayerStartFromCamera(player);
@@ -726,7 +726,7 @@ void InitPlayerLaunch(GXPlayer *player)
 
     PlayerBeginState(player);
     player->gob_state = PS_Launch;
-    player->gob_currentFrameGroup = 39;
+    player->gob_currentFrameGroup = GXA_JUMP;
     player->gob_currentFrameIndex = 1;
     player->gob_yVel = iLaunchYVel;
     /* work0 = frames the speed in work1 is held */
@@ -759,7 +759,7 @@ void InitPlayerLaunchTailBounce(GXPlayer *player)
 {
     PlayerBeginState(player);
     player->gob_state = PS_LaunchTailBounce;
-    player->gob_currentFrameGroup = 46;
+    player->gob_currentFrameGroup = GXA_TAIL_BOUNCE;
     player->gob_currentFrameIndex = 8;
     /* work0 = frames the speed in work1 is held */
     player->gob_work0 = iLaunchHoldFrames;
@@ -796,7 +796,7 @@ void InitPlayerShrinkToTube(GXPlayer *player)
     player->gob_state = PS_ShrinkToTube;
     /* work0: 0 = start, 1 = on the way */
     player->gob_work0 = 0;
-    GOB_MakeSound((GXObject *)player, 236, 128, 96);
+    GOB_MakeSound((GXObject *)player, SFX_TUBE_IN, 128, 96);
     PlayerShrinkToTube(player);
 }
 
@@ -821,7 +821,7 @@ void PlayerGoThruTube(GXPlayer *player)
     aCamWindowXMovingLeft[1] = GEX_POS(161);
     aCamWindowY[0] = GEX_POS(119);
     aCamWindowY[1] = GEX_POS(121);
-    SND_VoicePlay(73);
+    SND_VoicePlay(VS_SUCTION_TUBE);
     if (player->gob_work0 == 0) {
         player->gob_work0 = 1;
         dir = player->gob_work1;
@@ -829,42 +829,45 @@ void PlayerGoThruTube(GXPlayer *player)
     else {
         dir = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos);
         switch (dir) {
-        case 0x58:
-        case 0x59:
-        case 0x5a:
-        case 0x5b:
+        case TA_TUBE_LEFT:
+        case TA_TUBE_RIGHT:
+        case TA_TUBE_UP:
+        case TA_TUBE_DOWN:
             dir -= 88;
             break;
-        case 0x5c:
-        case 0x5d:
-        case 0x5e:
-        case 0x5f:
+        case TA_TUBE_JUNCTION_LEFT:
+        case TA_TUBE_JUNCTION_RIGHT:
+        case TA_TUBE_JUNCTION_UP:
+        case TA_TUBE_JUNCTION_DOWN:
             dir -= 92;
             if (abPadHeld.left == 0 || player->gob_work1 == 1) {
                 if (abPadHeld.right == 0 || player->gob_work1 == 0) {
                     if (abPadHeld.up == 0 || player->gob_work1 == 3) {
                         if (abPadHeld.down != 0 && player->gob_work1 != 2 &&
-                            M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + GEX_POS(32)) == 0x5b) {
+                            M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + GEX_POS(32)) ==
+                                TA_TUBE_DOWN) {
                             dir = 3;
                         }
                     }
-                    else if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - GEX_POS(32)) == 0x5a) {
+                    else if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - GEX_POS(32)) ==
+                             TA_TUBE_UP) {
                         dir = 2;
                     }
                 }
-                else if (M1_GetAttributeAt(pLevData, player->gob_xpos + GEX_POS(32), player->gob_ypos) == 0x59) {
+                else if (M1_GetAttributeAt(pLevData, player->gob_xpos + GEX_POS(32), player->gob_ypos) ==
+                         TA_TUBE_RIGHT) {
                     dir = 1;
                 }
             }
-            else if (M1_GetAttributeAt(pLevData, player->gob_xpos - GEX_POS(32), player->gob_ypos) == 0x58) {
+            else if (M1_GetAttributeAt(pLevData, player->gob_xpos - GEX_POS(32), player->gob_ypos) == TA_TUBE_LEFT) {
                 dir = 0;
             }
             break;
-        case 0x60:
+        case TA_TUBE_PLAIN:
             dir = player->gob_work1;
             break;
         default:
-            GOB_MakeSound((GXObject *)player, 237, 128, 96);
+            GOB_MakeSound((GXObject *)player, SFX_TUBE_TURN, 128, 96);
             dir = player->gob_work1;
             leaving = true;
             player->gob_xVel = aTubeMove[dir].xVel;
@@ -873,15 +876,15 @@ void PlayerGoThruTube(GXPlayer *player)
             player->gob_newState = PS_Falling;
             player->gob_yVel = value;
             break;
-        case 0x74:
-        case 0x75:
-        case 0x76:
-        case 0x77:
+        case TA_TUBE_WALL_LEFT:
+        case TA_TUBE_WALL_RIGHT:
+        case TA_TUBE_WALL_UP:
+        case TA_TUBE_WALL_DOWN:
             dir -= 116;
         }
     }
     if ((uTimer & 7) == 0) {
-        GOB_MakeSoundDefault((GXObject *)player, 238);
+        GOB_MakeSoundDefault((GXObject *)player, SFX_TUBE_OUT);
     }
     value = player->gob_work1;
     if (value != dir) {
@@ -917,7 +920,7 @@ void InitPlayerGoThruTube(GXPlayer *player)
     player->gob_currentFrameIndex = 0;
     player->gob_work0 = 0;
     player->gob_state = PS_GoThruTube;
-    player->gob_currentFrameGroup = 48;
+    player->gob_currentFrameGroup = GXA_LONG_FALL;
     /* work1 = direction: 0 left, 1 right, 2 up, 3 down */
     player->gob_work1 = iTubeEntryDir;
     player->gob_xpos = (player->gob_xpos & 0xfff00000U) | 0x100000;

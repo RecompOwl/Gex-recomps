@@ -33,7 +33,7 @@ static void OptionsExit(void)
     iGameMode = GM_PLAY_LEVEL;
     eExitTransition = ET_FADE;
     iCurrentLevel = LV_TITLE;
-    SND_PlaySound2D(68, 255);
+    SND_PlaySound2D(SFX_MENU_LEAVE, 255);
     bSfxEnabled = bSavedSfxEnabled;
     bVoiceEnabled = bSavedVoiceEnabled;
     if (bMusicTestUsed != 0) {
@@ -49,7 +49,7 @@ static void OptionsToggleItem(int id)
 
     item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
     item->mi_value = item->mi_value == 0;
-    SND_PlaySound2D(66, 255);
+    SND_PlaySound2D(SFX_MENU_SELECT, 255);
     switch (item->mi_id) {
     case 2:
         bSavedSfxEnabled = item->mi_value;
@@ -82,7 +82,7 @@ static void OptionsMusicTest(int id)
         else if (item->mi_value > 19) {
             item->mi_value = 0;
         }
-        SND_PlaySound2D(69, 255);
+        SND_PlaySound2D(SFX_MENU_MOVE, 255);
     }
     else if (abPadPressed.jump != 0) {
         item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, 8);
@@ -133,7 +133,7 @@ static void OptionsChooseButton(int id)
         return;
     }
     OptionsAssignButton(id, glyph);
-    SND_PlaySound2D(66, 255);
+    SND_PlaySound2D(SFX_MENU_SELECT, 255);
     nOptionsVoiceTimer = 0;
 }
 
@@ -158,7 +158,7 @@ void OptionsScreenDoit(OptionsScreen *obj)
     else if (abPadPressed.up != 0 || abPadPressed.down != 0) {
         OptionsSelectItem(obj, abPadPressed.up != 0 ? obj->opt_idAbove : obj->opt_idBelow);
         OptionsPickGexAnim(obj);
-        SND_PlaySound2D(69, 255);
+        SND_PlaySound2D(SFX_MENU_MOVE, 255);
         nOptionsVoiceTimer = 210;
     }
     else if (obj->opt_selectedKind == MIK_ON_OFF) {
