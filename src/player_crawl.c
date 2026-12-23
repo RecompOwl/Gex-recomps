@@ -6,7 +6,6 @@
    jump/tongue/tail; upright -> Stand/Duck */
 void PlayerSideCrawl(GXPlayer *player)
 {
-    M1Block *block;
     E_TILE ahead;
     E_TILE beside;
     E_TILE inside45;
@@ -23,7 +22,6 @@ void PlayerSideCrawl(GXPlayer *player)
     int xAway;
     int height;
     int dist;
-    int frameStep;
     bool forward;
     bool back;
 
@@ -34,7 +32,7 @@ void PlayerSideCrawl(GXPlayer *player)
     orient = PlayerGetOrientation(player);
     /* Jump, script, or off the wall: leap off */
     if (abPadPressed.jump != 0 || bScriptNoCrawl != 0 ||
-        (orient != 6 && orient != 10 && PlayerCheckStillOnWall(player) == 0)) {
+        (orient != ORIENT(270) && orient != (ORIENT_FLIPPED | ORIENT(90)) && PlayerCheckStillOnWall(player) == 0)) {
         InitPlayerSideJump(player);
         return;
     }
@@ -46,72 +44,72 @@ void PlayerSideCrawl(GXPlayer *player)
         InitPlayerSideSpin(player);
         return;
     }
-    speed = abPadHeld.run == 0 ? 0x50000 : 0x70000;
+    speed = abPadHeld.run == 0 ? GEX_POS(5) : GEX_POS(7);
     switch (orient) {
-    case 0:
-    case 8:
+    case ORIENT(0):
+    case ORIENT_FLIPPED | ORIENT(0):
         /* Up */
         dirX = 0;
         dirY = -1;
         forward = abPadHeld.up != 0;
         back = abPadHeld.down != 0;
         break;
-    case 1:
-    case 9:
+    case ORIENT(45):
+    case ORIENT_FLIPPED | ORIENT(45):
         /* Up and right */
         dirX = 1;
         dirY = -1;
         forward = abPadHeld.up != 0 || abPadHeld.right != 0;
         back = abPadHeld.down != 0 || abPadHeld.left != 0;
         break;
-    case 2:
+    case ORIENT(90):
         /* Right, on a ceiling */
         dirX = 1;
         dirY = 0;
         forward = abPadHeld.right != 0;
         back = abPadHeld.left != 0;
         break;
-    case 3:
-    case 11:
+    case ORIENT(135):
+    case ORIENT_FLIPPED | ORIENT(135):
         /* Down and right */
         dirX = 1;
         dirY = 1;
         forward = abPadHeld.down != 0 || abPadHeld.right != 0;
         back = abPadHeld.up != 0 || abPadHeld.left != 0;
         break;
-    case 4:
-    case 12:
+    case ORIENT(180):
+    case ORIENT_FLIPPED | ORIENT(180):
         /* Down */
         dirX = 0;
         dirY = 1;
         forward = abPadHeld.down != 0;
         back = abPadHeld.up != 0;
         break;
-    case 5:
-    case 13:
+    case ORIENT(225):
+    case ORIENT_FLIPPED | ORIENT(225):
         /* Down and left */
         dirX = -1;
         dirY = 1;
         forward = abPadHeld.down != 0 || abPadHeld.left != 0;
         back = abPadHeld.up != 0 || abPadHeld.right != 0;
         break;
-    case 6:
+    case ORIENT(270):
         /* Upright on a floor */
         InitPlayerStand(player);
         return;
-    case 7:
-    case 15:
+    case ORIENT(315):
+    case ORIENT_FLIPPED | ORIENT(315):
         /* Up and left */
         dirX = -1;
         dirY = -1;
         forward = abPadHeld.up != 0 || abPadHeld.left != 0;
         back = abPadHeld.down != 0 || abPadHeld.right != 0;
         break;
-    case 10:
+    case ORIENT_FLIPPED | ORIENT(90):
         /* Upright on a floor */
         InitPlayerDuck(player);
         return;
-    case 14:
+    case ORIENT_FLIPPED | ORIENT(270):
         /* Left, on a ceiling */
         dirX = -1;
         dirY = 0;
@@ -132,9 +130,9 @@ void PlayerSideCrawl(GXPlayer *player)
             player->gob_currentFrameIndex = 0;
             player->gob_work0 = 0;
         }
-        player->gob_work0 += 0x4000;
-        if (player->gob_work0 > 0x10000) {
-            player->gob_work0 -= 0x10000;
+        player->gob_work0 += FIXED(0.25);
+        if (player->gob_work0 > FIXED(1)) {
+            player->gob_work0 -= FIXED(1);
             player->gob_currentFrameIndex++;
         }
         return;
@@ -143,21 +141,21 @@ void PlayerSideCrawl(GXPlayer *player)
     newY = player->gob_ypos + dirY * speed;
     /* The tile 24 pixels ahead decides: go on, or start a corner transition. A TIL_NO_CORNER tile fits no case:
        Gex stops */
-    probeX = newX + dirX * 0x180000;
-    probeY = newY + dirY * 0x180000;
+    probeX = newX + dirX * GEX_POS(24);
+    probeY = newY + dirY * GEX_POS(24);
     if (dirX != 0 && dirY != 0) {
         /* On a 45-degree slope */
         switch (orient) {
-        case 1:
-        case 13:
+        case ORIENT(45):
+        case ORIENT_FLIPPED | ORIENT(225):
             sameSlope = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
             break;
-        case 3:
-        case 15:
+        case ORIENT(135):
+        case ORIENT_FLIPPED | ORIENT(315):
             sameSlope = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
             break;
-        case 5:
-        case 9:
+        case ORIENT(225):
+        case ORIENT_FLIPPED | ORIENT(45):
             sameSlope = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_R;
             break;
         default:
@@ -178,34 +176,34 @@ void PlayerSideCrawl(GXPlayer *player)
     }
     else {
         /* Straight up, down, or along a ceiling. Another object ahead: onto it */
-        if (dirY < 0 && pTouchedSolid != NULL && iTouchedSolidSide == 3) {
+        if (dirY < 0 && pTouchedSolid != NULL && iTouchedSolidSide == PLS_BOTTOM) {
             pClimbObject = pTouchedSolid;
             StartPlayerSideInside90TransOnObject(player, 0, 1);
             return;
         }
-        if (dirY == 0 && pTouchedSolid != NULL && iTouchedSolidSide == (dirX > 0 ? 1 : 2)) {
+        if (dirY == 0 && pTouchedSolid != NULL && iTouchedSolidSide == (dirX > 0 ? PLS_LEFT : PLS_RIGHT)) {
             pClimbObject = pTouchedSolid;
             StartPlayerSideInside90TransOnObject(player, 1, 0);
             return;
         }
         switch (orient) {
-        case 0:
+        case ORIENT(0):
             inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
             outside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_L;
             break;
-        case 2:
+        case ORIENT(90):
             inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
             outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
             break;
-        case 4:
+        case ORIENT(180):
             inside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_R;
             outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
             break;
-        case 8:
+        case ORIENT_FLIPPED | ORIENT(0):
             inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
             outside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_R;
             break;
-        case 12:
+        case ORIENT_FLIPPED | ORIENT(180):
             inside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_L;
             outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
             break;
@@ -230,7 +228,8 @@ void PlayerSideCrawl(GXPlayer *player)
             return;
         }
         /* 1 pixel away from the wall */
-        xAway = player->gob_xpos + (orient == 0 || orient == 12 ? GEX_POS(1) : GEX_POS(-1));
+        xAway = player->gob_xpos;
+        xAway += orient == ORIENT(0) || orient == (ORIENT_FLIPPED | ORIENT(180)) ? GEX_POS(1) : GEX_POS(-1);
         if (dirY <= 0) {
             beside = dirY < 0 ? M1_GetSolidFlagsAt(pLevData, xAway, probeY)
                               : M1_GetSolidFlagsAt(pLevData, probeX, player->gob_ypos + GEX_POS(1));
@@ -259,23 +258,17 @@ void PlayerSideCrawl(GXPlayer *player)
         }
         else {
             /* A floor below: 24 pixels ahead, or closer */
-            block = M1_GetBlockAt(pLevData, xAway, probeY);
-            if (block->blk_contourID != 0) {
-                height = M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_WHOLE_IN_TILE(xAway));
-                if (height != 0 && height - GEX_POS(1) <= GEX_POS_WHOLE_IN_TILE(probeY)) {
+            height = PlayerFloorHeightAt(xAway, probeY);
+            if (height != 0 && height - GEX_POS(1) <= GEX_POS_WHOLE_IN_TILE(probeY)) {
+                StartPlayerSideInside90TransFromFloor(player);
+                return;
+            }
+            height = PlayerFloorHeightAt(xAway, newY - GEX_POS(8));
+            if (height != 0) {
+                dist = newY - GEX_POS_TILE_START(newY - GEX_POS(8)) - height + GEX_POS(25);
+                if (dist > 0 && dist < GEX_POS(16)) {
                     StartPlayerSideInside90TransFromFloor(player);
                     return;
-                }
-            }
-            block = M1_GetBlockAt(pLevData, xAway, newY - GEX_POS(8));
-            if (block->blk_contourID != 0) {
-                height = M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_WHOLE_IN_TILE(xAway));
-                if (height != 0) {
-                    dist = newY - GEX_POS_TILE_START((newY - GEX_POS(8))) - height + GEX_POS(25);
-                    if (dist > 0 && dist < GEX_POS(16)) {
-                        StartPlayerSideInside90TransFromFloor(player);
-                        return;
-                    }
                 }
             }
         }
@@ -283,16 +276,15 @@ void PlayerSideCrawl(GXPlayer *player)
     player->gob_xpos = newX;
     player->gob_ypos = newY;
     /* Crawl animation, 8 frames */
-    frameStep = 1;
     if (player->gob_currentFrameGroup != GXA_SIDE_CRAWL) {
         player->gob_currentFrameGroup = GXA_SIDE_CRAWL;
         player->gob_currentFrameIndex = 0;
         player->gob_work0 = 0;
     }
-    player->gob_work0 += 0x10000;
-    if (player->gob_work0 > 0x10000) {
-        player->gob_work0 -= 0x10000;
-        player->gob_currentFrameIndex += frameStep;
+    player->gob_work0 += FIXED(1);
+    if (player->gob_work0 > FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
+        player->gob_currentFrameIndex++;
         if (player->gob_currentFrameIndex < 0) {
             iPlayerSoundRequest = SFX_CRAWL_STEP;
             player->gob_currentFrameIndex = 7;

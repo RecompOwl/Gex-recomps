@@ -50,8 +50,8 @@ void PowerUpDoit(PowerUp *obj)
         GOB_PlayVoiceIfGexSeesMe((GXObject *)obj, 69);
         obj->gob_objectLoadData = pPlayerObjectLoadData;
         obj->pup_frameClock += iPowerUpShellSpeed;
-        if (obj->pup_frameClock > 0x10000) {
-            obj->pup_frameClock -= 0x10000;
+        if (obj->pup_frameClock > FIXED(1)) {
+            obj->pup_frameClock -= FIXED(1);
             obj->pup_shellStep++;
         }
         if ((obj->pup_moveFlags & 2) != 0) {
@@ -70,8 +70,8 @@ void PowerUpDoit(PowerUp *obj)
     else if (obj->gob_state == 1) {
         /* Pops: 5 frames */
         obj->pup_frameClock += iPowerUpPopSpeed;
-        if (obj->pup_frameClock > 0x10000) {
-            obj->pup_frameClock -= 0x10000;
+        if (obj->pup_frameClock > FIXED(1)) {
+            obj->pup_frameClock -= FIXED(1);
             if (obj->gob_currentFrameIndex == 4) {
                 GOB_RemoveAnyObject((GXObject *)obj);
             }

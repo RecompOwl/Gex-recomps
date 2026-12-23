@@ -622,6 +622,7 @@ enum E_PLAT_values {
     PLAT_FACE = 0x100,
     PLAT_SLOPE_UP_R = 0x200,
     PLAT_SLOPE_UP_L = 0x400,
+    PLAT_SLOPE_MASK = 0x600,
     PLAT_KEEP_MOVING = 0x800,
     PLAT_CLIMB = 0x1000,
     PLAT_SOLID_IF_WALKING = 0x2000,
@@ -1124,6 +1125,45 @@ typedef enum E_HOTSPOT {
 #define FRM_HAS_PATH 1
 #define FRM_HAS_CONTOUR 2
 
+/* A remote that Gex carries (auHeldRemotes): bits 0-7 kind, 8-23 level that it opens, 24-27 colour */
+typedef enum E_REMOTEKIND {
+    /* 0, 1, 2: the three remotes of a level */
+    RK_LAST = 2,
+    RK_VIDEO_TAPE = 3,
+    /* Free slot */
+    RK_NONE = 4
+} E_REMOTEKIND;
+#define MAKE_REMOTE(colour, level, kind) ((((colour) << 16 | (level)) << 8) | (kind))
+#define REMOTE_KIND(remote) ((remote) & 0xff)
+#define REMOTE_LEVEL(remote) (((remote) & 0xffff00) >> 8)
+#define REMOTE_COLOUR(remote) (((remote) >> 24) & 0xf)
+/* abLevelRemotes: bits 0-3 = remotes that exist in the level, bits 4-7 = remotes already taken */
+#define LEVEL_REMOTES_EXIST(remotes) ((remotes) & 0xf)
+#define LEVEL_REMOTES_TAKEN(remotes) ((remotes) >> 4)
+
+/* iStartDoorType */
+typedef enum E_DOORTYPE {
+    DOOR_NONE = -1,
+    DOOR_PORTAL = 0,
+    DOOR_CAMERA = 1
+} E_DOORTYPE;
+
+/* iTouchedSolidSide and the solid platforms: side of the platform that was hit */
+typedef enum E_PLATSIDE {
+    PLS_TOP = 0,
+    PLS_LEFT = 1,
+    PLS_RIGHT = 2,
+    PLS_BOTTOM = 3
+} E_PLATSIDE;
+
+/* Direction in a suction tube. The tile attributes of tubes have the same order */
+typedef enum E_TUBEDIR {
+    TUBE_LEFT = 0,
+    TUBE_RIGHT = 1,
+    TUBE_UP = 2,
+    TUBE_DOWN = 3
+} E_TUBEDIR;
+
 /* iBreathElement: index of the breath tables */
 typedef enum E_BREATH {
     BE_FIRE = 0,
@@ -1135,6 +1175,8 @@ typedef enum E_BREATH {
 /* Limits */
 #define MAX_LIVES 99
 #define MAX_PAW_CONTAINERS 6
+/* PS_Stand: Gex starts an idle animation after this many steps of the standing animation */
+#define IDLE_ANIM_STEPS 160
 /* The game stops when Gex is hit */
 #define HURT_FREEZE_TICKS 20
 /* Copies of Gex behind him with the speed power-up */

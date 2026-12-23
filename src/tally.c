@@ -181,7 +181,7 @@ void TallyDraw(Tally *obj)
         remote = auHeldRemotes[i];
         /* 3 and 4 = empty place */
         if (remote != 4 && remote != 3) {
-            kind = aLevelInfo[(remote >> 8) & 0xffff].flags & 0xf;
+            kind = LEVEL_WORLD((remote >> 8) & 0xffff);
             colour = (remote >> 24) & 0xf;
             /* 38 frames = one turn; every remote is one frame ahead of the last */
             obj->gob_currentFrameIndex = abRemoteAnim[kind][colour] * 38 + (obj->tal_remoteFrame + i) % 38;

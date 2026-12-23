@@ -6,6 +6,8 @@
    and the clocks of animations */
 #define FIXED(x) ((int)((x) * 0x10000))
 #define FIXED_INT(x) ((x) >> 16)
+/* A third, rounded up: three of them are more than 1 */
+#define FIXED_THIRD 0x5556
 #define FIXED_FRACTION(x) ((x) & 0xffff)
 /* 16.16 to 24.8: the product of two such numbers is 16.16 again and fits into 32 bits */
 #define FIXED8(x) ((x) >> 8)
@@ -29,6 +31,7 @@
 #define GEX_POS_TILE_START(pos) ((pos) & 0xffe00000)
 /* The last pixel column or row of the tile */
 #define GEX_POS_TILE_LAST(pos) ((pos) | GEX_POS(TILE_PIXELS - 1))
+#define GEX_POS_TILE_MIDDLE(pos) (GEX_POS_TILE_START(pos) + GEX_POS(TILE_PIXELS / 2))
 #define GEX_POS_IN_TILE(pos) ((pos) & 0x1fffff)
 #define GEX_POS_WHOLE_IN_TILE(pos) ((pos) & 0x1f0000)
 

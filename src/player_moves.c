@@ -504,7 +504,7 @@ void PlayerRezPortal(GXPlayer *player)
     int scale;
     int i;
 
-    player->gob_work2 += FIXED(0.333344);
+    player->gob_work2 += FIXED_THIRD;
     /* Next frame every 3 ticks */
     if (player->gob_work2 >= FIXED(1)) {
         player->gob_work2 -= FIXED(1);
@@ -512,8 +512,8 @@ void PlayerRezPortal(GXPlayer *player)
     }
     scale = aRezPortalScale[player->gob_work0];
     if (scale != 0) {
-        player->gob_xScale -= 0x400;
-        player->gob_yScale -= 0x400;
+        player->gob_xScale -= FIXED(1.0 / 64);
+        player->gob_yScale -= FIXED(1.0 / 64);
         player->gob_work0++;
         /* The portal follows the size table, Gex gets a little smaller */
         iPortalXScale = scale;
@@ -522,16 +522,16 @@ void PlayerRezPortal(GXPlayer *player)
         iPortalOffsetY += player->gob_work5;
         return;
     }
-    if (iExitType == 4) {
-        /* Level finished: the held remotes now count */
+    if (iExitType == EXIT_LEVEL_FINISHED) {
+        /* The held remotes now count */
         iGameMode = GM_TALLY;
-        for (i = 0; i < 6; i++) {
-            if ((auHeldRemotes[i] & 0xff) < 3) {
-                abLevelRemotes[iCurrentLevel] |= abRemoteBit[auHeldRemotes[i] & 0xff];
+        for (i = 0; i < MAX_HELD_REMOTES; i++) {
+            if (REMOTE_KIND(auHeldRemotes[i]) <= RK_LAST) {
+                abLevelRemotes[iCurrentLevel] |= abRemoteBit[REMOTE_KIND(auHeldRemotes[i])];
             }
         }
         /* All remotes of this level taken */
-        if (abLevelRemotes[iCurrentLevel] >> 4 == (abLevelRemotes[iCurrentLevel] & 0xf)) {
+        if (LEVEL_REMOTES_TAKEN(abLevelRemotes[iCurrentLevel]) == LEVEL_REMOTES_EXIST(abLevelRemotes[iCurrentLevel])) {
             abLevelProgress[iCurrentLevel] |= LVP_FINISHED;
         }
     }
@@ -553,17 +553,9 @@ void PlayerRezPortal(GXPlayer *player)
 }
 
 /* 0x4152F0
-   Begin of RezPortal (0x02): level exit: rez out through the portal (group 0x30, sound 0x8a, fade; white-blue
-   for the bonus exit) */
+   Begin of RezPortal (0x02): level exit: rez out through the portal (group 0x30, sound SFX_REZ_OUT, fade) */
 void InitPlayerRezPortal(GXPlayer *player)
 {
-    int b0;
-    int b1;
-    int g0;
-    int g1;
-    int r0;
-    int r1;
-
     PlayerBeginState(player);
     /* work1 = state before; work0 = step in aRezPortalScale, work2 = its clock; work4/5 = movement of the
        portal */
@@ -581,33 +573,13 @@ void InitPlayerRezPortal(GXPlayer *player)
     iPortalOffsetY = 0;
     iPortalUnused = 0;
     bPortalEffect = 1;
-    if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) == 0) {
-        if (iExitType == 4) {
-            b1 = 0;
-            b0 = 0;
-            g1 = 0;
-            g0 = 0;
-            r1 = 0;
-            r0 = 0;
-        }
-        else {
-            b1 = 255;
-            b0 = 255;
-            g1 = 123;
-            g0 = 123;
-            r1 = 127;
-            r0 = 127;
-        }
+    /* To black, or to light blue when he only goes to another level of this world */
+    if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) != 0 || iExitType == EXIT_LEVEL_FINISHED) {
+        PAL_StartFade(10, 0, 0, 0, 0, 0, 0);
     }
     else {
-        b1 = 0;
-        b0 = 0;
-        g1 = 0;
-        g0 = 0;
-        r1 = 0;
-        r0 = 0;
+        PAL_StartFade(10, 127, 127, 123, 123, 255, 255);
     }
-    PAL_StartFade(10, r0, r1, g0, g1, b0, b1);
     GOB_MakeSound((GXObject *)player, SFX_REZ_OUT, SFX_FULL_VOLUME, 96);
     PlayerRezPortal(player);
 }
@@ -616,38 +588,31 @@ void InitPlayerRezPortal(GXPlayer *player)
    RezInFromPortal (0x01): portal shrinks (every other entry of aRezInPortalScale, 7 frames), then Falling */
 void PlayerRezInFromPortal(GXPlayer *player)
 {
-    int left;
-    int value;
-
-    value = player->gob_work0;
-    left = value - 1;
-    player->gob_work0 = left;
-    if (left < 0) {
+    player->gob_work0--;
+    if (player->gob_work0 < 0) {
         bPortalEffect = 0;
         InitPlayerFalling(player);
         return;
     }
-    iPortalXScale = aRezInPortalScale[left];
-    player->gob_work0 = value - 2;
+    iPortalXScale = aRezInPortalScale[player->gob_work0];
+    iPortalYScale = iPortalXScale;
+    player->gob_work0--;
     iPortalOffsetX += player->gob_work4;
     iPortalOffsetY += player->gob_work5;
-    value = player->gob_work1;
-    left = value + 0x5556;
-    iPortalYScale = iPortalXScale;
-    player->gob_work1 = left;
-    if (left >= 0x10000) {
-        player->gob_work1 = value - 0xaaaa;
+    /* Next frame every 3 ticks */
+    player->gob_work1 += FIXED_THIRD;
+    if (player->gob_work1 >= FIXED(1)) {
+        player->gob_work1 -= FIXED(1);
         player->gob_currentFrameIndex++;
     }
 }
 
 /* 0x415480
-   Begin of RezInFromPortal (0x01): level start: rez in through a portal (group 0x30, sound 0x89, white
-   fade-in), or StartFromCamera at a camera checkpoint ('Bad Start Door Type') */
+   Begin of RezInFromPortal (0x01): level start: rez in through a portal (group 0x30, sound SFX_REZ_IN, fade-in), or StartFromCamera at a camera checkpoint ('Bad Start Door Type') */
 void InitPlayerRezInFromPortal(GXPlayer *player)
 {
     PlayerBeginState(player);
-    if (iStartDoorType == 0) {
+    if (iStartDoorType == DOOR_PORTAL) {
         bIdleAfterRezIn = 0;
         player->gob_state = PS_RezInFromPortal;
         player->gob_currentFrameIndex = 0;
@@ -669,14 +634,14 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         PlayerRezInFromPortal(player);
         PAL_StartFade(7, 0, 255, 0, 255, 0, 255);
     }
-    else if (iStartDoorType == 1) {
+    else if (iStartDoorType == DOOR_CAMERA) {
         bIdleAfterRezIn = 0;
         InitPlayerStartFromCamera(player);
     }
     else {
         DEBUG_Printf("Bad Start Door Type %ld\n", iStartDoorType);
     }
-    iStartDoorType = -1;
+    iStartDoorType = DOOR_NONE;
 }
 
 /* 0x4155A0
@@ -797,97 +762,95 @@ void InitPlayerShrinkToTube(GXPlayer *player)
 }
 
 /* 0x415820
-   GoThruTube (0x57): follows tube tiles (attributes 0x58-0x5b direction, 0x5c-0x5f junction chosen with the
-   pad, 0x60 straight, 0x74-0x77 direction); leaving the tube -> Falling with sound 0xed; camera kept centred */
+   GoThruTube (0x57): follows tube tiles (TA_TUBE_LEFT... direction, TA_TUBE_JUNCTION_LEFT... junction chosen with the
+   pad, TA_TUBE_PLAIN straight on, TA_TUBE_WALL_LEFT... direction); leaving the tube -> Falling; camera kept centred */
 void PlayerGoThruTube(GXPlayer *player)
 {
+    int oldDir;
     int dir;
-    int value;
-    uint xInCell;
-    uint yInCell;
+    int attr;
+    uint xInTile;
+    uint yInTile;
     bool leaving;
 
     /* Camera window shrunk to the screen centre */
-    aCamWindowX[0] = GEX_POS(159);
-    leaving = false;
-    aCamWindowX[1] = GEX_POS(161);
-    aCamWindowXMovingRight[0] = GEX_POS(159);
-    aCamWindowXMovingRight[1] = GEX_POS(161);
-    aCamWindowXMovingLeft[0] = GEX_POS(159);
-    aCamWindowXMovingLeft[1] = GEX_POS(161);
-    aCamWindowY[0] = GEX_POS(119);
-    aCamWindowY[1] = GEX_POS(121);
+    aCamWindowX[0] = GEX_POS(SCREEN_WIDTH / 2 - 1);
+    aCamWindowX[1] = GEX_POS(SCREEN_WIDTH / 2 + 1);
+    aCamWindowXMovingRight[0] = GEX_POS(SCREEN_WIDTH / 2 - 1);
+    aCamWindowXMovingRight[1] = GEX_POS(SCREEN_WIDTH / 2 + 1);
+    aCamWindowXMovingLeft[0] = GEX_POS(SCREEN_WIDTH / 2 - 1);
+    aCamWindowXMovingLeft[1] = GEX_POS(SCREEN_WIDTH / 2 + 1);
+    aCamWindowY[0] = GEX_POS(SCREEN_HEIGHT / 2 - 1);
+    aCamWindowY[1] = GEX_POS(SCREEN_HEIGHT / 2 + 1);
     SND_VoicePlay(VS_SUCTION_TUBE);
+    leaving = false;
+    oldDir = player->gob_work1;
+    dir = oldDir;
     if (player->gob_work0 == 0) {
         player->gob_work0 = 1;
-        dir = player->gob_work1;
     }
     else {
-        dir = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos);
-        switch (dir) {
+        attr = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos);
+        switch (attr) {
         case TA_TUBE_LEFT:
         case TA_TUBE_RIGHT:
         case TA_TUBE_UP:
         case TA_TUBE_DOWN:
-            dir -= 88;
+            dir = attr - TA_TUBE_LEFT;
             break;
         case TA_TUBE_JUNCTION_LEFT:
         case TA_TUBE_JUNCTION_RIGHT:
         case TA_TUBE_JUNCTION_UP:
         case TA_TUBE_JUNCTION_DOWN:
-            dir -= 92;
-            if (abPadHeld.left == 0 || player->gob_work1 == 1) {
-                if (abPadHeld.right == 0 || player->gob_work1 == 0) {
-                    if (abPadHeld.up == 0 || player->gob_work1 == 3) {
-                        if (abPadHeld.down != 0 && player->gob_work1 != 2 &&
-                            M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + GEX_POS(32)) ==
-                                TA_TUBE_DOWN) {
-                            dir = 3;
-                        }
-                    }
-                    else if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - GEX_POS(32)) ==
-                             TA_TUBE_UP) {
-                        dir = 2;
-                    }
-                }
-                else if (M1_GetAttributeAt(pLevData, player->gob_xpos + GEX_POS(32), player->gob_ypos) ==
-                         TA_TUBE_RIGHT) {
-                    dir = 1;
+            /* The held direction, when a tube goes on there and it is not where he came from */
+            dir = attr - TA_TUBE_JUNCTION_LEFT;
+            if (abPadHeld.left != 0 && oldDir != TUBE_RIGHT) {
+                if (M1_GetAttributeAt(pLevData, player->gob_xpos - TILE_SIZE, player->gob_ypos) == TA_TUBE_LEFT) {
+                    dir = TUBE_LEFT;
                 }
             }
-            else if (M1_GetAttributeAt(pLevData, player->gob_xpos - GEX_POS(32), player->gob_ypos) == TA_TUBE_LEFT) {
-                dir = 0;
+            else if (abPadHeld.right != 0 && oldDir != TUBE_LEFT) {
+                if (M1_GetAttributeAt(pLevData, player->gob_xpos + TILE_SIZE, player->gob_ypos) == TA_TUBE_RIGHT) {
+                    dir = TUBE_RIGHT;
+                }
+            }
+            else if (abPadHeld.up != 0 && oldDir != TUBE_DOWN) {
+                if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - TILE_SIZE) == TA_TUBE_UP) {
+                    dir = TUBE_UP;
+                }
+            }
+            else if (abPadHeld.down != 0 && oldDir != TUBE_UP) {
+                if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + TILE_SIZE) == TA_TUBE_DOWN) {
+                    dir = TUBE_DOWN;
+                }
             }
             break;
         case TA_TUBE_PLAIN:
-            dir = player->gob_work1;
             break;
         default:
             GOB_MakeSound((GXObject *)player, SFX_TUBE_TURN, SFX_FULL_VOLUME, 96);
-            dir = player->gob_work1;
             leaving = true;
             player->gob_xVel = aTubeMove[dir].xVel;
-            value = aTubeMove[dir].yVel;
+            player->gob_yVel = aTubeMove[dir].yVel;
             player->gob_xAccl = 0;
             player->gob_newState = PS_Falling;
-            player->gob_yVel = value;
             break;
         case TA_TUBE_WALL_LEFT:
         case TA_TUBE_WALL_RIGHT:
         case TA_TUBE_WALL_UP:
         case TA_TUBE_WALL_DOWN:
-            dir -= 116;
+            dir = attr - TA_TUBE_WALL_LEFT;
         }
     }
     if (uTimer % 8 == 0) {
         GOB_MakeSoundDefault((GXObject *)player, SFX_TUBE_OUT);
     }
-    value = player->gob_work1;
-    if (value != dir) {
-        xInCell = GEX_POS_WHOLE_IN_TILE(player->gob_xpos);
-        yInCell = GEX_POS_WHOLE_IN_TILE(player->gob_ypos);
-        if (xInCell < GEX_POS(12) || xInCell > GEX_POS(20) || yInCell < GEX_POS(12) || yInCell > GEX_POS(20)) {
-            dir = value;
+    /* Turns only near the middle of the tile */
+    if (dir != oldDir) {
+        xInTile = GEX_POS_WHOLE_IN_TILE(player->gob_xpos);
+        yInTile = GEX_POS_WHOLE_IN_TILE(player->gob_ypos);
+        if (xInTile < GEX_POS(12) || xInTile > GEX_POS(20) || yInTile < GEX_POS(12) || yInTile > GEX_POS(20)) {
+            dir = oldDir;
         }
     }
     player->gob_xpos += aTubeMove[dir].xVel;
@@ -895,7 +858,7 @@ void PlayerGoThruTube(GXPlayer *player)
     player->gob_xScale = aTubeMove[dir].xScale;
     player->gob_yScale = aTubeMove[dir].yScale;
     player->gob_angle = aTubeMove[dir].angle;
-    if (value == dir) {
+    if (dir == oldDir) {
         player->gob_currentFrameIndex++;
     }
     else {
@@ -917,10 +880,10 @@ void InitPlayerGoThruTube(GXPlayer *player)
     player->gob_work0 = 0;
     player->gob_state = PS_GoThruTube;
     player->gob_currentFrameGroup = GXA_LONG_FALL;
-    /* work1 = direction: 0 left, 1 right, 2 up, 3 down */
+    /* work1 = direction (E_TUBEDIR) */
     player->gob_work1 = iTubeEntryDir;
-    player->gob_xpos = (player->gob_xpos & 0xfff00000U) | 0x100000;
-    player->gob_ypos = (player->gob_ypos & 0xfff00000U) | 0x100000;
+    player->gob_xpos = GEX_POS_TILE_MIDDLE(player->gob_xpos);
+    player->gob_ypos = GEX_POS_TILE_MIDDLE(player->gob_ypos);
     PlayerGoThruTube(player);
 }
 

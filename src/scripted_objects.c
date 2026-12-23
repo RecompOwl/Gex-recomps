@@ -415,8 +415,8 @@ void SineMoveDoit(SineMover *obj)
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (obj->smv_frameSpeed != 0) {
             obj->smv_frameClock += obj->smv_frameSpeed;
-            if (obj->smv_frameClock >= 0x10000) {
-                obj->smv_frameClock -= 0x10000;
+            if (obj->smv_frameClock >= FIXED(1)) {
+                obj->smv_frameClock -= FIXED(1);
                 obj->gob_currentFrameIndex++;
             }
         }

@@ -648,7 +648,7 @@ void RemoteBarDraw(RemoteBar *bar)
                     abBarRemoteFrame[level]++;
                 }
                 bar->gob_currentFrameGroup =
-                    abRemoteBarGroup[abBarRemote[level] + (aLevelInfo[level].flags & 0xf) * 3 - 1];
+                    abRemoteBarGroup[abBarRemote[level] + (LEVEL_WORLD(level)) * 3 - 1];
                 bar->gob_currentFrameIndex = abBarRemoteFrame[level];
                 bar->gob_xpos = x;
                 if (bar->rba_targetTv != NULL && bar->rba_firedLevel == level) {
@@ -666,7 +666,7 @@ void RemoteBarDraw(RemoteBar *bar)
     if (bar->rba_nRemotes != 0 && bar->rba_flyLevel >= 0) {
         /* A new remote on its way into the bar */
         level = bar->rba_flyLevel;
-        bar->gob_currentFrameGroup = abRemoteBarGroup[abBarRemote[level] + (aLevelInfo[level].flags & 0xf) * 3 - 1];
+        bar->gob_currentFrameGroup = abRemoteBarGroup[abBarRemote[level] + (LEVEL_WORLD(level)) * 3 - 1];
         bar->gob_currentFrameIndex = 0;
         bar->gob_xpos = bar->rba_flyX;
         bar->gob_ypos = bar->rba_flyY;
@@ -804,7 +804,7 @@ static void MapTvPictureSetup(MapTvPicture *obj)
 
     tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mtp_tvAndLevel & 0xffff);
     level = tv->mtv_level;
-    kind = aLevelInfo[level].flags & 0xf;
+    kind = LEVEL_WORLD(level);
     progress = abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN);
     noPicture = (tv->mtv_flags & MTV_NO_PICTURE) != 0 ? 0x40 : 0;
     if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) != 0 &&
@@ -1590,7 +1590,7 @@ void MapPlayerDraw(MapPlayer *obj)
                 SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
             }
             else if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_OPEN) != 0) {
-                kind = aLevelInfo[level].flags & 0xf;
+                kind = LEVEL_WORLD(level);
                 SND_PlaySound2D(aiTvSounds[kind], SFX_2D_FULL_VOLUME);
                 if (kind == 4) {
                     SND_VoicePlay(VS_MAP_REZ_WORLD);
@@ -1620,7 +1620,7 @@ void MapPlayerDraw(MapPlayer *obj)
         if (obj->mpl_steps < 0) {
             tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
             /* A map TV can be without a level (-1). The original reads aLevelInfo[-1] then: no sound either */
-            if (tv->mtv_level >= 0 && (aLevelInfo[tv->mtv_level].flags & 0xf) == 2 &&
+            if (tv->mtv_level >= 0 && (LEVEL_WORLD(tv->mtv_level)) == 2 &&
                 (abLevelProgress[tv->mtv_level] & LVP_OPEN) != 0) {
                 SND_PlaySound2D(SFX_TV_LEAVE_CARTOON, SFX_2D_FULL_VOLUME);
             }
@@ -1636,7 +1636,7 @@ void MapPlayerDraw(MapPlayer *obj)
     /* Animation: half a frame per tick */
     frame = obj->mpl_frameClock >> 16;
     obj->gob_currentFrameIndex = frame;
-    obj->mpl_frameClock += 0x8000;
+    obj->mpl_frameClock += FIXED(0.5);
     if (frame >= obj->mpl_nFrames) {
         obj->mpl_frameClock = 0;
         obj->gob_currentFrameIndex = 0;

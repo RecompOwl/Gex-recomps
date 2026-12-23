@@ -88,6 +88,18 @@ static __inline void PlayerSetOrientation(GXPlayer *player, uint orient)
     }
 }
 
+/* Height of the floor in the tile at this position, 0 = none */
+static __inline int PlayerFloorHeightAt(int x, int y)
+{
+    M1Block *block;
+
+    block = M1_GetBlockAt(pLevData, x, y);
+    if (block->blk_contourID == 0) {
+        return 0;
+    }
+    return M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_WHOLE_IN_TILE(x));
+}
+
 /* Colour of a texel of the current texture page (pTexPage, palette pDrawClut). 0 = transparent */
 typedef ushort TexelFunc(int u, int v);
 

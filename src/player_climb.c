@@ -93,18 +93,6 @@ void PlayerSnapToPlatformCorner(GXPlayer *player, uint corner)
     }
 }
 
-/* Height of the floor in the tile at this position, 0 = none */
-static int PlayerFloorHeightAt(int x, int y)
-{
-    M1Block *block;
-
-    block = M1_GetBlockAt(pLevData, x, y);
-    if (block->blk_contourID == 0) {
-        return 0;
-    }
-    return M1_GetContourHeight(pLevData, (uint)block->blk_contourID, GEX_POS_WHOLE_IN_TILE(x));
-}
-
 /* Crawling down: is there a floor less than 24 px below Gex? */
 static bool PlayerCrawlsIntoFloor(int x, int y)
 {

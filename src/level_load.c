@@ -124,10 +124,10 @@ int M1_LevelLoadStep(M1Level *lev)
            world */
         if (bLoadMapOnly == 0 && iMusicPlaying == 0) {
             if (iLoadingLevel == LV_GAME_OVER) {
-                track = aiGameOverMusicByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+                track = aiGameOverMusicByWorld[LEVEL_WORLD(iPrevLevel)];
             }
             else if (iLoadingLevel == LV_TALLY) {
-                track = aiTallyMusicByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+                track = aiTallyMusicByWorld[LEVEL_WORLD(iPrevLevel)];
             }
             else {
                 track = aLevelInfo[iLoadingLevel].music;
@@ -160,7 +160,7 @@ int M1_LevelLoadStep(M1Level *lev)
             iLevelVoiceSituation = aLevelInfo[iLoadingLevel].voiceSituation;
         }
         else if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
-            iLevelVoiceSituation = aiTallyVoiceByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+            iLevelVoiceSituation = aiTallyVoiceByWorld[LEVEL_WORLD(iPrevLevel)];
         }
         else {
             iBossTallyVariant = UTL_ReallyRandom(3);
@@ -204,7 +204,7 @@ int M1_LevelLoadStep(M1Level *lev)
                 idleAnims = aLevelInfo[iLoadingLevel].idleAnims;
             }
             else if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
-                idleAnims = aiTallyIdleAnimsByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+                idleAnims = aiTallyIdleAnimsByWorld[LEVEL_WORLD(iPrevLevel)];
             }
             else {
                 idleAnims = aiBossTallyIdleAnims[iBossTallyVariant];
