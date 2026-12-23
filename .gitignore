@@ -1,0 +1,8 @@
+build*/
+out/
+.vs/
+.vscode/
+*.user
+
+# Made from your own copy of the game
+resources/*.res
