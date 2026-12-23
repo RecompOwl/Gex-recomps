@@ -606,6 +606,7 @@ void CLD_ProcessCollisions(void)
             DEBUG_PrintToDebugger("Error: Object on MOVE list of Typ %ld with collide is marked for removal!!!\n",
                                   obj->gob_type);
         }
+        /* BUG: classes 12 to 15 are behind the table. Objects with garbage flags in level 42 crash the game here */
         LST_AddNode(&alstCloByClass[(clo->clo_pgobThis->gob_flags & OB_CLDTYPE_MASK) >> 8], &clo->clo_node);
     }
     /* Class by class, every object against the rest */

@@ -69,6 +69,8 @@ void GAME_Run(void)
     CDIO_CloseFileSystem();
     GFX_CloseGraphics();
     SND_Shutdown();
+    /* BUG: also frees the tables of level files that are still open, but bLevelDirOpen and bWorldDirOpen stay 1.
+       The next level reads the freed tables then */
     RIMP_FreeAll();
 }
 
