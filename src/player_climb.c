@@ -5,7 +5,6 @@
    object PlatSideCrawl; sound 0x6b */
 void InitPlayerSideCrawl(GXPlayer *player)
 {
-
     PlayerBeginState(player);
     if (pClimbObject != NULL) {
         InitPlayerPlatSideCrawl(player);
@@ -688,7 +687,7 @@ void PlayerSideGetup(GXPlayer *player)
     if (player->gob_currentFrameIndex > 3) {
         if (pClimbObject != NULL) {
             PlayerGetClimbObjectTop(pClimbObject, &fi, &yLeft, &yRight);
-            player->gob_platHitType = 0;
+            player->gob_platHitType = PHT_ON_TOP;
             player->gob_topEdge = 1;
             player->gob_platform = pClimbObject;
             pClimbObject = NULL;
@@ -961,7 +960,6 @@ void InitPlayerFaceWiggle(GXPlayer *player)
    spinning, the 3rd round plays sound 0x6a; then FaceUnspin */
 void PlayerFaceSpinAround(GXPlayer *player)
 {
-
     PlayerFollowFacePlatform(player);
     if (bScriptNoCrawl != 0 || abPadPressed.jump != 0) {
         /* Stopped early: back to where the spin began */
@@ -1439,7 +1437,6 @@ void InitPlayerSideTailWhap(GXPlayer *player)
    StopFall */
 void PlayerSideJump(GXPlayer *player)
 {
-
     /* Fixed speed while he jumps off the wall, turning by work1 per tick */
     player->gob_xVel = player->gob_work4;
     player->gob_yVel = player->gob_work5;

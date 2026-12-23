@@ -41,7 +41,7 @@ void PerspBlockInit(PerspBlock *obj)
     obj->pbk_back = PerspBlockAddFace(obj, obj->pbk_back, PBF_BACK, LAYER_PLAYER - 2);
     obj->pbk_front = PerspBlockAddFace(obj, obj->pbk_front, PBF_FRONT, LAYER_PLAYER + 2);
     GOB_SetObjectDisplayPriority((GXObject *)obj, LAYER_PLAYER - 1);
-    obj->pbk_platFlags = 0x10080;
+    obj->pbk_platFlags = PLAT_SOLID | PLAT_PUSH_ASIDE;
 }
 
 /* 0x43A910
@@ -58,8 +58,8 @@ void PerspBlockDoit(PerspBlock *obj)
     front = obj->pbk_front;
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        dx = obj->gob_xpos - iCameraX - GEX_POS(SCREEN_WIDTH / 2);
-        dy = obj->gob_ypos - iCameraY - GEX_POS(SCREEN_HEIGHT / 2);
+        dx = obj->gob_xpos - iCameraX - SCREEN_MIDDLE_X;
+        dy = obj->gob_ypos - iCameraY - SCREEN_MIDDLE_Y;
         if (back != NULL) {
             /* Half as far from the middle of the screen */
             back->gob_xpos = obj->gob_xpos - (dx >> 1);
@@ -107,7 +107,7 @@ void PerspBlockDraw(PerspBlock *obj)
     PerspBlockGetFace(obj->pbk_back, &back);
     PerspBlockGetFace(obj->pbk_front, &front);
     /* Above the middle of the screen you see the bottom, below it the top */
-    if (obj->gob_ypos - iCameraY <= GEX_POS(SCREEN_HEIGHT / 2)) {
+    if (obj->gob_ypos - iCameraY <= SCREEN_MIDDLE_Y) {
         backY = back.fi_bottom - iCameraY;
         frontY = front.fi_bottom - iCameraY;
     }
@@ -118,7 +118,7 @@ void PerspBlockDraw(PerspBlock *obj)
     GOB_DisplayCelToQuad((GXObject *)obj, 0, back.fi_left - iCameraX, backY, back.fi_right - iCameraX, backY,
                          front.fi_right - iCameraX, frontY, front.fi_left - iCameraX, frontY);
     /* Left of the middle you see the right side, else the left side */
-    if (obj->gob_xpos - iCameraX <= GEX_POS(SCREEN_WIDTH / 2)) {
+    if (obj->gob_xpos - iCameraX <= SCREEN_MIDDLE_X) {
         backX = back.fi_right - iCameraX;
         frontX = front.fi_right - iCameraX;
     }

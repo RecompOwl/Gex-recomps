@@ -962,7 +962,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                                     player->gob_newState = PS_TailBounce;
                                     EFECT_AddWhackBetween((GXObject *)player, clid);
                                     /* Rest the object on Gex's top edge */
-                                    obj->gob_platHitType = 0;
+                                    obj->gob_platHitType = PHT_ON_TOP;
                                     obj->gob_topEdge = top;
                                     obj->gob_ypos = top;
                                 }

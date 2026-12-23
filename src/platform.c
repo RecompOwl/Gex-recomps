@@ -1,5 +1,12 @@
 #include "gex.h"
 
+/* Index in aiPlatformSide: where the object was in the last tick, and the shape of the overlap */
+#define PSH_WAS_LEFT 0x1
+#define PSH_WAS_RIGHT 0x2
+#define PSH_WAS_ABOVE 0x4
+#define PSH_WAS_BELOW 0x8
+#define PSH_WIDE 0x10
+
 /* 0x434080
    Draw function: adds the positions of the parents, OB2_REZZIFY and OB2_PULSE_RED, always with scale and
    angle. Used by the Turtle and other script objects */
@@ -43,34 +50,42 @@ void GOB_DrawWithParentOffset(GXObject *obj)
     }
 }
 
+/* 1 = forwards, -1 = backwards */
+static int PlatformPathDirection(Platform *plat)
+{
+    return (plat->plt_flags & PLAT_BACKWARDS) != 0 ? -1 : 1;
+}
+
+/* First point of the path in the direction of the platform. pth_lastPointOffset counts from the start of the path */
+static PathPoint *PlatformPathStart(Platform *plat)
+{
+    if ((plat->plt_flags & PLAT_BACKWARDS) == 0) {
+        return plat->plt_path->pth_points;
+    }
+    return (PathPoint *)((byte *)plat->plt_path + plat->plt_path->pth_lastPointOffset);
+}
+
 /* 0x434190
    Jumps nPoints along the path without changing the speed */
 void PlatformPathSkip(Platform *plat, int nPoints)
 {
     PathPoint *pos;
     PathPoint *first;
-    bool bBackwards;
+    int direction;
     int dx;
     int dy;
 
     pos = plat->plt_pos;
-    bBackwards = (plat->plt_flags & PLAT_BACKWARDS) != 0;
+    direction = PlatformPathDirection(plat);
     for (; nPoints != 0; nPoints--) {
         dx = pos->pp_dx;
         dy = pos->pp_dy;
-        pos += bBackwards ? -1 : 1;
-        if (dx == -127) {
-            /* End of the path: start over */
+        pos += direction;
+        if (dx == PATH_END) {
+            /* Start over */
             plat->gob_flags2 |= OB2_EVENT_ENDPATH;
-            if (!bBackwards) {
-                first = plat->plt_path->pth_points;
-                pos = first + 1;
-            }
-            else {
-                /* The offset of the last point counts from the start of the path */
-                first = (PathPoint *)((byte *)plat->plt_path + plat->plt_path->pth_lastPointOffset);
-                pos = first - 1;
-            }
+            first = PlatformPathStart(plat);
+            pos = first + direction;
             dx = first->pp_dx;
             dy = first->pp_dy;
             if ((plat->plt_flags & PLAT_STOP_AT_END) != 0) {
@@ -79,13 +94,8 @@ void PlatformPathSkip(Platform *plat, int nPoints)
                 return;
             }
         }
-        if (bBackwards) {
-            dx = -dx;
-            dy = -dy;
-        }
-        /* Steps of -64 to 63 pixels */
-        plat->gob_xpos += (dx << 25) >> 9;
-        plat->gob_ypos += (dy << 25) >> 9;
+        plat->gob_xpos += PATH_STEP(direction * dx);
+        plat->gob_ypos += PATH_STEP(direction * dy);
     }
     plat->plt_pos = pos;
 }
@@ -116,7 +126,6 @@ void PlatformPathMove(Platform *plat)
         }
     }
     if ((plat->plt_flags & PLAT_SWING) == 0) {
-        /* Speed (plt_speed) += acceleration (plt_accl), at most plt_maxSpeed */
         plat->plt_speed += plat->plt_accl;
         if (plat->plt_maxSpeed != 0 && plat->plt_speed > plat->plt_maxSpeed) {
             plat->plt_speed = plat->plt_maxSpeed;
@@ -125,47 +134,36 @@ void PlatformPathMove(Platform *plat)
             plat->plt_speed = 0;
         }
     }
-    /* Whole path points for this frame; plt_fraction keeps the fraction */
+    /* Whole path points for this tick; plt_fraction keeps the rest */
     plat->plt_fraction += plat->plt_speed;
-    nPoints = GEX_POS_PIXEL(plat->plt_fraction);
-    plat->plt_fraction &= 0xffff;
+    nPoints = FIXED_INT(plat->plt_fraction);
+    plat->plt_fraction = FIXED_FRACTION(plat->plt_fraction);
     pos = plat->plt_pos;
     for (; nPoints != 0; nPoints--) {
         dx = pos->pp_dx;
         dy = pos->pp_dy;
-        pos += (plat->plt_flags & PLAT_BACKWARDS) != 0 ? -1 : 1;
-        if (dx == -127) {
-            /* End of the path: event, turn round or start over */
+        pos += PlatformPathDirection(plat);
+        if (dx == PATH_END) {
+            /* Turn round or start over */
             plat->gob_flags2 |= OB2_EVENT_ENDPATH;
             if ((plat->plt_flags & PLAT_PINGPONG) != 0) {
                 plat->plt_flags ^= PLAT_BACKWARDS;
             }
-            if ((plat->plt_flags & PLAT_BACKWARDS) == 0) {
-                first = plat->plt_path->pth_points;
-                pos = first + 1;
-            }
-            else {
-                /* The offset of the last point counts from the start of the path */
-                first = (PathPoint *)((byte *)plat->plt_path + plat->plt_path->pth_lastPointOffset);
-                pos = first - 1;
-            }
+            first = PlatformPathStart(plat);
+            pos = first + PlatformPathDirection(plat);
             dx = first->pp_dx;
             dy = first->pp_dy;
             if ((plat->plt_flags & PLAT_STOP_AT_END) != 0) {
-                /* Stop here: next state */
+                /* Next state */
                 plat->plt_pos = first;
                 plat->gob_newState = plat->gob_state + 1;
                 return;
             }
         }
-        if ((plat->plt_flags & PLAT_BACKWARDS) != 0) {
-            dx = -dx;
-            dy = -dy;
-        }
-        /* Steps of -64 to 63 pixels */
-        dx <<= 25;
-        dy <<= 25;
-        plat->gob_yAccl = dx;
+        dx = PATH_STEP(PlatformPathDirection(plat) * dx);
+        dy = PATH_STEP(PlatformPathDirection(plat) * dy);
+        /* Leftover of the original: gob_yAccl gets the x step */
+        plat->gob_yAccl = dx << 9;
         if ((plat->plt_flags & PLAT_SWING) != 0) {
             /* Swing: gains speed downwards, loses it upwards, turns at 0 */
             if (dy > 0) {
@@ -181,23 +179,23 @@ void PlatformPathMove(Platform *plat)
                 plat->plt_speed = -plat->plt_speed;
                 plat->plt_flags ^= PLAT_BACKWARDS;
                 nPoints++;
-                pos += (plat->plt_flags & PLAT_BACKWARDS) != 0 ? -1 : 1;
+                pos += PlatformPathDirection(plat);
             }
         }
-        plat->gob_xpos += dx >> 9;
-        plat->gob_ypos += dy >> 9;
+        plat->gob_xpos += dx;
+        plat->gob_ypos += dy;
     }
     plat->plt_pos = pos;
 }
 
 /* 0x4344A0
-   Platform state 0: follow the path (nothing to do here, PlatformDoit moves it) */
+   Platform state PST_ON_PATH: follow the path (nothing to do here, PlatformDoit moves it) */
 void PlatformInitPathState(void)
 {
 }
 
 /* 0x4344B0
-   Platform state 1: falling */
+   Platform state PST_FALLS */
 void PlatformFallState(Platform *plat)
 {
     GOB_MoveX((GXObject *)plat);
@@ -205,14 +203,14 @@ void PlatformFallState(Platform *plat)
 }
 
 /* 0x4344D0
-   Platform state 1: with flag 2 it falls off the path, otherwise it stops */
+   Start of platform state PST_FALLS: with PLAT_FALL_AT_END it falls off the path, otherwise it stops */
 void PlatformInitFallState(Platform *plat)
 {
     if ((plat->plt_flags & PLAT_FALL_AT_END) == 0) {
         PlatformInitStopState(plat);
         return;
     }
-    plat->gob_state = 1;
+    plat->gob_state = PST_FALLS;
     plat->gob_maxyVel = GEX_POS(14);
     plat->gob_yAccl = GEX_POS(1.125);
     plat->gob_yVel = 0;
@@ -223,26 +221,23 @@ void PlatformInitFallState(Platform *plat)
 }
 
 /* 0x434540
-   Platform state 2: nothing */
+   Platform state PST_STOPPED: nothing */
 void PlatformStopState(void)
 {
 }
 
 /* 0x434550
-   Platform state 2: stop */
+   Start of platform state PST_STOPPED */
 void PlatformInitStopState(Platform *plat)
 {
-    plat->gob_state = 2;
+    plat->gob_state = PST_STOPPED;
     PlatformStopState();
 }
 
 /* 0x434570
-   Platform (type 3 and others): state machine (0 path, 1 falling, 2 stopped) and animation. gob_yVel is also
-   the frame clock: plt_frameSpeed is added every tick */
+   Platform (type 3 and others): state machine (E_PLATSTATE) and animation. gob_yVel is also the frame clock: plt_frameSpeed is added every tick */
 void PlatformDoit(Platform *plat)
 {
-    int value;
-
     GOB_SaveOldState((GXObject *)plat);
     if (OBI_CheckRemoveObject((GXObject *)plat) == 0) {
         if (plat->gob_newState < 0) {
@@ -252,10 +247,9 @@ void PlatformDoit(Platform *plat)
             apfnPlatformStateInit[plat->gob_newState]((GXObject *)plat);
             plat->gob_newState = -1;
         }
-        value = plat->plt_frameSpeed + plat->gob_yVel;
-        plat->gob_yVel = value;
-        if (value > 0x10000) {
-            plat->gob_yVel = value - 0x10000;
+        plat->gob_yVel += plat->plt_frameSpeed;
+        if (plat->gob_yVel > FIXED(1)) {
+            plat->gob_yVel -= FIXED(1);
             plat->gob_currentFrameIndex++;
         }
     }
@@ -266,13 +260,10 @@ void PlatformDoit(Platform *plat)
    Draws a platform. The spinning and scaling below is an unused effect (bSpinPlatforms) */
 void PlatformDraw(Platform *obj)
 {
-    int angle;
-
     iPlatformSpinAngle += FIXED(1);
     if (iPlatformSpinAngle >= GEX_ANGLE(360)) {
         iPlatformSpinAngle -= GEX_ANGLE(360);
     }
-    angle = iPlatformSpinAngle;
     if ((char)bSpinPlatforms == 0) {
         obj->gob_yScale = FIXED(1);
         obj->gob_xScale = FIXED(1);
@@ -280,10 +271,9 @@ void PlatformDraw(Platform *obj)
         GOB_DisplayObject((GXObject *)obj);
         return;
     }
-    /* Unused effect: every platform spins and scales */
-    obj->gob_xScale = abs(UTL_Sin(GEX_ANGLE_STEP(angle)) * 5);
-    obj->gob_yScale = abs(UTL_Cos(GEX_ANGLE_STEP(angle)) * 5);
-    obj->gob_angle = angle;
+    obj->gob_xScale = abs(UTL_Sin(GEX_ANGLE_STEP(iPlatformSpinAngle)) * 5);
+    obj->gob_yScale = abs(UTL_Cos(GEX_ANGLE_STEP(iPlatformSpinAngle)) * 5);
+    obj->gob_angle = iPlatformSpinAngle;
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
@@ -305,23 +295,20 @@ void PlatformInit(Platform *plat)
 }
 
 /* 0x434A60
-   PLAT_PUSH_ASIDE: moves the object next to the platform */
+   PLAT_PUSH_ASIDE: moves the object next to the platform, to the side where it already is */
 void PlatformPushAside(Platform *plat, GXObject *obj)
 {
-    int x;
     FrameInfo fiPlat;
     FrameInfo fi;
 
-    if (CLD_ComputeAngleEdges((GXObject *)plat, &fiPlat) != 0) {
-        if (CLD_ComputeAngleEdges(obj, &fi) != 0) {
-            x = obj->gob_xpos;
-            /* To the side where it already is */
-            if (x < plat->gob_xpos) {
-                obj->gob_xpos = fiPlat.fi_left - fi.fi_right + x;
-                return;
-            }
-            obj->gob_xpos = fiPlat.fi_right - fi.fi_left + x;
-        }
+    if (CLD_ComputeAngleEdges((GXObject *)plat, &fiPlat) == 0 || CLD_ComputeAngleEdges(obj, &fi) == 0) {
+        return;
+    }
+    if (obj->gob_xpos < plat->gob_xpos) {
+        obj->gob_xpos += fiPlat.fi_left - fi.fi_right;
+    }
+    else {
+        obj->gob_xpos += fiPlat.fi_right - fi.fi_left;
     }
 }
 
@@ -342,9 +329,9 @@ void PlatformCrushPlayer(Platform *plat, GXObject *player)
 static int PlatformContourColumn(int x, int platX, E_OB platFlags, GXContour *contour)
 {
     if ((platFlags & OB_FLIPX) == 0) {
-        return GEX_POS_PIXEL((int)(x - platX - contour->gxcon_xoffset));
+        return GEX_POS_PIXEL(x - platX - contour->gxcon_xoffset);
     }
-    return GEX_POS_PIXEL((int)(platX - x - contour->gxcon_xoffset));
+    return GEX_POS_PIXEL(platX - x - contour->gxcon_xoffset);
 }
 
 /* An object beside the contour of a solid platform: pushes it out sideways. column < 0 = before the first column of the
@@ -388,53 +375,49 @@ static void PlatformPushFromContour(Platform *plat, GXObject *obj, GXObFrame *pl
     obj->gob_xpos += platSide - objSide + (objIsRight ? GEX_POS(1) : GEX_POS(-1));
 }
 
-/* Side of the platform that obj has hit: 0 top, 1 left, 2 right, 3 bottom. Depends on where both were in the last frame
-   and on whether the overlap is wider than high */
-static int PlatformFindSide(Platform *plat, GXObject *obj, CollideInfo *info)
+/* Box of an object in the last tick */
+static void PlatformGetOldBox(GXObject *obj, FrameInfo *fi)
+{
+    fi->fi_frame = GOB_GetOldFrame(obj);
+    fi->fi_xpos = obj->gob_xold;
+    fi->fi_ypos = obj->gob_yold;
+    fi->fi_xflip = (obj->gob_oldFlags & OB_FLIPX) != 0;
+    fi->fi_yflip = (obj->gob_oldFlags & OB_FLIPY) != 0;
+    fi->fi_angle = GEX_ANGLE_ROUND_90(obj->gob_angle);
+    CLD_ComputeAngleEdgesWithFrame(fi);
+}
+
+/* Side of the platform that obj has hit (PLS_*). Depends on where both were in the last tick and on whether the overlap is
+   wider than high */
+static E_PLATSIDE PlatformFindSide(Platform *plat, GXObject *obj, CollideInfo *info)
 {
     FrameInfo oldPlat;
     FrameInfo oldObj;
-    int left;
-    int right;
-    int top;
-    int bottom;
-    int n;
+    int width;
+    int height;
+    int hit;
 
-    oldObj.fi_frame = GOB_GetOldFrame(obj);
-    oldObj.fi_xpos = obj->gob_xold;
-    oldObj.fi_ypos = obj->gob_yold;
-    oldObj.fi_xflip = obj->gob_oldFlags >> 31;
-    oldObj.fi_yflip = (obj->gob_oldFlags & OB_FLIPY) >> 30;
-    oldObj.fi_angle = GEX_ANGLE_ROUND_90(obj->gob_angle);
-    CLD_ComputeAngleEdgesWithFrame(&oldObj);
-    oldPlat.fi_frame = GOB_GetOldFrame((GXObject *)plat);
-    oldPlat.fi_xpos = plat->gob_xold;
-    oldPlat.fi_ypos = plat->gob_yold;
-    oldPlat.fi_xflip = plat->gob_oldFlags >> 31;
-    oldPlat.fi_yflip = (plat->gob_oldFlags & OB_FLIPY) >> 30;
-    oldPlat.fi_angle = GEX_ANGLE_ROUND_90(plat->gob_angle);
-    CLD_ComputeAngleEdgesWithFrame(&oldPlat);
-    left = max(info->cld_g.fi_left, info->cld_o.fi_left);
-    right = min(info->cld_g.fi_right, info->cld_o.fi_right);
-    top = max(info->cld_g.fi_top, info->cld_o.fi_top);
-    bottom = min(info->cld_g.fi_bottom, info->cld_o.fi_bottom);
-    n = 0;
+    PlatformGetOldBox(obj, &oldObj);
+    PlatformGetOldBox((GXObject *)plat, &oldPlat);
+    width = min(info->cld_g.fi_right, info->cld_o.fi_right) - max(info->cld_g.fi_left, info->cld_o.fi_left);
+    height = min(info->cld_g.fi_bottom, info->cld_o.fi_bottom) - max(info->cld_g.fi_top, info->cld_o.fi_top);
+    hit = 0;
     if (oldObj.fi_right <= oldPlat.fi_left) {
-        n |= 1;
+        hit |= PSH_WAS_LEFT;
     }
-    if (oldPlat.fi_right <= oldObj.fi_left) {
-        n |= 2;
+    if (oldObj.fi_left >= oldPlat.fi_right) {
+        hit |= PSH_WAS_RIGHT;
     }
     if (oldObj.fi_bottom <= oldPlat.fi_top) {
-        n |= 4;
+        hit |= PSH_WAS_ABOVE;
     }
-    if (oldPlat.fi_bottom <= oldObj.fi_top) {
-        n |= 8;
+    if (oldObj.fi_top >= oldPlat.fi_bottom) {
+        hit |= PSH_WAS_BELOW;
     }
-    if (abs(left - right) > abs(top - bottom)) {
-        n |= 0x10;
+    if (abs(width) > abs(height)) {
+        hit |= PSH_WIDE;
     }
-    return aiPlatformSide[n];
+    return aiPlatformSide[hit];
 }
 
 /* A contour platform is lower at its ends: takes the height of the first or last column as its top */
@@ -476,7 +459,6 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     obj = plat->gob_pgobClidWith;
     isPlayer = (GXObject *)pPlayer == obj;
     if (clid->cld_small != 0 && HIT_AREA_TYPE(plat->gob_phaClid) == HA_ATTACK && isPlayer) {
-        /* Hit area type 1 of a platform hurts Gex */
         PlayerTakeHit();
     }
     if ((plat->plt_flags & PLAT_FACE) != 0) {
@@ -507,16 +489,15 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
         }
         info = *clid;
         side = PlatformFindSide(plat, obj, &info);
-        if (side == 1 || side == 2) {
-            /* Left or right side */
-            PlatformUseContourEnd(&info.cld_g, (side == 1) == (info.cld_g.fi_xflip != 0));
+        if (side == PLS_LEFT || side == PLS_RIGHT) {
+            PlatformUseContourEnd(&info.cld_g, (side == PLS_LEFT) == (info.cld_g.fi_xflip != 0));
             if (info.cld_o.fi_bottom < info.cld_g.fi_top) {
                 /* Feet above the end of the contour: onto the top after all */
-                if (side == 1) {
+                if (side == PLS_LEFT) {
                     obj->gob_platform = (GXObject *)plat;
-                    obj->gob_platHitType = 4;
+                    obj->gob_platHitType = PHT_END_OF_CONTOUR;
                 }
-                side = 0;
+                side = PLS_TOP;
             }
             else {
                 inside = info.cld_o.fi_top >= info.cld_g.fi_top && info.cld_o.fi_bottom <= info.cld_g.fi_bottom;
@@ -525,12 +506,12 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
                         PlayerTouchSolidTop();
                     }
                     /* Already pushed the other way this frame: crushed */
-                    if ((side == 1 ? obj->gob_rightEdge : obj->gob_leftEdge) != 0) {
+                    if ((side == PLS_LEFT ? obj->gob_rightEdge : obj->gob_leftEdge) != 0) {
                         PlatformCrushPlayer(plat, obj);
                     }
                 }
-                if (side == 1) {
-                    /* Push the object out to the left */
+                /* Push the object out */
+                if (side == PLS_LEFT) {
                     obj->gob_leftEdge = info.cld_g.fi_left;
                     obj->gob_xpos += info.cld_g.fi_left - info.cld_o.fi_right;
                 }
@@ -540,15 +521,14 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
                 }
                 if (isPlayer) {
                     if (inside && (plat->plt_flags & PLAT_CLIMB) != 0) {
-                        PlayerGrabClimbObject((GXObject *)plat, &info, side == 1);
+                        PlayerGrabClimbObject((GXObject *)plat, &info, side == PLS_LEFT);
                     }
                     iTouchedSolidSide = side;
                     pTouchedSolid = (GXObject *)plat;
                 }
             }
         }
-        else if (side == 3) {
-            /* Bottom */
+        else if (side == PLS_BOTTOM) {
             if ((plat->plt_flags & PLAT_PUSH_ASIDE) != 0) {
                 if (isPlayer) {
                     PlatformCrushPlayer(plat, obj);
@@ -563,14 +543,14 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
                 if ((plat->plt_flags & PLAT_CLIMB) != 0) {
                     PlayerGrabClimbObject((GXObject *)plat, &info, 2);
                 }
-                iTouchedSolidSide = 3;
+                iTouchedSolidSide = PLS_BOTTOM;
                 pTouchedSolid = (GXObject *)plat;
             }
         }
         else {
-            side = 0;
+            side = PLS_TOP;
         }
-        if (side != 0) {
+        if (side != PLS_TOP) {
             return;
         }
     }
@@ -648,7 +628,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
         (isPlayer || (obj->gob_flags & OB_CLDTYPE_MASK) != OB_CLD_PLAYER)) {
         obj->gob_platform = (GXObject *)plat;
         plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;
-        obj->gob_platHitType = 0;
+        obj->gob_platHitType = PHT_ON_TOP;
         obj->gob_topEdge = surfaceY;
         obj->gob_ypos = surfaceY;
     }

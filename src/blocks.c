@@ -43,7 +43,7 @@ int M1_BreakTilesAt(int x, int y)
 
     block = M1_GetBlockAt(pLevData, x, y);
     /* Above the contour: missed */
-    if (HAS_SURFACE(block->blk_contourID)) {
+    if (block->blk_contourID != 0) {
         surface = M1_GetContourHeight(pLevData, block->blk_contourID, x);
         if (surface != 0 && GEX_POS_WHOLE_IN_TILE(y) < surface - GEX_POS(1)) {
             return 0;

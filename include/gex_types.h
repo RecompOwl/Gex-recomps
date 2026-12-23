@@ -1397,8 +1397,8 @@ struct FrozenObj {
 };
 
 struct GXContour {
-    uint gxcon_xoffset;
-    uint gxcon_yoffset;
+    int gxcon_xoffset;
+    int gxcon_yoffset;
     uint gxcon_width;
     uchar gxcon_data[4];
 };

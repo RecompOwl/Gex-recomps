@@ -84,5 +84,7 @@
 /* The visible picture, in pixels */
 #define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 240
+#define SCREEN_MIDDLE_X GEX_POS(SCREEN_WIDTH / 2)
+#define SCREEN_MIDDLE_Y GEX_POS(SCREEN_HEIGHT / 2)
 
 #endif

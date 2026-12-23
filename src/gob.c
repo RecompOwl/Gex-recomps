@@ -417,7 +417,7 @@ int GOB_CheckLanding(GXObject *obj, int yOffset)
     }
     /* No ground, but maybe on a platform */
     obj->gob_oldContourDist = dist;
-    return obj->gob_platform != NULL && obj->gob_platHitType == 0;
+    return obj->gob_platform != NULL && obj->gob_platHitType == PHT_ON_TOP;
 }
 
 /* 0x41A160
@@ -428,7 +428,7 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
     int dist;
     bool onPlatform;
 
-    onPlatform = obj->gob_platform != NULL && obj->gob_platHitType == 0;
+    onPlatform = obj->gob_platform != NULL && obj->gob_platHitType == PHT_ON_TOP;
     /* Nearest surface, up to 16 px away */
     dist = GOB_GetNearestContourDist(lev, obj);
     if (iDebugLevel > 2 && obj == (GXObject *)pPlayer) {
@@ -437,7 +437,7 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
     if (abs(dist) < GEX_POS(16) && (!onPlatform || (obj->gob_oldContourDist > 0 && dist <= 0))) {
         obj->gob_oldContourDist = 0;
         obj->gob_platform = NULL;
-        obj->gob_platHitType = -1;
+        obj->gob_platHitType = PHT_NONE;
         obj->gob_ypos += dist;
         obj->gob_topEdge = obj->gob_ypos;
         return 1;
@@ -469,7 +469,7 @@ void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4)
         yOnScreen >= GEX_POS(SCREEN_HEIGHT + 96)) {
         return;
     }
-    dx = GEX_POS_PIXEL(xOnScreen - GEX_POS(SCREEN_WIDTH / 2));
+    dx = GEX_POS_PIXEL(xOnScreen - SCREEN_MIDDLE_X);
     /* Off screen: 1 quieter for each pixel */
     if (dx <= -SCREEN_WIDTH / 2) {
         volume += dx + SCREEN_WIDTH / 2;

@@ -1151,6 +1151,93 @@ typedef enum E_REMOTEKIND {
 /* abLevelRemotes: bits 0-3 = remotes that exist in the level, bits 4-7 = remotes already taken */
 #define LEVEL_REMOTES_EXIST(remotes) ((remotes) & 0xf)
 #define LEVEL_REMOTES_TAKEN(remotes) ((remotes) >> 4)
+#define LEVEL_REMOTE_TAKEN(bit) ((bit) << 4)
+#define REMOTE_TURN_FRAMES 38 /* frames of the animation of a remote: one turn */
+
+/* M1_GetLevelRemoteState */
+typedef enum E_REMOTESTATE {
+    LRS_NOT_TAKEN = 0,
+    LRS_TAKEN = 1,
+    LRS_CARRIED = 2
+} E_REMOTESTATE;
+
+/* rem_dropState: how the remote of a boss appears. All others have 0 */
+typedef enum E_REMOTEDROP {
+    RDS_NONE = 0,
+    RDS_DROP = 1,
+    RDS_FALLS = 2,
+    RDS_REZZES_IN = 3,
+    RDS_REZZED_IN = 4,
+    RDS_LANDED = 255
+} E_REMOTEDROP;
+
+/* cdr_state: camera (checkpoint) */
+typedef enum E_CAMDOORSTATE {
+    CDS_IDLE = 0,
+    CDS_OPENS = 1,
+    CDS_CLOSES = 2,
+    CDS_REACHED = 3,
+    CDS_SHOOTS = 10
+} E_CAMDOORSTATE;
+
+/* Animations of the camera (checkpoint) */
+typedef enum E_CAMDOORANIM {
+    CDA_OPENS = 0,
+    CDA_SHOOTS = 1,
+    CDA_REACHED = 2,
+    CDA_FLASH = 3
+} E_CAMDOORANIM;
+
+/* Commands in aiCameraFlashScales. All other values are sizes */
+#define CFS_TO_WHITE 0
+#define CFS_FROM_WHITE 1
+#define CFS_END 2
+
+/* tal_step: steps of the tally screen */
+typedef enum E_TALLYSTEP {
+    TLS_HEALTH = 1, /* points for health points */
+    TLS_POWERUPS = 2, /* for stored power-ups and paws, after a boss lives */
+    TLS_GEX_REACTS = 4,
+    TLS_WAIT_FOR_GEX = 5,
+    TLS_GEX_LEAVES = 7
+} E_TALLYSTEP;
+
+/* cst_side: screen edge at which a CamStop holds the camera */
+typedef enum E_CAMSTOPSIDE {
+    CSS_LEFT = 0,
+    CSS_RIGHT = 1,
+    CSS_TOP = 2,
+    CSS_BOTTOM = 3
+} E_CAMSTOPSIDE;
+
+/* Where Gex may be on the screen while he crawls on walls (auCamSideWindowFlags) */
+typedef enum E_CAMSIDEWINDOW {
+    CSW_X_LEFT = 0x1,
+    CSW_X_RIGHT = 0x10,
+    CSW_Y_MIDDLE = 0x100,
+    CSW_Y_LOW = 0x1000
+} E_CAMSIDEWINDOW;
+
+#define AUTOSCROLL_STOPPED 0x7fffffff /* iAutoscrollSpeedX/Y: the camera stands still. 0 = it follows Gex */
+
+/* gob_state of a platform */
+typedef enum E_PLATSTATE {
+    PST_ON_PATH = 0,
+    PST_FALLS = 1,
+    PST_STOPPED = 2
+} E_PLATSTATE;
+
+/* gob_platHitType: how an object touches gob_platform */
+typedef enum E_PLATHIT {
+    PHT_NONE = -1,
+    PHT_ON_TOP = 0,
+    PHT_END_OF_CONTOUR = 4
+} E_PLATHIT;
+
+/* Points of a platform path (ObjPath) */
+#define PATH_END (-127)
+/* Step in 16.16. Only 7 bits with sign count: -64 to 63 pixels */
+#define PATH_STEP(d) (((d) << 25) >> 9)
 
 /* iStartDoorType */
 typedef enum E_DOORTYPE {
