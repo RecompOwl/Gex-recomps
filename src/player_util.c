@@ -830,85 +830,64 @@ int PlayerHitFloorOrCeiling(GXPlayer *player)
    AirToSideCrawl; 1 = grabbed */
 int PlayerTryGrabWall(GXPlayer *player)
 {
-    int edgeX;
-    E_TILE tileFlags;
-    E_TILE EVar1;
-    int dist;
-    E_TILE tileFlagsRight;
     FrameInfo fi;
+    E_TILE tileLeft;
+    E_TILE tileRight;
+    int edgeX;
+    int probeX;
+    int dist;
 
     /* Every probe point hit the wall and he presses towards it */
     if (iWallHitPoints == iWallProbePoints && iBounceRequest == 0) {
-        if (((iWallHitXVel > 0 && abPadHeld.right != 0) || (iWallHitXVel < 0 && abPadHeld.left != 0)) &&
-            CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0) {
-            if (iWallHitXVel < 0) {
-                edgeX = fi.fi_left;
-            }
-            else {
-                edgeX = fi.fi_right;
-            }
-            /* The wall must be climbable 56 px and 8 px above the feet */
-            tileFlags = M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - 0x380000);
-            if (tileFlags == (TIL_SOLID | TIL_CLIMB) &&
-                M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - 0x80000) == (TIL_SOLID | TIL_CLIMB)) {
-                dist = -0x20000;
-                if (iWallHitXVel < 0) {
-                    dist = 0x20000;
-                }
-                dist = PlayerContourDistAt(pLevData, player, dist + edgeX, player->gob_ypos - 0x80000);
-                if (dist > -0x12c0000 && dist <= 0 && dist > -0x300001) {
-                    return 0;
-                }
-                dist = -0x20000;
-                if (iWallHitXVel < 0) {
-                    dist = 0x20000;
-                }
-                dist = PlayerContourDistAt(pLevData, player, dist + edgeX, player->gob_ypos - 0x380000);
-                if (dist < -0x12bffff || dist < 0 || dist > 0x300000) {
-                    player->gob_xpos = edgeX;
-                    player->gob_checkXpos = edgeX;
-                    InitPlayerAirToSideCrawl(player);
-                    return 1;
-                }
-                return 0;
-            }
+        if ((iWallHitXVel <= 0 || abPadHeld.right == 0) && (iWallHitXVel >= 0 || abPadHeld.left == 0)) {
+            return 0;
         }
-        return 0;
+        if (CLD_ComputeAngleEdges((GXObject *)player, &fi) == 0) {
+            return 0;
+        }
+        edgeX = iWallHitXVel < 0 ? fi.fi_left : fi.fi_right;
+        /* The wall must be climbable 56 px and 8 px above the feet */
+        if (M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - 0x380000) != (TIL_SOLID | TIL_CLIMB) ||
+            M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - 0x80000) != (TIL_SOLID | TIL_CLIMB)) {
+            return 0;
+        }
+        /* And its shape must allow it, 2 px outside the edge */
+        probeX = edgeX + (iWallHitXVel < 0 ? 0x20000 : -0x20000);
+        dist = PlayerContourDistAt(pLevData, player, probeX, player->gob_ypos - 0x80000);
+        if (dist <= 0 && dist >= -0x300000) {
+            return 0;
+        }
+        dist = PlayerContourDistAt(pLevData, player, probeX, player->gob_ypos - 0x380000);
+        if (dist >= 0 && dist <= 0x300000) {
+            return 0;
+        }
+        player->gob_xpos = edgeX;
+        player->gob_checkXpos = edgeX;
+        InitPlayerAirToSideCrawl(player);
+        return 1;
     }
-    if (abPadHeld.up == 0) {
-        return 0;
-    }
-    if (player->gob_yVel > 0) {
+    /* Up held while rising: try to grab the ceiling */
+    if (abPadHeld.up == 0 || player->gob_yVel > 0) {
         return 0;
     }
     if (CLD_ComputeAngleEdges((GXObject *)player, &fi) == 0) {
         return 0;
     }
-    /* Up held while rising: try to grab the ceiling */
-    fi.fi_top = fi.fi_top + player->gob_yVel - 0x40000;
+    fi.fi_top += player->gob_yVel - 0x40000;
     if (M1_GetSolidFlagsAt(pLevData, player->gob_xpos, fi.fi_top) != (TIL_SOLID | TIL_CLIMB)) {
         return 0;
     }
     player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? 0x400000 : 0xc00000;
-    /* Only one side can be climbed: move him away from the end */
     player->gob_checkYpos = fi.fi_top;
-    EVar1 = M1_GetSolidFlagsAt(pLevData, player->gob_xpos - 0x180000, fi.fi_top);
-    tileFlagsRight = M1_GetSolidFlagsAt(pLevData, player->gob_xpos + 0x180000, fi.fi_top);
-    if (EVar1 == (TIL_SOLID | TIL_CLIMB)) {
-        if (tileFlagsRight == (TIL_SOLID | TIL_CLIMB)) {
-            InitPlayerAirToSideCrawl(player);
-            return 1;
-        }
-        edgeX = player->gob_xpos - ((player->gob_xpos - 0x80000U) & 0x1f0000) - 0x10000;
+    /* Only one side can be climbed: move him away from the end */
+    tileLeft = M1_GetSolidFlagsAt(pLevData, player->gob_xpos - 0x180000, fi.fi_top);
+    tileRight = M1_GetSolidFlagsAt(pLevData, player->gob_xpos + 0x180000, fi.fi_top);
+    if (tileLeft == (TIL_SOLID | TIL_CLIMB) && tileRight != (TIL_SOLID | TIL_CLIMB)) {
+        player->gob_xpos -= ((player->gob_xpos - 0x80000) & 0x1f0000) + 0x10000;
     }
-    else {
-        if (tileFlagsRight != (TIL_SOLID | TIL_CLIMB)) {
-            InitPlayerAirToSideCrawl(player);
-            return 1;
-        }
-        edgeX = player->gob_xpos - ((player->gob_xpos + 0x80000U) & 0x1f0000) + 0x210000;
+    else if (tileLeft != (TIL_SOLID | TIL_CLIMB) && tileRight == (TIL_SOLID | TIL_CLIMB)) {
+        player->gob_xpos += 0x210000 - ((player->gob_xpos + 0x80000) & 0x1f0000);
     }
-    player->gob_xpos = edgeX;
     InitPlayerAirToSideCrawl(player);
     return 1;
 }

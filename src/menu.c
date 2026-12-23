@@ -250,21 +250,18 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
    First active object with this type and gob_work0; 0 if none */
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id)
 {
-    ListType *list;
     GXObject *obj;
-    bool found;
+    int i;
 
-    found = false;
-    list = alstActiveObjs;
-    do {
-        for (obj = (GXObject *)list->lst_head; obj->gob_node.nd_next != NULL; obj = (GXObject *)obj->gob_node.nd_next) {
+    for (i = 0; i < 10; i++) {
+        for (obj = (GXObject *)alstActiveObjs[i].lst_head; obj->gob_node.nd_next != NULL;
+             obj = (GXObject *)obj->gob_node.nd_next) {
             if (obj->gob_type == type && obj->gob_work0 == id) {
-                found = true;
-                break;
+                return obj;
             }
         }
-    } while (!found && !(list++, list >= alstActiveObjs + 10));
-    return (GXObject *)(!found ? 0 : (uint)obj);
+    }
+    return NULL;
 }
 
 /* 0x40C170

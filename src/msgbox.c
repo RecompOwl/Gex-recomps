@@ -179,106 +179,93 @@ void MsgBoxClid(MsgBox *obj, CollideInfo *clid)
     obj->mb_state = (obj->mb_state & 0xfffffef) | 0x10;
 }
 
+/* Low 4 bits of mb_state: 0 closed, 1 new, 2 grows, 3 open, 4 shrinks, 5 just closed */
+static void MsgBoxSetState(MsgBox *obj, uint state)
+{
+    obj->mb_state = (obj->mb_state & 0xfffffff0) | state;
+}
+
 /* 0x40D980
    Object type 352 draw: box grows from the screen centre, shows the text lines (\\ separated, centred), waits
    for any button, shrinks and removes itself; may freeze the scene. Widescreen: hard-coded 320x240 screen. */
 void MsgBoxDraw(MsgBox *obj)
 {
-    char *text;
-    int boxY;
-    int boxX;
-    char *nextLine;
-    int textX;
-    uint height;
     GXObject picture;
-    char c;
-    GXLoadObject *pictureData;
-    uint size;
-    uint state;
+    char *text;
+    char *nextLine;
+    uint lineFlags;
+    uint fullWidth;
+    uint fullHeight;
+    int boxX;
+    int boxY;
+    int textX;
 
-    state = obj->mb_state;
-    if (((byte)state & 0xf) == 3) {
+    fullWidth = obj->mb_fullSize << 16;
+    fullHeight = obj->mb_fullSize & 0xffff0000;
+    if ((obj->mb_state & 0xf) == 3) {
+        /* Open: closes at once, or when any button or key is pressed */
         if ((obj->mb_flags & MBF_WAIT_FOR_KEY) == 0) {
-            if ((state & 0x10) == 0) {
-                obj->mb_state = (state & 0xfffffff4) | 4;
-                obj->mb_height = obj->mb_fullSize & 0xffff0000;
-                obj->mb_width = obj->mb_fullSize << 16;
+            if ((obj->mb_state & 0x10) == 0) {
+                MsgBoxSetState(obj, 4);
+                obj->mb_width = fullWidth;
+                obj->mb_height = fullHeight;
             }
         }
         else if (abPadPressed.run != 0 || abPadPressed.tongue != 0 || abPadPressed.jump != 0 ||
                  abPadPressed.tail != 0 || abPadPressed.pause != 0 || cLastKey != 0) {
-            obj->mb_state = (state & 0xfffffff4) | 4;
-            obj->mb_height = obj->mb_fullSize & 0xffff0000;
-            obj->mb_width = obj->mb_fullSize << 16;
+            MsgBoxSetState(obj, 4);
+            obj->mb_width = fullWidth;
+            obj->mb_height = fullHeight;
             abPadPressed.pause = 0;
         }
     }
-    obj->mb_state &= 0xfffffef;
+    obj->mb_state &= 0x0fffffef;
     if (obj->gob_objectLoadData != NULL) {
-        boxY = obj->mb_animSpeed + obj->mb_animPhase;
-        obj->mb_animPhase = boxY;
-        if (boxY >= 0x10000) {
-            obj->mb_animPhase = boxY - 0x10000;
+        obj->mb_animPhase += obj->mb_animSpeed;
+        if (obj->mb_animPhase >= 0x10000) {
+            obj->mb_animPhase -= 0x10000;
             obj->gob_currentFrameIndex++;
         }
         GOB_DisplayObject((GXObject *)obj);
     }
-    state = obj->mb_state;
-    switch (state & 0xf) {
+    switch (obj->mb_state & 0xf) {
     case 0:
         return;
     case 1:
         if ((obj->mb_flags & MBF_FREEZE_SCENE) != 0) {
             iFreezeTime++;
         }
-        obj->mb_state = (obj->mb_state & 0xfffffff2) | 2;
+        MsgBoxSetState(obj, 2);
         break;
     case 2:
-        boxY = obj->mb_growW + obj->mb_width;
-        size = obj->mb_fullSize;
-        obj->mb_width = boxY;
-        boxX = size * 0x10000;
-        if (boxX <= boxY) {
-            obj->mb_width = boxX;
-        }
-        height = obj->mb_growH + obj->mb_height;
-        obj->mb_height = height;
-        if ((size & 0xffff0000) <= height) {
-            obj->mb_height = size & 0xffff0000;
-        }
-        if (obj->mb_width == boxX && obj->mb_height == (size & 0xffff0000)) {
-            obj->mb_state = (state & 0xfffffff3) | 3;
+        /* Grows */
+        obj->mb_width = min(obj->mb_width + obj->mb_growW, (int)fullWidth);
+        obj->mb_height = min((uint)(obj->mb_height + obj->mb_growH), fullHeight);
+        if (obj->mb_width == fullWidth && obj->mb_height == fullHeight) {
+            MsgBoxSetState(obj, 3);
         }
         break;
     case 4:
-        boxY = obj->mb_growW;
-        obj->mb_width -= boxY;
-        if (obj->mb_width <= boxY) {
-            obj->mb_width = boxY;
-        }
-        boxX = obj->mb_growH;
-        obj->mb_height -= boxX;
-        if (obj->mb_height <= boxX) {
-            obj->mb_height = boxX;
-        }
-        if (obj->mb_width == boxY && obj->mb_height == boxX) {
+        /* Shrinks */
+        obj->mb_width = max(obj->mb_width - obj->mb_growW, obj->mb_growW);
+        obj->mb_height = max(obj->mb_height - obj->mb_growH, obj->mb_growH);
+        if (obj->mb_width == obj->mb_growW && obj->mb_height == obj->mb_growH) {
+            MsgBoxSetState(obj, 5);
             obj->mb_closeDelay = 20;
-            obj->mb_state = (state & 0xfffffff5) | 5;
             if ((obj->mb_flags & MBF_FREEZE_SCENE) != 0) {
                 iFreezeTime--;
             }
-            if ((obj->mb_flags & MBF_REMOVE_WHEN_CLOSED) == 0) {
-                return;
+            if ((obj->mb_flags & MBF_REMOVE_WHEN_CLOSED) != 0) {
+                GOB_RemoveObject((GXObject *)obj);
             }
-            GOB_RemoveObject((GXObject *)obj);
             return;
         }
         break;
     case 5:
+        /* Closed: a short wait before it can open again */
         obj->mb_closeDelay--;
         if (obj->mb_closeDelay <= 0) {
-            obj->mb_state = state & 0xfffffff0;
-            return;
+            MsgBoxSetState(obj, 0);
         }
         return;
     }
@@ -286,36 +273,34 @@ void MsgBoxDraw(MsgBox *obj)
     boxX = (0x1400000 - obj->mb_width) >> 1;
     boxY = (0xf00000 - obj->mb_height) >> 1;
     DrawRect(boxX, boxY, obj->mb_width, obj->mb_height, uMsgBoxRgb555, uMsgBoxPixc);
-    if (((byte)obj->mb_state & 0xf) == 3) {
-        pictureData = obj->mb_picture;
-        if (pictureData != NULL && iMsgBoxStyle == 4) {
-            memset(&picture, 0, sizeof(picture));
-            /* Picture at the screen centre (160, 120) */
-            picture.gob_xpos = iCameraX + 0xa00000;
-            picture.gob_ypos = iCameraY + 0x780000;
-            picture.gob_objectLoadData = pictureData;
-            GOB_DisplayObject(&picture);
-            return;
+    if ((obj->mb_state & 0xf) != 3) {
+        return;
+    }
+    if (obj->mb_picture != NULL && iMsgBoxStyle == 4) {
+        /* Picture at the screen centre (160, 120) */
+        memset(&picture, 0, sizeof(picture));
+        picture.gob_xpos = iCameraX + 0xa00000;
+        picture.gob_ypos = iCameraY + 0x780000;
+        picture.gob_objectLoadData = obj->mb_picture;
+        GOB_DisplayObject(&picture);
+        return;
+    }
+    /* mb_margins: x in the lower, y in the upper half. The upper half of mb_state is the height of a line */
+    boxX += obj->mb_margins << 16;
+    boxY += obj->mb_margins & 0xffff0000;
+    for (text = obj->mb_text; *text != '\0'; text = nextLine) {
+        nextLine = MsgBoxSplitLine(text, &lineFlags);
+        textX = boxX;
+        if ((lineFlags & 4) != 0) {
+            /* Centred in the box */
+            textX += ((int)(fullWidth - TXT_PixelLength(text)) >> 1) - (int)(obj->mb_margins << 16);
         }
-        boxY += obj->mb_margins & 0xffff0000;
-        boxX += obj->mb_margins * 0x10000;
-        text = obj->mb_text;
-        for (c = *obj->mb_text; c != '\0'; c = *nextLine) {
-            nextLine = MsgBoxSplitLine(text, (uint *)&picture);
-            if (((uint)picture.gob_node.nd_next & 4) == 0) {
-                textX = boxX;
-            }
-            else {
-                textX = TXT_PixelLength(text);
-                textX = ((int)(obj->mb_fullSize * 0x10000 - textX) >> 1) + obj->mb_margins * -0x10000 + boxX;
-            }
-            TXT_DrawPrintFP(textX, boxY, text);
-            if (((uint)picture.gob_node.nd_next & 1) == 0) {
-                *nextLine = '\\';
-                nextLine += 2;
-                boxY += obj->mb_state & 0xffff0000;
-            }
-            text = nextLine;
+        TXT_DrawPrintFP(textX, boxY, text);
+        if ((lineFlags & 1) == 0) {
+            /* Put the line break back that MsgBoxSplitLine replaced with 0 */
+            *nextLine = '\\';
+            nextLine += 2;
+            boxY += obj->mb_state & 0xffff0000;
         }
     }
 }

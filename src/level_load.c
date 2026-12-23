@@ -45,218 +45,194 @@ int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void ***pBlockLis
    speech, Gex, idle animations */
 int M1_LevelLoadStep(M1Level *lev)
 {
-    int bReady;
-    uint item;
-    int bFinished;
     void **doneBlocks;
+    uint doneData;
+    int bLoaded;
+    int bReady;
+    int track;
+    int idleAnims;
 
-    bFinished = 0;
     UTL_ReallyRandom(2);
     UTL_ReallyRandom32();
     switch (iLevelLoadStep) {
     case 0:
-        /* start reading part 1 (sound effects); each later step finishes one part and starts the next */
+        /* Start reading part 1 (sound effects); each later step finishes one part and starts the next */
         DEBUG_Printf("Loading SFX Samples\n");
         bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 1, &ppLoadFileBlocks, &pLoadFileData);
-        iLevelLoadStep++;
-        return 0;
+        break;
     case 1:
-        /* part 1 read: register the sounds; start part 2 (tiles) */
+        /* Part 1 read: register the sounds; start part 2 (tiles) */
         pszLoadStatus = "waiting for sound to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for sound to load");
-        if (bLoadFilePending == 0) {
-            bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 2, &ppLoadFileBlocks, &pLoadFileData);
-            iLevelLoadStep++;
-            return 0;
-        }
-        if (pLoadFileData != NULL) {
-            bLoadFilePending = 0;
+        bLoaded = bLoadFilePending;
+        if (bLoaded != 0) {
+            if (pLoadFileData == NULL) {
+                return 0;
+            }
             doneBlocks = *ppLoadFileBlocks;
-            bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 2, &ppLoadFileBlocks, &pLoadFileData);
+        }
+        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 2, &ppLoadFileBlocks, &pLoadFileData);
+        if (bLoaded != 0) {
             SND_FinishLoadSounds(doneBlocks);
-            iLevelLoadStep++;
-            return 0;
         }
         break;
     case 2:
-        /* part 2 read: upload tile textures; start part 3 (preloaded object graphics) */
+        /* Part 2 read: upload tile textures; start part 3 (preloaded object graphics) */
         pszLoadStatus = "waiting for tiles to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for tiles to load");
-        if (bLoadFilePending == 0) {
-            bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 3, &ppLoadFileBlocks, &pLoadFileData);
-            iLevelLoadStep++;
-            return 0;
-        }
-        if (pLoadFileData != NULL) {
-            bLoadFilePending = 0;
+        bLoaded = bLoadFilePending;
+        if (bLoaded != 0) {
+            if (pLoadFileData == NULL) {
+                return 0;
+            }
             doneBlocks = *ppLoadFileBlocks;
-            item = *(uint *)pLoadFileData;
-            bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 3, &ppLoadFileBlocks, &pLoadFileData);
-            RM_LoadTextures(doneBlocks, item);
-            iLevelLoadStep++;
-            return 0;
+            doneData = *(uint *)pLoadFileData;
+        }
+        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 3, &ppLoadFileBlocks, &pLoadFileData);
+        if (bLoaded != 0) {
+            RM_LoadTextures(doneBlocks, doneData);
         }
         break;
     case 3:
-        /* part 3 read: upload object textures; start part 4 (map) */
+        /* Part 3 read: upload object textures; start part 4 (map) */
         pszLoadStatus = "waiting for preloaded to load";
-        if (bLoadFilePending == 0) {
-            BLOC_LoadBlocks(lev->lvl_dir, 4, &lev->lvl_mapBlk, &lev->lvl_map);
-            iLevelLoadStep++;
-            return 0;
-        }
-        if (pLoadFileData != NULL) {
+        if (bLoadFilePending != 0) {
+            if (pLoadFileData == NULL) {
+                return 0;
+            }
             bLoadFilePending = 0;
             GOB_LoadTextures(*ppLoadFileBlocks, *(uint *)pLoadFileData);
-            BLOC_LoadBlocks(lev->lvl_dir, 4, &lev->lvl_mapBlk, &lev->lvl_map);
-            iLevelLoadStep++;
-            return 0;
         }
+        BLOC_LoadBlocks(lev->lvl_dir, 4, &lev->lvl_mapBlk, &lev->lvl_map);
         break;
     case 4:
-        /* map loaded: choose the music */
+        /* Map loaded: choose the music */
         pszLoadStatus = "waiting for level to load";
-        if (lev->lvl_map != NULL) {
-            /* title screen forces sound, speech and music on; the saved settings return when it is left */
-            if (iLoadingLevel == LV_TITLE) {
-                bSavedSfxEnabled = bSfxEnabled;
-                bSfxEnabled = 1;
-                bSavedVoiceEnabled = bVoiceEnabled;
-                bVoiceEnabled = 1;
-                bSavedMusicEnabled = bMusicEnabled;
-                bMusicEnabled = 1;
-            }
-            /* keep the track still playing from the previous level; game over (0x42) and tally (0x44) screens
-   use the previous level's world */
-            if (bLoadMapOnly == 0 && iMusicPlaying == 0) {
-                if (iLoadingLevel == LV_GAME_OVER) {
-                    item = aiGameOverMusicByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
-                }
-                else if (iLoadingLevel == LV_TALLY) {
-                    item = aiTallyMusicByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
-                }
-                else {
-                    item = (uint)aLevelInfo[iLoadingLevel].music;
-                }
-                if (item != 0) {
-                    iLevelMusic = item;
-                    SND_SetMusicTrack(item);
-                    iLevelRespawnMusic = (int)aLevelInfo[iLoadingLevel].respawnMusic;
-                }
-            }
-            iLevelLoadStep++;
+        if (lev->lvl_map == NULL) {
             return 0;
+        }
+        /* The title screen forces sound, speech and music on; the saved settings return when it is left */
+        if (iLoadingLevel == LV_TITLE) {
+            bSavedSfxEnabled = bSfxEnabled;
+            bSfxEnabled = 1;
+            bSavedVoiceEnabled = bVoiceEnabled;
+            bVoiceEnabled = 1;
+            bSavedMusicEnabled = bMusicEnabled;
+            bMusicEnabled = 1;
+        }
+        /* Keep the track still playing from the previous level; game over and tally screens use the previous level's
+           world */
+        if (bLoadMapOnly == 0 && iMusicPlaying == 0) {
+            if (iLoadingLevel == LV_GAME_OVER) {
+                track = aiGameOverMusicByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+            }
+            else if (iLoadingLevel == LV_TALLY) {
+                track = aiTallyMusicByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+            }
+            else {
+                track = aLevelInfo[iLoadingLevel].music;
+            }
+            if (track != 0) {
+                iLevelMusic = track;
+                SND_SetMusicTrack(track);
+                iLevelRespawnMusic = aLevelInfo[iLoadingLevel].respawnMusic;
+            }
         }
         break;
     case 5:
-        /* start the level's voice lines, or the demo recording when the title screen idled */
+        /* Start the level's voice lines, or the demo recording when the title screen idled */
         pszLoadStatus = "waiting for music to load";
-        if (iLevelMusic == 0 || SND_MusicReady() != 0) {
-            if (bLoadMapOnly == 0) {
-                if (bStartDemo == 0) {
-                    /* tally screen: lines for the previous world, or one of 3 random sets after a boss (flag
-   0x200) */
-                    if (iLoadingLevel == LV_TALLY) {
-                        if ((aLevelInfo[68].flags & LVF_BOSS) == 0) {
-                            iLevelVoiceSituation = aiTallyVoiceByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
-                        }
-                        else {
-                            iBossTallyVariant = UTL_ReallyRandom(3);
-                            iLevelVoiceSituation = aiBossTallyVoice[iBossTallyVariant];
-                        }
-                    }
-                    else {
-                        iLevelVoiceSituation = (int)aLevelInfo[iLoadingLevel].voiceSituation;
-                    }
-                    if (iLevelVoiceSituation != 0) {
-                        SND_VoiceSetSituation(iLevelVoiceSituation);
-                        SND_VoiceUpdate();
-                    }
-                }
-                else {
-                    /* demo: read recording file aiDemoFile[iDemoIndex] from the root directory */
-                    ASYNC_LoadFileToMem(pRootDirectory, aiDemoFile[iDemoIndex], pDemoLoadCtx, pDemoPlaybackBuffer,
-                                        0x3800);
-                    bStartDemo = 0;
-                    bPlayingDemo = 1;
-                }
-            }
-            iLevelLoadStep++;
+        if (iLevelMusic != 0 && SND_MusicReady() == 0) {
             return 0;
+        }
+        if (bLoadMapOnly != 0) {
+            break;
+        }
+        if (bStartDemo != 0) {
+            /* Demo: read recording file aiDemoFile[iDemoIndex] from the root directory */
+            ASYNC_LoadFileToMem(pRootDirectory, aiDemoFile[iDemoIndex], pDemoLoadCtx, pDemoPlaybackBuffer, 0x3800);
+            bStartDemo = 0;
+            bPlayingDemo = 1;
+            break;
+        }
+        /* Tally screen: lines for the previous world, or one of 3 random sets after a boss */
+        if (iLoadingLevel != LV_TALLY) {
+            iLevelVoiceSituation = aLevelInfo[iLoadingLevel].voiceSituation;
+        }
+        else if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
+            iLevelVoiceSituation = aiTallyVoiceByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+        }
+        else {
+            iBossTallyVariant = UTL_ReallyRandom(3);
+            iLevelVoiceSituation = aiBossTallyVoice[iBossTallyVariant];
+        }
+        if (iLevelVoiceSituation != 0) {
+            SND_VoiceSetSituation(iLevelVoiceSituation);
+            SND_VoiceUpdate();
         }
         break;
     case 6:
-        /* wait for the speech (or demo file), then start the object GX data (flag 0x10) */
+        /* Wait for the speech (or demo file), then start the object GX data (flag 0x10) */
         pszLoadStatus = "waiting for speech to load";
-        if (bPlayingDemo == 0) {
-            bReady = 1;
-            if (iLevelVoiceSituation != 0) {
-                SND_VoiceUpdate();
-                bReady = SND_VoiceSituationReady();
-            }
-        }
-        else {
+        bReady = 1;
+        if (bPlayingDemo != 0) {
             bReady = ASYNC_DoneLoading(pDemoLoadCtx);
         }
-        if (bReady != 0) {
-            iLevelVoiceSituation = 0;
-            if ((aLevelInfo[iLoadingLevel].flags & LVF_NEEDS_GX) != 0) {
-                GOB_LoadGXData();
-            }
-            iLevelLoadStep++;
+        else if (iLevelVoiceSituation != 0) {
+            SND_VoiceUpdate();
+            bReady = SND_VoiceSituationReady();
+        }
+        if (bReady == 0) {
             return 0;
+        }
+        iLevelVoiceSituation = 0;
+        if ((aLevelInfo[iLoadingLevel].flags & LVF_NEEDS_GX) != 0) {
+            GOB_LoadGXData();
         }
         break;
     case 7:
         /* GX data ready: load Gex's idle animations from the world directory (part aLevelInfo.idleAnims) */
         pszLoadStatus = "waiting for gx to load";
-        if (GOB_ResolveLoadObject() != 0) {
-            if (bLoadMapOnly == 0) {
-                if (iLoadingLevel == LV_TALLY) {
-                    if ((aLevelInfo[68].flags & LVF_BOSS) == 0) {
-                        item = aiTallyIdleAnimsByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
-                    }
-                    else {
-                        item = aiBossTallyIdleAnims[iBossTallyVariant];
-                    }
-                }
-                else {
-                    item = (uint)aLevelInfo[iLoadingLevel].idleAnims;
-                }
-                /* load (override ? override : item) unless both are 0; "if (false)" is the compiler testing the
-   override twice */
-                if (iIdleAnimsOverride == 0) {
-                    if (item == 0) {
-                        iLevelLoadStep++;
-                        return 0;
-                    }
-                }
-                else {
-                    item = iIdleAnimsOverride;
-                }
-                GOB_LoadIdleAnims(item);
-            }
-            iLevelLoadStep++;
+        if (GOB_ResolveLoadObject() == 0) {
             return 0;
+        }
+        if (bLoadMapOnly == 0) {
+            if (iIdleAnimsOverride != 0) {
+                idleAnims = iIdleAnimsOverride;
+            }
+            else if (iLoadingLevel != LV_TALLY) {
+                idleAnims = aLevelInfo[iLoadingLevel].idleAnims;
+            }
+            else if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
+                idleAnims = aiTallyIdleAnimsByWorld[aLevelInfo[iPrevLevel].flags & 0xf];
+            }
+            else {
+                idleAnims = aiBossTallyIdleAnims[iBossTallyVariant];
+            }
+            if (idleAnims != 0) {
+                GOB_LoadIdleAnims(idleAnims);
+            }
         }
         break;
     case 8:
-        /* wait for the idle animations */
+        /* Wait for the idle animations */
         pszLoadStatus = "waiting for GX idle to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for GX idle to load");
-        if (GOB_PollIdleAnimsLoad() != 0) {
-            iLevelLoadStep++;
+        if (GOB_PollIdleAnimsLoad() == 0) {
             return 0;
         }
         break;
     case 9:
-        /* done; clear the tally screen's boss flag */
-        bFinished = 1;
+        /* Done; clear the tally screen's boss flag */
         pszLoadStatus = "finished loading!";
         DEBUG_Printf(szFmtLoadStatus, "finished loading!");
-        aLevelInfo[68].flags &= ~LVF_BOSS;
+        aLevelInfo[LV_TALLY].flags &= ~LVF_BOSS;
+        return 1;
+    default:
+        return 0;
     }
-    return bFinished;
+    iLevelLoadStep++;
+    return 0;
 }
 
 /* 0x41F2D0

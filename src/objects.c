@@ -406,21 +406,15 @@ void RainDoit(void)
    Object type 287 draw: draws each drop with this object */
 void RainDraw(Rain *obj)
 {
-    int off;
-    int x;
-    int y;
+    int i;
 
-    /* off = drop number * 4, byte offset into the aiRainDrop arrays */
-    for (off = 0; off < 64; off++) {
-        x = aiRainDropX[off];
-        obj->gob_xpos = x;
-        y = aiRainDropY[off];
-        obj->gob_ypos = y;
-        obj->gob_last_x = x - aiRainDropVelX[off];
-        x = aiRainDropVelY[off];
+    for (i = 0; i < 64; i++) {
+        obj->gob_xpos = aiRainDropX[i];
+        obj->gob_ypos = aiRainDropY[i];
+        obj->gob_last_x = aiRainDropX[i] - aiRainDropVelX[i];
+        obj->gob_last_y = aiRainDropY[i] - aiRainDropVelY[i];
         obj->gob_currentFrameGroup = 0;
-        obj->gob_last_y = y - x;
-        obj->gob_currentFrameIndex = aiRainDropFrame[off];
+        obj->gob_currentFrameIndex = aiRainDropFrame[i];
         GOB_DisplayObject((GXObject *)obj);
     }
     obj->gob_currentFrameGroup = 2;

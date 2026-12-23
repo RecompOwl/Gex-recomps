@@ -176,7 +176,7 @@ int M1_CountBarRemotes(void)
     int level;
 
     count = 0;
-    for (level = 0; level < 0x90; level++) {
+    for (level = 0; level < 144; level++) {
         if (abBarRemote[level] != 0) {
             count++;
         }
@@ -188,16 +188,222 @@ int M1_CountBarRemotes(void)
    Level of the n-th remote after this level in the bar, goes round at the end. Hangs if the bar is empty */
 int M1_NthBarRemoteLevel(int level, int n)
 {
-    do {
+    while (n != 0) {
         level++;
-        if (level >= 0x90) {
+        if (level >= 144) {
             level = 0;
         }
         if (abBarRemote[level] != 0) {
             n--;
         }
-    } while (n != 0);
+    }
     return level;
+}
+
+/* Low byte of mtp_state: 0x10 = hidden, 0x20 = first tick, 0x40 = no picture, bits 0-3 = 1 off, 2 turns on, 3 on,
+   4 changes to "finished", 5 finished, 6 burst of static */
+static void MapTvPictureSetState(MapTvPicture *obj, uint state)
+{
+    obj->mtp_state = (obj->mtp_state & 0xffffff00) | state;
+}
+
+/* mtp_frameRange: first frame in the lower, last frame in the upper half */
+static void MapTvPictureSetFrames(MapTvPicture *obj, int first, int nFrames)
+{
+    obj->mtp_frameRange = ((first + nFrames - 1) << 16) | (first & 0xffff);
+}
+
+/* Time until the next burst of static */
+static void MapTvPictureChooseBurst(MapTvPicture *obj)
+{
+    obj->mtp_burstTime = (UTL_ReallyRandom32() & 0x5f) << 16;
+}
+
+/* State 0: the bar is closed */
+static void RemoteBarIdle(RemoteBar *bar)
+{
+    GXObject *player;
+    MapTv *tv;
+    uint remote;
+
+    remote = PlayerTakeHeldRemote();
+    if (remote == 4) {
+        /* No new remote: wait for tail-whip/Tab to open the bar */
+        if (abPadPressed.tail != 0 || cLastKey == VK_TAB) {
+            bRemoteBarBusy = 1;
+            bar->rba_targetY = 0x180000;
+            bar->gob_state = 1;
+            SND_PlaySound2D(72, 255);
+            return;
+        }
+        RemoteBarSlide(bar);
+        bRemoteBarBusy = 0;
+        if (bar->rba_nRemotes != 0 && bar->rba_y == -0x400000 && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
+            bGuideTurnOnTvShown = 1;
+            MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideTurnOnTV, 1);
+        }
+        if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(21) != 0) {
+            abLevelProgress[52] |= LVP_OPEN;
+        }
+    }
+    else if (remote == 3) {
+        /* Kind 3 special item: fly it toward the marked TV with "Press any key" (state 6) */
+        if (bProgressCheatUsed != 0) {
+            return;
+        }
+        bar->rba_targetY = -0x400000;
+        bar->gob_state = 6;
+        SND_PlaySound2D(72, 255);
+        tv = M1_FindMarkedTv();
+        if (tv == NULL) {
+            bar->rba_pieceXStep = 0;
+            bar->rba_pieceYStep = 0x20000;
+        }
+        else {
+            bar->rba_pieceXStep = (tv->gob_xpos - 0x9fffed) / 20;
+            bar->rba_pieceYStep = (tv->gob_ypos - 0x4fffed) / 20;
+        }
+        bar->rba_pieceX = 0xa00000;
+        bar->rba_pieceY = 0x500000;
+        bar->rba_pieceScale = 0x10000;
+        bar->rba_pieceTicks = 50;
+    }
+    else {
+        /* Level remote: mark it in the bar, then fly it from Gex into its slot (states 7, 8). Bits 0-7 = kind,
+           8-23 = level, 24-27 = colour */
+        player = M1_FindObjectByType(OBT_MAP_PLAYER);
+        if (player == NULL) {
+            DEBUG_PrintToDebugger("ERROR: Couldn't find GX on map\n");
+        }
+        bar->rba_flyLevel = (remote >> 8) & 0xffff;
+        abBarRemote[bar->rba_flyLevel] = ((remote >> 24) & 0xf) + 1;
+        abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[remote & 0xff];
+        bar->rba_targetY = 0x180000;
+        bar->rba_nRemotes = M1_CountBarRemotes();
+        bRemoteBarBusy = 1;
+        bar->gob_state = 7;
+        if (bar->rba_y != bar->rba_targetY) {
+            SND_PlaySound2D(72, 255);
+        }
+        bar->rba_selected = RemoteBarSlotOf(bar, bar->rba_flyLevel);
+        bar->rba_flyX = player->gob_xpos;
+        bar->rba_flyY = player->gob_ypos;
+        bar->rba_slotX = RemoteBarSlotX(bar, bar->rba_flyLevel);
+        bar->rba_flyScale = 0x4000;
+        bar->rba_flyTicks = 20;
+        bar->rba_flyXStep = (bar->rba_slotX - bar->rba_flyX + 19) / 20;
+        bar->rba_flyYStep = (0x360013 - bar->rba_flyY) / 20;
+    }
+}
+
+/* Fires the chosen remote at the TV of its level (or at the TV of another world), then the bar closes. 0 = no TV for it here */
+static int RemoteBarFire(RemoteBar *bar)
+{
+    E_LEVEL level;
+    MapTv *tv;
+
+    level = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + bar->rba_selected);
+    if (iCurrentLevel == level) {
+        return 0;
+    }
+    /* With run and right shift held the level starts at its beginning */
+    if (abPadHeld.run != 0 && abPadHeld.rightShift != 0) {
+        abReachedCheckpoints[level] = 0;
+    }
+    tv = M1_FindTvForLevel(level);
+    if (tv == NULL && iCurrentLevel != LV_MAP_DOME && level >= LV_MAP_GRAVE && level <= LV_MAP_KUNGFU) {
+        tv = M1_FindOtherWorldTv();
+    }
+    if (tv == NULL) {
+        DEBUG_PrintToDebugger("ERROR: Remote is not for TV in this level!!!\n");
+        return 0;
+    }
+    SND_PlaySound2D(99, 255);
+    bar->rba_firedLevel = level;
+    bar->rba_targetY = -0x400000;
+    bar->rba_targetTv = tv;
+    bar->gob_state = 4;
+    SND_PlaySound2D(72, 255);
+    return 1;
+}
+
+/* State 2: choose a remote with left/right; JUMP/Enter fires it, tail-whip/Tab/Esc closes the bar */
+static void RemoteBarChoose(RemoteBar *bar)
+{
+    MapTv *tv;
+    GXObject *obj;
+
+    if (abPadPressed.tail != 0 || cLastKey == VK_TAB || cLastKey == VK_ESCAPE) {
+        bar->rba_targetY = -0x400000;
+        SND_PlaySound2D(72, 255);
+        bar->gob_state = 3;
+    }
+    else if (abPadPressed.left != 0) {
+        bar->rba_selected = max(bar->rba_selected - 1, 0);
+    }
+    else if (abPadPressed.right != 0) {
+        bar->rba_selected = min(bar->rba_selected + 1, bar->rba_nRemotes);
+    }
+    else if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+        if (bar->rba_selected == 0) {
+            MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideControls, 2);
+        }
+        else if (bar->rba_nRemotes != 0 && RemoteBarFire(bar) == 0) {
+            return;
+        }
+    }
+    if (u8CheatToActivate == CHEAT_OPEN_TVS) {
+        u8CheatToActivate = CHEAT_NONE;
+        /* Each TV found gets another type for the moment, so the search goes on to the next one */
+        while ((tv = (MapTv *)M1_FindObjectByType(OBT_MAP_TV)) != NULL) {
+            if (tv->mtv_level >= 0) {
+                abLevelProgress[tv->mtv_level] |= LVP_OPEN;
+            }
+            tv->gob_type = ~OBT_SCENERY;
+        }
+        while ((obj = M1_FindObjectByType(~OBT_SCENERY)) != NULL) {
+            obj->gob_type = OBT_MAP_TV;
+        }
+        bar->rba_targetY = -0x400000;
+        bar->gob_state = 3;
+        SND_PlaySound2D(72, 255);
+        bProgressCheatUsed = 1;
+    }
+    else if (u8CheatToActivate == CHEAT_LEVEL_SELECT) {
+        eExitTransition = ET_FADE;
+        bProgressCheatUsed = 1;
+        u8CheatToActivate = CHEAT_NONE;
+        iGameMode = GM_LEVEL_SELECT;
+    }
+}
+
+/* The TV is on: the level is open and its remote leaves the bar. The TV of another world gets the new level */
+static void RemoteBarOpenLevel(RemoteBar *bar)
+{
+    MapTvPicture *picture;
+    int level;
+    int world;
+
+    level = bar->rba_firedLevel;
+    abLevelProgress[level] |= LVP_OPEN;
+    if (level < LV_MAP_GRAVE || level > LV_MAP_KUNGFU) {
+        abBarRemote[level] = 0;
+    }
+    else {
+        picture = M1_FindTvPictureForLevel(bar->rba_targetTv->mtv_level);
+        world = level & 0xf;
+        picture->mtp_tvAndLevel = (level << 16) | (picture->mtp_tvAndLevel & 0xffff);
+        picture->mtp_kind = (picture->mtp_kind & 0xffff0000) | world;
+        MapTvPictureSetFrames(picture, aiTvPicFirstFrame[world], anTvPicFrames[world]);
+        picture->gob_currentFrameIndex = aiTvPicFirstFrame[world];
+        picture->mtp_frameClock = picture->gob_currentFrameIndex << 16;
+        bar->rba_targetTv->mtv_level = level;
+    }
+    bar->rba_targetTv = NULL;
+    bar->rba_nRemotes = M1_CountBarRemotes();
+    bar->rba_selected = 0;
+    bar->gob_state = 0;
+    bRemoteBarBusy = 0;
 }
 
 /* 0x429CE0
@@ -205,269 +411,80 @@ int M1_NthBarRemoteLevel(int level, int n)
    and open the level */
 void RemoteBarDoit(RemoteBar *bar)
 {
-    E_LEVEL chosenLevel;
-    MapTv *pMVar1;
-    MapTv *pTarget;
-    GXObject *pGVar2;
-    MapTvPicture *pPicture;
-    int value;
-    uint level;
-    uint remote;
-
     switch (bar->gob_state) {
     case 0:
-        /* State 0 idle: bank one newly collected remote, else wait for tail-whip/Tab to open the bar */
-        remote = PlayerTakeHeldRemote();
-        if (remote == 4) {
-            if (abPadPressed.tail != 0 || cLastKey == VK_TAB) {
-                bRemoteBarBusy = 1;
-                bar->rba_targetY = 0x180000;
-                bar->gob_state = 1;
-                SND_PlaySound2D(72, 255);
-                return;
-            }
-            RemoteBarSlide(bar);
-            bRemoteBarBusy = 0;
-            if (bar->rba_nRemotes != 0 && bar->rba_y == -0x400000 && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
-                bGuideTurnOnTvShown = 1;
-                MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideTurnOnTV, 1);
-            }
-            if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(21) != 0) {
-                abLevelProgress[52] |= LVP_OPEN;
-                return;
-            }
-        }
-        else {
-            if (remote != 3) {
-                /* Level remote: mark it in the bar, then fly it from Gex into its slot (states 7, 8) */
-                pGVar2 = M1_FindObjectByType(OBT_MAP_PLAYER);
-                if (pGVar2 == NULL) {
-                    DEBUG_PrintToDebugger("ERROR: Couldn't find GX on map\n");
-                }
-                level = (remote & 0xffff00) >> 8;
-                bar->rba_flyLevel = level;
-                abBarRemote[level] = ((byte)(remote >> 24) & 0xf) + 1;
-                abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[remote & 0xff];
-                bar->rba_targetY = 0x180000;
-                bar->rba_nRemotes = M1_CountBarRemotes();
-                bRemoteBarBusy = 1;
-                bar->gob_state = 7;
-                if (bar->rba_y != bar->rba_targetY) {
-                    SND_PlaySound2D(72, 255);
-                }
-                bar->rba_selected = RemoteBarSlotOf(bar, bar->rba_flyLevel);
-                bar->rba_flyX = pGVar2->gob_xpos;
-                bar->rba_flyY = pGVar2->gob_ypos;
-                value = RemoteBarSlotX(bar, bar->rba_flyLevel);
-                bar->rba_slotX = value;
-                bar->rba_flyScale = 0x4000;
-                bar->rba_flyTicks = 20;
-                bar->rba_flyXStep = (value - bar->rba_flyX + 19) / 20;
-                bar->rba_flyYStep = (0x360013 - bar->rba_flyY) / 20;
-                return;
-            }
-            /* Kind 3 special item: fly it toward the marked TV with "Press any key" (state 6) */
-            if (bProgressCheatUsed == 0) {
-                bar->rba_targetY = -0x400000;
-                bar->gob_state = 6;
-                SND_PlaySound2D(72, 255);
-                pMVar1 = M1_FindMarkedTv();
-                if (pMVar1 == NULL) {
-                    bar->rba_pieceXStep = 0;
-                    bar->rba_pieceYStep = 0x20000;
-                }
-                else {
-                    bar->rba_pieceXStep = (pMVar1->gob_xpos - 0x9fffed) / 20;
-                    bar->rba_pieceYStep = (pMVar1->gob_ypos - 0x4fffed) / 20;
-                }
-                bar->rba_pieceX = 0xa00000;
-                bar->rba_pieceY = 0x500000;
-                bar->rba_pieceScale = 0x10000;
-                bar->rba_pieceTicks = 50;
-                return;
-            }
-        }
+        RemoteBarIdle(bar);
         break;
     case 1:
-        /* State 1: bar slides in; show the controls hint once */
+        /* The bar slides in; show the controls hint once */
         if (RemoteBarSlide(bar) != 0) {
             if (bar->rba_nRemotes != 0 && bGuideControlsShown == 0 && bShowGuideBoxes != 0) {
                 bGuideControlsShown = 1;
                 MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideControls, 2);
             }
             bar->gob_state = 2;
-            return;
         }
         break;
     case 2:
-        /* State 2: choose a remote with left/right; JUMP/Enter fires it, tail-whip/Tab/Esc closes */
-        if (abPadPressed.tail == 0 && cLastKey != VK_TAB && cLastKey != VK_ESCAPE) {
-            if (abPadPressed.left == 0) {
-                if (abPadPressed.right == 0) {
-                    if ((abPadPressed.jump == 0 && cLastKey != VK_RETURN) || bar->rba_selected != 0) {
-                        if ((abPadPressed.jump != 0 || cLastKey == VK_RETURN) && bar->rba_nRemotes != 0) {
-                            /* Fire: find the level's TV (or a world portal TV), play the laser sound 99, hide
-   the bar */
-                            chosenLevel = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + bar->rba_selected);
-                            if (iCurrentLevel == chosenLevel) {
-                                return;
-                            }
-                            if (abPadHeld.run != 0 && abPadHeld.rightShift != 0) {
-                                abReachedCheckpoints[chosenLevel] = 0;
-                            }
-                            pMVar1 = M1_FindTvForLevel(chosenLevel);
-                            if (pMVar1 == NULL) {
-                                if (iCurrentLevel == LV_MAP_DOME || chosenLevel < LV_MAP_GRAVE ||
-                                    chosenLevel > LV_MAP_KUNGFU) {
-                                    DEBUG_PrintToDebugger("ERROR: Remote is not for TV in this level!!!\n");
-                                    return;
-                                }
-                                pMVar1 = M1_FindOtherWorldTv();
-                                if (pMVar1 == NULL) {
-                                    DEBUG_PrintToDebugger("ERROR: Remote is not for TV in this level!!!\n");
-                                    return;
-                                }
-                            }
-                            SND_PlaySound2D(99, 255);
-                            bar->rba_firedLevel = chosenLevel;
-                            bar->rba_targetY = -0x400000;
-                            bar->rba_targetTv = pMVar1;
-                            bar->gob_state = 4;
-                            SND_PlaySound2D(72, 255);
-                        }
-                    }
-                    else {
-                        MNU_InGameDialogBox(0xa00000, 0x6e0000, pszGuideControls, 2);
-                    }
-                }
-                else {
-                    bar->rba_selected++;
-                    if (bar->rba_nRemotes < bar->rba_selected) {
-                        bar->rba_selected = bar->rba_nRemotes;
-                    }
-                }
-            }
-            else {
-                bar->rba_selected--;
-                if (bar->rba_selected < 0) {
-                    bar->rba_selected = 0;
-                }
-            }
-        }
-        else {
-            bar->rba_targetY = -0x400000;
-            SND_PlaySound2D(72, 255);
-            bar->gob_state = 3;
-        }
-        /* Cheats: 0 turns on every TV, 1 exits to level select */
-        if (u8CheatToActivate == CHEAT_OPEN_TVS) {
-            u8CheatToActivate = CHEAT_NONE;
-            while ((pTarget = (MapTv *)M1_FindObjectByType(OBT_MAP_TV)) != NULL) {
-                if (pTarget->mtv_level >= 0) {
-                    abLevelProgress[pTarget->mtv_level] |= LVP_OPEN;
-                }
-                pTarget->gob_type = ~OBT_SCENERY;
-            }
-            while ((pGVar2 = M1_FindObjectByType(~OBT_SCENERY)) != NULL) {
-                pGVar2->gob_type = OBT_MAP_TV;
-            }
-            bar->rba_targetY = -0x400000;
-            bar->gob_state = 3;
-            SND_PlaySound2D(72, 255);
-            bProgressCheatUsed = 1;
-            return;
-        }
-        if (u8CheatToActivate == CHEAT_LEVEL_SELECT) {
-            eExitTransition = ET_FADE;
-            bProgressCheatUsed = 1;
-            u8CheatToActivate = CHEAT_NONE;
-            iGameMode = GM_LEVEL_SELECT;
-            return;
-        }
-        return;
+        RemoteBarChoose(bar);
+        break;
     case 3:
-        /* State 3: bar slides out, back to idle */
+        /* The bar slides out, back to idle */
         if (RemoteBarSlide(bar) != 0) {
             bar->gob_state = 0;
             bRemoteBarBusy = 0;
-            return;
         }
         break;
     case 4:
-        /* State 4: once the bar is hidden, play sound 100 and wait 30 frames */
+        /* Once the bar is hidden: laser for 30 ticks (RemoteBarDraw counts them) */
         if (RemoteBarSlide(bar) != 0) {
             SND_PlaySound2D(100, 255);
             bar->rba_laserTicks = 30;
             bar->gob_state = 5;
-            return;
         }
         break;
     case 5:
-        /* State 5: timer done, TV turns on; the remote leaves the bar (portal TVs get the new level) */
         if (bar->rba_laserTicks == 0) {
-            abLevelProgress[bar->rba_firedLevel] |= LVP_OPEN;
-            value = bar->rba_firedLevel;
-            if (value <= 48 || value > 54) {
-                abBarRemote[value] = 0;
-            }
-            else {
-                pPicture = M1_FindTvPictureForLevel(bar->rba_targetTv->mtv_level);
-                bar->rba_targetTv->mtv_level = bar->rba_firedLevel;
-                pPicture->mtp_tvAndLevel = (bar->rba_firedLevel << 16) | (pPicture->mtp_tvAndLevel & 0xffffU);
-                remote = bar->rba_firedLevel & 0xf;
-                pPicture->mtp_kind = remote | (pPicture->mtp_kind & 0xffff0000U);
-                pPicture->mtp_frameRange = ((anTvPicFrames[remote] + aiTvPicFirstFrame[remote] - 1) * 0x10000) |
-                                           (aiTvPicFirstFrame[remote] & 0xffffU);
-                pPicture->gob_currentFrameIndex = aiTvPicFirstFrame[pPicture->mtp_kind & 0xf];
-                pPicture->mtp_frameClock = pPicture->gob_currentFrameIndex << 16;
-                bar->rba_targetTv->mtv_level = bar->rba_firedLevel;
-            }
-            bar->rba_targetTv = NULL;
-            bar->rba_nRemotes = M1_CountBarRemotes();
-            bar->rba_selected = 0;
-            bar->gob_state = 0;
-            bRemoteBarBusy = 0;
-            return;
+            RemoteBarOpenLevel(bar);
         }
         break;
     case 6:
-        /* State 6: special item flight, 50 frames */
+        /* Special item: 50 ticks, it flies in the last 20 */
         RemoteBarSlide(bar);
         if (bar->rba_pieceTicks == 0) {
             bar->gob_state = 0;
-            return;
+            break;
         }
         if (bar->rba_pieceTicks == 25) {
             MNU_InGameDialogBox(bar->gob_xpos, bar->gob_ypos - 0x180000, pszPressAnyKey, 0);
         }
         bar->rba_pieceTicks--;
-        if (bar->rba_pieceTicks < 21) {
+        if (bar->rba_pieceTicks <= 20) {
             bar->rba_pieceX += bar->rba_pieceXStep;
             bar->rba_pieceY += bar->rba_pieceYStep;
             bar->rba_pieceScale -= 2868;
-            return;
         }
         break;
     case 7:
-        /* State 7: bar slides in for the new remote */
+        /* The bar slides in for the new remote */
         if (RemoteBarSlide(bar) != 0) {
             bar->gob_state = 8;
             SND_PlaySound2D(100, 255);
-            return;
         }
         break;
     case 8:
-        /* State 8: remote flies into its slot and shrinks over 20 frames, then the bar hides */
+        /* The remote flies into its slot in 20 ticks, then the bar hides */
         if (bar->rba_flyTicks != 0) {
             bar->rba_flyTicks--;
             bar->rba_flyX += bar->rba_flyXStep;
-            bar->rba_flyScale += 2458;
             bar->rba_flyY += bar->rba_flyYStep;
-            return;
+            bar->rba_flyScale += 2458;
         }
-        bar->rba_targetY = -0x400000;
-        bar->rba_flyLevel = -1;
-        bar->gob_state = 0;
+        else {
+            bar->rba_targetY = -0x400000;
+            bar->rba_flyLevel = -1;
+            bar->gob_state = 0;
+        }
     }
 }
 
@@ -476,21 +493,14 @@ void RemoteBarDoit(RemoteBar *bar)
 int RemoteBarSlotX(RemoteBar *bar, int level)
 {
     int slotLevel;
-    int x;
     int i;
 
-    i = 0;
-    x = (4 - bar->rba_selected) * 0x280000;
     slotLevel = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + 1);
-    if (bar->rba_nRemotes > 0) {
-        do {
-            x += 0x280000;
-            if (slotLevel == level) {
-                return x;
-            }
-            i++;
-            slotLevel = M1_NthBarRemoteLevel(slotLevel, 1);
-        } while (i < bar->rba_nRemotes);
+    for (i = 1; i <= bar->rba_nRemotes; i++) {
+        if (slotLevel == level) {
+            return (4 - bar->rba_selected + i) * 0x280000;
+        }
+        slotLevel = M1_NthBarRemoteLevel(slotLevel, 1);
     }
     return 0;
 }
@@ -500,21 +510,14 @@ int RemoteBarSlotX(RemoteBar *bar, int level)
 int RemoteBarSlotOf(RemoteBar *bar, int level)
 {
     int slotLevel;
-    int slot;
     int i;
 
-    slot = 0;
-    i = 0;
     slotLevel = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + 1);
-    if (bar->rba_nRemotes > 0) {
-        do {
-            slot++;
-            if (slotLevel == level) {
-                return slot;
-            }
-            i++;
-            slotLevel = M1_NthBarRemoteLevel(slotLevel, 1);
-        } while (i < bar->rba_nRemotes);
+    for (i = 1; i <= bar->rba_nRemotes; i++) {
+        if (slotLevel == level) {
+            return i;
+        }
+        slotLevel = M1_NthBarRemoteLevel(slotLevel, 1);
     }
     return 0;
 }
@@ -719,60 +722,54 @@ void MapSceneryDoit(MapScenery *obj)
 {
     MapTv *tv;
     int level;
-    E_MAPTV tvFlags;
+    bool bShown;
 
+    /* msc_state: 2 = first tick, 1 = waits until the level of its TV opens */
     if ((obj->msc_state & 2) == 0) {
-        if ((obj->msc_state & 1) != 0 && (abLevelProgress[(uint)obj->msc_tvAndLevel >> 16] & LVP_OPEN) != 0) {
-            if ((obj->msc_options & 2) == 0) {
+        level = (uint)obj->msc_tvAndLevel >> 16;
+        if ((obj->msc_state & 1) != 0 && (abLevelProgress[level] & LVP_OPEN) != 0) {
+            /* Option 2: it disappears now, else it appears (option 1: without the effect) */
+            if ((obj->msc_options & 2) != 0) {
+                obj->gob_currentFrameIndex = -1;
+            }
+            else {
                 obj->gob_currentFrameIndex = 0;
                 if ((obj->msc_options & 1) == 0) {
                     RezInObject((GXObject *)obj);
                 }
             }
-            else {
-                obj->gob_currentFrameIndex = -1;
-            }
-            obj->msc_state &= 0xfffffffe;
+            obj->msc_state &= ~1;
         }
         return;
     }
     tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->msc_tvAndLevel & 0xffff);
     level = tv->mtv_level;
-    tvFlags = tv->mtv_flags;
-    if ((tvFlags & MTV_ONLY_WHEN_OPEN) == 0 || (tvFlags & MTV_HIDDEN) == 0 ||
-        (abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN)) == (LVP_FINISHED | LVP_OPEN)) {
-        if ((tvFlags & MTV_ONLY_WHEN_OPEN) == 0 || (tvFlags & MTV_HIDDEN) != 0 || (obj->msc_options & 2) == 0) {
-            obj->msc_tvAndLevel = (obj->msc_tvAndLevel & 0xffffU) | (level << 16);
-            obj->msc_state &= 0xfffffffd;
-            return;
-        }
-    }
-    else {
+    if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) != 0 &&
+        (abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN)) != (LVP_FINISHED | LVP_OPEN)) {
         obj->msc_state |= 1;
-        if ((obj->msc_options & 2) != 0) {
-            obj->gob_currentFrameIndex = 0;
-            obj->msc_tvAndLevel = (obj->msc_tvAndLevel & 0xffffU) | (level << 16);
-            obj->msc_state &= 0xfffffffd;
-            return;
-        }
+        bShown = (obj->msc_options & 2) != 0;
+        obj->gob_currentFrameIndex = bShown ? 0 : -1;
     }
-    obj->gob_currentFrameIndex = -1;
-    obj->msc_tvAndLevel = (obj->msc_tvAndLevel & 0xffffU) | (level << 16);
-    obj->msc_state &= 0xfffffffd;
+    else if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) == 0 &&
+             (obj->msc_options & 2) != 0) {
+        obj->gob_currentFrameIndex = -1;
+    }
+    obj->msc_tvAndLevel = (obj->msc_tvAndLevel & 0xffff) | (level << 16);
+    obj->msc_state &= ~2;
 }
 
 /* 0x42ACB0
    Normal draw, then the next animation frame */
 void MapSceneryDraw(MapScenery *obj)
 {
-    int phase;
+    int step;
 
     GOB_DisplayObject((GXObject *)obj);
     if (obj->gob_currentFrameIndex != -1) {
-        phase = obj->msc_frameSpeed + obj->msc_frameClock;
-        obj->msc_frameClock = phase;
-        obj->gob_currentFrameIndex += phase >> 16;
-        if ((int)(phase & 0xffff0000) > 0x10000) {
+        obj->msc_frameClock += obj->msc_frameSpeed;
+        step = obj->msc_frameClock >> 16;
+        obj->gob_currentFrameIndex += step;
+        if (step > 1) {
             obj->msc_frameClock = 0;
         }
     }
@@ -795,125 +792,150 @@ void MapTvPictureInit(MapTvPicture *obj, int bRemoved)
     obj->mtp_state = (obj->mtp_state & 0xffffff20U) | 0x20;
 }
 
+/* First tick: the TVs exist only now */
+static void MapTvPictureSetup(MapTvPicture *obj)
+{
+    MapTv *tv;
+    uint progress;
+    uint noPicture;
+    int level;
+    int kind;
+
+    tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mtp_tvAndLevel & 0xffff);
+    level = tv->mtv_level;
+    kind = aLevelInfo[level].flags & 0xf;
+    progress = abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN);
+    noPicture = (tv->mtv_flags & MTV_NO_PICTURE) != 0 ? 0x40 : 0;
+    if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (tv->mtv_flags & MTV_HIDDEN) != 0 &&
+        progress != (LVP_FINISHED | LVP_OPEN)) {
+        /* Nothing to see until the level opens */
+        MapTvPictureSetState(obj, 0x11 | noPicture);
+        obj->gob_currentFrameIndex = -1;
+    }
+    else {
+        if ((progress & LVP_FINISHED) != 0) {
+            MapTvPictureSetState(obj, 5 | noPicture);
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[8];
+            if (noPicture == 0) {
+                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[8], anTvPicFrames[8]);
+            }
+        }
+        else if ((progress & LVP_OPEN) != 0) {
+            MapTvPictureSetState(obj, 3 | noPicture);
+            obj->mtp_kind &= 0xffff;
+            if (noPicture == 0) {
+                /* Not all TVs start with the same frame */
+                obj->gob_currentFrameIndex = aiTvPicFirstFrame[kind] + tv->mtv_id % anTvPicFrames[kind];
+                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
+                MapTvPictureChooseBurst(obj);
+            }
+        }
+        else {
+            /* Off */
+            MapTvPictureSetState(obj, 1 | noPicture);
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[0];
+            if (noPicture == 0) {
+                MapTvPictureSetFrames(obj, aiTvPicFirstFrame[0], anTvPicFrames[0]);
+                MapTvPictureChooseBurst(obj);
+            }
+        }
+        if (noPicture != 0) {
+            obj->gob_currentFrameIndex = -1;
+        }
+        else {
+            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x4000;
+        }
+    }
+    obj->mtp_tvAndLevel = (obj->mtp_tvAndLevel & 0xffff) | (level << 16);
+    obj->mtp_kind = (obj->mtp_kind & 0xffff0000) | kind;
+    obj->mtp_frameClock = obj->gob_currentFrameIndex << 16;
+}
+
 /* 0x42AD40
    Sets up the picture and changes its state when the level opens or is done */
 void MapTvPictureDoit(MapTvPicture *obj)
 {
-    MapTv *tv;
     uint state;
-    uint kind;
-    int first;
-    int level;
-    int *pFrame;
+    uint progress;
 
-    kind = obj->mtp_state;
-    /* First tick: the TVs exist only now */
-    if ((kind & 0x20) != 0) {
-        tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mtp_tvAndLevel & 0xffff);
-        level = tv->mtv_level;
-        kind = aLevelInfo[level].flags & 0xf;
-        if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) == 0 || (tv->mtv_flags & MTV_HIDDEN) == 0 ||
-            (abLevelProgress[level] & (LVP_FINISHED | LVP_OPEN)) == (LVP_FINISHED | LVP_OPEN)) {
-            if ((abLevelProgress[level] & LVP_FINISHED) == 0) {
-                if ((abLevelProgress[level] & LVP_OPEN) == 0) {
-                    state = obj->mtp_state & 0xffffff01;
-                    obj->mtp_state = state | 1;
-                    first = aiTvPicFirstFrame[0];
-                    if ((tv->mtv_flags & MTV_NO_PICTURE) == 0) {
-                        obj->gob_currentFrameIndex = aiTvPicFirstFrame[0];
-                        obj->mtp_frameRange = ((anTvPicFrames[0] + first - 1) * 0x10000) | (first & 0xffffU);
-                        obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff4000U) | 0x4000;
-                        state = UTL_ReallyRandom32();
-                        obj->mtp_burstTime = (state & 0x5f) << 16;
-                    }
-                    else {
-                        obj->gob_currentFrameIndex = -1;
-                        obj->mtp_state = state | 0x41;
-                    }
-                }
-                else {
-                    state = obj->mtp_state & 0xffffff03;
-                    pFrame = &obj->gob_currentFrameIndex;
-                    obj->mtp_state = state | 3;
-                    if ((tv->mtv_flags & MTV_NO_PICTURE) == 0) {
-                        state = aiTvPicFirstFrame[kind];
-                        *pFrame = state;
-                        obj->mtp_frameRange = ((anTvPicFrames[kind] + state - 1) * 0x10000) | (state & 0xffff);
-                        obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff4000U) | 0x4000;
-                        *pFrame = state + tv->mtv_id % anTvPicFrames[kind];
-                        state = UTL_ReallyRandom32();
-                        obj->mtp_burstTime = (state & 0x5f) << 16;
-                    }
-                    else {
-                        *pFrame = -1;
-                        obj->mtp_state = state | 0x43;
-                    }
-                    obj->mtp_kind &= 0xffff;
-                }
-            }
-            else {
-                state = obj->mtp_state & 0xffffff05;
-                obj->mtp_state = state | 5;
-                first = aiTvPicFirstFrame[8];
-                if ((tv->mtv_flags & MTV_NO_PICTURE) == 0) {
-                    obj->gob_currentFrameIndex = aiTvPicFirstFrame[8];
-                    obj->mtp_frameRange = ((anTvPicFrames[8] + first - 1) * 0x10000) | (first & 0xffffU);
-                    obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff4000U) | 0x4000;
-                }
-                else {
-                    obj->gob_currentFrameIndex = -1;
-                    obj->mtp_state = state | 0x45;
-                }
-            }
-        }
-        else {
-            state = obj->mtp_state & 0xffffff11;
-            obj->gob_currentFrameIndex = -1;
-            obj->mtp_state = state | 0x11;
-            if ((tv->mtv_flags & MTV_NO_PICTURE) != 0) {
-                obj->mtp_state = state | 0x51;
-            }
-        }
-        obj->mtp_tvAndLevel = (obj->mtp_tvAndLevel & 0xffffU) | (level << 16);
-        obj->mtp_kind = (obj->mtp_kind & 0xffff0000U) | kind;
-        obj->mtp_frameClock = obj->gob_currentFrameIndex << 16;
+    state = obj->mtp_state;
+    if ((state & 0x20) != 0) {
+        MapTvPictureSetup(obj);
         return;
     }
-    /* On, and the level has been finished */
-    if ((kind & 0xf) == 1 && (abLevelProgress[(uint)obj->mtp_tvAndLevel >> 16] & LVP_OPEN) != 0) {
-        if ((kind & 0x40) == 0) {
+    progress = abLevelProgress[(uint)obj->mtp_tvAndLevel >> 16];
+    if ((state & 0xf) == 1 && (progress & LVP_OPEN) != 0) {
+        /* The level has been opened */
+        if ((state & 0x40) != 0) {
+            obj->gob_currentFrameIndex = -1;
+            MapTvPictureSetState(obj, 3);
+        }
+        else {
             SND_PlaySound2D(155, 255);
             obj->gob_currentFrameIndex = aiTvPicFirstFrame[9];
             if ((obj->mtp_state & 0x10) != 0) {
                 RezInObject((GXObject *)obj);
             }
-            kind = obj->gob_currentFrameIndex;
-            obj->mtp_state = (obj->mtp_state & 0xffffff02U) | 2;
-            obj->mtp_frameRange = ((anTvPicFrames[9] + kind - 1) * 0x10000) | (kind & 0xffff);
-            obj->mtp_frameClock = kind << 16;
-            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff8000U) | 0x8000;
-        }
-        else {
-            obj->gob_currentFrameIndex = -1;
-            obj->mtp_state = (kind & 0xffffff03) | 3;
+            MapTvPictureSetState(obj, 2);
+            MapTvPictureSetFrames(obj, obj->gob_currentFrameIndex, anTvPicFrames[9]);
+            obj->mtp_frameClock = obj->gob_currentFrameIndex << 16;
+            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x8000;
         }
         obj->mtp_kind &= 0xffff;
-        return;
     }
-    if ((kind & 0xf) == 3 && (abLevelProgress[(uint)obj->mtp_tvAndLevel >> 16] & LVP_FINISHED) != 0) {
-        if ((kind & 0x40) != 0) {
+    else if ((state & 0xf) == 3 && (progress & LVP_FINISHED) != 0) {
+        /* The level has been finished */
+        if ((state & 0x40) != 0) {
             obj->gob_currentFrameIndex = -1;
-            obj->mtp_state = (kind & 0xffffff03) | 3;
-            return;
+            MapTvPictureSetState(obj, 3);
         }
-        SND_PlaySound2D(151, 255);
-        obj->mtp_state = (obj->mtp_state & 0xffffff04U) | 4;
-        level = aiTvPicFirstFrame[10];
-        obj->gob_currentFrameIndex = aiTvPicFirstFrame[10];
-        obj->mtp_frameRange = ((anTvPicFrames[10] + level - 1) * 0x10000) | (level & 0xffffU);
-        obj->mtp_frameClock = level << 16;
-        obj->mtp_burstTime = 0;
-        obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff4000U) | 0x4000;
+        else {
+            SND_PlaySound2D(151, 255);
+            MapTvPictureSetState(obj, 4);
+            obj->gob_currentFrameIndex = aiTvPicFirstFrame[10];
+            MapTvPictureSetFrames(obj, aiTvPicFirstFrame[10], anTvPicFrames[10]);
+            obj->mtp_frameClock = aiTvPicFirstFrame[10] << 16;
+            obj->mtp_burstTime = 0;
+            obj->mtp_frameSpeed = (obj->mtp_frameSpeed & 0xffff0000) | 0x4000;
+        }
+    }
+}
+
+/* End of the animation: next state, or the same frames again */
+static void MapTvPictureAnimEnd(MapTvPicture *obj)
+{
+    int kind;
+
+    switch (obj->mtp_state & 0xf) {
+    case 2:
+        SND_PlaySound2D(aiTvSounds[obj->mtp_kind & 0xf], 255);
+        MapTvPictureSetState(obj, 3);
+        kind = obj->mtp_kind & 0xf;
+        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
+        obj->mtp_frameClock = aiTvPicFirstFrame[kind] << 16;
+        MapTvPictureChooseBurst(obj);
+        break;
+    case 4:
+        MapTvPictureSetState(obj, 5);
+        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[8], anTvPicFrames[8]);
+        obj->mtp_frameClock = aiTvPicFirstFrame[8] << 16;
+        break;
+    case 6:
+        /* End of the static: back to the state before it (bits 8-11), at the same frame */
+        if (((obj->mtp_state >> 8) & 0xf) == 3) {
+            MapTvPictureSetState(obj, 3);
+            kind = obj->mtp_kind & 0xf;
+        }
+        else {
+            MapTvPictureSetState(obj, 1);
+            kind = 0;
+        }
+        MapTvPictureSetFrames(obj, aiTvPicFirstFrame[kind], anTvPicFrames[kind]);
+        obj->mtp_frameClock = obj->mtp_burstTime;
+        MapTvPictureChooseBurst(obj);
+        break;
+    default:
+        obj->mtp_frameClock = obj->mtp_frameRange << 16;
     }
 }
 
@@ -921,119 +943,67 @@ void MapTvPictureDoit(MapTvPicture *obj)
    Draws and animates the picture, with a burst of static now and then */
 void MapTvPictureDraw(MapTvPicture *obj)
 {
-    int value;
-    uint kind;
-    int nFrames;
     MapPlayer *player;
-    int end;
+    uint state;
+    uint savedPixc;
+    int savedIndex;
+    int speed;
+    int kind;
 
-    if (((byte)obj->mtp_state & 0xf) == 2 && (obj->mtp_frameClock & 0xffff) == 0 &&
+    state = obj->mtp_state & 0xf;
+    if (state == 2 && (obj->mtp_frameClock & 0xffff) == 0 &&
         ((obj->gob_currentFrameIndex - aiTvPicFirstFrame[9]) & 7) == 0) {
         /* A sound every 8 frames while it turns on */
         SND_PlaySound2D(152, 255);
     }
     GOB_DisplayObject((GXObject *)obj);
-    value = obj->mtp_state & 0xf;
-    if (value == 3 || (value == 6 && ((byte)((uint)obj->mtp_state >> 8) & 0xf) == 3)) {
-        value = obj->gob_pixc;
-        /* The remote symbol blinks over the picture of an open level */
-        nFrames = obj->gob_currentFrameIndex;
-        kind = auTvBlinkPixc[obj->mtp_kind >> 24];
-        obj->gob_currentFrameIndex = 165;
-        obj->gob_pixc = kind;
-        if (obj->mtp_bBig != 1) {
-            obj->gob_currentFrameIndex = 151;
-        }
+    state = obj->mtp_state & 0xf;
+    if (state == 3 || (state == 6 && ((obj->mtp_state >> 8) & 0xf) == 3)) {
+        /* The remote symbol blinks over the picture of an open level. Upper byte of mtp_kind = step */
+        savedPixc = obj->gob_pixc;
+        savedIndex = obj->gob_currentFrameIndex;
+        obj->gob_pixc = auTvBlinkPixc[obj->mtp_kind >> 24];
+        obj->gob_currentFrameIndex = obj->mtp_bBig == 1 ? 165 : 151;
         GOB_DisplayObject((GXObject *)obj);
-        kind = obj->mtp_kind + 0x1000000;
-        obj->gob_currentFrameIndex = nFrames;
-        obj->gob_pixc = value;
-        obj->mtp_kind = kind;
-        if ((int)(kind & 0xff000000) >= 0x2000000) {
-            obj->mtp_kind = kind & 0xffff;
+        obj->gob_currentFrameIndex = savedIndex;
+        obj->gob_pixc = savedPixc;
+        obj->mtp_kind += 0x1000000;
+        if ((obj->mtp_kind >> 24) >= 2) {
+            obj->mtp_kind &= 0xffff;
         }
     }
-    value = obj->mtp_frameSpeed & 0xffff;
-    if (value != 0) {
-        value += obj->mtp_frameClock;
-        obj->mtp_frameClock = value;
-        if ((int)(obj->mtp_frameRange & 0xffff0000U) < (int)(value & 0xffff0000)) {
-            value = obj->mtp_state;
-            kind = value & 0xf;
-            /* End of the animation: next state */
-            if (kind == 2) {
-                SND_PlaySound2D(aiTvSounds[obj->mtp_kind & 0xf], 255);
-                obj->mtp_state = (obj->mtp_state & 0xffffff03U) | 3;
-                kind = obj->mtp_kind & 0xf;
-                value = aiTvPicFirstFrame[kind];
-                obj->mtp_frameClock = value;
-                nFrames = anTvPicFrames[kind];
-                obj->mtp_frameClock = value << 16;
-                obj->mtp_frameRange = ((nFrames + value - 1) * 0x10000) | (value & 0xffff);
-                value = UTL_ReallyRandom32();
-                obj->mtp_burstTime = (value & 0x5f) << 16;
+    speed = obj->mtp_frameSpeed & 0xffff;
+    if (speed == 0) {
+        return;
+    }
+    obj->mtp_frameClock += speed;
+    if ((obj->mtp_frameClock >> 16) > (obj->mtp_frameRange >> 16)) {
+        MapTvPictureAnimEnd(obj);
+    }
+    if ((obj->mtp_state & 0xf) == 3) {
+        obj->mtp_burstTime -= speed;
+        if (obj->mtp_burstTime < speed) {
+            /* Time for a burst of static. It is only heard when Gex stands at this TV */
+            player = (MapPlayer *)M1_FindObjectByType(OBT_MAP_PLAYER);
+            if ((player->mpl_tvAndNextPath & 0xffff) == (obj->mtp_tvAndLevel & 0xffff)) {
+                SND_PlaySound2D(156, 255);
             }
-            else if (kind == 4) {
-                obj->mtp_state = (value & 0xffffff05) | 5;
-                nFrames = aiTvPicFirstFrame[8];
-                obj->mtp_frameClock = aiTvPicFirstFrame[8];
-                end = anTvPicFrames[8] + nFrames;
-                obj->mtp_frameClock = nFrames << 16;
-                obj->mtp_frameRange = ((end - 1) * 0x10000) | (nFrames & 0xffffU);
-            }
-            else if (kind == 6) {
-                if (((byte)(value >> 8) & 0xf) == 3) {
-                    kind = obj->mtp_kind & 0xf;
-                    obj->mtp_state = (value & 0xffffff03) | 3;
-                    nFrames = anTvPicFrames[kind] + aiTvPicFirstFrame[kind];
-                    value = aiTvPicFirstFrame[kind];
-                }
-                else {
-                    obj->mtp_state = (value & 0xffffff01) | 1;
-                    nFrames = anTvPicFrames[0] + aiTvPicFirstFrame[0];
-                    value = aiTvPicFirstFrame[0];
-                }
-                obj->mtp_frameRange = ((nFrames - 1) * 0x10000) | (value & 0xffff);
-                obj->mtp_frameClock = obj->mtp_burstTime;
-                value = UTL_ReallyRandom32();
-                obj->mtp_burstTime = (value & 0x5f) << 16;
+            /* Remember the frame and the state for the end of it */
+            obj->mtp_burstTime = obj->mtp_frameClock;
+            obj->mtp_state = (obj->mtp_state & ~0xf00) | ((obj->mtp_state & 0xf) << 8);
+            MapTvPictureSetState(obj, 6);
+            kind = obj->mtp_kind & 0xf;
+            if (obj->mtp_bBig == 1) {
+                MapTvPictureSetFrames(obj, aiTvBurstFirstFrameBig[kind], anTvBurstFramesBig[kind]);
+                obj->mtp_frameClock = aiTvBurstFirstFrameBig[kind] << 16;
             }
             else {
-                obj->mtp_frameClock = obj->mtp_frameRange << 16;
+                MapTvPictureSetFrames(obj, aiTvBurstFirstFrameSmall[kind], anTvBurstFramesSmall[kind]);
+                obj->mtp_frameClock = aiTvBurstFirstFrameSmall[kind] << 16;
             }
         }
-        if ((obj->mtp_state & 0xf) == 3) {
-            value = obj->mtp_frameSpeed & 0xffff;
-            nFrames = obj->mtp_burstTime - value;
-            obj->mtp_burstTime = nFrames;
-            if (nFrames < value) {
-                /* Time for a burst of static. It is only heard when Gex stands at this TV */
-                player = (MapPlayer *)M1_FindObjectByType(OBT_MAP_PLAYER);
-                if (((player->mpl_tvAndNextPath ^ obj->mtp_tvAndLevel) & 0xffff) == 0) {
-                    SND_PlaySound2D(156, 255);
-                }
-                kind = obj->mtp_kind & 0xf;
-                value = obj->mtp_state;
-                obj->mtp_burstTime = obj->mtp_frameClock;
-                value ^= ((value << 8) ^ value) & 0xf00;
-                obj->mtp_state = value;
-                obj->mtp_state = (value & 0xffffff06) | 6;
-                if (obj->mtp_bBig == 1) {
-                    value = aiTvBurstFirstFrameBig[kind];
-                    obj->mtp_frameClock = value;
-                    nFrames = anTvBurstFramesBig[kind];
-                }
-                else {
-                    value = aiTvBurstFirstFrameSmall[kind];
-                    obj->mtp_frameClock = value;
-                    nFrames = anTvBurstFramesSmall[kind];
-                }
-                obj->mtp_frameRange = ((nFrames + value - 1) * 0x10000) | (value & 0xffff);
-                obj->mtp_frameClock <<= 16;
-            }
-        }
-        obj->gob_currentFrameIndex = obj->mtp_frameClock >> 16;
     }
+    obj->gob_currentFrameIndex = obj->mtp_frameClock >> 16;
 }
 
 /* What Gex says on the map depends on the world (mpl_packed & 0xf); nothing on map 5, Planet X */

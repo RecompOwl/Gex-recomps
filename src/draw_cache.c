@@ -581,40 +581,25 @@ void DRAW_ClearOverlappingSlots(RectT *rect, int bForever)
 {
     DrawCacheSlot *slot;
     DrawCacheSlot *next;
-    short height;
-    short width;
-    short x;
-    short y;
 
-    x = rect->x;
-    y = rect->y;
-    width = rect->width;
-    height = rect->height;
-    slot = lstDrawCacheSlots.dcs_next;
-    if (lstDrawCacheSlots.dcs_next != &lstDrawCacheSlots) {
-        do {
-            if ((int)slot->dcs_y < (int)height + (int)y && (int)y < slot->dcs_y + 32 &&
-                (int)slot->dcs_x < (int)width + (int)x && (int)x < slot->dcs_x + 16) {
-                /* Taken out of the list, so the cache does not use it again until it is cleared */
-                slot->dcs_prev->dcs_next = slot->dcs_next;
-                next = slot->dcs_prev->dcs_next;
-                slot->dcs_next->dcs_prev = slot->dcs_prev;
-                if (bForever != 0) {
-                    /* For ever: with dcs_prev = NULL, DRAW_CacheClear does not bring it back */
-                    slot->dcs_prev = NULL;
-                }
-                if (slot->dcs_owner != NULL) {
-                    *slot->dcs_owner = -1;
-                    slot->dcs_owner = NULL;
-                }
-                slot->dcs_next = NULL;
-                DEBUG_Printf("Reserving slot %d,%d\n", (int)next->dcs_x, (int)next->dcs_y);
+    for (slot = lstDrawCacheSlots.dcs_next; slot != &lstDrawCacheSlots; slot = next) {
+        next = slot->dcs_next;
+        if (slot->dcs_y < rect->y + rect->height && rect->y < slot->dcs_y + 32 && slot->dcs_x < rect->x + rect->width &&
+            rect->x < slot->dcs_x + 16) {
+            /* Taken out of the list, so the cache does not use it again until it is cleared */
+            slot->dcs_prev->dcs_next = slot->dcs_next;
+            slot->dcs_next->dcs_prev = slot->dcs_prev;
+            if (bForever != 0) {
+                /* For ever: with dcs_prev = NULL, DRAW_CacheClear does not bring it back */
+                slot->dcs_prev = NULL;
             }
-            else {
-                next = slot->dcs_next;
+            if (slot->dcs_owner != NULL) {
+                *slot->dcs_owner = -1;
+                slot->dcs_owner = NULL;
             }
-            slot = next;
-        } while (next != &lstDrawCacheSlots);
+            slot->dcs_next = NULL;
+            DEBUG_Printf("Reserving slot %d,%d\n", next->dcs_x, next->dcs_y);
+        }
     }
 }
 
@@ -623,32 +608,29 @@ void DRAW_ClearOverlappingSlots(RectT *rect, int bForever)
    cache slots it covers */
 void DRAW_AllocStaticVram(RectT *rect)
 {
-    short height;
-    short y;
+    int alignedX;
 
     /* A texture must not cross y 256 (texture page) */
-    if (u16StaticVramY <= 256 && (int)rect->height + (int)u16StaticVramY > 256) {
-        u16StaticVramY = 0x100;
+    if (u16StaticVramY <= 256 && u16StaticVramY + rect->height > 256) {
+        u16StaticVramY = 256;
     }
     /* Column full: next column */
-    if ((int)rect->height + (int)u16StaticVramY > 480) {
+    if (u16StaticVramY + rect->height > 480) {
         u16StaticVramX += u16StaticVramColW;
         u16StaticVramY = 0;
         u16StaticVramColW = 0;
     }
-    if ((int)u16StaticVramX < (int)(((int)rect->width + (int)u16StaticVramX - 1U) & 0xffffffc0)) {
-        u16StaticVramX = (u16StaticVramX + rect->width - 1) & 0xffc0;
+    /* It must not cross a texture page (64 words) sideways either */
+    alignedX = (u16StaticVramX + rect->width - 1) & ~0x3f;
+    if (u16StaticVramX < alignedX) {
+        u16StaticVramX = alignedX;
         u16StaticVramY = 0;
         u16StaticVramColW = 0;
     }
-    if (u16StaticVramColW < rect->width) {
-        u16StaticVramColW = rect->width;
-    }
-    height = rect->height;
-    y = u16StaticVramY;
+    u16StaticVramColW = max(u16StaticVramColW, rect->width);
     rect->x = u16StaticVramX;
-    rect->y = y;
-    u16StaticVramY += height;
+    rect->y = u16StaticVramY;
+    u16StaticVramY += rect->height;
     DRAW_ClearOverlappingSlots(rect, 0);
 }
 

@@ -1192,78 +1192,43 @@ byte *SCRIPT_GetRemoteStatus(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0EF68 */
 byte *SCRIPT_CelToQuad(byte *script, GXObject *obj)
 {
-    int maxX;
-    int maxY;
-    int parent;
-    int *pY;
-    int i;
-    int spotX;
-    int spotY;
+    GXObject *base;
+    int quadX[4];
+    int quadY[4];
     int minX;
     int minY;
-    uint group;
-    uint index;
+    int maxX;
+    int maxY;
+    int spotX;
+    int spotY;
+    int group;
+    int index;
     int oldGroup;
     int oldIndex;
-    int quadY[4];
-    int quadX[4];
-    uint spots[4];
-    GXObject *frame;
-    int *pX;
-    GXObject *self;
+    int i;
 
-    self = obj;
-    oldGroup = obj->gob_currentFrameGroup;
-    oldIndex = obj->gob_currentFrameIndex;
-    group = (uint)*script;
-    index = (uint)script[1];
+    group = script[0];
+    index = script[1];
     script += 2;
     minX = SCRIPT_ReadInt32(&script);
     minY = SCRIPT_ReadInt32(&script);
     maxX = SCRIPT_ReadInt32(&script);
     maxY = SCRIPT_ReadInt32(&script);
-    spots[0] = (uint)*script;
-    spots[1] = (uint)script[1];
-    spots[2] = (uint)script[2];
-    spots[3] = (uint)script[3];
-    /* i = number of the hot spot * 4, byte offset into the arrays */
-    script += 5;
     for (i = 0; i < 4; i++) {
-        if (GOB_GetHotSpot(self, spots[i], 0, &spotX, &spotY) != 0) {
-            frame = self->gob_parent;
-            pX = &quadX[i];
-            if (frame == NULL) {
-                parent = self->gob_ypos;
-                *pX = self->gob_xpos + spotX;
-            }
-            else {
-                parent = frame->gob_ypos;
-                *pX = frame->gob_xpos + spotX;
-            }
-            pY = &quadY[i];
-            *pY = parent + spotY;
-            if (*pX < minX) {
-                *pX = minX;
-            }
-            if (maxX < *pX) {
-                *pX = maxX;
-            }
-            if (*pY < minY) {
-                *pY = minY;
-            }
-            if (maxY < *pY) {
-                *pY = maxY;
-            }
-            *pX -= iCameraX;
-            *pY -= iCameraY;
+        if (GOB_GetHotSpot(obj, script[i], 0, &spotX, &spotY) != 0) {
+            base = obj->gob_parent != NULL ? obj->gob_parent : obj;
+            quadX[i] = min(max(base->gob_xpos + spotX, minX), maxX) - iCameraX;
+            quadY[i] = min(max(base->gob_ypos + spotY, minY), maxY) - iCameraY;
         }
     }
-    self->gob_currentFrameGroup = group;
-    self->gob_currentFrameIndex = index;
-    GOB_DisplayCelToQuad(self, 0, quadX[0], quadY[0], quadX[1], quadY[1], quadX[2], quadY[2], quadX[3], quadY[3]);
-    self->gob_currentFrameGroup = oldGroup;
-    self->gob_currentFrameIndex = oldIndex;
-    return script;
+    oldGroup = obj->gob_currentFrameGroup;
+    oldIndex = obj->gob_currentFrameIndex;
+    obj->gob_currentFrameGroup = group;
+    obj->gob_currentFrameIndex = index;
+    GOB_DisplayCelToQuad(obj, 0, quadX[0], quadY[0], quadX[1], quadY[1], quadX[2], quadY[2], quadX[3], quadY[3]);
+    obj->gob_currentFrameGroup = oldGroup;
+    obj->gob_currentFrameIndex = oldIndex;
+    return script + 5;
 }
 
 /* 0x4193B0

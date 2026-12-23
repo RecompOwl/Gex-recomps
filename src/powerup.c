@@ -28,74 +28,57 @@ void PowerUpClid(PowerUp *obj, CollideInfo *pClid)
    Power-up doit */
 void PowerUpDoit(PowerUp *obj)
 {
-    E_OB2 flags2;
-    int value;
-    E_POWERUP EVar1;
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
-        /* nothing */
+        GOB_ResetPlatformHit((GXObject *)obj);
+        return;
     }
-    else {
-        if (obj->gob_state == 0) {
-            /* Unused switch: every power-up pops at once */
-            if (bPopAllPowerUps != 0) {
-                obj->gob_state = 1;
-                value = aiPowerUpColour[obj->pup_kind];
-                obj->gob_currentFrameIndex = 0;
-                obj->pup_frameClock = 0;
-                obj->gob_currentFrameGroup = value + 11;
-                return;
-            }
-            /* Unused switch: power-ups stay fixed on the screen */
-            if (bPowerUpsFollowCamera != 0) {
-                obj->gob_xpos = obj->pup_screenX + iCameraX;
-                obj->gob_ypos = obj->pup_screenY + iCameraY;
-            }
-            GOB_PlayVoiceIfGexSeesMe((GXObject *)obj, 69);
-            obj->gob_objectLoadData = pPlayerObjectLoadData;
-            value = obj->pup_frameClock + iPowerUpShellSpeed;
-            obj->pup_frameClock = value;
-            if (value > 0x10000) {
-                obj->pup_frameClock = value - 0x10000;
-                obj->pup_shellStep++;
-            }
-            if ((obj->pup_moveFlags & 2) != 0) {
-                GOB_MoveX((GXObject *)obj);
-                GOB_MoveY((GXObject *)obj);
-                if (GOB_CheckLanding((GXObject *)obj, iPowerUpFeetOffset) != 0) {
-                    value = iPowerUpBounce - obj->gob_yVel;
-                    if (iPowerUpMinBounce <= value) {
-                        value = iPowerUpMinBounce;
-                    }
-                    obj->gob_yVel = value;
-                    GOB_GlueToContour(pLevData, (GXObject *)obj);
-                    obj->gob_ypos -= iPowerUpFeetOffset;
-                }
-            }
-            obj->gob_currentFrameGroup = 0;
-            EVar1 = obj->pup_kind;
+    if (obj->gob_state == 0) {
+        /* Unused switch: every power-up pops at once */
+        if (bPopAllPowerUps != 0) {
+            obj->gob_state = 1;
+            obj->gob_currentFrameGroup = aiPowerUpColour[obj->pup_kind] + 11;
+            obj->gob_currentFrameIndex = 0;
+            obj->pup_frameClock = 0;
+            return;
         }
-        else {
-            if (obj->gob_state != 1) {
-                GOB_ResetPlatformHit((GXObject *)obj);
-                return;
+        /* Unused switch: power-ups stay fixed on the screen */
+        if (bPowerUpsFollowCamera != 0) {
+            obj->gob_xpos = obj->pup_screenX + iCameraX;
+            obj->gob_ypos = obj->pup_screenY + iCameraY;
+        }
+        GOB_PlayVoiceIfGexSeesMe((GXObject *)obj, 69);
+        obj->gob_objectLoadData = pPlayerObjectLoadData;
+        obj->pup_frameClock += iPowerUpShellSpeed;
+        if (obj->pup_frameClock > 0x10000) {
+            obj->pup_frameClock -= 0x10000;
+            obj->pup_shellStep++;
+        }
+        if ((obj->pup_moveFlags & 2) != 0) {
+            /* Falls and bounces */
+            GOB_MoveX((GXObject *)obj);
+            GOB_MoveY((GXObject *)obj);
+            if (GOB_CheckLanding((GXObject *)obj, iPowerUpFeetOffset) != 0) {
+                obj->gob_yVel = min(iPowerUpBounce - obj->gob_yVel, iPowerUpMinBounce);
+                GOB_GlueToContour(pLevData, (GXObject *)obj);
+                obj->gob_ypos -= iPowerUpFeetOffset;
             }
-            value = obj->pup_frameClock + iPowerUpPopSpeed;
-            obj->pup_frameClock = value;
-            if (value <= 0x10000) {
-                GOB_ResetPlatformHit((GXObject *)obj);
-                return;
-            }
-            obj->pup_frameClock = value - 0x10000;
+        }
+        obj->gob_currentFrameGroup = 0;
+        obj->gob_currentFrameIndex = obj->pup_kind;
+    }
+    else if (obj->gob_state == 1) {
+        /* Pops: 5 frames */
+        obj->pup_frameClock += iPowerUpPopSpeed;
+        if (obj->pup_frameClock > 0x10000) {
+            obj->pup_frameClock -= 0x10000;
             if (obj->gob_currentFrameIndex == 4) {
                 GOB_RemoveAnyObject((GXObject *)obj);
-                GOB_ResetPlatformHit((GXObject *)obj);
-                return;
             }
-            EVar1 = obj->gob_currentFrameIndex + PU_INVINCIBILITY;
+            else {
+                obj->gob_currentFrameIndex++;
+            }
         }
-        obj->gob_currentFrameIndex = EVar1;
     }
     GOB_ResetPlatformHit((GXObject *)obj);
 }
