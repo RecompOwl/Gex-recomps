@@ -285,7 +285,7 @@ void M1_RelocateLevel(M1Level *lev)
     RM_Screen **ppScreen;
     ObjectIntro *intro;
     M1TileAnim **ppTileAnim;
-    uint value;
+    int value;
     int i;
 
     for (i = 0; i < 700; i++) {
@@ -358,9 +358,9 @@ void M1_RelocateLevel(M1Level *lev)
             pEntry = pNext + 1;
             tileAnim = BLOC_ResolvePtr(lev->lvl_mapBlk, *pNext);
             *ppTileAnim = tileAnim;
-            for (value = *pEntry; (int)value > 0; value = *pEntry) {
+            for (value = *pEntry; value > 0; value = *pEntry) {
                 value = *pEntry;
-                if ((int)value >= 700) {
+                if (value >= 700) {
                     DEBUG_Printf("Tile out of range!! (%ld), max tiles = %ld\n", value, 700);
                     /* WARNING: Subroutine does not return */
                     exit(10);

@@ -18,7 +18,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     GXObject *newObj;
     E_OB testedFlags;
     int oldAcc;
-    uint value;
+    int value;
     uint negated;
     byte *next;
     bool bContinue;
@@ -345,7 +345,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 negated = -oldAcc;
                 value = iScriptAcc + negated;
                 bScriptZero = value == 0;
-                bScriptNegative = SCARRY4(iScriptAcc, negated) != ((int)value < 0);
+                bScriptNegative = SCARRY4(iScriptAcc, negated) != (value < 0);
                 bScriptCarry = (uint)iScriptAcc < negated;
                 if (((iScriptAcc ^ negated) & 0x80000000) == 0 && ((iScriptAcc ^ value) & 0x80000000) != 0) {
                     bScriptOverflow = 1;
@@ -509,7 +509,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 /* CMP_TEMP: flags of acc - temp. Unused */
                 negated = -iScriptTemp;
                 value = iScriptAcc + negated;
-                bScriptNegative = (int)value < 0;
+                bScriptNegative = value < 0;
                 bScriptZero = value == 0;
                 bScriptCarry = (uint)iScriptAcc <= negated && -iScriptAcc != iScriptTemp;
                 if (((negated ^ iScriptAcc) & 0x80000000) == 0 && ((iScriptAcc ^ value) & 0x80000000) != 0) {

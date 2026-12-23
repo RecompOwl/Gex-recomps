@@ -44,7 +44,7 @@ void SND_VoiceAddSituation(int vsit)
 {
     int situation;
     ushort *pClip;
-    ushort fileNo;
+    int fileNo;
 
     if (bVoiceSituationChanged == 0 || vsit == iVoiceSituation) {
         situation = iVoiceSituationOverride;
@@ -60,10 +60,10 @@ void SND_VoiceAddSituation(int vsit)
                 for (; *pClip != 0; pClip++) {
                     fileNo = *pClip;
                     if (fileNo < 48 || fileNo > 515) {
-                        DEBUG_PrintToDebugger("ERROR: voicefx #%ld out of range!!!\n", (uint)fileNo);
+                        DEBUG_PrintToDebugger("ERROR: voicefx #%ld out of range!!!\n", fileNo);
                     }
                     else {
-                        SND_VoiceAddCandidate((uint)fileNo, vsit);
+                        SND_VoiceAddCandidate(fileNo, vsit);
                     }
                 }
             }

@@ -84,7 +84,7 @@ void MsgBoxOpen(MsgBox *obj)
     char *text;
     char *nextLine;
     int width;
-    uint boxW;
+    int boxW;
     int maxW;
     int boxH;
     uint lineFlags;
@@ -100,7 +100,7 @@ void MsgBoxOpen(MsgBox *obj)
         pImage = (*(**obj->mb_picture->gxlob_anims)->gxfrm_images)->gximg_image;
         boxW = (pImage->cdu_image.cdi_width >> 16) + 0x20;
         boxH = (pImage->cdu_image.cdi_height >> 16) + 0x20;
-        if ((int)boxW < 5 || boxH < 5) {
+        if (boxW < 5 || boxH < 5) {
             boxW = 0x64;
             boxH = 100;
         }

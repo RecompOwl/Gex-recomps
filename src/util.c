@@ -298,33 +298,33 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
    Direction from point 1 to point 2, one of 16 values from aiCoarseAngles */
 int UTL_CoarseAngle(int x1, int y1, int x2, int y2)
 {
-    int adx;
-    int ady;
-    uint sector;
-    uint signs;
+    int dx;
+    int dy;
+    int sector;
 
-    signs = x2 - x1;
-    sector = y2 - y1;
-    adx = (signs ^ ((int)signs >> 31)) - ((int)signs >> 31);
-    ady = (sector ^ ((int)sector >> 31)) - ((int)sector >> 31);
-    /* Bit 0: target is to the right */
-    signs = (int)signs > 0;
-    if ((int)sector > 0) {
+    dx = x2 - x1;
+    dy = y2 - y1;
+    sector = 0;
+    if (dx > 0) {
+        /* Bit 0: target is to the right */
+        sector |= 1;
+    }
+    if (dy > 0) {
         /* Bit 1: target is below */
-        signs |= 2;
+        sector |= 2;
     }
-    if (ady < adx) {
+    dx = abs(dx);
+    dy = abs(dy);
+    if (dx > dy) {
         /* Bit 2: more sideways than up or down */
-        sector = signs | 4;
-        if (ady < adx >> 1) {
-            return aiCoarseAngles[signs | 0xc];
+        sector |= 4;
+        if (dy < dx >> 1) {
+            /* Bit 3: more than twice as much */
+            sector |= 8;
         }
     }
-    else {
-        sector = signs;
-        if (adx < ady >> 1) {
-            sector = signs | 8;
-        }
+    else if (dx < dy >> 1) {
+        sector |= 8;
     }
     return aiCoarseAngles[sector];
 }

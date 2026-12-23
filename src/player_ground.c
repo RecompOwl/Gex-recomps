@@ -1665,7 +1665,7 @@ void PlayerFaceTurn(GXPlayer *player)
 {
     int step;
     int value;
-    uint diff;
+    int diff;
 
     PlayerFollowFacePlatform(player);
     if (player->gob_work0 == 0) {
@@ -1691,14 +1691,14 @@ void PlayerFaceTurn(GXPlayer *player)
     value = player->gob_angle;
     /* Turn the short way, at most 0x10 of 0x100 per tick */
     diff = iFaceTurnTarget - value;
-    step = (diff ^ ((int)diff >> 31)) - ((int)diff >> 31);
+    step = abs(diff);
     if (step > 0x800000) {
         diff = -diff;
     }
     if (step >= 0x100000) {
         step = 0x100000;
     }
-    if ((int)diff <= 0) {
+    if (diff <= 0) {
         player->gob_angle = value - step;
     }
     else {
@@ -2074,7 +2074,7 @@ void InitPlayerRunSkidStop(GXPlayer *player)
 void PlayerRunSkidding(GXPlayer *player)
 {
     E_OB facing;
-    uint xVel;
+    int xVel;
 
     if (abPadHeld.left == 0 && abPadHeld.right == 0) {
         facing = player->gob_flags & OB_FLIPX;
@@ -2098,8 +2098,8 @@ void PlayerRunSkidding(GXPlayer *player)
             EFECT_AddPuff(player->gob_xpos, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                           player->gob_flags & OB_LAYER_MASK);
             xVel = player->gob_xVel;
-            if ((int)((xVel ^ ((int)xVel >> 31)) - ((int)xVel >> 31)) < 0x10000 ||
-                (uint)((int)xVel > 0) - (uint)((int)xVel < 0) != player->gob_work1) {
+            if (abs(xVel) < 0x10000 ||
+                (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
                 InitPlayerRunSkidStop(player);
             }
         }
@@ -2225,7 +2225,7 @@ void InitPlayerRunTurnStop(GXPlayer *player)
 void PlayerRunTurn(GXPlayer *player)
 {
     E_OB facing;
-    uint xVel;
+    int xVel;
 
     facing = player->gob_flags & OB_FLIPX;
     if (facing == 0 && abPadHeld.left != 0) {
@@ -2277,8 +2277,8 @@ LAB_00427249:
                       player->gob_flags & OB_LAYER_MASK);
         xVel = player->gob_xVel;
         /* Slower than 1 px per tick, or already moving the new way: finished */
-        if ((int)((xVel ^ ((int)xVel >> 31)) - ((int)xVel >> 31)) < 0x10000 ||
-            (uint)((int)xVel > 0) - (uint)((int)xVel < 0) != player->gob_work1) {
+        if (abs(xVel) < 0x10000 ||
+            (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
             InitPlayerRunTurnStop(player);
         }
     }

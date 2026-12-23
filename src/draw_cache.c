@@ -415,7 +415,7 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
     CD_UIMAGE *pixelBase;
     short **pOwner;
     DrawCacheSlot **pPrev;
-    short slotNo;
+    int slotNo;
 
     if (image->cdu_parts[0].cdp_dataOffset == 0) {
         DEBUG_PrintToDebugger("ERROR: empty image %x\n", image);
@@ -426,7 +426,7 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
     slotNo = image->cdu_image.cdi_cacheSlot;
     /* 660 slots; -1 = not in the cache */
     if (slotNo < -1 || slotNo > 659) {
-        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", (int)slotNo);
+        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return 0;
@@ -628,7 +628,7 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
     DrawCacheSlot *result;
     ushort dataOffset;
     DrawCacheSlot *firstSlot;
-    short slotNo;
+    int slotNo;
 
     part = image->cdu_parts;
     depth = image->cdu_image.cdi_flags & 3;
@@ -641,7 +641,7 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
     pSlotNo = &image->cdu_image.cdi_cacheSlot;
     slotNo = *pSlotNo;
     if (slotNo < -1 || slotNo > 659) {
-        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", (int)slotNo);
+        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
         return 0;

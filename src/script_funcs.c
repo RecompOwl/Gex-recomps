@@ -523,11 +523,11 @@ byte *SCRIPT_SetDisplayPriority(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0D748 */
 byte *SCRIPT_SetCollisionType(byte *script, GXObject *obj)
 {
-    byte cldType;
+    int cldType;
 
     cldType = *script;
-    CLD_SetObjectCollisionType(obj, (uint)cldType);
-    obj->gob_flags = (obj->gob_flags & ~OB_CLDTYPE_MASK) | ((uint)cldType << 8);
+    CLD_SetObjectCollisionType(obj, cldType);
+    obj->gob_flags = (obj->gob_flags & ~OB_CLDTYPE_MASK) | (cldType << 8);
     return script + 1;
 }
 
@@ -799,12 +799,12 @@ byte *SCRIPT_PlaySound(byte *script, GXObject *obj)
 byte *SCRIPT_PlaySoundWithVolume(byte *script, GXObject *obj)
 {
     int snd;
-    byte volume;
+    int volume;
 
     snd = SCRIPT_ReadUInt16(&script);
     volume = *script;
     script++;
-    GOB_MakeSoundHalfVolume(obj, snd, (int)(uint)volume >> 1);
+    GOB_MakeSoundHalfVolume(obj, snd, (int)volume >> 1);
     return script;
 }
 
@@ -815,12 +815,12 @@ byte *SCRIPT_PlaySoundWithVolume(byte *script, GXObject *obj)
 byte *SCRIPT_PlaySoundNoPosition(byte *script, GXObject *obj)
 {
     int snd;
-    byte volume;
+    int volume;
 
     snd = SCRIPT_ReadUInt16(&script);
     volume = *script;
     script++;
-    SND_PlaySound2D(snd, (int)(uint)volume >> 1);
+    SND_PlaySound2D(snd, (int)volume >> 1);
     return script;
 }
 
@@ -964,31 +964,21 @@ byte *SCRIPT_VoiceFinished(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E5E8 */
 byte *SCRIPT_PlayVoiceIfGexSeesMe(byte *script, GXObject *obj)
 {
-    int offsetY;
-    int offsetX;
     GXObject *parent;
-    int savedX;
-    int savedY;
-    byte vsit;
+    int origX;
+    int origY;
 
-    vsit = *script;
-    parent = obj->gob_parent;
-    if (parent != NULL) {
-        offsetX = 0;
-        offsetY = 0;
-        savedX = obj->gob_xpos;
-        savedY = obj->gob_ypos;
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            offsetX += parent->gob_xpos;
-            offsetY += parent->gob_ypos;
-        }
-        obj->gob_xpos = parent->gob_xpos + offsetX + savedX;
-        obj->gob_ypos = parent->gob_ypos + offsetY + savedY;
+    /* Position relative to the parents -> position in the level */
+    origX = obj->gob_xpos;
+    origY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
     }
-    GOB_PlayVoiceIfGexSeesMe(obj, (uint)vsit);
-    if (parent != NULL) {
-        obj->gob_xpos = savedX;
-        obj->gob_ypos = savedY;
+    GOB_PlayVoiceIfGexSeesMe(obj, *script);
+    if (obj->gob_parent != NULL) {
+        obj->gob_xpos = origX;
+        obj->gob_ypos = origY;
     }
     return script + 1;
 }

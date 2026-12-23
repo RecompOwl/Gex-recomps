@@ -32,19 +32,7 @@ void PowerUpDoit(PowerUp *obj)
     int value;
     E_POWERUP EVar1;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
         /* nothing */
     }
@@ -90,38 +78,26 @@ void PowerUpDoit(PowerUp *obj)
         }
         else {
             if (obj->gob_state != 1) {
-                if (obj->gob_platHitType == -1) {
-                    obj->gob_platform = NULL;
-                }
-                obj->gob_platHitType = -1;
+                GOB_ResetPlatformHit((GXObject *)obj);
                 return;
             }
             value = obj->pup_frameClock + iPowerUpPopSpeed;
             obj->pup_frameClock = value;
             if (value <= 0x10000) {
-                if (obj->gob_platHitType == -1) {
-                    obj->gob_platform = NULL;
-                }
-                obj->gob_platHitType = -1;
+                GOB_ResetPlatformHit((GXObject *)obj);
                 return;
             }
             obj->pup_frameClock = value - 0x10000;
             if (obj->gob_currentFrameIndex == 4) {
                 GOB_RemoveAnyObject((GXObject *)obj);
-                if (obj->gob_platHitType == -1) {
-                    obj->gob_platform = NULL;
-                }
-                obj->gob_platHitType = -1;
+                GOB_ResetPlatformHit((GXObject *)obj);
                 return;
             }
             EVar1 = obj->gob_currentFrameIndex + PU_INVINCIBILITY;
         }
         obj->gob_currentFrameIndex = EVar1;
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x435980
@@ -265,19 +241,7 @@ void GoldenFlyDoit(GoldenFly *obj)
     E_OB2 flags2;
     int value;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (uFlyComboTick != uTimer) {
             /* Only once per tick, not once per fly */
@@ -290,10 +254,7 @@ void GoldenFlyDoit(GoldenFly *obj)
         if (obj->gfl_bEaten == 0) {
             obj->gfl_frameTicks--;
             if (obj->gfl_frameTicks >= 0) {
-                if (obj->gob_platHitType == -1) {
-                    obj->gob_platform = NULL;
-                }
-                obj->gob_platHitType = -1;
+                GOB_ResetPlatformHit((GXObject *)obj);
                 return;
             }
             obj->gfl_frameTicks = 2;
@@ -304,19 +265,13 @@ void GoldenFlyDoit(GoldenFly *obj)
             /* End of the picture row for eaten flies */
             if (value == 11) {
                 GOB_RemoveAnyObject((GXObject *)obj);
-                if (obj->gob_platHitType == -1) {
-                    obj->gob_platform = NULL;
-                }
-                obj->gob_platHitType = -1;
+                GOB_ResetPlatformHit((GXObject *)obj);
                 return;
             }
         }
         obj->gob_currentFrameIndex = value + 1;
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x435CB0

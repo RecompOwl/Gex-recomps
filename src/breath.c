@@ -65,116 +65,30 @@ int BreathCheckWalls(Breath *obj)
 void BreathSpawnPuffs(Breath *obj, int bIce)
 {
     Particle *puff;
-    uint dir;
-    int speed;
-    uint dirCos;
-    uint signY;
-    uint signX;
-    int *entry;
-    int n;
-    int value;
-    uint angle;
     E_OB flags;
-    int sineValue;
-    uint xVel;
-    uint yVel;
+    int angle;
+    int breathSpeed;
+    int speed;
+    int dir;
+    int n;
 
-    angle = obj->gob_angle;
+    angle = obj->gob_angle >> 16;
     flags = obj->gob_flags;
-    yVel = obj->gob_yVel;
-    signY = (int)yVel >> 31;
-    xVel = obj->gob_xVel;
-    signX = (int)xVel >> 31;
+    breathSpeed = abs(obj->gob_xVel) + abs(obj->gob_yVel);
     for (n = 0; n < 6; n++) {
         puff = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
         if (puff != NULL) {
             /* Random direction within an eighth of a turn to both sides */
             dir = UTL_ReallyRandom32();
-            dir = ((dir & 0x3f) +
-                   (((((flags & OB_FLIPX) >> 29) + 2) * 0x20 + ((int)(angle & 0xffe0ffff) >> 16)) & 0xe0) - 0x20) &
-                  0xff;
+            dir = (angle & 0xe0) + ((flags & OB_FLIPX) == 0 ? 0x40 : 0xc0) - 0x20 + (dir & 0x3f);
             /* Speed of the breath + up to 3 px */
             speed = UTL_ReallyRandom(4);
-            speed = ((speed << 16) >> 8) + ((int)((yVel ^ signY) - signY - signX + (xVel ^ signX)) >> 8);
+            speed = ((speed << 16) >> 8) + (breathSpeed >> 8);
             puff->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             puff->gob_maxxVel = 0x7fff0000;
-            if (dir <= 0x100) {
-                if (dir > 0x80) {
-                    if ((int)(dir - 0x80) <= 0x40) {
-                        sineValue = aiSinQuarter[dir - 0x80];
-                    }
-                    else {
-                        sineValue = aiSinQuarter[0x100 - dir];
-                    }
-                    goto LAB_00431bb6;
-                }
-                if (dir <= 0x40) {
-                    dirCos = aiSinQuarter[dir];
-                }
-                else {
-                    dirCos = aiSinQuarter[0x80 - dir];
-                }
-            }
-            else if (dir <= 0x80) {
-                if (dir <= 0x40) {
-                    dirCos = aiSinQuarter[dir];
-                }
-                else {
-                    dirCos = aiSinQuarter[0x80 - dir];
-                }
-            }
-            else {
-                if ((int)(dir - 0x80) <= 0x40) {
-                    sineValue = aiSinQuarter[dir - 0x80];
-                }
-                else {
-                    sineValue = aiSinQuarter[0x100 - dir];
-                }
-            LAB_00431bb6:
-                dirCos = -sineValue;
-            }
-            puff->gob_xVel = (((int)dirCos >> 8) * speed) >> 2;
-            dirCos = dir + 0x40;
+            puff->gob_xVel = ((UTL_Sin(dir) >> 8) * speed) >> 2;
             puff->gob_maxyVel = 0x7fff0000;
-            if (dirCos <= 0x100) {
-                if (dirCos > 0x80) {
-                    if ((int)(dir - 0x40) > 0x40) {
-                        value = (aiSinQuarter + 192)[-dir];
-                        goto LAB_00431d2a;
-                    }
-                    value = aiSinQuarter[dir - 0x40];
-                    goto LAB_00431d2a;
-                }
-                if (dirCos <= 0x40) {
-                    dir = aiSinQuarter[dir + 0x40];
-                }
-                else {
-                    dir = aiSinQuarter[0x40 - dir];
-                }
-            }
-            else {
-                dirCos &= 0xff;
-                if (dirCos <= 0x80) {
-                    if (dirCos <= 0x40) {
-                        dir = aiSinQuarter[dirCos];
-                    }
-                    else {
-                        dir = aiSinQuarter[0x80 - dirCos];
-                    }
-                }
-                else {
-                    if ((int)(dirCos - 0x80) <= 0x40) {
-                        value = aiSinQuarter[dirCos - 0x80];
-                    }
-                    else {
-                        entry = aiSinQuarter + 0x100 - dirCos;
-                        value = *entry;
-                    }
-                LAB_00431d2a:
-                    dir = -value;
-                }
-            }
-            puff->gob_yVel = -(((int)dir >> 8) * speed) >> 2;
+            puff->gob_yVel = -((UTL_Cos(dir) >> 8) * speed) >> 2;
             puff->gob_yAccl = 0x4000;
             puff->gob_currentFrameGroup = bIce == 0 ? 27 : 32;
             puff->prt_ticksPerFrame = 6;
@@ -211,19 +125,7 @@ void FireBreathDoit(Breath *obj)
     Particle *puff;
     int *puffTimer;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
@@ -256,10 +158,7 @@ void FireBreathDoit(Breath *obj)
             }
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x431F90
@@ -591,19 +490,7 @@ void ElectricBreathDoit(Breath *obj)
     E_OB2 flags2;
     Particle *spark;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
@@ -629,10 +516,7 @@ void ElectricBreathDoit(Breath *obj)
             obj->gob_currentFrameIndex++;
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x4327E0
@@ -775,19 +659,7 @@ void IceBreathDoit(Breath *obj)
     GXLoadObject *loadData;
     int *puffTimer;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    flags2 = obj->gob_flags2;
-    obj->gob_leftEdge = 0;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
@@ -826,10 +698,7 @@ void IceBreathDoit(Breath *obj)
             }
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x432C80
@@ -876,21 +745,9 @@ void UnfreezeWholeObject(GXObject *obj)
 void IceBlockDoit(IceBlock *obj)
 {
     E_OB2 flags2;
-    uint framesLeft;
+    int framesLeft;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (obj->ibl_ticksLeft == 0) {
         GOB_MakeSoundDefault((GXObject *)obj, 125);
         IceBlockSpawnShards(obj);
@@ -900,7 +757,7 @@ void IceBlockDoit(IceBlock *obj)
     else {
         framesLeft = obj->ibl_ticksLeft - 1;
         obj->ibl_ticksLeft = framesLeft;
-        if ((int)framesLeft < 20) {
+        if (framesLeft < 20) {
             obj->ibl_pFrozen->gob_xpos += (framesLeft & 1) == 0 ? -0x10000 : 0x10000;
             if (obj->ibl_bCrackSound != 0) {
                 obj->ibl_bCrackSound = 0;
@@ -908,10 +765,7 @@ void IceBlockDoit(IceBlock *obj)
             }
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x432E60
@@ -1158,19 +1012,7 @@ void Breath369Doit(Breath *obj)
 {
     E_OB2 flags2;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    flags2 = obj->gob_flags2;
-    obj->gob_leftEdge = 0;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         GOB_MoveX((GXObject *)obj);
         GOB_MoveY((GXObject *)obj);
@@ -1185,10 +1027,7 @@ void Breath369Doit(Breath *obj)
         }
         obj->brt_puffTimer--;
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x4334C0

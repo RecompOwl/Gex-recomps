@@ -37,19 +37,7 @@ void SceneryDoit(Scenery *obj)
     E_OB2 flags2;
     int value;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0 && obj->scn_frameSpeed != 0) {
         value = obj->scn_frameSpeed + obj->scn_frameClock;
         obj->scn_frameClock = value;
@@ -58,10 +46,7 @@ void SceneryDoit(Scenery *obj)
             obj->gob_currentFrameIndex++;
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43CDE0
@@ -118,19 +103,7 @@ void PlatformScriptedDoit(Platform *obj)
     int value;
     byte *script;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (obj->plt_path != NULL) {
             PlatformPathMove(obj);
@@ -153,10 +126,7 @@ void PlatformScriptedDoit(Platform *obj)
             }
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43CFB0
@@ -211,19 +181,7 @@ void HazardScriptedDoit(Platform *obj)
     int value;
     byte *script;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         script = obj->gob_scripts[0].gas_scriptPtr;
         if (script != NULL) {
@@ -244,10 +202,7 @@ void HazardScriptedDoit(Platform *obj)
         }
         PlatformPathMove(obj);
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43D160
@@ -297,19 +252,7 @@ void PlatformPathDoit(Platform *obj)
     E_OB2 flags2;
     int value;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (obj->plt_path != NULL) {
             PlatformPathMove(obj);
@@ -323,10 +266,7 @@ void PlatformPathDoit(Platform *obj)
             }
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43D320
@@ -386,19 +326,7 @@ void HazardPathDoit(Platform *obj)
     int value;
     byte *script;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         script = obj->gob_scripts[0].gas_scriptPtr;
         if (script != NULL) {
@@ -419,10 +347,7 @@ void HazardPathDoit(Platform *obj)
         }
         PlatformPathMove(obj);
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43D4F0
@@ -454,7 +379,7 @@ void HazardPathClid(Platform *obj, CollideInfo *clid)
    (iStartDoorType 0) */
 void PortalDoorInit(PortalDoor *obj)
 {
-    uint dist;
+    int dist;
 
     if (bIntroduceAllImmediate == 0) {
         if (obj->pdo_doorId == iArrivalDoor) {
@@ -472,7 +397,7 @@ void PortalDoorInit(PortalDoor *obj)
         iDoorPosY = obj->gob_ypos;
         iStartDoorType = 0;
         dist = GOB_GetNearestContourDist(pLevData, (GXObject *)obj);
-        if ((int)((dist ^ ((int)dist >> 31)) - ((int)dist >> 31)) < 0x5a0000) {
+        if (abs(dist) < 0x5a0000) {
             iDoorPosY += dist;
         }
     }
@@ -484,148 +409,51 @@ void PortalDoorInit(PortalDoor *obj)
    speed, smv_sineFlags bit 1/2 = sine instead of a straight line */
 void SineMoveDoit(SineMover *obj)
 {
-    int offset;
     uint phase;
-    E_OB2 flags2;
-    int negSine;
+    int offset;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
-    if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
-        /* nothing */
-    }
-    else {
+    GOB_SaveOldState((GXObject *)obj);
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (obj->smv_frameSpeed != 0) {
-            offset = obj->smv_frameSpeed + obj->smv_frameClock;
-            obj->smv_frameClock = offset;
-            if (offset >= 0x10000) {
-                obj->smv_frameClock = offset - 0x10000;
+            obj->smv_frameClock += obj->smv_frameSpeed;
+            if (obj->smv_frameClock >= 0x10000) {
+                obj->smv_frameClock -= 0x10000;
                 obj->gob_currentFrameIndex++;
             }
         }
         /* x: straight there and back, or a sine wave */
-        offset = obj->smv_rangeX;
-        if (offset != 0) {
+        if (obj->smv_rangeX != 0) {
+            phase = ((((obj->smv_phases >> 16) + uTimer) & 0xffff) * obj->smv_speedX) >> 16;
             if ((obj->smv_sineFlags & 1) == 0) {
-                phase = (((((obj->smv_phases >> 16) + uTimer) & 0xffff) * obj->smv_speedX) & 0x1ff0000) >> 16;
+                phase &= 0x1ff;
                 /* Second half: back again */
                 if (phase >= 256) {
-                    phase = 0x200 - phase;
+                    phase = 512 - phase;
                 }
-                offset = offset * phase * 256 + offset * -0x8000;
+                offset = obj->smv_rangeX * phase * 256 - obj->smv_rangeX * 0x8000;
             }
             else {
-                phase = (((((obj->smv_phases >> 16) + uTimer) & 0xffff) * obj->smv_speedX) & 0xff0000) >> 16;
-                if (phase <= 256) {
-                    if (phase > 128) {
-                        if ((int)(phase - 128) > 0x40) {
-                            negSine = aiSinQuarter[0x100 - phase];
-                            goto LAB_0043d86e;
-                        }
-                        negSine = aiSinQuarter[phase - 128];
-                        goto LAB_0043d86e;
-                    }
-                    if (phase <= 64) {
-                        phase = aiSinQuarter[phase];
-                    }
-                    else {
-                        phase = aiSinQuarter[128 - phase];
-                    }
-                }
-                else if (phase <= 128) {
-                    if (phase <= 64) {
-                        phase = aiSinQuarter[phase];
-                    }
-                    else {
-                        phase = aiSinQuarter[128 - phase];
-                    }
-                }
-                else {
-                    if ((int)(phase - 128) <= 0x40) {
-                        negSine = aiSinQuarter[phase - 128];
-                    }
-                    else {
-                        negSine = aiSinQuarter[0x100 - phase];
-                    }
-                LAB_0043d86e:
-                    phase = -negSine;
-                }
-                /* phase is now the sine (-1.0 to 1.0) */
-                offset = (offset >> 1) * phase;
+                offset = (obj->smv_rangeX >> 1) * UTL_Sin(phase);
             }
             obj->gob_xpos = obj->smv_centreX + offset;
         }
         /* The same for y */
-        offset = obj->smv_rangeY;
-        if (offset == 0) {
-            if (obj->gob_platHitType == -1) {
-                obj->gob_platform = NULL;
-            }
-            obj->gob_platHitType = -1;
-            return;
-        }
-        if ((obj->smv_sineFlags & 2) == 0) {
-            phase = ((((obj->smv_phases + uTimer) & 0xffff) * obj->smv_speedY) & 0x1ff0000) >> 16;
-            if (phase >= 256) {
-                phase = 0x200 - phase;
-            }
-            offset = phase * offset * 256 + offset * -0x8000;
-        }
-        else {
-            phase = ((((obj->smv_phases + uTimer) & 0xffff) * obj->smv_speedY) & 0xff0000) >> 16;
-            if (phase <= 256) {
-                if (phase > 128) {
-                    if ((int)(phase - 128) > 0x40) {
-                        negSine = aiSinQuarter[0x100 - phase];
-                        goto LAB_0043da4d;
-                    }
-                    negSine = aiSinQuarter[phase - 128];
-                    goto LAB_0043da4d;
+        if (obj->smv_rangeY != 0) {
+            phase = (((obj->smv_phases + uTimer) & 0xffff) * obj->smv_speedY) >> 16;
+            if ((obj->smv_sineFlags & 2) == 0) {
+                phase &= 0x1ff;
+                if (phase >= 256) {
+                    phase = 512 - phase;
                 }
-                if (phase <= 64) {
-                    phase = aiSinQuarter[phase];
-                }
-                else {
-                    phase = aiSinQuarter[128 - phase];
-                }
-            }
-            else if (phase <= 128) {
-                if (phase <= 64) {
-                    phase = aiSinQuarter[phase];
-                }
-                else {
-                    phase = aiSinQuarter[128 - phase];
-                }
+                offset = obj->smv_rangeY * phase * 256 - obj->smv_rangeY * 0x8000;
             }
             else {
-                if ((int)(phase - 128) <= 0x40) {
-                    negSine = aiSinQuarter[phase - 128];
-                }
-                else {
-                    negSine = aiSinQuarter[0x100 - phase];
-                }
-            LAB_0043da4d:
-                phase = -negSine;
+                offset = (obj->smv_rangeY >> 1) * UTL_Sin(phase);
             }
-            offset = (offset >> 1) * phase;
+            obj->gob_ypos = obj->smv_centreY + offset;
         }
-        obj->gob_ypos = obj->smv_centreY + offset;
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43DAD0

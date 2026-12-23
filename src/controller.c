@@ -248,16 +248,15 @@ uint FilterInputForJustOn(int nPad, uint bits)
    3DO retail (LaunchMe) address: 0x09C2C */
 int ReadAxisFromDigital(int nPad, int axis)
 {
-    uint bitsX;
-    uint bitsY;
+    uint bits;
 
     if (axis == 0) {
-        bitsX = pControllers[nPad].ctl_bits;
-        return aiDigitalAxis[((bitsX & 2) >> 1) + ((int)(bitsX << 31) >> 31) + 1];
+        bits = pControllers[nPad].ctl_bits;
+        return aiDigitalAxis[((bits & 2) != 0 ? 1 : 0) - ((bits & 1) != 0 ? 1 : 0) + 1];
     }
     if (axis == 1) {
-        bitsY = pControllers[nPad].ctl_bits;
-        return aiDigitalAxis[((int)(bitsY << 29) >> 31) + ((bitsY & 8) >> 3) + 1];
+        bits = pControllers[nPad].ctl_bits;
+        return aiDigitalAxis[((bits & 8) != 0 ? 1 : 0) - ((bits & 4) != 0 ? 1 : 0) + 1];
     }
     return 0;
 }

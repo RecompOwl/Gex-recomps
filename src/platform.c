@@ -5,53 +5,42 @@
    angle. Used by the Turtle and other script objects */
 void GOB_DrawWithParentOffset(GXObject *obj)
 {
-    int x;
-    int y;
-    int origLastX;
-    int origLastY;
+    GXObject *parent;
     int origX;
     int origY;
-    GXObject *parent;
+    int origLastX;
+    int origLastY;
 
-    parent = obj->gob_parent;
     if ((obj->gob_flags2 & OB2_REZZIFY) != 0) {
         GOB_RezzifyObject(obj);
-    }
-    x = 0;
-    if (parent == NULL) {
-        if ((obj->gob_flags2 & OB2_PULSE_RED) == 0) {
-            GOB_DisplayObjectScaleAndRotate(obj);
-            return;
-        }
-        DrawPulsingRed(obj);
-        return;
     }
     origX = obj->gob_xpos;
     origY = obj->gob_ypos;
     origLastX = obj->gob_last_x;
     origLastY = obj->gob_last_y;
-    y = 0;
-    /* Add up the positions of all parents */
-    for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-        x += parent->gob_xpos;
-        y += parent->gob_ypos;
+    if (obj->gob_parent != NULL) {
+        /* Add up the positions of all parents */
+        for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+            obj->gob_xpos += parent->gob_xpos;
+            obj->gob_ypos += parent->gob_ypos;
+        }
+        /* last = now, so parts are drawn without interpolation */
+        obj->gob_last_x = obj->gob_xpos;
+        obj->gob_last_y = obj->gob_ypos;
     }
-    obj->gob_xpos = parent->gob_xpos + x + origX;
-    /* last = now, so parts are drawn without interpolation */
-    obj->gob_last_x = obj->gob_xpos;
-    obj->gob_ypos = parent->gob_ypos + y + origY;
-    obj->gob_last_y = obj->gob_ypos;
     if ((obj->gob_flags2 & OB2_PULSE_RED) == 0) {
         GOB_DisplayObjectScaleAndRotate(obj);
     }
     else {
         DrawPulsingRed(obj);
     }
-    /* Relative position again */
-    obj->gob_xpos = origX;
-    obj->gob_ypos = origY;
-    obj->gob_last_x = origLastX;
-    obj->gob_last_y = origLastY;
+    if (obj->gob_parent != NULL) {
+        /* Relative position again */
+        obj->gob_xpos = origX;
+        obj->gob_ypos = origY;
+        obj->gob_last_x = origLastX;
+        obj->gob_last_y = origLastY;
+    }
 }
 
 /* 0x434190
@@ -296,19 +285,7 @@ void PlatformDoit(Platform *plat)
     E_OB2 flags2;
     int value;
 
-    plat->gob_xold = plat->gob_xpos;
-    plat->gob_yold = plat->gob_ypos;
-    plat->gob_oldFlags = plat->gob_flags;
-    plat->gob_oldGroup = plat->gob_currentFrameGroup;
-    plat->gob_oldIndex = plat->gob_currentFrameIndex;
-    plat->gob_leftEdge = 0;
-    flags2 = plat->gob_flags2;
-    plat->gob_rightEdge = 0;
-    plat->gob_topEdge = 0;
-    plat->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    plat->gob_flags2 = flags2;
-    plat->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)plat);
     if (OBI_CheckRemoveObject((GXObject *)plat) == 0) {
         if (plat->gob_newState < 0) {
             (*apfnPlatformState[plat->gob_state])((GXObject *)plat);
@@ -324,193 +301,20 @@ void PlatformDoit(Platform *plat)
             plat->gob_currentFrameIndex++;
         }
     }
-    if (plat->gob_platHitType == -1) {
-        plat->gob_platform = NULL;
-    }
-    plat->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)plat);
 }
 
 /* 0x434670
    Draws a platform. The spinning and scaling below is an unused effect (bSpinPlatforms) */
 void PlatformDraw(Platform *obj)
 {
-    uint a;
-    int sine;
-    int negCosine;
-    int yScale;
-    uint deg;
-    uint *pCosine;
-    int *cosTable;
     int angle;
 
-    angle = iPlatformSpinAngle + 0x10000;
-    if (iPlatformSpinAngle + 0x10000 >= 0x1000000) {
-        angle = iPlatformSpinAngle - 0xff0000;
+    iPlatformSpinAngle += 0x10000;
+    if (iPlatformSpinAngle >= 0x1000000) {
+        iPlatformSpinAngle -= 0x1000000;
     }
-    iPlatformSpinAngle = angle;
     angle = iPlatformSpinAngle;
-    a = iPlatformSpinAngle & 0xffff0000;
-    deg = iPlatformSpinAngle >> 16;
-    if ((int)a < 0) {
-        if ((int)a < -0x1000000) {
-            a = (int)-deg >> 31;
-            sine = ((((-deg ^ a) - a) & 0xff) ^ a) - a;
-            if (sine <= 128) {
-                if (sine <= 64) {
-                    a = aiSinQuarter[sine];
-                }
-                else {
-                    a = aiSinQuarter[128 - sine];
-                }
-            }
-            else if (sine - 128 <= 0x40) {
-                a = -aiSinQuarter[sine - 128];
-            }
-            else {
-                a = -aiSinQuarter[0x100 - sine];
-            }
-        }
-        else if ((int)a < -0x800000) {
-            if ((int)(-0x80 - deg) <= 0x40) {
-                a = -aiSinQuarter[-0x80 - deg];
-            }
-            else {
-                a = -aiSinQuarter[deg + 0x100];
-            }
-        }
-        else {
-            if ((int)a > -0x400001) {
-                cosTable = aiSinQuarter;
-                goto LAB_0043483b;
-            }
-            a = aiSinQuarter[deg + 0x80];
-        }
-    LAB_00434846:
-        a = -a;
-    }
-    else if ((int)a <= 0x1000000) {
-        if ((int)a > 0x800000) {
-            if ((int)(deg - 0x80) <= 0x40) {
-                a = aiSinQuarter[deg - 0x80];
-            }
-            else {
-                cosTable = aiSinQuarter + 0x100;
-            LAB_0043483b:
-                a = cosTable[-deg];
-            }
-            goto LAB_00434846;
-        }
-        if ((int)a <= 0x400000) {
-            a = aiSinQuarter[deg];
-        }
-        else {
-            a = aiSinQuarter[0x80 - deg];
-        }
-    }
-    else {
-        a = iPlatformSpinAngle >> 31;
-        sine = ((((deg ^ a) - a) & 0xff) ^ a) - a;
-        if (sine > 128) {
-            if (sine - 128 <= 0x40) {
-                a = aiSinQuarter[sine - 128];
-            }
-            else {
-                a = aiSinQuarter[0x100 - sine];
-            }
-            goto LAB_00434846;
-        }
-        if (sine <= 64) {
-            a = aiSinQuarter[sine];
-        }
-        else {
-            a = aiSinQuarter[128 - sine];
-        }
-    }
-    sine = a * 5;
-    if (sine < 0) {
-        sine = a * -5;
-    }
-    a = deg + 0x40;
-    if ((int)a < 0) {
-        if ((int)a < -256) {
-            a = (int)(-deg - 64) >> 31;
-            yScale = (((((-deg - 0x40) ^ a) - a) & 0xff) ^ a) - a;
-            if (yScale <= 0x80) {
-                if (yScale > 64) {
-                    pCosine = aiSinQuarter + 128 - yScale;
-                    goto LAB_004349a8;
-                }
-                negCosine = aiSinQuarter[yScale];
-            }
-            else if (yScale - 0x80 <= 0x40) {
-                negCosine = -aiSinQuarter[yScale - 0x80];
-            }
-            else {
-                negCosine = -aiSinQuarter[0x100 - yScale];
-            }
-        }
-        else if ((int)a < -128) {
-            if ((int)(-0xc0 - deg) <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negCosine = -aiSinQuarter[-0xc0 - deg];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negCosine = -aiSinQuarter[deg + 0x140];
-            }
-        }
-        else {
-            if ((int)a > -65) {
-                pCosine = (uint *)((int)(aiSinQuarter - 64) + deg * -4);
-                goto LAB_004349a8;
-            }
-            negCosine = aiSinQuarter[deg + 0xc0];
-        }
-    }
-    else if ((int)a <= 256) {
-        if ((int)a <= 128) {
-            if ((int)a <= 64) {
-                a = aiSinQuarter[deg + 0x40];
-            }
-            else {
-                a = aiSinQuarter[0x40 - deg];
-            }
-            goto LAB_004349ac;
-        }
-        if ((int)(deg - 0x40) > 0x40) {
-            pCosine = (uint *)((int)(aiSinQuarter + 192) + deg * -4);
-            goto LAB_004349a8;
-        }
-        negCosine = aiSinQuarter[deg - 0x40];
-    }
-    else {
-        deg = (int)a >> 31;
-        yScale = ((((a ^ deg) - deg) & 0xff) ^ deg) - deg;
-        if (yScale <= 0x80) {
-            if (yScale <= 64) {
-                a = aiSinQuarter[yScale];
-            }
-            else {
-                a = aiSinQuarter[0x80 - yScale];
-            }
-            goto LAB_004349ac;
-        }
-        if (yScale - 0x80 <= 0x40) {
-            negCosine = aiSinQuarter[yScale - 0x80];
-        }
-        else {
-            pCosine = (uint *)(aiSinQuarter + 0x100 - yScale);
-        LAB_004349a8:
-            negCosine = *pCosine;
-        }
-    }
-    a = -negCosine;
-LAB_004349ac:
-    yScale = a * 5;
-    if (yScale < 0) {
-        yScale = a * -5;
-    }
-    /* Unused effect: every platform spins and scales */
     if ((char)bSpinPlatforms == 0) {
         obj->gob_yScale = 0x10000;
         obj->gob_xScale = 0x10000;
@@ -518,9 +322,10 @@ LAB_004349ac:
         GOB_DisplayObject((GXObject *)obj);
         return;
     }
-    obj->gob_xScale = sine;
+    /* Unused effect: every platform spins and scales */
+    obj->gob_xScale = abs(UTL_Sin(angle >> 16) * 5);
+    obj->gob_yScale = abs(UTL_Cos(angle >> 16) * 5);
     obj->gob_angle = angle;
-    obj->gob_yScale = yScale;
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
@@ -1003,37 +808,22 @@ LAB_004352d0:
    Collision of platforms (object type 3 and others) */
 void PlatformClid(Platform *plat, CollideInfo *clid)
 {
-    int xSum;
-    int yOldSum;
-    int ySum;
-    int xOldSum;
     GXObject *parent;
     int x;
-    int xOld;
     int y;
+    int xOld;
     int yOld;
 
     x = plat->gob_xpos;
-    parent = plat->gob_parent;
     y = plat->gob_ypos;
     xOld = plat->gob_xold;
     yOld = plat->gob_yold;
-    xSum = 0;
-    if (parent != NULL) {
-        ySum = 0;
-        xOldSum = 0;
-        yOldSum = 0;
-        /* Child platforms: use the world position while testing */
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            xSum += parent->gob_xpos;
-            ySum += parent->gob_ypos;
-            xOldSum += parent->gob_xold;
-            yOldSum += parent->gob_yold;
-        }
-        plat->gob_xpos = parent->gob_xpos + xSum + x;
-        plat->gob_ypos = parent->gob_ypos + ySum + y;
-        plat->gob_xold = parent->gob_xold + xOldSum + xOld;
-        plat->gob_yold = parent->gob_yold + yOldSum + yOld;
+    /* Child platforms: use the world position while testing */
+    for (parent = plat->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        plat->gob_xpos += parent->gob_xpos;
+        plat->gob_ypos += parent->gob_ypos;
+        plat->gob_xold += parent->gob_xold;
+        plat->gob_yold += parent->gob_yold;
     }
     /* The real work */
     PlatformCollide(plat, clid);

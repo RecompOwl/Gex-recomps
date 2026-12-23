@@ -4,24 +4,15 @@
    Child object: position from relative to the parent to the world */
 void GOB_MakePosAbsolute(GXObject *obj)
 {
-    int x;
-    int y;
     GXObject *parent;
 
-    x = 0;
-    parent = obj->gob_parent;
-    if (parent != NULL) {
-        y = 0;
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            x += parent->gob_xpos;
-            y += parent->gob_ypos;
+    if (obj->gob_parent != NULL) {
+        for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+            obj->gob_xpos += parent->gob_xpos;
+            obj->gob_ypos += parent->gob_ypos;
         }
-        x += parent->gob_xpos + obj->gob_xpos;
-        obj->gob_xpos = x;
-        obj->gob_last_x = x;
-        y += parent->gob_ypos + obj->gob_ypos;
-        obj->gob_ypos = y;
-        obj->gob_last_y = y;
+        obj->gob_last_x = obj->gob_xpos;
+        obj->gob_last_y = obj->gob_ypos;
     }
 }
 

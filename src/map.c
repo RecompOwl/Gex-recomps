@@ -774,13 +774,13 @@ void MapSceneryDoit(MapScenery *obj)
    Normal draw, then the next animation frame */
 void MapSceneryDraw(MapScenery *obj)
 {
-    uint phase;
+    int phase;
 
     GOB_DisplayObject((GXObject *)obj);
     if (obj->gob_currentFrameIndex != -1) {
         phase = obj->msc_frameSpeed + obj->msc_frameClock;
         obj->msc_frameClock = phase;
-        obj->gob_currentFrameIndex += (int)phase >> 16;
+        obj->gob_currentFrameIndex += phase >> 16;
         if ((int)(phase & 0xffff0000) > 0x10000) {
             obj->msc_frameClock = 0;
         }
@@ -930,7 +930,7 @@ void MapTvPictureDoit(MapTvPicture *obj)
    Draws and animates the picture, with a burst of static now and then */
 void MapTvPictureDraw(MapTvPicture *obj)
 {
-    uint value;
+    int value;
     uint kind;
     int nFrames;
     MapPlayer *player;
@@ -1015,7 +1015,7 @@ void MapTvPictureDraw(MapTvPicture *obj)
             value = obj->mtp_frameSpeed & 0xffff;
             nFrames = obj->mtp_burstTime - value;
             obj->mtp_burstTime = nFrames;
-            if (nFrames < (int)value) {
+            if (nFrames < value) {
                 /* Time for a burst of static. It is only heard when Gex stands at this TV */
                 player = (MapPlayer *)M1_FindObjectByType(OBT_MAP_PLAYER);
                 if (((player->mpl_tvAndNextPath ^ obj->mtp_tvAndLevel) & 0xffff) == 0) {
@@ -1203,7 +1203,7 @@ void MapPlayerDoit(MapPlayer *obj)
         move = obj->mpl_move - 10;
         nMapJumpTicks = 2 - move;
         obj->mpl_move = move;
-        iMapJumpScaleStep = (int)(0x10000 / (__int64)nMapJumpTicks);
+        iMapJumpScaleStep = 0x10000 / nMapJumpTicks;
         obj->gob_xScale = 0;
         obj->gob_yScale = 0;
         iMapJumpY = obj->gob_ypos - nMapJumpTicks * iMapJumpYVel;
@@ -1398,18 +1398,7 @@ void MapPlayerDoit(MapPlayer *obj)
     oldNewState = oMapPath.gob_newState;
     /* Same bookkeeping that every object gets in its doit: last position, flags and frame */
     if (obj->mpl_move >= 0) {
-        oMapPath.gob_xold = oMapPath.gob_xpos;
-        oMapPath.gob_yold = oMapPath.gob_ypos;
-        oMapPath.gob_oldFlags = oMapPath.gob_flags;
-        oMapPath.gob_oldGroup = oMapPath.gob_currentFrameGroup;
-        oMapPath.gob_oldIndex = oMapPath.gob_currentFrameIndex;
-        oMapPath.gob_leftEdge = 0;
-        oMapPath.gob_rightEdge = 0;
-        oMapPath.gob_topEdge = 0;
-        oMapPath.gob_bottomEdge = 0;
-        oMapPath.gob_flags2 =
-            (oMapPath.gob_flags2 ^ (((oMapPath.gob_flags2 * 2) ^ oMapPath.gob_flags2) & OB2_WAS_IN_WATER)) &
-            ~OB2_IN_WATER;
+        GOB_SaveOldState((GXObject *)&oMapPath);
         PlatformPathSkip(&oMapPath, nMapPathPointsPerTick);
         /* End of the path: arrive, or go on with the next one */
         if (oldNewState != oMapPath.gob_newState) {
@@ -1441,10 +1430,7 @@ void MapPlayerDoit(MapPlayer *obj)
                 obj->mpl_tvAndNextPath = packed & 0xffff;
             }
         }
-        if (oMapPath.gob_platHitType == -1) {
-            oMapPath.gob_platform = NULL;
-        }
-        oMapPath.gob_platHitType = -1;
+        GOB_ResetPlatformHit((GXObject *)&oMapPath);
     }
 }
 
@@ -1545,9 +1531,9 @@ void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId)
    Sets the turn step to the shorter way round */
 void MapPlayerChooseTurn(MapPlayer *player)
 {
-    uint absDiff;
-    uint turn;
-    uint diff;
+    int absDiff;
+    int turn;
+    int diff;
 
     if (player->mpl_dir == player->mpl_wantedDir) {
         player->mpl_packed &= 0xffffff;
@@ -1555,19 +1541,18 @@ void MapPlayerChooseTurn(MapPlayer *player)
     }
     diff = player->mpl_wantedDir - player->mpl_dir;
     absDiff = diff;
-    if ((int)diff < 0) {
+    if (diff < 0) {
         absDiff = -diff;
     }
     /* More than half a turn: go the other way */
     turn = diff;
-    if ((int)absDiff > 4) {
-        turn = (int)absDiff >> 31;
-        turn = 4 - (((((absDiff ^ turn) - turn) & 3) ^ turn) - turn);
-        if ((int)diff > 0) {
+    if (absDiff > 4) {
+        turn = 4 - ((int)absDiff % 4);
+        if (diff > 0) {
             turn = -turn;
         }
     }
-    if ((int)turn < 0) {
+    if (turn < 0) {
         player->mpl_packed |= 0xff000000;
         return;
     }

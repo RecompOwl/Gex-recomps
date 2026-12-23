@@ -338,43 +338,30 @@ void GOB_PutObjectInfrontOfObject(GXObject *obj, GXObject *other)
 int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
 {
     GXObFrame *frame;
-    uint angleHi;
-    int quarter2;
-    int quarter1;
-    int *sinTable;
-    int quarter4;
-    int quarter3;
-    int x;
-    uint sign2;
-    uint sign1;
-    uint sign4;
-    uint *sinEntry;
-    uint sign3;
-    int negCos;
-    int sinAddr;
-    uint angle8;
-    int y;
-    uint angle90;
-    uint cos;
-    uint angle;
-    uint sin;
-    uint negSin;
     GXHotTable *hotTable;
     int *spots;
+    int x;
+    int y;
+    int sine;
+    int cosine;
 
     frame = GOB_GetFrame(obj);
     if (frame == NULL) {
         return 0;
     }
     hotTable = frame->gxfrm_hotspots;
-    if (hotTable == NULL || hotTable->gxhtb_numTables < table || (spots = hotTable->gxhtb_tables[table]) == NULL ||
-        *spots <= index) {
+    if (hotTable == NULL || hotTable->gxhtb_numTables < table) {
+        return 0;
+    }
+    /* Number of spots, then x and y of each */
+    spots = hotTable->gxhtb_tables[table];
+    if (spots == NULL || spots[0] <= index) {
         return 0;
     }
     x = spots[index * 2 + 1];
     y = spots[index * 2 + 2];
+    /* Mirror and scale */
     if ((obj->gob_flags & OB_FLIPX) != 0) {
-        /* Mirror and scale */
         x = -x;
     }
     if ((obj->gob_flags & OB_FLIPY) != 0) {
@@ -386,173 +373,16 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
     if (obj->gob_yScale != 0x10000) {
         y = (y >> 16) * obj->gob_yScale;
     }
-    angle = obj->gob_angle;
-    if (angle == 0) {
+    if (obj->gob_angle == 0) {
         *outX = x;
         *outY = y;
         return 1;
     }
-    /* Inline sine and cosine tables, angle in 256 steps */
-    angleHi = angle & 0xffff0000;
-    angle8 = (int)angle >> 16;
-    if ((int)angleHi < 0) {
-        if ((int)angleHi < -0x1000000) {
-            sign1 = (int)-angle8 >> 31;
-            quarter1 = ((((-angle8 ^ sign1) - sign1) & 0xff) ^ sign1) - sign1;
-            if (quarter1 <= 128) {
-                if (quarter1 <= 64) {
-                    negSin = aiSinQuarter[quarter1];
-                }
-                else {
-                    negSin = aiSinQuarter[128 - quarter1];
-                }
-            }
-            else if (quarter1 - 128 <= 0x40) {
-                negSin = -aiSinQuarter[quarter1 - 128];
-            }
-            else {
-                negSin = -aiSinQuarter[0x100 - quarter1];
-            }
-        }
-        else if ((int)angleHi < -0x800000) {
-            if ((int)(-0x80 - angle8) <= 0x40) {
-                negSin = -aiSinQuarter[-0x80 - angle8];
-            }
-            else {
-                negSin = -aiSinQuarter[angle8 + 0x100];
-            }
-        }
-        else {
-            if ((int)angleHi > -0x400001) {
-                sinTable = aiSinQuarter;
-                goto LAB_00419e29;
-            }
-            negSin = aiSinQuarter[angle8 + 0x80];
-        }
-    LAB_00419e34:
-        sin = -negSin;
-    }
-    else if ((int)angleHi <= 0x1000000) {
-        if ((int)angleHi > 0x800000) {
-            if ((int)(angle8 - 0x80) <= 0x40) {
-                negSin = aiSinQuarter[angle8 - 0x80];
-            }
-            else {
-                sinTable = aiSinQuarter + 0x100;
-            LAB_00419e29:
-                negSin = sinTable[-angle8];
-            }
-            goto LAB_00419e34;
-        }
-        if ((int)angleHi <= 0x400000) {
-            sin = aiSinQuarter[angle8];
-        }
-        else {
-            sin = aiSinQuarter[0x80 - angle8];
-        }
-    }
-    else {
-        sign2 = (int)angle >> 31;
-        quarter2 = ((((angle8 ^ sign2) - sign2) & 0xff) ^ sign2) - sign2;
-        if (quarter2 > 128) {
-            if (quarter2 - 128 <= 0x40) {
-                negSin = aiSinQuarter[quarter2 - 128];
-            }
-            else {
-                negSin = aiSinQuarter[0x100 - quarter2];
-            }
-            goto LAB_00419e34;
-        }
-        if (quarter2 <= 64) {
-            sin = aiSinQuarter[quarter2];
-        }
-        else {
-            sin = aiSinQuarter[128 - quarter2];
-        }
-    }
-    angle90 = angle8 + 0x40;
-    if ((int)angle90 < 0) {
-        if ((int)angle90 < -0x100) {
-            sign3 = (int)(-angle8 - 64) >> 31;
-            quarter3 = (((((-angle8 - 0x40) ^ sign3) - sign3) & 0xff) ^ sign3) - sign3;
-            if (quarter3 <= 128) {
-                if (quarter3 > 64) {
-                    sinEntry = aiSinQuarter + 128 - quarter3;
-                    goto LAB_00419f8d;
-                }
-                negCos = aiSinQuarter[quarter3];
-            }
-            else if (quarter3 - 128 <= 0x40) {
-                negCos = -aiSinQuarter[quarter3 - 128];
-            }
-            else {
-                negCos = -aiSinQuarter[0x100 - quarter3];
-            }
-        }
-        else if ((int)angle90 < -0x80) {
-            if ((int)(-0xc0 - angle8) <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negCos = -aiSinQuarter[-0xc0 - angle8];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negCos = -aiSinQuarter[angle8 + 0x140];
-            }
-        }
-        else {
-            if ((int)angle90 > -65) {
-                sinEntry = (uint *)((int)(aiSinQuarter - 64) + angle8 * -4);
-                goto LAB_00419f8d;
-            }
-            negCos = aiSinQuarter[angle8 + 0xc0];
-        }
-    }
-    else if ((int)angle90 <= 0x100) {
-        if ((int)angle90 <= 0x80) {
-            if ((int)angle90 <= 64) {
-                cos = aiSinQuarter[angle8 + 0x40];
-            }
-            else {
-                cos = aiSinQuarter[0x40 - angle8];
-            }
-            *outX = (x >> 16) * cos - sin * (y >> 16);
-            *outY = sin * (x >> 16) + (y >> 16) * cos;
-            return 1;
-        }
-        if ((int)(angle8 - 0x40) > 0x40) {
-            sinAddr = (int)(aiSinQuarter + 192);
-            sinEntry = (uint *)(sinAddr + angle8 * -4);
-            goto LAB_00419f8d;
-        }
-        negCos = aiSinQuarter[angle8 - 0x40];
-    }
-    else {
-        sign4 = (int)angle90 >> 31;
-        quarter4 = ((((angle90 ^ sign4) - sign4) & 0xff) ^ sign4) - sign4;
-        if (quarter4 <= 128) {
-            if (quarter4 <= 64) {
-                cos = aiSinQuarter[quarter4];
-            }
-            else {
-                cos = aiSinQuarter[128 - quarter4];
-            }
-            *outX = (x >> 16) * cos - sin * (y >> 16);
-            *outY = sin * (x >> 16) + (y >> 16) * cos;
-            return 1;
-        }
-        if (quarter4 - 128 <= 0x40) {
-            negCos = aiSinQuarter[quarter4 - 128];
-        }
-        else {
-            sinEntry = (uint *)(aiSinQuarter + 0x100 - quarter4);
-        LAB_00419f8d:
-            negCos = *sinEntry;
-        }
-    }
-    cos = -negCos;
     /* Turn the point */
-    *outX = (x >> 16) * cos - sin * (y >> 16);
-    *outY = sin * (x >> 16) + (y >> 16) * cos;
+    sine = UTL_Sin(obj->gob_angle >> 16);
+    cosine = UTL_Cos(obj->gob_angle >> 16);
+    *outX = (x >> 16) * cosine - (y >> 16) * sine;
+    *outY = (x >> 16) * sine + (y >> 16) * cosine;
     return 1;
 }
 
@@ -631,26 +461,21 @@ int GOB_CheckLanding(GXObject *obj, int yOffset)
    ground */
 int GOB_GlueToContour(M1Level *lev, GXObject *obj)
 {
-    uint dist;
-    int y;
+    int dist;
     bool onPlatform;
 
-    if (obj->gob_platform == NULL || (onPlatform = true, obj->gob_platHitType != 0)) {
-        onPlatform = false;
-    }
+    onPlatform = obj->gob_platform != NULL && obj->gob_platHitType == 0;
     /* Nearest surface, up to 16 px away */
     dist = GOB_GetNearestContourDist(lev, obj);
     if (iDebugLevel > 2 && obj == (GXObject *)pPlayer) {
-        DEBUG_Printf("gluedist = %ld\n", (int)dist >> 16);
+        DEBUG_Printf("gluedist = %ld\n", dist >> 16);
     }
-    if ((int)((dist ^ ((int)dist >> 31)) - ((int)dist >> 31)) < 0x100000 &&
-        (!onPlatform || (obj->gob_oldContourDist > 0 && (int)dist <= 0))) {
+    if (abs(dist) < 0x100000 && (!onPlatform || (obj->gob_oldContourDist > 0 && dist <= 0))) {
         obj->gob_oldContourDist = 0;
         obj->gob_platform = NULL;
         obj->gob_platHitType = -1;
-        y = obj->gob_ypos + dist;
-        obj->gob_ypos = y;
-        obj->gob_topEdge = y;
+        obj->gob_ypos += dist;
+        obj->gob_topEdge = obj->gob_ypos;
         return 1;
     }
     if (onPlatform) {

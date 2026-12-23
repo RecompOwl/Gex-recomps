@@ -49,7 +49,6 @@ void TXT_UnloadFont(FONTType *font)
 void TXT_DrawPrint(char *str)
 {
     ushort clut;
-    int signDy;
     int signDx;
     uint ch;
     SPRT *sprt;
@@ -99,10 +98,9 @@ void TXT_DrawPrint(char *str)
             deltaY += 0x10000;
         }
         halfDy = (short)(deltaY >> 17) - i16CamHalfDY;
-        signDy = (int)halfDy >> 31;
         signDx = (int)halfDx >> 31;
         /* Moved more than 100 px in total: a jump, do not interpolate */
-        if ((halfDy ^ signDy) - signDy - signDx + (halfDx ^ signDx) > 100) {
+        if (abs((int)halfDy) - signDx + (halfDx ^ signDx) > 100) {
             halfDx = 0;
             halfDy = 0;
         }

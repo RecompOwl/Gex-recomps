@@ -7,7 +7,7 @@ void ScriptObjStepX(GXObject *obj, int dx)
     int dist;
     E_OB flags;
     GXObFrame *frame;
-    uint xEdge;
+    int xEdge;
     M1Block *block;
     uint xInTile;
     int attr;
@@ -86,7 +86,7 @@ void ScriptObjStepX(GXObject *obj, int dx)
 LAB_00438064:
     if ((obj->gob_flags2 & OB2_SCALED_PROBES) != 0) {
         dist = (obj->gob_yScale >> 8) * (dist >> 8);
-        xEdge = (obj->gob_xScale >> 8) * ((int)xEdge >> 8);
+        xEdge = (obj->gob_xScale >> 8) * (xEdge >> 8);
     }
     attr = M1_GetAttributeAt(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos + dist);
     tileTop = aTileAttributes[attr].til_flags;

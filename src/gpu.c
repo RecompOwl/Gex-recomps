@@ -6,7 +6,7 @@
 int ResetGraph(void)
 {
     int n;
-    uint i;
+    int i;
 
     memset(pVram, 0, 0x80000 * sizeof(ushort));
     iShadedClutB = -1;
@@ -15,7 +15,7 @@ int ResetGraph(void)
     iShadedClutId = -1;
     memset(aShadedClut, 0, sizeof(aShadedClut));
     for (i = 0; i != 0x400; i++) {
-        n = (i & 0x1f) * ((int)i >> 5);
+        n = (i & 0x1f) * (i >> 5);
         n /= 16;
         if (n >= 32) {
             n = 31;
@@ -549,7 +549,7 @@ void GPU_DrawSprt_4bpp(SPRT *prim)
 void GPU_DrawSprt_8bpp(SPRT *prim)
 {
     ushort *clut;
-    uint visibleW;
+    int visibleW;
     int visibleH;
     byte *src;
     byte *srcEnd;
@@ -580,7 +580,7 @@ void GPU_DrawSprt_8bpp(SPRT *prim)
             }
             iDrawX += nDrawW - visibleW;
             iDrawU += nDrawW - visibleW;
-            if (clipRect.cr_w < (int)visibleW) {
+            if (clipRect.cr_w < visibleW) {
                 nDrawW = clipRect.cr_w;
             }
             else {
@@ -654,7 +654,7 @@ void GPU_DrawSprt_8bpp(SPRT *prim)
    aColorModTable (no palette). Called via apfnDrawSprt */
 void GPU_DrawSprt_16bpp(SPRT *prim)
 {
-    uint visibleW;
+    int visibleW;
     int tinted;
     int visibleH;
     uint n;
@@ -690,7 +690,7 @@ void GPU_DrawSprt_16bpp(SPRT *prim)
             }
             iDrawX += nDrawW - visibleW;
             iDrawU += nDrawW - visibleW;
-            if (clipRect.cr_w < (int)visibleW) {
+            if (clipRect.cr_w < visibleW) {
                 nDrawW = clipRect.cr_w;
             }
             else {
@@ -798,7 +798,7 @@ void GPU_DrawSprt_16bpp(SPRT *prim)
 void GPU_DrawSprtSemi_4bpp(SPRT *prim)
 {
     ushort *clut;
-    uint visibleW;
+    int visibleW;
     uint pixA0;
     uint pix0;
     uint pix3;
@@ -849,7 +849,7 @@ void GPU_DrawSprtSemi_4bpp(SPRT *prim)
             }
             iDrawX += nDrawW - visibleW;
             iDrawU += nDrawW - visibleW;
-            if (clipRect.cr_w < (int)visibleW) {
+            if (clipRect.cr_w < visibleW) {
                 nDrawW = clipRect.cr_w;
             }
             else {
@@ -1068,7 +1068,7 @@ void GPU_DrawSprtSemi_4bpp(SPRT *prim)
 void GPU_DrawSprtSemi_8bpp(SPRT *prim)
 {
     ushort *clut;
-    uint visibleW;
+    int visibleW;
     uint pixel;
     uint lastPixel;
     uint pixel2;
@@ -1102,7 +1102,7 @@ void GPU_DrawSprtSemi_8bpp(SPRT *prim)
             }
             iDrawX += nDrawW - visibleW;
             iDrawU += nDrawW - visibleW;
-            if (clipRect.cr_w < (int)visibleW) {
+            if (clipRect.cr_w < visibleW) {
                 nDrawW = clipRect.cr_w;
             }
             else {
@@ -1189,7 +1189,7 @@ void GPU_DrawSprtSemi_8bpp(SPRT *prim)
 void GPU_DrawSprtSemi_16bpp(SPRT *prim)
 {
     short lowTexel;
-    uint visibleW;
+    int visibleW;
     uint pix0;
     uint pixel;
     uint pix3;
@@ -1202,7 +1202,7 @@ void GPU_DrawSprtSemi_16bpp(SPRT *prim)
     uint n;
     uint pix2;
     int texels01;
-    uint texels23;
+    int texels23;
 
     iDrawU = (int)prim->u0;
     iDrawV = (int)prim->v0;
@@ -1219,7 +1219,7 @@ void GPU_DrawSprtSemi_16bpp(SPRT *prim)
             }
             iDrawX += nDrawW - visibleW;
             iDrawU += nDrawW - visibleW;
-            if (clipRect.cr_w < (int)visibleW) {
+            if (clipRect.cr_w < visibleW) {
                 nDrawW = clipRect.cr_w;
             }
             else {
@@ -1285,7 +1285,7 @@ void GPU_DrawSprtSemi_16bpp(SPRT *prim)
                         }
                         *(short *)(dst + 1) = (short)pix2;
                     }
-                    pix3 = (int)texels23 >> 16;
+                    pix3 = texels23 >> 16;
                     line = dst + 2;
                     n -= 4;
                     if (pix3 != 0) {

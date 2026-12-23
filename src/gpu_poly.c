@@ -5,8 +5,8 @@
    others are edge-walked into GPU_DrawTexSpan_8bpp */
 void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi)
 {
-    uint widthSigned;
-    uint heightSigned;
+    int widthSigned;
+    int heightSigned;
     int uStep;
     uint vStep;
     ushort *clut;
@@ -31,14 +31,12 @@ void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi)
     uint nextB7;
     uint nextB8;
     uint nextB9;
-    uint signW;
-    uint signH;
     int cut;
     uint nextA2;
     int clipU;
     uint nextA0;
     uint nextA1;
-    uint spanY;
+    int spanY;
     int clipV;
     byte *src2;
     uint iA;
@@ -88,11 +86,9 @@ void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi)
     clipU = 0;
     clipV = 0;
     widthSigned = (int)prim->x3 - (int)prim->x0;
-    signW = (int)widthSigned >> 31;
-    nDrawW = (widthSigned ^ signW) - signW;
+    nDrawW = abs((int)widthSigned);
     heightSigned = (int)prim->y3 - (int)prim->y0;
-    signH = (int)heightSigned >> 31;
-    nDrawH = (heightSigned ^ signH) - signH;
+    nDrawH = abs((int)heightSigned);
     /* Not an upright rectangle: draw it row by row between two edges */
     if (nDrawW <= 0 || nDrawH <= 0 || prim->x2 != prim->x0 || prim->x1 != prim->x3 || prim->y1 != prim->y0 ||
         prim->y2 != prim->y3) {
@@ -380,7 +376,7 @@ void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi)
                     if (rowsB == 0) {
                         break;
                     }
-                    if (clipRect.cr_y0 <= (int)spanY >> 16 && (int)spanY >> 16 < clipRect.cr_y1) {
+                    if (clipRect.cr_y0 <= spanY >> 16 && spanY >> 16 < clipRect.cr_y1) {
                         /* Always draw from left to right */
                         if (xB < xA) {
                             leftX = xB;
@@ -746,8 +742,8 @@ void GPU_DrawTexSpan_8bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, in
    others are edge-walked into GPU_DrawTexSpan_16bpp */
 void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi)
 {
-    uint widthSigned;
-    uint heightSigned;
+    int widthSigned;
+    int heightSigned;
     uint uEnd;
     int uStep;
     uint vStep;
@@ -777,12 +773,10 @@ void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi)
     byte *src;
     uint nextA0;
     uint nextB0;
-    uint signW;
-    uint signH;
     int cutV;
     int rowStep;
     int cut;
-    uint spanY;
+    int spanY;
     uint iA;
     int clipV;
     uint *dst2;
@@ -827,11 +821,9 @@ void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi)
     clipU = 0;
     clipV = 0;
     widthSigned = (int)prim->x3 - (int)prim->x0;
-    signW = (int)widthSigned >> 31;
-    nDrawW = (widthSigned ^ signW) - signW;
+    nDrawW = abs((int)widthSigned);
     heightSigned = (int)prim->y3 - (int)prim->y0;
-    signH = (int)heightSigned >> 31;
-    nDrawH = (heightSigned ^ signH) - signH;
+    nDrawH = abs((int)heightSigned);
     /* Not an upright rectangle: draw it row by row between two edges */
     if (nDrawW <= 0 || nDrawH <= 0 || prim->x2 != prim->x0 || prim->x1 != prim->x3 || prim->y1 != prim->y0 ||
         prim->y2 != prim->y3) {
@@ -1118,7 +1110,7 @@ void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi)
                     if (rowsB == 0) {
                         break;
                     }
-                    if (clipRect.cr_y0 <= (int)spanY >> 16 && (int)spanY >> 16 < clipRect.cr_y1) {
+                    if (clipRect.cr_y0 <= spanY >> 16 && spanY >> 16 < clipRect.cr_y1) {
                         /* Always draw from left to right */
                         if (xB < xA) {
                             leftX = xB;
@@ -1475,8 +1467,8 @@ void GPU_DrawTexSpan_16bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, i
    others are edge-walked into GPU_DrawTexSpan_4bpp */
 void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi)
 {
-    uint widthSigned;
-    uint heightSigned;
+    int widthSigned;
+    int heightSigned;
     int uStep;
     uint vStep;
     ushort *clut;
@@ -1501,15 +1493,13 @@ void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi)
     uint nextB7;
     uint nextB8;
     uint nextB9;
-    uint signW;
-    uint signH;
     int cut;
     int rowStep;
     uint nextA2;
     int clipU;
     uint nextA0;
     uint nextA1;
-    uint spanY;
+    int spanY;
     int clipV;
     uint src2;
     uint src;
@@ -1559,11 +1549,9 @@ void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi)
     clipU = 0;
     clipV = 0;
     widthSigned = (int)prim->x3 - (int)prim->x0;
-    signW = (int)widthSigned >> 31;
-    nDrawW = (widthSigned ^ signW) - signW;
+    nDrawW = abs((int)widthSigned);
     heightSigned = (int)prim->y3 - (int)prim->y0;
-    signH = (int)heightSigned >> 31;
-    nDrawH = (heightSigned ^ signH) - signH;
+    nDrawH = abs((int)heightSigned);
     /* Not an upright rectangle: draw it row by row between two edges */
     if (nDrawW <= 0 || nDrawH <= 0 || prim->x2 != prim->x0 || prim->x1 != prim->x3 || prim->y1 != prim->y0 ||
         prim->y2 != prim->y3) {
@@ -1851,7 +1839,7 @@ void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi)
                     if (rowsB == 0) {
                         break;
                     }
-                    if (clipRect.cr_y0 <= (int)spanY >> 16 && (int)spanY >> 16 < clipRect.cr_y1) {
+                    if (clipRect.cr_y0 <= spanY >> 16 && spanY >> 16 < clipRect.cr_y1) {
                         /* Always draw from left to right */
                         if (xB < xA) {
                             leftX = xB;

@@ -28,14 +28,14 @@ uint CAM_GetPlayerDirection(void)
    (SCRIPT_PlayVoiceIfGexSeesMe) */
 void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit)
 {
+    int dx;
     int dy;
-    uint dx;
 
     if (pPlayer != NULL) {
         dx = obj->gob_xpos - pPlayer->gob_xpos;
-        if ((int)((dx ^ ((int)dx >> 31)) - ((int)dx >> 31)) < 0x3c0000 &&
-            (dy = obj->gob_ypos - pPlayer->gob_ypos) > -0x280000 && dy < 0x280000 &&
-            (((int)dx > 0 && (obj->gob_flags & OB_FLIPX) == 0) || ((int)dx < 0 && (obj->gob_flags & OB_FLIPX) != 0))) {
+        dy = obj->gob_ypos - pPlayer->gob_ypos;
+        if (abs(dx) < 0x3c0000 && dy > -0x280000 && dy < 0x280000 &&
+            ((dx > 0 && (obj->gob_flags & OB_FLIPX) == 0) || (dx < 0 && (obj->gob_flags & OB_FLIPX) != 0))) {
             SND_VoicePlay(vsit);
         }
     }
@@ -473,7 +473,7 @@ void PlayerApplySuctionX(GXPlayer *player)
             if (bSuctionPull != 0) {
                 if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) == 0) {
                     /* Pull: 5 / distance pixels per tick, in the air as speed */
-                    player->gob_xpos = (int)(0x50000 / (__int64)dist) + x;
+                    player->gob_xpos = 0x50000 / dist + x;
                     return;
                 }
                 player->gob_xVel += (int)(0x50000 / (__int64)dist);
@@ -493,21 +493,19 @@ void PlayerApplySuctionX(GXPlayer *player)
    Tube suction on y towards iSuctionY */
 void PlayerApplySuctionY(GXPlayer *player)
 {
-    uint xDiff;
+    int xDiff;
     int xDistance;
     int yDiff;
     int dist;
     int divisor;
-    uint sign;
     int damping;
-    uint yVel;
+    int yVel;
     int y;
 
     if (bSuction != 0) {
         xDiff = iSuctionX - player->gob_xpos;
-        sign = (int)xDiff >> 31;
         /* More than 10 pixels beside the tube: weaker */
-        xDistance = (xDiff ^ sign) - sign - 0xa0000;
+        xDistance = abs((int)xDiff) - 0xa0000;
         if (xDistance <= 0) {
             xDistance = 0;
         }
@@ -538,12 +536,12 @@ void PlayerApplySuctionY(GXPlayer *player)
         }
         yVel = player->gob_yVel;
         /* Fast vertical speed is changed by 1/16 as well */
-        if ((int)yVel >= 0x40000 || (damping = 0, (int)yVel <= 0)) {
+        if (yVel >= 0x40000 || (damping = 0, yVel <= 0)) {
             damping = (int)(yVel & 0xffffff0f) >> 4;
         }
         if (bSuctionPull != 0) {
             if ((auPlayerStateFlags[player->gob_state] & PSF_PUSH_BY_SPEED) == 0) {
-                player->gob_ypos = (int)(0x280000 / (__int64)divisor) + y;
+                player->gob_ypos = 0x280000 / divisor + y;
                 return;
             }
             player->gob_yVel = (int)(0x280000 / (__int64)divisor) + damping + yVel;
@@ -712,7 +710,7 @@ LAB_00421504:
     yVel = player->gob_yVel;
     /* In water: up at 1.5 / slowdown, down at 1 / slowdown */
     if (yVel <= 0) {
-        player->gob_ypos += ((int)(0x18000 / (__int64)slowdown) >> 8) * (yVel >> 8);
+        player->gob_ypos += (0x18000 / slowdown >> 8) * (yVel >> 8);
         return;
     }
     player->gob_ypos += yVel / slowdown;
@@ -1448,341 +1446,19 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
 void PlayerBreatheOrSpit(GXPlayer *player)
 {
     GXObject *proj;
-    uint angleHi;
-    int quarter2;
-    int *sinTable;
-    int quarter1;
-    int quarter4;
-    int quarter3;
-    uint quarter5;
-    int newXVel;
-    uint sign2;
-    uint sign1;
-    uint sign4;
-    uint *sinEntry;
-    int *sinTable2;
-    uint sign3;
-    int sinAddr;
-    uint oldAngle;
-    int negCosOld;
-    uint newAngle;
-    uint newAngle8;
-    int newYVel;
-    int spotY;
     int spotX;
+    int spotY;
     int nShots;
-    int negSinNew;
-    uint angle;
-    uint sinOld;
-    uint negSinOld;
-    uint oldAngle90;
-    uint newAngle90;
-    uint cosNew;
-    uint cosOld;
-    uint sinNew;
-    int negCosNew;
+    int oldAngle;
+    int newAngle;
+    int sinOld;
+    int cosOld;
+    int sinNew;
+    int cosNew;
+    int newXVel;
+    int newYVel;
 
-    if (bMouthFull == 0) {
-        if (bInBonusLev == 0 && bBreathReady != 0 && GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
-            if (player->gob_work2 == 0) {
-                /* Electric breath: 3 shots */
-                for (nShots = iBreathElement == 1 ? 3 : 1; nShots != 0; nShots--) {
-                    proj = GOB_AddObject(aBreathObjectType[iBreathElement], player->gob_xpos + spotX,
-                                         player->gob_ypos + spotY, pPlayerObjectLoadData);
-                    if (proj != NULL) {
-                        GOB_MakeSound((GXObject *)player, aBreathSound[iBreathElement], 128, 96);
-                        PlayerAimProjectile(player, proj);
-                        if (iBreathElement == 1) {
-                            /* Each of them in another direction */
-                            iBreathSpread++;
-                            if (iBreathSpread > 2) {
-                                iBreathSpread = 0;
-                            }
-                            angle = proj->gob_angle;
-                            newAngle = (angle - aBreathSpread[iBreathSpread]) & 0xff0000;
-                            angleHi = angle & 0xffff0000;
-                            proj->gob_angle = newAngle;
-                            oldAngle = (int)angle >> 16;
-                            if ((int)angleHi < 0) {
-                                if ((int)angleHi < -0x1000000) {
-                                    sign1 = (int)-oldAngle >> 31;
-                                    quarter1 = ((((-oldAngle ^ sign1) - sign1) & 0xff) ^ sign1) - sign1;
-                                    if (quarter1 <= 128) {
-                                        if (quarter1 <= 64) {
-                                            negSinOld = aiSinQuarter[quarter1];
-                                        }
-                                        else {
-                                            negSinOld = aiSinQuarter[128 - quarter1];
-                                        }
-                                    }
-                                    else if (quarter1 - 128 <= 0x40) {
-                                        negSinOld = -aiSinQuarter[quarter1 - 128];
-                                    }
-                                    else {
-                                        negSinOld = -aiSinQuarter[0x100 - quarter1];
-                                    }
-                                }
-                                else if ((int)angleHi < -0x800000) {
-                                    if ((int)(-0x80 - oldAngle) <= 0x40) {
-                                        negSinOld = -aiSinQuarter[-0x80 - oldAngle];
-                                    }
-                                    else {
-                                        negSinOld = -aiSinQuarter[oldAngle + 0x100];
-                                    }
-                                }
-                                else {
-                                    if ((int)angleHi > -0x400001) {
-                                        sinTable = aiSinQuarter;
-                                        goto LAB_00422b55;
-                                    }
-                                    negSinOld = aiSinQuarter[oldAngle + 0x80];
-                                }
-                            LAB_00422b60:
-                                /* From here: turn the speed by the change of angle, with inline sine and cosine
-   tables */
-                                sinOld = -negSinOld;
-                            }
-                            else if ((int)angleHi <= 0x1000000) {
-                                if ((int)angleHi > 0x800000) {
-                                    if ((int)(oldAngle - 0x80) <= 0x40) {
-                                        negSinOld = aiSinQuarter[oldAngle - 0x80];
-                                    }
-                                    else {
-                                        sinTable = aiSinQuarter + 0x100;
-                                    LAB_00422b55:
-                                        negSinOld = sinTable[-oldAngle];
-                                    }
-                                    goto LAB_00422b60;
-                                }
-                                if ((int)angleHi <= 0x400000) {
-                                    sinOld = aiSinQuarter[oldAngle];
-                                }
-                                else {
-                                    sinOld = aiSinQuarter[0x80 - oldAngle];
-                                }
-                            }
-                            else {
-                                sign2 = (int)angle >> 31;
-                                quarter2 = ((((oldAngle ^ sign2) - sign2) & 0xff) ^ sign2) - sign2;
-                                if (quarter2 > 128) {
-                                    if (quarter2 - 128 <= 0x40) {
-                                        negSinOld = aiSinQuarter[quarter2 - 128];
-                                    }
-                                    else {
-                                        negSinOld = aiSinQuarter[0x100 - quarter2];
-                                    }
-                                    goto LAB_00422b60;
-                                }
-                                if (quarter2 <= 64) {
-                                    sinOld = aiSinQuarter[quarter2];
-                                }
-                                else {
-                                    sinOld = aiSinQuarter[128 - quarter2];
-                                }
-                            }
-                            newAngle8 = (int)newAngle >> 16;
-                            if (newAngle <= 0x1000000) {
-                                if (newAngle > 0x800000) {
-                                    if ((int)(newAngle8 - 0x80) <= 0x40) {
-                                        negSinNew = aiSinQuarter[newAngle8 - 0x80];
-                                    }
-                                    else {
-                                        negSinNew = aiSinQuarter[0x100 - newAngle8];
-                                    }
-                                    goto LAB_00422ced;
-                                }
-                                if (newAngle <= 0x400000) {
-                                    sinNew = aiSinQuarter[newAngle8];
-                                }
-                                else {
-                                    sinNew = aiSinQuarter[0x80 - newAngle8];
-                                }
-                            }
-                            else if (newAngle8 <= 0x80) {
-                                if (newAngle8 <= 64) {
-                                    sinNew = aiSinQuarter[newAngle8];
-                                }
-                                else {
-                                    sinNew = aiSinQuarter[0x80 - newAngle8];
-                                }
-                            }
-                            else {
-                                if ((int)(newAngle8 - 0x80) <= 0x40) {
-                                    negSinNew = aiSinQuarter[newAngle8 - 0x80];
-                                }
-                                else {
-                                    negSinNew = aiSinQuarter[0x100 - newAngle8];
-                                }
-                            LAB_00422ced:
-                                sinNew = -negSinNew;
-                            }
-                            oldAngle90 = oldAngle + 0x40;
-                            if ((int)oldAngle90 < 0) {
-                                if ((int)oldAngle90 < -0x100) {
-                                    sign3 = (int)(-oldAngle - 64) >> 31;
-                                    quarter3 = (((((-oldAngle - 0x40) ^ sign3) - sign3) & 0xff) ^ sign3) - sign3;
-                                    if (quarter3 <= 128) {
-                                        if (quarter3 > 64) {
-                                            sinEntry = aiSinQuarter + 128 - quarter3;
-                                            goto LAB_00422e46;
-                                        }
-                                        negCosOld = aiSinQuarter[quarter3];
-                                    }
-                                    else if (quarter3 - 128 <= 0x40) {
-                                        negCosOld = -aiSinQuarter[quarter3 - 128];
-                                    }
-                                    else {
-                                        negCosOld = -aiSinQuarter[0x100 - quarter3];
-                                    }
-                                }
-                                else if ((int)oldAngle90 < -0x80) {
-                                    if ((int)(-0xc0 - oldAngle) <= 0x40) {
-                                        /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                                        negCosOld = -aiSinQuarter[-0xc0 - oldAngle];
-                                    }
-                                    else {
-                                        /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                                        negCosOld = -aiSinQuarter[oldAngle + 0x140];
-                                    }
-                                }
-                                else {
-                                    if ((int)oldAngle90 > -65) {
-                                        sinEntry = (uint *)((int)(aiSinQuarter - 64) + oldAngle * -4);
-                                        goto LAB_00422e46;
-                                    }
-                                    negCosOld = aiSinQuarter[oldAngle + 0xc0];
-                                }
-                            LAB_00422e48:
-                                cosOld = -negCosOld;
-                            }
-                            else if ((int)oldAngle90 <= 0x100) {
-                                if ((int)oldAngle90 > 0x80) {
-                                    if ((int)(oldAngle - 0x40) > 0x40) {
-                                        sinTable2 = aiSinQuarter + 192;
-                                        sinEntry = (uint *)((int)sinTable2 + oldAngle * -4);
-                                        goto LAB_00422e46;
-                                    }
-                                    negCosOld = aiSinQuarter[oldAngle - 0x40];
-                                    goto LAB_00422e48;
-                                }
-                                if ((int)oldAngle90 <= 64) {
-                                    cosOld = aiSinQuarter[oldAngle + 0x40];
-                                }
-                                else {
-                                    cosOld = aiSinQuarter[0x40 - oldAngle];
-                                }
-                            }
-                            else {
-                                sign4 = (int)oldAngle90 >> 31;
-                                quarter4 = ((((oldAngle90 ^ sign4) - sign4) & 0xff) ^ sign4) - sign4;
-                                if (quarter4 > 128) {
-                                    if (quarter4 - 128 <= 0x40) {
-                                        negCosOld = aiSinQuarter[quarter4 - 128];
-                                    }
-                                    else {
-                                        sinEntry = (uint *)(aiSinQuarter + 0x100 - quarter4);
-                                    LAB_00422e46:
-                                        negCosOld = *sinEntry;
-                                    }
-                                    goto LAB_00422e48;
-                                }
-                                if (quarter4 <= 64) {
-                                    cosOld = aiSinQuarter[quarter4];
-                                }
-                                else {
-                                    cosOld = aiSinQuarter[128 - quarter4];
-                                }
-                            }
-                            newAngle90 = newAngle8 + 64;
-                            if (newAngle90 <= 0x100) {
-                                if (newAngle90 > 0x80) {
-                                    if ((int)(newAngle8 - 64) > 0x40) {
-                                        negCosNew = *(int *)(int)(aiSinQuarter + 192 - newAngle8);
-                                        goto LAB_00422fa3;
-                                    }
-                                    negCosNew = aiSinQuarter[newAngle8 - 64];
-                                    goto LAB_00422fa3;
-                                }
-                                if (newAngle90 <= 0x40) {
-                                    cosNew = aiSinQuarter[newAngle8 + 64];
-                                }
-                                else {
-                                    cosNew = aiSinQuarter[64 - newAngle8];
-                                }
-                            }
-                            else {
-                                quarter5 = newAngle90 & 0xff;
-                                if (quarter5 <= 128) {
-                                    if (quarter5 <= 64) {
-                                        cosNew = aiSinQuarter[quarter5];
-                                    }
-                                    else {
-                                        cosNew = aiSinQuarter[128 - quarter5];
-                                    }
-                                }
-                                else {
-                                    if ((int)(quarter5 - 128) <= 0x40) {
-                                        negCosNew = aiSinQuarter[quarter5 - 128];
-                                    }
-                                    else {
-                                        sinAddr = (int)(aiSinQuarter + 0x100 - quarter5);
-                                        negCosNew = *(int *)sinAddr;
-                                    }
-                                LAB_00422fa3:
-                                    cosNew = -negCosNew;
-                                }
-                            }
-                            if (sinOld == 0) {
-                                newYVel = UTL_FixMul(sinNew, proj->gob_xVel);
-                            }
-                            else if (sinOld == 0x10000) {
-                                newYVel = UTL_FixMul(sinNew, proj->gob_yVel);
-                            }
-                            else {
-                                /* yVel * sin(new) / sin(old) */
-                                if (sinOld == 0xffff0000) {
-                                    newYVel = UTL_FixMul(sinNew, -proj->gob_yVel);
-                                }
-                                else {
-                                    newYVel = (UTL_FixMul(sinNew, proj->gob_yVel) << 8) / ((int)sinOld >> 8);
-                                }
-                            }
-                            if (cosOld == 0) {
-                                newXVel = UTL_FixMul(cosNew, proj->gob_yVel);
-                            }
-                            else if (cosOld == 0x10000) {
-                                newXVel = UTL_FixMul(cosNew, proj->gob_xVel);
-                            }
-                            else {
-                                /* xVel * cos(new) / cos(old) */
-                                if (cosOld == 0xffff0000) {
-                                    newXVel = UTL_FixMul(cosNew, -proj->gob_xVel);
-                                }
-                                else {
-                                    newXVel = (UTL_FixMul(cosNew, proj->gob_xVel) << 8) / ((int)cosOld >> 8);
-                                }
-                            }
-                            if (sinOld == 0xffff0000) {
-                                newXVel = -newXVel;
-                            }
-                            if (cosOld == 0xffff0000) {
-                                newYVel = -newYVel;
-                            }
-                            proj->gob_xVel = newXVel;
-                            proj->gob_yVel = newYVel;
-                        }
-                        if (iBreathElement == 3) {
-                            /* The fourth breath works only once */
-                            bBreathReady = 0;
-                            iBreathPowerUp = PU_NONE;
-                        }
-                    }
-                }
-            }
-            player->gob_work2++;
-        }
-    }
-    else {
+    if (bMouthFull != 0) {
         /* Mouth full: spit the object, give it its functions back */
         if (pMouthObject != NULL && GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
             pMouthObject->gob_xpos = player->gob_xpos + spotX;
@@ -1799,6 +1475,73 @@ void PlayerBreatheOrSpit(GXPlayer *player)
             pMouthObject = NULL;
             GOB_MakeSound((GXObject *)player, 110, 128, 96);
         }
+    }
+    else if (bInBonusLev == 0 && bBreathReady != 0 && GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0) {
+        if (player->gob_work2 == 0) {
+            /* Electric breath: 3 shots */
+            for (nShots = iBreathElement == 1 ? 3 : 1; nShots != 0; nShots--) {
+                proj = GOB_AddObject(aBreathObjectType[iBreathElement], player->gob_xpos + spotX,
+                                     player->gob_ypos + spotY, pPlayerObjectLoadData);
+                if (proj == NULL) {
+                    continue;
+                }
+                GOB_MakeSound((GXObject *)player, aBreathSound[iBreathElement], 128, 96);
+                PlayerAimProjectile(player, proj);
+                if (iBreathElement == 1) {
+                    /* Each of them in another direction */
+                    iBreathSpread++;
+                    if (iBreathSpread > 2) {
+                        iBreathSpread = 0;
+                    }
+                    oldAngle = proj->gob_angle;
+                    newAngle = (oldAngle - aBreathSpread[iBreathSpread]) & 0xff0000;
+                    proj->gob_angle = newAngle;
+                    /* Turn the speed by the change of angle: yVel * sin(new) / sin(old), xVel * cos(new) / cos(old) */
+                    sinOld = UTL_Sin(oldAngle >> 16);
+                    sinNew = UTL_Sin(newAngle >> 16);
+                    cosOld = UTL_Cos(oldAngle >> 16);
+                    cosNew = UTL_Cos(newAngle >> 16);
+                    if (sinOld == 0) {
+                        newYVel = UTL_FixMul(sinNew, proj->gob_xVel);
+                    }
+                    else if (sinOld == 0x10000) {
+                        newYVel = UTL_FixMul(sinNew, proj->gob_yVel);
+                    }
+                    else if (sinOld == -0x10000) {
+                        newYVel = UTL_FixMul(sinNew, -proj->gob_yVel);
+                    }
+                    else {
+                        newYVel = (UTL_FixMul(sinNew, proj->gob_yVel) << 8) / (sinOld >> 8);
+                    }
+                    if (cosOld == 0) {
+                        newXVel = UTL_FixMul(cosNew, proj->gob_yVel);
+                    }
+                    else if (cosOld == 0x10000) {
+                        newXVel = UTL_FixMul(cosNew, proj->gob_xVel);
+                    }
+                    else if (cosOld == -0x10000) {
+                        newXVel = UTL_FixMul(cosNew, -proj->gob_xVel);
+                    }
+                    else {
+                        newXVel = (UTL_FixMul(cosNew, proj->gob_xVel) << 8) / (cosOld >> 8);
+                    }
+                    if (sinOld == -0x10000) {
+                        newXVel = -newXVel;
+                    }
+                    if (cosOld == -0x10000) {
+                        newYVel = -newYVel;
+                    }
+                    proj->gob_xVel = newXVel;
+                    proj->gob_yVel = newYVel;
+                }
+                if (iBreathElement == 3) {
+                    /* The fourth breath works only once */
+                    bBreathReady = 0;
+                    iBreathPowerUp = PU_NONE;
+                }
+            }
+        }
+        player->gob_work2++;
     }
     if (GOB_GetHotSpot((GXObject *)player, 3, 0, &spotX, &spotY) != 0 && player->gob_work2 == 0) {
         /* Nothing to breathe: only the sound of the tongue */
@@ -1946,20 +1689,20 @@ void PlayerScanFaceTiles(GXPlayer *player)
     M1Block *rightBlock;
     int rightHeight;
     int row;
-    uint yTop;
-    uint x;
+    int yTop;
+    int x;
     uint leftBits;
     uint rightBits;
     uint topBits;
     uint bottomBits;
-    uint right;
-    uint left;
+    int right;
+    int left;
     int column;
     int playerX;
     int topOffset;
     RM_Map *map2;
     RM_Map *map;
-    uint bottom;
+    int bottom;
 
     playerX = player->gob_xpos;
     if (((player->gob_angle + 0x200000U) & 0x400000) == 0) {
@@ -1981,10 +1724,10 @@ void PlayerScanFaceTiles(GXPlayer *player)
     bottom = aiPlayerStateYOffset[player->gob_state] - 0x200000 + bottomOffset;
     x = left;
     while (true) {
-        if ((int)x >= 0) {
+        if (x >= 0) {
             map = pLevData->lvl_map;
-            if ((int)x < map->rmp_width) {
-                if ((int)yTop >= 0 && (int)yTop < map->rmp_height) {
+            if (x < map->rmp_width) {
+                if (yTop >= 0 && yTop < map->rmp_height) {
                     topBlock = RM_GetBlockAt(map, pLevData->lvl_blocks, x, yTop);
                     if (topBlock != NULL && topBlock->blk_attributeID < 126) {
                         topBits = (aTileAttributes[topBlock->blk_attributeID].til_flags &
@@ -2002,8 +1745,8 @@ void PlayerScanFaceTiles(GXPlayer *player)
                         }
                     }
                 }
-                if ((int)bottom >= 0) {
-                    if ((int)bottom < pLevData->lvl_map->rmp_height) {
+                if (bottom >= 0) {
+                    if (bottom < pLevData->lvl_map->rmp_height) {
                         bottomBlock = RM_GetBlockAt(pLevData->lvl_map, pLevData->lvl_blocks, x, bottom);
                         if (bottomBlock != NULL && bottomBlock->blk_attributeID < 126) {
                             bottomBits = (aTileAttributes[bottomBlock->blk_attributeID].til_flags &
@@ -2029,17 +1772,17 @@ void PlayerScanFaceTiles(GXPlayer *player)
         }
         x += 0x100000;
         column++;
-        if ((int)right < (int)x) {
+        if (right < x) {
             x = right;
         }
     }
     /* Left and right edge */
     row = 0;
     while (true) {
-        if ((int)yTop >= 0) {
+        if (yTop >= 0) {
             map2 = pLevData->lvl_map;
-            if ((int)yTop < map2->rmp_height) {
-                if ((int)left >= 0 && (int)left < map2->rmp_width) {
+            if (yTop < map2->rmp_height) {
+                if (left >= 0 && left < map2->rmp_width) {
                     leftBlock = RM_GetBlockAt(map2, pLevData->lvl_blocks, left, yTop);
                     if (leftBlock != NULL && leftBlock->blk_attributeID < 126) {
                         leftBits = (aTileAttributes[leftBlock->blk_attributeID].til_flags &
@@ -2056,8 +1799,8 @@ void PlayerScanFaceTiles(GXPlayer *player)
                         }
                     }
                 }
-                if ((int)right >= 0) {
-                    if ((int)right < pLevData->lvl_map->rmp_width) {
+                if (right >= 0) {
+                    if (right < pLevData->lvl_map->rmp_width) {
                         rightBlock = RM_GetBlockAt(pLevData->lvl_map, pLevData->lvl_blocks, right, yTop);
                         if (rightBlock != NULL && rightBlock->blk_attributeID < 126) {
                             rightBits = (aTileAttributes[rightBlock->blk_attributeID].til_flags &
@@ -2083,7 +1826,7 @@ void PlayerScanFaceTiles(GXPlayer *player)
         }
         row++;
         yTop += 0x100000;
-        if ((int)bottom < (int)yTop) {
+        if (bottom < yTop) {
             yTop = bottom;
         }
     }
@@ -2352,7 +2095,7 @@ void PlayerEaseUpright(GXPlayer *player)
     int newX;
     int newYUp;
     int newYDown;
-    uint turn;
+    int turn;
     int yScale;
     uint angle;
     int xScale;
@@ -2361,14 +2104,14 @@ void PlayerEaseUpright(GXPlayer *player)
     if (angle != 0) {
         /* Shorter way round, up to 32 of 256 steps per tick */
         turn = -angle;
-        step = (turn ^ ((int)turn >> 31)) - ((int)turn >> 31);
+        step = abs(turn);
         if (step > 0x800000) {
             turn = angle;
         }
         if (step >= 0x200000) {
             step = 0x200000;
         }
-        if ((int)turn <= 0) {
+        if (turn <= 0) {
             player->gob_angle = angle - step;
         }
         else {

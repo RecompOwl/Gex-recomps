@@ -126,22 +126,9 @@ void PlayerDoit(GXObject *obj)
     int random;
     int spotX;
     int spotY;
-    E_OB2 oldFlags2;
     E_POWERUP lastStored;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    /* Remember if he was in water */
-    oldFlags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    obj->gob_flags2 = (((oldFlags2 * 2) ^ oldFlags2) & OB2_WAS_IN_WATER) ^ oldFlags2;
-    obj->gob_flags2 &= ~OB2_IN_WATER;
+    GOB_SaveOldState(obj);
     lastStored = aiStoredPowerUp[2];
     bAltHitboxActive = 0;
     bPlayerLanded = 0;
@@ -271,10 +258,7 @@ void PlayerDoit(GXObject *obj)
         }
     }
     CAM_SetupForPlayerState((GXPlayer *)obj);
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x416320

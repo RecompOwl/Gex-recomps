@@ -114,7 +114,7 @@ uint PlayerTakeHeldRemote(void)
    (iStartDoorType 1); later it shows whether it was reached */
 void CameraDoorInit(CameraDoor *obj)
 {
-    uint dist;
+    int dist;
 
     if (bIntroduceAllImmediate != 0) {
         bCameraFlash = 0;
@@ -126,7 +126,7 @@ void CameraDoorInit(CameraDoor *obj)
             iDoorPosY = obj->gob_ypos;
             iStartDoorType = 1;
             dist = GOB_GetNearestContourDist(pLevData, (GXObject *)obj);
-            if ((int)((dist ^ ((int)dist >> 31)) - ((int)dist >> 31)) < 0x5a0000) {
+            if (abs(dist) < 0x5a0000) {
                 iDoorPosY += dist;
             }
         }
@@ -282,14 +282,14 @@ void CameraDoorDraw(CameraDoor *obj)
    Object type 257 collision: Gex reaches the checkpoint */
 void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
 {
-    uint doorId;
+    int doorId;
 
     if (clid->cld_small != 0) {
         /* Touched by Gex's body */
         if ((obj->gob_phaClidWith->gxha_left & 0xffff) == 1 &&
             (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER) {
             doorId = obj->cdr_doorId;
-            if ((int)doorId <= 0) {
+            if (doorId <= 0) {
                 DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", obj->gob_xpos >> 16,
                                       obj->gob_ypos >> 16);
                 return;
@@ -346,19 +346,7 @@ void RemoteDoit(Remote *obj)
     int value;
     int *pAnimTimer;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    flags2 = obj->gob_flags2;
-    obj->gob_leftEdge = 0;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         value = obj->rem_dropState;
         /* Drop: fall and land */
@@ -412,10 +400,7 @@ void RemoteDoit(Remote *obj)
             obj->gob_currentFrameIndex++;
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x41AEA0

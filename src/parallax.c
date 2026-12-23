@@ -70,7 +70,7 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
     int next;
     int timer;
     int step;
-    uint windowY;
+    int windowY;
     int idx;
     uint wrapY;
     int firstIdx;
@@ -106,7 +106,7 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
                 strip->prs_yPos2 -= par->par_height;
             } while (par->par_height <= strip->prs_yPos);
         }
-        if (strip->prs_yPos2 < (int)windowY || (int)(windowY + 0xf00000) < strip->prs_yPos) {
+        if (strip->prs_yPos2 < windowY || (int)(windowY + 0xf00000) < strip->prs_yPos) {
             if ((int)(windowY + height) <= strip->prs_yPos2 && strip->prs_yPos <= (int)(height + 0xf00000 + windowY)) {
                 wrapY = windowY - par->par_height;
                 visible = true;

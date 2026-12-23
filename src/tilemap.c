@@ -9,7 +9,7 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     int x;
     int y;
     RM_Screen **cell;
-    uint cols;
+    int cols;
     int rows;
     int marginX;
 
@@ -36,7 +36,7 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     cols = map->rmp_screensDown - (camY >> 24) != 1;
     rows = cols + 1;
     cols = map->rmp_screensAcross - ((camX - marginX) >> 24);
-    if ((int)cols > 3) {
+    if (cols > 3) {
         cols = 3;
     }
     camX = -(camX & 0xff0000U);
@@ -469,11 +469,11 @@ void RM_ExtraResolve(CD_UIMAGE *image)
     byte u;
     int index;
     DrawTexInfo *info;
-    short slotNo;
+    int slotNo;
 
     slotNo = image->cdu_image.cdi_cacheSlot;
     if (slotNo >= 0 || image->cdu_parts[0].cdp_dataOffset == 0) {
-        DEBUG_Printf("Tile already loaded at position %d, with cache_slot %d\n", nTileTexInfo, (int)slotNo);
+        DEBUG_Printf("Tile already loaded at position %d, with cache_slot %d\n", nTileTexInfo, slotNo);
         return;
     }
     DEBUG_Printf("RM_ExtraResolve on %x, (tile %d)\n", image, nTileTexInfo);

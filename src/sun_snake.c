@@ -4,65 +4,7 @@
    Half a sine wave: 0 at from and to, 1.0 in the middle. Height of the snake above the wall */
 int SunSnakeGetArc(int from, int to, int pos)
 {
-    uint angle;
-    int value;
-    uint sign;
-
-    value = to - from;
-    /* Half a sine wave between from and to. The rest is the inlined sine */
-    angle = (pos - from) * 128 / value;
-    if ((int)angle < 0) {
-        if ((int)angle > -257) {
-            if ((int)angle > -129) {
-                if ((int)angle < -64) {
-                    return -aiSinQuarter[angle + 0x80];
-                }
-                return -aiSinQuarter[(from - pos) * 128 / value];
-            }
-            value = (from - pos) * 128 / value;
-            if (value - 128 <= 0x40) {
-                return aiSinQuarter[value - 128];
-            }
-            return aiSinQuarter[angle + 0x100];
-        }
-        angle = (from - pos) * 128 / value;
-        sign = (int)angle >> 31;
-        value = ((((angle ^ sign) - sign) & 0xff) ^ sign) - sign;
-        if (value <= 128) {
-            if (value <= 64) {
-                return -aiSinQuarter[value];
-            }
-            return -aiSinQuarter[128 - value];
-        }
-        if (value - 128 <= 0x40) {
-            return aiSinQuarter[value - 128];
-        }
-        return aiSinQuarter[0x100 - value];
-    }
-    if ((int)angle <= 0x100) {
-        if ((int)angle <= 0x80) {
-            if ((int)angle <= 64) {
-                return aiSinQuarter[angle];
-            }
-            return aiSinQuarter[(from - pos) * 128 / value + 0x80];
-        }
-        if ((int)(angle - 0x80) <= 0x40) {
-            return -aiSinQuarter[angle - 0x80];
-        }
-        return -aiSinQuarter[(from - pos) * 128 / value + 0x100];
-    }
-    sign = (int)angle >> 31;
-    value = ((((angle ^ sign) - sign) & 0xff) ^ sign) - sign;
-    if (value <= 128) {
-        if (value <= 64) {
-            return aiSinQuarter[value];
-        }
-        return aiSinQuarter[128 - value];
-    }
-    if (value - 128 <= 0x40) {
-        return -aiSinQuarter[value - 128];
-    }
-    return -aiSinQuarter[0x100 - value];
+    return UTL_Sin((pos - from) * 128 / (to - from));
 }
 
 /* 0x439390
@@ -276,38 +218,33 @@ void SunSnakeStartDive(void)
    One tick of a jump from hole to hole, or of the last fall. 1 = the tail has arrived */
 int SunSnakeUpdate(void)
 {
-    int *table;
-    uint cosine;
-    int value;
-    int temp;
-    uint sine;
-    uint sign;
-    int negCosine;
+    SunSnake *head;
     SunSnake *part;
-    bool bBefore;
+    int oldTravelled;
+    int oldAngle;
+    int angle;
+    int way;
+    int stage;
     int i;
 
     SunSnakeUpdatePart(pSunSnakeHead);
-    temp = pSunSnakeHead->snk_stage;
     /* Comes out of the hole: one frame every 5 ticks */
-    if (temp < 2) {
-        if (temp == 1 && nSunSnakeTicks % 5 == 0) {
-            pSunSnakeHead->gob_currentFrameIndex++;
-            if (pSunSnakeHead->gob_currentFrameIndex > 3) {
-                pSunSnakeHead->gob_currentFrameIndex = 4;
-                pSunSnakeHead->snk_stage = 2;
-                GOB_PutObjectInfrontOfObject((GXObject *)pSunSnakeHead, (GXObject *)apSunSnakeParts[1]);
-            }
-            return 0;
+    if (pSunSnakeHead->snk_stage == 1 && nSunSnakeTicks % 5 == 0) {
+        pSunSnakeHead->gob_currentFrameIndex++;
+        if (pSunSnakeHead->gob_currentFrameIndex > 3) {
+            pSunSnakeHead->gob_currentFrameIndex = 4;
+            pSunSnakeHead->snk_stage = 2;
+            GOB_PutObjectInfrontOfObject((GXObject *)pSunSnakeHead, (GXObject *)apSunSnakeParts[1]);
         }
-        if (temp == 0) {
-            GOB_PutObjectBehindObject((GXObject *)pSunSnakeHead, (GXObject *)pPlayer);
-            pSunSnakeHead->gob_currentFrameIndex = 1;
-            pSunSnakeHead->snk_stage = 1;
-            return 0;
-        }
+        return 0;
     }
-    else {
+    if (pSunSnakeHead->snk_stage == 0) {
+        GOB_PutObjectBehindObject((GXObject *)pSunSnakeHead, (GXObject *)pPlayer);
+        pSunSnakeHead->gob_currentFrameIndex = 1;
+        pSunSnakeHead->snk_stage = 1;
+        return 0;
+    }
+    if (pSunSnakeHead->snk_stage >= 2) {
         /* Faster in the first half, slower in the second */
         iSunSnakeSpeed += iSunSnakeAccl;
         if (iSunSnakeSpeed < 0x8000) {
@@ -323,252 +260,58 @@ int SunSnakeUpdate(void)
                 iSunSnakeSpeed = 0xf0000;
             }
         }
-        temp = iSunSnakeSpeed + iSunSnakeTravelled;
-        bBefore = iSunSnakeTravelled < iSunSnakeDistance - 0x20000;
-        iSunSnakeTravelled = temp;
-        if (bBefore && iSunSnakeDistance - 0x20000 <= temp) {
+        oldTravelled = iSunSnakeTravelled;
+        iSunSnakeTravelled += iSunSnakeSpeed;
+        if (oldTravelled < iSunSnakeDistance - 0x20000 && iSunSnakeTravelled >= iSunSnakeDistance - 0x20000) {
             /* Lands in the other hole */
             GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, 318);
         }
-        if (iSunSnakeTravelled < iSunSnakeDistance - 0x20000) {
-            /* Stage (work2) 2-9 along the way chooses the frame */
-            if (iSunSnakeTravelled < 0xf0000) {
-                GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, 319);
-                pSunSnakeHead->snk_stage = 2;
-            }
-            else if (iSunSnakeTravelled < 0x1e0000) {
-                pSunSnakeHead->snk_stage = 3;
-            }
-            else if (iSunSnakeTravelled < 0x2d0000) {
-                pSunSnakeHead->snk_stage = 4;
-            }
-            else if (iSunSnakeDistance - 0xf0000 < iSunSnakeTravelled) {
-                pSunSnakeHead->snk_stage = 8;
-            }
-            else if (iSunSnakeDistance - 0x1e0000 < iSunSnakeTravelled) {
-                pSunSnakeHead->snk_stage = 7;
-            }
-            else if (iSunSnakeDistance - 0x2d0000 < iSunSnakeTravelled) {
-                pSunSnakeHead->snk_stage = 6;
-            }
-            else {
-                pSunSnakeHead->snk_stage = 5;
-            }
-        }
-        else {
+        /* Stage 2-9 along the way chooses the frame */
+        if (iSunSnakeTravelled >= iSunSnakeDistance - 0x20000) {
             pSunSnakeHead->snk_stage = 9;
         }
-        if (iSunSnakeDistance >> 1 < iSunSnakeTravelled && iSunSnakeState != 5) {
+        else if (iSunSnakeTravelled < 0xf0000) {
+            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, 319);
+            pSunSnakeHead->snk_stage = 2;
+        }
+        else if (iSunSnakeTravelled < 0x1e0000) {
+            pSunSnakeHead->snk_stage = 3;
+        }
+        else if (iSunSnakeTravelled < 0x2d0000) {
+            pSunSnakeHead->snk_stage = 4;
+        }
+        else if (iSunSnakeTravelled > iSunSnakeDistance - 0xf0000) {
+            pSunSnakeHead->snk_stage = 8;
+        }
+        else if (iSunSnakeTravelled > iSunSnakeDistance - 0x1e0000) {
+            pSunSnakeHead->snk_stage = 7;
+        }
+        else if (iSunSnakeTravelled > iSunSnakeDistance - 0x2d0000) {
+            pSunSnakeHead->snk_stage = 6;
+        }
+        else {
+            pSunSnakeHead->snk_stage = 5;
+        }
+        if (iSunSnakeTravelled > iSunSnakeDistance >> 1 && iSunSnakeState != 5) {
             iSunSnakeAccl = -0x6000;
         }
         pSunSnakeHead->gob_currentFrameIndex = aiSnakeHeadFrames[pSunSnakeHead->snk_stage];
     }
-    /* Inlined sine and cosine of the angle */
-    if (iSunSnakeAngle < 0) {
-        if (iSunSnakeAngle < -0x100) {
-            temp = -iSunSnakeAngle % 0x100;
-            if (temp <= 128) {
-                if (temp <= 64) {
-                    sine = aiSinQuarter[temp];
-                }
-                else {
-                    sine = aiSinQuarter[128 - temp];
-                }
-            }
-            else if (temp - 128 <= 0x40) {
-                sine = -aiSinQuarter[temp - 128];
-            }
-            else {
-                sine = -aiSinQuarter[0x100 - temp];
-            }
-        }
-        else if (iSunSnakeAngle < -0x80) {
-            if (-0x80 - iSunSnakeAngle <= 0x40) {
-                sine = -aiSinQuarter[-0x80 - iSunSnakeAngle];
-            }
-            else {
-                sine = -aiSinQuarter[iSunSnakeAngle + 0x100];
-            }
-        }
-        else {
-            if (iSunSnakeAngle > -65) {
-                table = aiSinQuarter;
-                goto LAB_00439c30;
-            }
-            sine = aiSinQuarter[iSunSnakeAngle + 0x80];
-        }
-    LAB_00439c3d:
-        sine = -sine;
-    }
-    else if (iSunSnakeAngle <= 0x100) {
-        if (iSunSnakeAngle > 0x80) {
-            if (iSunSnakeAngle - 0x80 <= 0x40) {
-                sine = aiSinQuarter[iSunSnakeAngle - 0x80];
-            }
-            else {
-                table = aiSinQuarter + 0x100;
-            LAB_00439c30:
-                sine = table[-iSunSnakeAngle];
-            }
-            goto LAB_00439c3d;
-        }
-        if (iSunSnakeAngle <= 64) {
-            sine = aiSinQuarter[iSunSnakeAngle];
-        }
-        else {
-            sine = aiSinQuarter[0x80 - iSunSnakeAngle];
-        }
-    }
-    else {
-        temp = iSunSnakeAngle % 0x100;
-        if (temp > 128) {
-            if (temp - 128 <= 0x40) {
-                sine = aiSinQuarter[temp - 128];
-            }
-            else {
-                sine = aiSinQuarter[0x100 - temp];
-            }
-            goto LAB_00439c3d;
-        }
-        if (temp <= 64) {
-            sine = aiSinQuarter[temp];
-        }
-        else {
-            sine = aiSinQuarter[128 - temp];
-        }
-    }
-    cosine = iSunSnakeAngle + 64;
-    if ((int)cosine < 0) {
-        if ((int)cosine < -256) {
-            cosine = (int)(-iSunSnakeAngle - 64U) >> 31;
-            temp = (((((-iSunSnakeAngle - 0x40U) ^ cosine) - cosine) & 0xff) ^ cosine) - cosine;
-            if (temp <= 128) {
-                if (temp <= 64) {
-                    negCosine = aiSinQuarter[temp];
-                }
-                else {
-                    negCosine = aiSinQuarter[128 - temp];
-                }
-            }
-            else if (temp - 128 <= 0x40) {
-                negCosine = -aiSinQuarter[temp - 128];
-            }
-            else {
-                negCosine = -aiSinQuarter[0x100 - temp];
-            }
-        }
-        else if ((int)cosine < -128) {
-            if (-0xc0 - iSunSnakeAngle <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negCosine = -aiSinQuarter[-0xc0 - iSunSnakeAngle];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negCosine = -aiSinQuarter[iSunSnakeAngle + 320];
-            }
-        }
-        else {
-            if ((int)cosine > -65) {
-                table = aiSinQuarter - 64;
-                goto LAB_00439dc7;
-            }
-            negCosine = aiSinQuarter[iSunSnakeAngle + 0xc0];
-        }
-    LAB_00439dd4:
-        cosine = -negCosine;
-    }
-    else if ((int)cosine <= 256) {
-        if ((int)cosine > 128) {
-            if (iSunSnakeAngle - 64 <= 0x40) {
-                negCosine = aiSinQuarter[iSunSnakeAngle - 64];
-            }
-            else {
-                table = aiSinQuarter + 192;
-            LAB_00439dc7:
-                negCosine = table[-iSunSnakeAngle];
-            }
-            goto LAB_00439dd4;
-        }
-        if ((int)cosine <= 64) {
-            cosine = aiSinQuarter[iSunSnakeAngle + 64];
-        }
-        else {
-            cosine = aiSinQuarter[64 - iSunSnakeAngle];
-        }
-    }
-    else {
-        sign = (int)cosine >> 31;
-        temp = ((((cosine ^ sign) - sign) & 0xff) ^ sign) - sign;
-        if (temp > 128) {
-            if (temp - 128 <= 0x40) {
-                negCosine = aiSinQuarter[temp - 128];
-            }
-            else {
-                negCosine = aiSinQuarter[0x100 - temp];
-            }
-            goto LAB_00439dd4;
-        }
-        if (temp <= 64) {
-            cosine = aiSinQuarter[temp];
-        }
-        else {
-            cosine = aiSinQuarter[128 - temp];
-        }
-    }
-    temp = iSunSnakeTravelled >> 16;
     /* Head = start + direction * way */
-    pSunSnakeHead->gob_xpos = iSunSnakeStartX - sine * temp;
-    pSunSnakeHead->gob_ypos = iSunSnakeStartY + cosine * temp;
+    head = pSunSnakeHead;
+    head->gob_xpos = iSunSnakeStartX - UTL_Sin(iSunSnakeAngle) * (iSunSnakeTravelled >> 16);
+    head->gob_ypos = iSunSnakeStartY + UTL_Cos(iSunSnakeAngle) * (iSunSnakeTravelled >> 16);
     if (iSunSnakeState == 5) {
-        sign = pSunSnakeHead->gob_ypos - iSunSnakeStartY;
-        sine = sign & 0xff0000;
-        cosine = (int)sine >> 16;
-        if (sine <= 0x1000000) {
-            if (sine > 0x800000) {
-                if ((int)(cosine - 0x80) > 0x40) {
-                    temp = aiSinQuarter[0x100 - cosine];
-                    goto LAB_00439f8d;
-                }
-                temp = aiSinQuarter[cosine - 0x80];
-                goto LAB_00439f8d;
-            }
-            if (sine <= 0x400000) {
-                sine = aiSinQuarter[cosine];
-            }
-            else {
-                sine = aiSinQuarter[0x80 - cosine];
-            }
-        }
-        else if (cosine <= 0x80) {
-            if (cosine <= 0x40) {
-                sine = aiSinQuarter[cosine];
-            }
-            else {
-                sine = aiSinQuarter[0x80 - cosine];
-            }
-        }
-        else {
-            if ((int)(cosine - 0x80) <= 0x40) {
-                temp = aiSinQuarter[cosine - 0x80];
-            }
-            else {
-                temp = aiSinQuarter[0x100 - cosine];
-            }
-        LAB_00439f8d:
-            sine = -temp;
-        }
-        pSunSnakeHead->gob_xpos = (0xf - ((int)sign >> 24)) * sine + iSunSnakeStartX;
+        /* Last fall: swings from side to side, one wave in 256 pixels, a little less each time */
+        way = head->gob_ypos - iSunSnakeStartY;
+        head->gob_xpos = iSunSnakeStartX + (15 - (way >> 24)) * UTL_Sin(way >> 16);
     }
-    table = &pSunSnakeHead->gob_angle;
-    temp = *table;
-    value = UTL_TableAngle(pSunSnakeHead->gob_xpos - pSunSnakeHead->gob_xold,
-                           pSunSnakeHead->gob_ypos - pSunSnakeHead->gob_yold);
-    *table = UTL_AngleMinus64(value);
+    oldAngle = head->gob_angle;
+    angle = UTL_TableAngle(head->gob_xpos - head->gob_xold, head->gob_ypos - head->gob_yold);
+    head->gob_angle = UTL_AngleMinus64(angle);
     /* No sudden turns of more than 10 of 256 */
-    sine = pSunSnakeHead->gob_angle - temp;
-    cosine = (int)sine >> 31;
-    if ((int)((sine ^ cosine) - cosine) > 0xa0000) {
-        pSunSnakeHead->gob_angle = temp;
+    if (abs(pSunSnakeHead->gob_angle - oldAngle) > 0xa0000) {
+        pSunSnakeHead->gob_angle = oldAngle;
     }
     for (i = 1; i < 8; i++) {
         part = apSunSnakeParts[i];
@@ -576,11 +319,11 @@ int SunSnakeUpdate(void)
         if (iSunSnakeState == 5 && iSunSnakeSpeed > 0xc0000) {
             part->gob_ypos = apSunSnakeParts[i - 1]->gob_ypos - 0x180000;
         }
-        /* Part 2 has wings that flap */
-        if (&apSunSnakeParts[i] == apSunSnakeParts + 2) {
-            value = part->snk_stage;
-            if (value < 3 || value > 7) {
-                part->gob_currentFrameIndex = aiSnakeWingFrames[value];
+        stage = part->snk_stage;
+        if (i == 2) {
+            /* Part 2 has wings that flap */
+            if (stage < 3 || stage > 7) {
+                part->gob_currentFrameIndex = aiSnakeWingFrames[stage];
             }
             else {
                 part->gob_currentFrameIndex++;
@@ -590,31 +333,27 @@ int SunSnakeUpdate(void)
                 }
             }
         }
-        else {
+        else if (i == 7) {
             /* Tail: splinters fly while it is out of the wall */
-            if (&apSunSnakeParts[i] == apSunSnakeParts + 7) {
-                part->gob_currentFrameIndex = aiSnakeTailFrames[part->snk_stage];
-                value = part->snk_stage;
-                if (value > 1 && value < 9) {
-                    SunSnakeAddDebris(part);
-                }
-                if (part->snk_stage == 9) {
-                    return 1;
-                }
+            part->gob_currentFrameIndex = aiSnakeTailFrames[stage];
+            if (stage > 1 && stage < 9) {
+                SunSnakeAddDebris(part);
             }
-            else {
-                part->gob_currentFrameIndex = aiSnakeBodyFrames[part->snk_stage];
+            if (part->snk_stage == 9) {
+                return 1;
             }
+        }
+        else {
+            part->gob_currentFrameIndex = aiSnakeBodyFrames[stage];
         }
         if (part->snk_stage < 2) {
             part->gob_angle = pSunSnakeHead->gob_angle;
         }
         else {
-            value = UTL_TableAngle(part->gob_xpos - part->gob_xold, part->gob_ypos - part->gob_yold);
-            value = UTL_AngleMinus64(value);
-            part->gob_angle = value;
-            if (abs(value - temp) > 0xa0000) {
-                part->gob_angle = temp;
+            angle = UTL_TableAngle(part->gob_xpos - part->gob_xold, part->gob_ypos - part->gob_yold);
+            part->gob_angle = UTL_AngleMinus64(angle);
+            if (abs(part->gob_angle - oldAngle) > 0xa0000) {
+                part->gob_angle = oldAngle;
             }
         }
     }

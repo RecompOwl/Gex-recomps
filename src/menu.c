@@ -143,216 +143,116 @@ void MNU_AdvanceTextColor(int amount)
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text,
                               MenuItem *obj)
 {
-    int halfWidth;
-    int glyph;
-    uint angle;
-    int waveY;
-    uint scale10;
+    int charWidth;
+    int spaceWidth;
+    int scale10;
     int wave;
-    int *sinTable;
-    uint sign2;
-    uint sign1;
-    MenuItem *font;
-    int lastX;
-    uint charWidth;
-    uint savedPixc;
+    int baseY;
     int savedX;
     int savedY;
+    int savedLastY;
     int savedXScale;
     int savedYScale;
-    int savedLastY;
     int savedFrame;
-    uint sin;
-    uint negSin;
-    uint savedPixc2;
-    int baseY;
-    uint flags;
+    uint savedPixc;
 
-    if (text != NULL) {
-        if (fontId == 90) {
-            font = obj;
-            if (obj == NULL) {
-                font = (MenuItem *)GOB_FindByTypeAndId(type, itemId);
-            }
-            /* Letters 16 pixels wide, or 11 with the small font */
-            charWidth = 0x100000;
-        }
-        else {
-            if (obj == NULL) {
-                obj = (MenuItem *)GOB_FindByTypeAndId(type, itemId);
-            }
-            charWidth = 0xb0000;
-            font = obj;
-        }
-        savedXScale = font->gob_xScale;
-        savedYScale = font->gob_yScale;
-        /* Scale in tenths, 0 and 10 = normal */
-        scale10 = (uint)((byte *)&font->mi_flags)[1];
-        if (scale10 != 0 && scale10 != 10) {
-            font->gob_xScale = (int)(scale10 * savedXScale) / 10;
-            font->gob_yScale = (int)(font->gob_yScale * scale10) / 10;
-            charWidth = scale10 * charWidth / 10;
-        }
-        savedX = font->gob_xpos;
-        savedY = font->gob_ypos;
-        savedLastY = font->gob_last_y;
-        savedFrame = font->gob_currentFrameIndex;
-        font->gob_xpos = x;
-        font->gob_ypos = y;
-        halfWidth = (int)charWidth >> 1;
-        if ((font->mi_flags & MIF_FADE_IN) == 0) {
-            if (wavePhase == -1) {
-                while (*text != '\0') {
-                    if (*text == 32) {
-                        font->gob_xpos += halfWidth + 0x20000;
-                        lastX = font->gob_last_x + halfWidth + 0x20000;
-                    }
-                    else {
-                        font->gob_currentFrameIndex = *text - 32;
-                        font->gob_flags2 |= OB2_NO_INTERPOLATION;
-                        GOB_DisplayObject((GXObject *)font);
-                        font->gob_xpos += charWidth + 0x20000;
-                        lastX = charWidth + 0x20000 + font->gob_last_x;
-                    }
-                    text++;
-                    font->gob_last_x = lastX;
-                }
-            }
-            else {
-                /* Wave: every letter on its own height, 3 pixels up and down */
-                savedPixc = font->gob_pixc;
-                for (; *text != '\0'; text++) {
-                    if (*text == 32) {
-                        font->gob_xpos += halfWidth + 0x20000;
-                        font->gob_last_x = font->gob_last_x + halfWidth + 0x20000;
-                    }
-                    else {
-                        glyph = *text - 32;
-                        font->gob_currentFrameIndex = glyph;
-                        baseY = font->gob_ypos;
-                        wave = ((font->gob_xpos + baseY + wavePhase) * 23) >> 16;
-                        angle = glyph * 13 + wave;
-                        if ((int)angle < 0) {
-                            if ((int)angle < -0x100) {
-                                sign1 = (int)-angle >> 31;
-                                angle = ((((-angle ^ sign1) - sign1) & 0xff) ^ sign1) - sign1;
-                                if ((int)angle <= 0x80) {
-                                    if ((int)angle > 64) {
-                                        sinTable = aiSinQuarter + 128;
-                                        goto LAB_0040bfc1;
-                                    }
-                                    negSin = aiSinQuarter[angle];
-                                }
-                                else if ((int)(angle - 0x80) <= 0x40) {
-                                    negSin = -aiSinQuarter[angle - 0x80];
-                                }
-                                else {
-                                    negSin = -aiSinQuarter[0x100 - angle];
-                                }
-                            }
-                            else if ((int)angle < -0x80) {
-                                if (-128 - wave + glyph * -13 <= 0x40) {
-                                    negSin = -aiSinQuarter[-0x80 - angle];
-                                }
-                                else {
-                                    negSin = -aiSinQuarter[angle + 0x100];
-                                }
-                            }
-                            else {
-                                if ((int)angle > -65) {
-                                    sinTable = aiSinQuarter;
-                                    goto LAB_0040bfc1;
-                                }
-                                negSin = aiSinQuarter[angle + 0x80];
-                            }
-                        LAB_0040bfc8:
-                            sin = -negSin;
-                        }
-                        else if ((int)angle <= 0x100) {
-                            if ((int)angle > 0x80) {
-                                if ((int)(angle - 0x80) > 0x40) {
-                                    sinTable = aiSinQuarter + 0x100;
-                                    goto LAB_0040bfc1;
-                                }
-                                negSin = aiSinQuarter[angle - 0x80];
-                                goto LAB_0040bfc8;
-                            }
-                            if ((int)angle <= 64) {
-                                sin = aiSinQuarter[angle];
-                            }
-                            else {
-                                sin = aiSinQuarter[0x80 - angle];
-                            }
-                        }
-                        else {
-                            sign2 = (int)angle >> 31;
-                            angle = ((((angle ^ sign2) - sign2) & 0xff) ^ sign2) - sign2;
-                            if ((int)angle > 0x80) {
-                                if ((int)(angle - 0x80) <= 0x40) {
-                                    negSin = aiSinQuarter[angle - 0x80];
-                                }
-                                else {
-                                    sinTable = aiSinQuarter + 0x100;
-                                LAB_0040bfc1:
-                                    negSin = sinTable[-angle];
-                                }
-                                goto LAB_0040bfc8;
-                            }
-                            if ((int)angle <= 64) {
-                                sin = aiSinQuarter[angle];
-                            }
-                            else {
-                                sin = aiSinQuarter[0x80 - angle];
-                            }
-                        }
-                        waveY = sin * 3 + baseY;
-                        font->gob_ypos = waveY;
-                        font->gob_last_y = waveY;
-                        font->gob_flags2 |= OB2_NO_INTERPOLATION;
-                        GOB_DisplayObject((GXObject *)font);
-                        font->gob_ypos = baseY;
-                        font->gob_xpos += charWidth + 0x20000;
-                        font->gob_last_x += charWidth + 0x20000;
-                    }
-                }
-                font->gob_pixc = savedPixc;
-            }
-        }
-        else {
-            /* Fade in */
-            savedPixc2 = font->gob_pixc;
-            font->gob_pixc = *(uint *)((int)auTextFlashPixc + ((uint)(font->mi_flags & MIF_FADE_STEP_MASK) >> 18));
-            for (; *text != '\0'; text++) {
-                if (*text == 32) {
-                    font->gob_xpos += halfWidth + 0x20000;
-                    font->gob_last_x = font->gob_last_x + halfWidth + 0x20000;
-                }
-                else {
-                    font->gob_currentFrameIndex = *text - 32;
-                    font->gob_flags2 |= OB2_NO_INTERPOLATION;
-                    GOB_DisplayObject((GXObject *)font);
-                    font->gob_xpos += charWidth + 0x20000;
-                    font->gob_last_x += charWidth + 0x20000;
-                }
-            }
-            font->gob_pixc = savedPixc2;
-            flags = font->mi_flags;
-            if ((flags & 0xf00000) == 0xa00000) {
-                font->mi_flags = flags & ~MIF_FADE_IN;
-            }
-            else {
-                font->mi_flags = flags + 0x40000;
-            }
-        }
-        /* Bug in the game: the old last_y goes into last_x. No effect, menu text is not interpolated */
-        font->gob_last_x = savedLastY;
-        font->gob_xpos = savedX;
-        font->gob_last_y = savedPixc;
-        font->gob_ypos = savedY;
-        font->gob_xScale = savedXScale;
-        font->gob_yScale = savedYScale;
-        font->gob_currentFrameIndex = savedFrame;
+    if (text == NULL) {
+        return;
     }
+    if (obj == NULL) {
+        obj = (MenuItem *)GOB_FindByTypeAndId(type, itemId);
+    }
+    /* Letters 16 pixels wide, or 11 with the small font */
+    charWidth = fontId == 90 ? 0x100000 : 0xb0000;
+    savedXScale = obj->gob_xScale;
+    savedYScale = obj->gob_yScale;
+    /* Scale in tenths, 0 and 10 = normal */
+    scale10 = (obj->mi_flags & MIF_SCALE_MASK) >> 8;
+    if (scale10 != 0 && scale10 != 10) {
+        obj->gob_xScale = scale10 * savedXScale / 10;
+        obj->gob_yScale = scale10 * savedYScale / 10;
+        charWidth = scale10 * charWidth / 10;
+    }
+    savedX = obj->gob_xpos;
+    savedY = obj->gob_ypos;
+    savedLastY = obj->gob_last_y;
+    savedFrame = obj->gob_currentFrameIndex;
+    obj->gob_xpos = x;
+    obj->gob_ypos = y;
+    /* 2 pixels between the letters */
+    spaceWidth = (charWidth >> 1) + 0x20000;
+    charWidth += 0x20000;
+    if ((obj->mi_flags & MIF_FADE_IN) != 0) {
+        savedPixc = obj->gob_pixc;
+        obj->gob_pixc = auTextFlashPixc[(obj->mi_flags & MIF_FADE_STEP_MASK) >> 20];
+        for (; *text != '\0'; text++) {
+            if (*text == ' ') {
+                obj->gob_xpos += spaceWidth;
+                obj->gob_last_x += spaceWidth;
+            }
+            else {
+                obj->gob_currentFrameIndex = *text - ' ';
+                obj->gob_flags2 |= OB2_NO_INTERPOLATION;
+                GOB_DisplayObject((GXObject *)obj);
+                obj->gob_xpos += charWidth;
+                obj->gob_last_x += charWidth;
+            }
+        }
+        obj->gob_pixc = savedPixc;
+        /* The bits below the step count frames: a new step every 4 frames, 10 = finished */
+        if ((obj->mi_flags & MIF_FADE_STEP_MASK) == 0xa00000) {
+            obj->mi_flags &= ~MIF_FADE_IN;
+        }
+        else {
+            obj->mi_flags += 0x40000;
+        }
+    }
+    else if (wavePhase == -1) {
+        for (; *text != '\0'; text++) {
+            if (*text == ' ') {
+                obj->gob_xpos += spaceWidth;
+                obj->gob_last_x += spaceWidth;
+            }
+            else {
+                obj->gob_currentFrameIndex = *text - ' ';
+                obj->gob_flags2 |= OB2_NO_INTERPOLATION;
+                GOB_DisplayObject((GXObject *)obj);
+                obj->gob_xpos += charWidth;
+                obj->gob_last_x += charWidth;
+            }
+        }
+    }
+    else {
+        /* Wave: every letter on its own height, 3 pixels up and down */
+        savedPixc = obj->gob_pixc;
+        for (; *text != '\0'; text++) {
+            if (*text == ' ') {
+                obj->gob_xpos += spaceWidth;
+                obj->gob_last_x += spaceWidth;
+            }
+            else {
+                obj->gob_currentFrameIndex = *text - ' ';
+                baseY = obj->gob_ypos;
+                wave = ((obj->gob_xpos + baseY + wavePhase) * 23) >> 16;
+                obj->gob_ypos = baseY + UTL_Sin((*text - ' ') * 13 + wave) * 3;
+                obj->gob_last_y = obj->gob_ypos;
+                obj->gob_flags2 |= OB2_NO_INTERPOLATION;
+                GOB_DisplayObject((GXObject *)obj);
+                obj->gob_ypos = baseY;
+                obj->gob_xpos += charWidth;
+                obj->gob_last_x += charWidth;
+            }
+        }
+        obj->gob_pixc = savedPixc;
+    }
+    /* Bug in the game: the old last_y goes into last_x, and last_y gets a variable that was never set (left out here). No
+       effect, menu text is not interpolated */
+    obj->gob_last_x = savedLastY;
+    obj->gob_xpos = savedX;
+    obj->gob_ypos = savedY;
+    obj->gob_xScale = savedXScale;
+    obj->gob_yScale = savedYScale;
+    obj->gob_currentFrameIndex = savedFrame;
 }
 
 /* 0x40C110

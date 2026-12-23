@@ -94,23 +94,18 @@ int M1_GetAttributeAt(M1Level *lev, int x, int y)
    Contour distance below the object, also trying 32 px above and below; returns the smallest */
 int GOB_GetNearestContourDist(M1Level *lev, GXObject *obj)
 {
-    uint best;
+    int best;
     int dist;
-    uint candidate;
 
     /* Own tile, tile above, tile below: the smallest distance wins */
     best = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos);
-    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos - 0x200000);
-    candidate = dist - 0x200000;
-    if ((int)((candidate ^ ((int)candidate >> 31)) - ((int)candidate >> 31)) <
-        (int)((best ^ ((int)best >> 31)) - ((int)best >> 31))) {
-        best = candidate;
+    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos - 0x200000) - 0x200000;
+    if (abs(dist) < abs(best)) {
+        best = dist;
     }
-    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos + 0x200000);
-    candidate = dist + 0x200000;
-    if ((int)((best ^ ((int)best >> 31)) - ((int)best >> 31)) <=
-        (int)((candidate ^ ((int)candidate >> 31)) - ((int)candidate >> 31))) {
-        candidate = best;
+    dist = M1_GetContourDistAt(lev, obj->gob_xpos, obj->gob_ypos + 0x200000) + 0x200000;
+    if (abs(dist) < abs(best)) {
+        best = dist;
     }
-    return candidate;
+    return best;
 }

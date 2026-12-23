@@ -109,12 +109,8 @@ int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
 int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
 {
     GXObFrame *frame;
-    int ySum;
-    int xSum;
     GXObject *parent;
-    int y;
 
-    parent = obj->gob_parent;
     frame = GOB_GetFrame(obj);
     fi->fi_frame = frame;
     if (frame == NULL) {
@@ -124,21 +120,12 @@ int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
     if (frame->gxfrm_right < frame->gxfrm_left) {
         return 0;
     }
-    xSum = 0;
-    if (parent == NULL) {
-        fi->fi_xpos = obj->gob_xpos;
-        fi->fi_ypos = obj->gob_ypos;
-    }
-    else {
-        y = obj->gob_ypos;
-        ySum = 0;
-        /* A child position is relative: add all parents */
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            xSum += parent->gob_xpos;
-            ySum += parent->gob_ypos;
-        }
-        fi->fi_xpos = parent->gob_xpos + xSum + obj->gob_xpos;
-        fi->fi_ypos = parent->gob_ypos + y + ySum;
+    /* A child position is relative: add all parents */
+    fi->fi_xpos = obj->gob_xpos;
+    fi->fi_ypos = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        fi->fi_xpos += parent->gob_xpos;
+        fi->fi_ypos += parent->gob_ypos;
     }
     fi->fi_xflip = obj->gob_flags >> 31;
     fi->fi_yflip = (obj->gob_flags & OB_FLIPY) >> 30;
@@ -154,181 +141,23 @@ int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
 void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale,
                             int yScale)
 {
-    uint a;
+    int sine;
     int cosine;
-    uint angle256;
-    int *entry;
-    int *base;
-    uint signOrIdx;
-    int value;
-    int xScaled;
-    int nCorners;
+    int x;
+    int y;
+    int i;
 
-    a = angle & 0xffff0000;
-    angle256 = angle >> 16;
-    if ((int)a < 0) {
-        if ((int)a < -0x1000000) {
-            a = (int)-angle256 >> 31;
-            cosine = ((((-angle256 ^ a) - a) & 0xff) ^ a) - a;
-            if (cosine <= 128) {
-                if (cosine <= 64) {
-                    a = aiSinQuarter[cosine];
-                }
-                else {
-                    a = aiSinQuarter[128 - cosine];
-                }
-            }
-            else if (cosine - 128 <= 0x40) {
-                a = -aiSinQuarter[cosine - 128];
-            }
-            else {
-                a = -aiSinQuarter[0x100 - cosine];
-            }
-        }
-        else if ((int)a < -0x800000) {
-            if ((int)(-0x80 - angle256) <= 0x40) {
-                a = -aiSinQuarter[-0x80 - angle256];
-            }
-            else {
-                a = -aiSinQuarter[angle256 + 0x100];
-            }
-        }
-        else {
-            if ((int)a > -0x400001) {
-                base = aiSinQuarter;
-                goto LAB_0041cdfb;
-            }
-            a = aiSinQuarter[angle256 + 0x80];
-        }
-    LAB_0041ce06:
-        a = -a;
-    }
-    else if ((int)a <= 0x1000000) {
-        if ((int)a > 0x800000) {
-            if ((int)(angle256 - 0x80) <= 0x40) {
-                a = aiSinQuarter[angle256 - 0x80];
-            }
-            else {
-                base = aiSinQuarter + 0x100;
-            LAB_0041cdfb:
-                a = base[-angle256];
-            }
-            goto LAB_0041ce06;
-        }
-        if ((int)a <= 0x400000) {
-            a = aiSinQuarter[angle256];
-        }
-        else {
-            a = aiSinQuarter[0x80 - angle256];
-        }
-    }
-    else {
-        a = angle >> 31;
-        cosine = ((((angle256 ^ a) - a) & 0xff) ^ a) - a;
-        if (cosine > 128) {
-            if (cosine - 128 <= 0x40) {
-                a = aiSinQuarter[cosine - 128];
-            }
-            else {
-                a = aiSinQuarter[0x100 - cosine];
-            }
-            goto LAB_0041ce06;
-        }
-        if (cosine <= 64) {
-            a = aiSinQuarter[cosine];
-        }
-        else {
-            a = aiSinQuarter[128 - cosine];
-        }
-    }
-    /* Scaled and rotated, around (xRotated, yRotated) */
-    signOrIdx = angle256 + 0x40;
-    if ((int)signOrIdx < 0) {
-        if ((int)signOrIdx < -256) {
-            signOrIdx = (int)(-angle256 - 64) >> 31;
-            cosine = (((((-angle256 - 0x40) ^ signOrIdx) - signOrIdx) & 0xff) ^ signOrIdx) - signOrIdx;
-            if (cosine <= 128) {
-                if (cosine > 64) {
-                    entry = aiSinQuarter + 128 - cosine;
-                    goto LAB_0041cf62;
-                }
-                value = aiSinQuarter[cosine];
-            }
-            else if (cosine - 128 <= 0x40) {
-                value = -aiSinQuarter[cosine - 128];
-            }
-            else {
-                value = -aiSinQuarter[0x100 - cosine];
-            }
-        }
-        else if ((int)signOrIdx < -128) {
-            if ((int)(-0xc0 - angle256) <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                value = -aiSinQuarter[-0xc0 - angle256];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                value = -aiSinQuarter[angle256 + 0x140];
-            }
-        }
-        else {
-            if ((int)signOrIdx > -65) {
-                entry = aiSinQuarter - 64 - angle256;
-                goto LAB_0041cf62;
-            }
-            value = aiSinQuarter[angle256 + 0xc0];
-        }
-    }
-    else if ((int)signOrIdx <= 256) {
-        if ((int)signOrIdx <= 128) {
-            if ((int)signOrIdx <= 64) {
-                angle256 = aiSinQuarter[angle256 + 0x40];
-            }
-            else {
-                angle256 = aiSinQuarter[0x40 - angle256];
-            }
-            goto LAB_0041cf66;
-        }
-        if ((int)(angle256 - 0x40) > 0x40) {
-            entry = aiSinQuarter + 192 - angle256;
-            goto LAB_0041cf62;
-        }
-        value = aiSinQuarter[angle256 - 0x40];
-    }
-    else {
-        angle256 = (int)signOrIdx >> 31;
-        cosine = ((((signOrIdx ^ angle256) - angle256) & 0xff) ^ angle256) - angle256;
-        if (cosine <= 128) {
-            if (cosine <= 64) {
-                angle256 = aiSinQuarter[cosine];
-            }
-            else {
-                angle256 = aiSinQuarter[128 - cosine];
-            }
-            goto LAB_0041cf66;
-        }
-        if (cosine - 128 <= 0x40) {
-            value = aiSinQuarter[cosine - 128];
-        }
-        else {
-            entry = aiSinQuarter + 0x100 - cosine;
-        LAB_0041cf62:
-            value = *entry;
-        }
-    }
-    angle256 = -value;
-LAB_0041cf66:
-    /* Inlined UTL sine and cosine end here; now the 4 corners */
-    for (nCorners = 0; nCorners < 4; nCorners++) {
-        xScaled = ((pts->ap_rect[nCorners].x >> 8) * xScale) >> 8;
-        cosine = ((pts->ap_rect[nCorners].y >> 8) * yScale) >> 8;
-        pts->ap_rotated[nCorners].x =
-            ((xScaled * ((int)angle256 >> 8)) >> 8) - ((cosine * ((int)a >> 8)) >> 8) + xRotated;
-        pts->ap_rotated[nCorners].y =
-            ((cosine * ((int)angle256 >> 8)) >> 8) + ((xScaled * ((int)a >> 8)) >> 8) + yRotated;
+    sine = UTL_Sin(angle >> 16);
+    cosine = UTL_Cos(angle >> 16);
+    for (i = 0; i < 4; i++) {
+        /* Scaled and rotated, around (xRotated, yRotated) */
+        x = ((pts->ap_rect[i].x >> 8) * xScale) >> 8;
+        y = ((pts->ap_rect[i].y >> 8) * yScale) >> 8;
+        pts->ap_rotated[i].x = ((x * (cosine >> 8)) >> 8) - ((y * (sine >> 8)) >> 8) + xRotated;
+        pts->ap_rotated[i].y = ((y * (cosine >> 8)) >> 8) + ((x * (sine >> 8)) >> 8) + yRotated;
         /* The other set is only moved. Its size ignores the scale */
-        pts->ap_rect[nCorners].x += xpos;
-        pts->ap_rect[nCorners].y += ypos;
+        pts->ap_rect[i].x += xpos;
+        pts->ap_rect[i].y += ypos;
     }
 }
 
@@ -481,225 +310,58 @@ int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b)
    3DO retail (LaunchMe) address: 0x1FC7C */
 int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
 {
-    int dy;
-    uint idx;
-    int objXRotated;
-    GXHitArea *area;
-    int dx;
-    uint angle256;
-    GXHitArea *otherArea;
-    int objY;
-    int otherYRotated;
-    int ySum;
-    int otherY;
-    int objX;
-    CollideInfo otherInfo;
-    CollideInfo info;
-    AnglePoints otherPts;
-    AnglePoints pts;
-    int value;
-    ObjectClidFunc *clidFunc;
-    int cosValue;
-    GXObject *otherParent;
     GXObject *parent;
+    GXHitArea *area;
+    GXHitArea *otherArea;
+    CollideInfo info;
+    CollideInfo otherInfo;
+    AnglePoints pts;
+    AnglePoints otherPts;
+    int objX;
+    int objY;
+    int otherX;
+    int otherY;
+    int objXRotated;
+    int objYRotated;
+    int otherXRotated;
+    int otherYRotated;
+    int dx;
+    int dy;
+    int sine;
+    int cosine;
 
-    /* World position of both objects */
-    parent = obj->gob_parent;
-    otherParent = other->gob_parent;
     nCldFunkyAngleChecks++;
-    objY = 0;
+    /* World position of both objects */
     objX = obj->gob_xpos;
-    if (parent == NULL) {
-        objY = obj->gob_ypos;
+    objY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        objX += parent->gob_xpos;
+        objY += parent->gob_ypos;
     }
-    else {
-        ySum = 0;
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            objY += parent->gob_xpos;
-            ySum += parent->gob_ypos;
-        }
-        objX = objX + parent->gob_xpos + objY;
-        objY = parent->gob_ypos + ySum + obj->gob_ypos;
+    otherX = other->gob_xpos;
+    otherY = other->gob_ypos;
+    for (parent = other->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        otherX += parent->gob_xpos;
+        otherY += parent->gob_ypos;
     }
-    dx = 0;
-    otherInfo.cld_small = other->gob_xpos;
-    if (otherParent == NULL) {
-        otherY = other->gob_ypos;
-    }
-    else {
-        otherY = 0;
-        for (; otherParent->gob_parent != NULL; otherParent = otherParent->gob_parent) {
-            dx += otherParent->gob_xpos;
-            otherY += otherParent->gob_ypos;
-        }
-        otherInfo.cld_small = otherParent->gob_xpos + otherInfo.cld_small + dx;
-        otherY += otherParent->gob_ypos + other->gob_ypos;
-    }
-    /* obj seen from the unrotated other object */
-    dx = (objX - otherInfo.cld_small) >> 8;
-    angle256 = (-other->gob_angle & 0xff0000U) >> 16;
+    dx = (objX - otherX) >> 8;
     dy = (objY - otherY) >> 8;
-    idx = angle256 + 64;
-    if (idx <= 0x100) {
-        if (idx > 0x80) {
-            if ((int)(angle256 - 64) <= 0x40) {
-                value = aiSinQuarter[angle256 - 64];
-            }
-            else {
-                value = aiSinQuarter[0xc0 - angle256];
-            }
-            goto LAB_0041d5bc;
-        }
-        if (idx <= 0x40) {
-            idx = aiSinQuarter[angle256 + 64];
-        }
-        else {
-            idx = aiSinQuarter[64 - angle256];
-        }
-    }
-    else {
-        idx &= 0xff;
-        if (idx <= 0x80) {
-            if (idx <= 0x40) {
-                idx = aiSinQuarter[idx];
-            }
-            else {
-                idx = aiSinQuarter[0x80 - idx];
-            }
-        }
-        else {
-            if ((int)(idx - 0x80) <= 0x40) {
-                value = aiSinQuarter[idx - 0x80];
-            }
-            else {
-                value = aiSinQuarter[0x100 - idx];
-            }
-        LAB_0041d5bc:
-            idx = -value;
-        }
-    }
-    if (angle256 <= 0x100) {
-        if (angle256 > 0x80) {
-            if ((int)(angle256 - 0x80) > 0x40) {
-                objXRotated = aiSinQuarter[0x100 - angle256];
-                goto LAB_0041d719;
-            }
-            objXRotated = aiSinQuarter[angle256 - 0x80];
-            goto LAB_0041d719;
-        }
-        if (angle256 <= 64) {
-            angle256 = aiSinQuarter[angle256];
-        }
-        else {
-            angle256 = aiSinQuarter[0x80 - angle256];
-        }
-    }
-    else if (angle256 <= 0x80) {
-        if (angle256 <= 64) {
-            angle256 = aiSinQuarter[angle256];
-        }
-        else {
-            angle256 = aiSinQuarter[0x80 - angle256];
-        }
-    }
-    else {
-        if ((int)(angle256 - 0x80) <= 0x40) {
-            objXRotated = aiSinQuarter[angle256 - 0x80];
-        }
-        else {
-            objXRotated = aiSinQuarter[0x100 - angle256];
-        }
-    LAB_0041d719:
-        angle256 = -objXRotated;
-    }
-    objXRotated = otherInfo.cld_small + (((int)idx >> 8) * dx - ((int)angle256 >> 8) * dy);
-    otherInfo.cld_small = otherY + ((int)angle256 >> 8) * dx + ((int)idx >> 8) * dy;
-    angle256 = (-obj->gob_angle & 0xff0000U) >> 16;
-    idx = angle256 + 64;
-    if (idx <= 0x100) {
-        if (idx > 0x80) {
-            if ((int)(angle256 - 64) <= 0x40) {
-                cosValue = aiSinQuarter[angle256 - 64];
-            }
-            else {
-                cosValue = aiSinQuarter[0xc0 - angle256];
-            }
-            goto LAB_0041d8c8;
-        }
-        if (idx <= 0x40) {
-            idx = aiSinQuarter[angle256 + 64];
-        }
-        else {
-            idx = aiSinQuarter[64 - angle256];
-        }
-    }
-    else {
-        idx &= 0xff;
-        if (idx <= 0x80) {
-            if (idx <= 0x40) {
-                idx = aiSinQuarter[idx];
-            }
-            else {
-                idx = aiSinQuarter[0x80 - idx];
-            }
-        }
-        else {
-            if ((int)(idx - 0x80) <= 0x40) {
-                cosValue = aiSinQuarter[idx - 0x80];
-            }
-            else {
-                cosValue = aiSinQuarter[0x100 - idx];
-            }
-        LAB_0041d8c8:
-            idx = -cosValue;
-        }
-    }
-    if (angle256 <= 0x100) {
-        if (angle256 <= 0x80) {
-            if (angle256 <= 64) {
-                angle256 = aiSinQuarter[angle256];
-            }
-            else {
-                angle256 = aiSinQuarter[0x80 - angle256];
-            }
-            goto LAB_0041da2b;
-        }
-        if ((int)(angle256 - 0x80) <= 0x40) {
-            otherYRotated = aiSinQuarter[angle256 - 0x80];
-        }
-        else {
-            otherYRotated = aiSinQuarter[0x100 - angle256];
-        }
-    }
-    else {
-        if (angle256 <= 0x80) {
-            if (angle256 <= 64) {
-                angle256 = aiSinQuarter[angle256];
-            }
-            else {
-                angle256 = aiSinQuarter[0x80 - angle256];
-            }
-            goto LAB_0041da2b;
-        }
-        if ((int)(angle256 - 0x80) <= 0x40) {
-            otherYRotated = aiSinQuarter[angle256 - 0x80];
-        }
-        else {
-            otherYRotated = aiSinQuarter[0x100 - angle256];
-        }
-    }
-    angle256 = -otherYRotated;
-LAB_0041da2b:
-    otherYRotated = objY - ((int)angle256 >> 8) * dx - ((int)idx >> 8) * dy;
-    objX += ((int)angle256 >> 8) * dy - ((int)idx >> 8) * dx;
-    objY = CLD_ComputeAnglePointsWithFrame(obj, objXRotated, otherInfo.cld_small,
-                                           (obj->gob_angle - other->gob_angle) & 0xff0000, &pts);
-    if (objY == 0) {
+    /* obj seen from the unrotated other object */
+    sine = UTL_Sin((-other->gob_angle & 0xff0000) >> 16) >> 8;
+    cosine = UTL_Cos((-other->gob_angle & 0xff0000) >> 16) >> 8;
+    objXRotated = otherX + cosine * dx - sine * dy;
+    objYRotated = otherY + sine * dx + cosine * dy;
+    /* The other object seen from the unrotated obj */
+    sine = UTL_Sin((-obj->gob_angle & 0xff0000) >> 16) >> 8;
+    cosine = UTL_Cos((-obj->gob_angle & 0xff0000) >> 16) >> 8;
+    otherXRotated = objX - cosine * dx + sine * dy;
+    otherYRotated = objY - sine * dx - cosine * dy;
+    if (CLD_ComputeAnglePointsWithFrame(obj, objXRotated, objYRotated, (obj->gob_angle - other->gob_angle) & 0xff0000,
+                                        &pts) == 0) {
         return 0;
     }
-    objY = CLD_ComputeAnglePointsWithFrame(other, objX, otherYRotated, (other->gob_angle - obj->gob_angle) & 0xff0000,
-                                           &otherPts);
-    if (objY == 0) {
+    if (CLD_ComputeAnglePointsWithFrame(other, otherXRotated, otherYRotated,
+                                        (other->gob_angle - obj->gob_angle) & 0xff0000, &otherPts) == 0) {
         return 0;
     }
     /* Frame boxes first */
@@ -711,34 +373,33 @@ LAB_0041da2b:
     area = pts.ap_frame->gxfrm_hitAreas;
     if (area != NULL && otherPts.ap_frame->gxfrm_hitAreas != NULL) {
         for (; area->gxha_left != -0x80000000; area++) {
-            otherArea = otherPts.ap_frame->gxfrm_hitAreas;
-            CLD_ComputeAnglePointsWithHitArea(obj, area, objXRotated, otherInfo.cld_small,
+            CLD_ComputeAnglePointsWithHitArea(obj, area, objXRotated, objYRotated,
                                               (obj->gob_angle - other->gob_angle) & 0xff0000, &pts);
-            for (; otherArea->gxha_left != -0x80000000; otherArea++) {
-                CLD_ComputeAnglePointsWithHitArea(other, otherArea, objX, otherYRotated,
+            for (otherArea = otherPts.ap_frame->gxfrm_hitAreas; otherArea->gxha_left != -0x80000000; otherArea++) {
+                CLD_ComputeAnglePointsWithHitArea(other, otherArea, otherXRotated, otherYRotated,
                                                   (other->gob_angle - obj->gob_angle) & 0xff0000, &otherPts);
                 if (CLD_CheckRotatedRects(&pts, &otherPts) != 0) {
                     obj->gob_pgobClidWith = other;
-                    /* No FrameInfo for rotated objects: zeros, the callback must compute it */
                     obj->gob_phaClid = area;
                     obj->gob_phaClidWith = otherArea;
                     other->gob_pgobClidWith = obj;
                     other->gob_phaClid = otherArea;
                     other->gob_phaClidWith = area;
-                    memset(&info.cld_g, 0, 2 * sizeof(FrameInfo));
+                    /* No FrameInfo for rotated objects: zeros, the callback must compute it */
+                    memset(&info.cld_g, 0, sizeof(info.cld_g));
+                    memset(&info.cld_o, 0, sizeof(info.cld_o));
                     if (obj->gob_clidFunc != NULL) {
                         /* cld_small 1: hit areas touch */
                         info.cld_small = 1;
                         info.cld_type = 1;
                         (*obj->gob_clidFunc)(obj, &info);
                     }
-                    clidFunc = other->gob_clidFunc;
-                    if (clidFunc != NULL) {
+                    if (other->gob_clidFunc != NULL) {
                         otherInfo.cld_g = info.cld_o;
                         otherInfo.cld_o = info.cld_g;
                         otherInfo.cld_small = 1;
                         otherInfo.cld_type = 1;
-                        (*clidFunc)(other, &otherInfo);
+                        (*other->gob_clidFunc)(other, &otherInfo);
                     }
                     return 1;
                 }
@@ -752,18 +413,17 @@ LAB_0041da2b:
     other->gob_phaClid = NULL;
     other->gob_phaClidWith = NULL;
     if (obj->gob_clidFunc != NULL) {
-        info.cld_type = 1;
         /* cld_small 0: only the frame boxes touch */
         info.cld_small = 0;
+        info.cld_type = 1;
         (*obj->gob_clidFunc)(obj, &info);
     }
-    clidFunc = other->gob_clidFunc;
-    if (clidFunc != NULL) {
+    if (other->gob_clidFunc != NULL) {
         otherInfo.cld_g = info.cld_o;
         otherInfo.cld_o = info.cld_g;
         otherInfo.cld_small = 0;
         otherInfo.cld_type = 1;
-        (*clidFunc)(other, &otherInfo);
+        (*other->gob_clidFunc)(other, &otherInfo);
     }
     return 1;
 }

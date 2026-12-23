@@ -4,15 +4,12 @@
    PC only: draws with scale and angle only if the object needs it, otherwise with the faster GOB_DisplayObject */
 void GOB_DisplayObjectAutoScaled(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
+    if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0 || obj->gob_angle != 0) {
         GOB_DisplayObjectScaleAndRotate(obj);
-        return;
     }
-    if (obj->gob_angle == 0) {
+    else {
         GOB_DisplayObject(obj);
-        return;
     }
-    GOB_DisplayObjectScaleAndRotate(obj);
 }
 
 /* 0x436CF0
@@ -22,19 +19,14 @@ void GOB_DisplayObjectAutoScaled(GXObject *obj)
    3DO retail (LaunchMe) address: 0x23ED4 */
 void RezInit(GXObject *obj)
 {
-    uint r;
     int n;
-    ushort *dst;
 
     if (uTimer != uRezStaticTime) {
-        dst = auRezPlut;
         uRezStaticTime = uTimer;
         uRezPlutHeader = 0xffffff01;
         auRezPlut[0] = 0;
-        for (n = 0; n < 255; n++) {
-            dst++;
-            r = UTL_ReallyRandom32();
-            *dst = (r & 1) == 0 ? 0x7fff : 0;
+        for (n = 1; n < 256; n++) {
+            auRezPlut[n] = (UTL_ReallyRandom32() & 1) == 0 ? 0x7fff : 0;
         }
     }
 }
@@ -46,36 +38,25 @@ void RezInit(GXObject *obj)
    3DO retail (LaunchMe) address: 0x23F88 */
 void RezInDraw2(GXObject *obj)
 {
-    int sumY;
-    int sumX;
-    int origX;
     GXObject *parent;
-    int drawX;
+    ObjectFunc *drawFunc;
+    int origX;
     int origY;
+    int drawX;
     int drawY;
     int origXScale;
     int origYScale;
-    ObjectFunc *drawFunc;
     uint fade;
 
-    parent = obj->gob_parent;
     RezInit(obj);
-    sumX = 0;
     /* Position relative to the parents -> position in the level */
-    if (parent == NULL) {
-        origX = obj->gob_xpos;
+    origX = obj->gob_xpos;
+    origY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
     }
-    else {
-        sumY = 0;
-        origX = obj->gob_xpos;
-        origY = obj->gob_ypos;
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            sumX += parent->gob_xpos;
-            sumY += parent->gob_ypos;
-        }
-        obj->gob_xpos = parent->gob_xpos + sumX + origX;
-        obj->gob_ypos = parent->gob_ypos + sumY + origY;
-    }
+    parent = obj->gob_parent;
     fade = auRezFade[obj->gob_flashTime];
     if (fade == 0) {
         /* Finished: back to the normal draw function of the type */
@@ -98,9 +79,8 @@ void RezInDraw2(GXObject *obj)
         obj->gob_pixc = fade;
         obj->gob_plut = NULL;
         GOB_DisplayObjectAutoScaled(obj);
-        fade = auRezFade[10 - obj->gob_flashTime];
+        obj->gob_pixc = auRezFade[10 - obj->gob_flashTime];
         obj->gob_plut = auRezPlut;
-        obj->gob_pixc = fade;
         GOB_DisplayObjectAutoScaled(obj);
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             obj->gob_xpos = drawX;
@@ -123,38 +103,24 @@ void RezInDraw2(GXObject *obj)
    3DO retail (LaunchMe) address: 0x24140 */
 void RezInDraw(GXObject *obj)
 {
-    int sumX;
-    int sumY;
-    int origY;
     GXObject *parent;
     int origX;
+    int origY;
     int drawX;
     int drawY;
     int origXScale;
     int origYScale;
     uint fade;
 
-    parent = obj->gob_parent;
     RezInit(obj);
-    sumX = 0;
     /* Position relative to the parents -> position in the level */
-    if (parent == NULL) {
-        origY = obj->gob_ypos;
-        origX = obj->gob_xpos;
+    origX = obj->gob_xpos;
+    origY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
     }
-    else {
-        sumY = 0;
-        origX = obj->gob_xpos;
-        origY = obj->gob_ypos;
-        while (parent->gob_parent != NULL) {
-            sumX += parent->gob_xpos;
-            sumY += parent->gob_ypos;
-            parent = parent->gob_parent;
-            drawX = origY;
-        }
-        obj->gob_xpos = parent->gob_xpos + sumX + origX;
-        obj->gob_ypos = parent->gob_ypos + sumY + origY;
-    }
+    parent = obj->gob_parent;
     fade = auRezFade[obj->gob_flashTime];
     obj->gob_flashTime++;
     if (fade == 0) {
@@ -168,8 +134,8 @@ void RezInDraw(GXObject *obj)
         RezInDraw2(obj);
     }
     else {
-        obj->gob_pixc = fade;
         /* Only the static, fading in */
+        obj->gob_pixc = fade;
         obj->gob_plut = auRezPlut;
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             drawX = obj->gob_xpos;
@@ -199,43 +165,27 @@ void RezInDraw(GXObject *obj)
    3DO retail (LaunchMe) address: 0x242A8 */
 void RezOutDraw2(GXObject *obj)
 {
-    int sumX;
-    int sumY;
-    int origY;
     GXObject *parent;
     int origX;
+    int origY;
     int drawX;
     int drawY;
     int origXScale;
     int origYScale;
-    uint step;
 
-    parent = obj->gob_parent;
     RezInit(obj);
-    sumX = 0;
     /* Position relative to the parents -> position in the level */
-    if (parent == NULL) {
-        origY = obj->gob_ypos;
-        origX = obj->gob_xpos;
+    origX = obj->gob_xpos;
+    origY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
     }
-    else {
-        sumY = 0;
-        origX = obj->gob_xpos;
-        origY = obj->gob_ypos;
-        while (parent->gob_parent != NULL) {
-            sumX += parent->gob_xpos;
-            sumY += parent->gob_ypos;
-            parent = parent->gob_parent;
-            drawX = origY;
-        }
-        obj->gob_xpos = parent->gob_xpos + origX + sumX;
-        obj->gob_ypos = parent->gob_ypos + sumY + origY;
-    }
-    step = obj->gob_flashTime;
-    if (step < 11) {
+    parent = obj->gob_parent;
+    if ((uint)obj->gob_flashTime < 11) {
         /* Only the static, fading out */
-        obj->gob_pixc = auRezFade[10 - step];
-        obj->gob_flashTime = step + 1;
+        obj->gob_pixc = auRezFade[10 - obj->gob_flashTime];
+        obj->gob_flashTime++;
         obj->gob_plut = auRezPlut;
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             drawX = obj->gob_xpos;
@@ -256,8 +206,8 @@ void RezOutDraw2(GXObject *obj)
         obj->gob_flashTime = 0;
         obj->gob_pixc = 0;
         obj->gob_plut = NULL;
-        /* Finished: remove the object, unless it is to stay */
         obj->gob_drawFunc = aObjectTypeTable[obj->gob_type].gdat_drawFunc;
+        /* Finished: remove the object, unless it is to stay */
         if ((obj->gob_flags2 & OB2_REZ_KEEP) == 0) {
             GOB_RemoveAnyObject(obj);
         }
@@ -273,8 +223,6 @@ void RezOutDraw2(GXObject *obj)
    over the object; then RezOutDraw2 */
 void RezOutDraw(GXObject *obj)
 {
-    int sumY;
-    int sumX;
     GXObject *parent;
     int origX;
     int origY;
@@ -284,28 +232,19 @@ void RezOutDraw(GXObject *obj)
     int origYScale;
     uint fade;
 
-    parent = obj->gob_parent;
     RezInit(obj);
-    sumX = 0;
     /* Position relative to the parents -> position in the level */
-    if (parent == NULL) {
-        origX = obj->gob_xpos;
+    origX = obj->gob_xpos;
+    origY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
     }
-    else {
-        sumY = 0;
-        origX = obj->gob_xpos;
-        origY = obj->gob_ypos;
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            sumX += parent->gob_xpos;
-            sumY += parent->gob_ypos;
-        }
-        obj->gob_xpos = parent->gob_xpos + sumX + origX;
-        obj->gob_ypos = parent->gob_ypos + sumY + origY;
-    }
+    parent = obj->gob_parent;
     fade = auRezFade[obj->gob_flashTime];
     if (fade == 0) {
-        obj->gob_flashTime = 0;
         /* Then the static fades out */
+        obj->gob_flashTime = 0;
         obj->gob_drawFunc = RezOutDraw2;
         if (parent != NULL) {
             obj->gob_xpos = origX;

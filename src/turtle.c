@@ -24,36 +24,25 @@ int TurtleGetNeckCurve(int along)
 void TurtleScaleForAngleTable(int *dx, int *dy)
 {
     int larger;
-    int nShift;
-    byte shift;
-    uint sign;
     int limit;
-    uint x;
+    int nShift;
 
-    limit = 0x10000;
-    sign = *dy >> 31;
-    x = *dx;
-    larger = (*dy ^ sign) - sign;
-    nShift = (x ^ ((int)x >> 31)) - ((int)x >> 31);
-    if (larger <= nShift) {
-        larger = nShift;
+    larger = abs(*dy);
+    if (larger <= abs(*dx)) {
+        larger = abs(*dx);
     }
-    for (nShift = 0; nShift < 8; nShift++) {
-        if (larger < limit) {
-            break;
-        }
+    limit = 0x10000;
+    for (nShift = 0; nShift < 8 && larger >= limit; nShift++) {
         limit *= 2;
     }
     nShift = 3 - nShift;
-    shift = (byte)nShift;
     if (nShift > 0) {
-        *dx = x << (shift & 0x1f);
-        *dy <<= shift & 0x1f;
-        return;
+        *dx <<= nShift;
+        *dy <<= nShift;
     }
-    if (nShift < 0) {
-        *dx = (int)x >> (-shift & 0x1f);
-        *dy >>= -shift & 0x1f;
+    else if (nShift < 0) {
+        *dx >>= -nShift;
+        *dy >>= -nShift;
     }
 }
 
@@ -71,19 +60,7 @@ void TurtleHeadUpdate(GXObject *headObj)
     int dy;
     int dx;
 
-    headObj->gob_xold = headObj->gob_xpos;
-    headObj->gob_yold = headObj->gob_ypos;
-    headObj->gob_oldFlags = headObj->gob_flags;
-    headObj->gob_oldGroup = headObj->gob_currentFrameGroup;
-    headObj->gob_oldIndex = headObj->gob_currentFrameIndex;
-    headObj->gob_leftEdge = 0;
-    flags2 = headObj->gob_flags2;
-    headObj->gob_rightEdge = 0;
-    headObj->gob_topEdge = 0;
-    headObj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    headObj->gob_flags2 = flags2;
-    headObj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)headObj);
     if (OBI_CheckRemoveObject(headObj) != 0) {
         return;
     }
@@ -124,10 +101,7 @@ void TurtleHeadUpdate(GXObject *headObj)
             }
         }
         if (headObj->gob_xold == headObj->gob_xpos) {
-            if (headObj->gob_platHitType == -1) {
-                headObj->gob_platform = NULL;
-            }
-            headObj->gob_platHitType = -1;
+            GOB_ResetPlatformHit((GXObject *)headObj);
             return;
         }
         dx = headObj->gob_xpos - headObj->gob_xold;
@@ -150,10 +124,7 @@ void TurtleHeadUpdate(GXObject *headObj)
         }
         headObj->gob_angle = temp;
     }
-    if (headObj->gob_platHitType == -1) {
-        headObj->gob_platform = NULL;
-    }
-    headObj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)headObj);
 }
 
 /* 0x437790
@@ -172,19 +143,7 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
 
     headY = pTurtleHead->gob_ypos;
     alongX = pTurtleHead->gob_xpos;
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         obj->gob_flags2 = pTurtle->gob_flags2;
         if (GOB_GetHotSpot(pTurtle, 0, 0, &spotX, &spotY) == 0) {
@@ -231,10 +190,7 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
             }
             obj->gob_angle = alongX;
         }
-        if (obj->gob_platHitType == -1) {
-            obj->gob_platform = NULL;
-        }
-        obj->gob_platHitType = -1;
+        GOB_ResetPlatformHit((GXObject *)obj);
     }
 }
 

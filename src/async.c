@@ -16,7 +16,7 @@ void ASYNC_LoadFileToMem(CDIO_Directory *dir, int fileNo, AsyncLoad *load, void 
 {
     CDIO_File *file;
     int rounded;
-    uint size;
+    int size;
 
     load->asl_state = 0;
     file = &load->asl_file;
@@ -25,7 +25,7 @@ void ASYNC_LoadFileToMem(CDIO_Directory *dir, int fileNo, AsyncLoad *load, void 
     rounded = file->size + 2047;
     size = rounded / 2048 * 2048;
     /* Too big: load only what fits */
-    if (destSize < (int)size) {
+    if (destSize < size) {
         DEBUG_PrintToDebugger(szErrLoadTooBig, size, destSize);
         size = destSize;
     }

@@ -515,7 +515,7 @@ int TILE_PushDown(GXObject *obj, M1Block *block)
 int TILE_PushUp(GXObject *obj, M1Block *block)
 {
     int contourY;
-    uint yInTile;
+    int yInTile;
 
     /* Contour: onto its surface */
     yInTile = obj->gob_checkYpos & 0x1fffff;
@@ -529,7 +529,7 @@ int TILE_PushUp(GXObject *obj, M1Block *block)
         return 1;
     }
     contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, obj->gob_checkXpos & 0x1fffff);
-    if (contourY == 0 || (int)yInTile < contourY - 0x10000) {
+    if (contourY == 0 || yInTile < contourY - 0x10000) {
         return 0;
     }
     obj->gob_ypos += contourY - yInTile;
@@ -645,7 +645,7 @@ int TILE_PushPlayerDown(GXObject *obj, M1Block *block)
 int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
 {
     int contourY;
-    uint yInTile;
+    int yInTile;
 
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushUp(obj, block);
@@ -662,7 +662,7 @@ int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
         return 1;
     }
     contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, obj->gob_checkXpos & 0x1fffff);
-    if (contourY == 0 || (int)yInTile < contourY - 0x10000) {
+    if (contourY == 0 || yInTile < contourY - 0x10000) {
         return 0;
     }
     obj->gob_ypos += contourY - yInTile;
@@ -703,7 +703,7 @@ int TILE_SlopeCeiling(GXObject *obj, M1Block *block)
 {
     E_TILE slope;
     int surfaceY;
-    uint yInTile;
+    int yInTile;
     uint xInTile;
     uint probeY;
 
@@ -716,7 +716,7 @@ int TILE_SlopeCeiling(GXObject *obj, M1Block *block)
     if (slope < (TIL_CEIL_SOLID_TL | TIL_WATER)) {
         if (slope == TIL_CEIL_SOLID_TL) {
             surfaceY = 0x1f0000 - xInTile;
-            if ((int)yInTile <= surfaceY) {
+            if (yInTile <= surfaceY) {
                 obj->gob_ypos += surfaceY - yInTile;
                 obj->gob_bottomEdge = (probeY & 0xffe00000) + surfaceY;
                 if (obj->gob_topEdge != 0) {

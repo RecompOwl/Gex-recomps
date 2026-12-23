@@ -242,19 +242,7 @@ void CyanSkullDoit(CyanSkull *obj)
     }
     for (i = 0; i < 6; i++) {
         skull = apCyanSkulls[i];
-        skull->gob_xold = skull->gob_xpos;
-        skull->gob_yold = skull->gob_ypos;
-        skull->gob_oldFlags = skull->gob_flags;
-        skull->gob_oldGroup = skull->gob_currentFrameGroup;
-        skull->gob_oldIndex = skull->gob_currentFrameIndex;
-        skull->gob_leftEdge = 0;
-        skull->gob_rightEdge = 0;
-        skull->gob_topEdge = 0;
-        skull->gob_bottomEdge = 0;
-        flags2 = skull->gob_flags2;
-        flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-        skull->gob_flags2 = flags2;
-        skull->gob_flags2 = flags2 & ~OB2_IN_WATER;
+        GOB_SaveOldState((GXObject *)skull);
         skull->skl_oldAngle = skull->skl_angle;
         if (bOrbit != 0) {
             skull->skl_angle = skull->skl_angle + ((spin3 / 2) >> 16) + step;
@@ -378,26 +366,17 @@ void CyanSkullDoit(CyanSkull *obj)
             angle = skull->skl_angle;
             if (angle < 64) {
                 if (skull->skl_oldAngle < 64 || skull->skl_oldAngle >= 100) {
-                    if (skull->gob_platHitType == -1) {
-                        skull->gob_platform = NULL;
-                    }
-                    skull->gob_platHitType = -1;
+                    GOB_ResetPlatformHit((GXObject *)skull);
                     continue;
                 }
             }
             else if (angle >= 100 || skull->skl_oldAngle >= 64) {
                 if (angle >= 64) {
-                    if (skull->gob_platHitType == -1) {
-                        skull->gob_platform = NULL;
-                    }
-                    skull->gob_platHitType = -1;
+                    GOB_ResetPlatformHit((GXObject *)skull);
                     continue;
                 }
                 if (skull->skl_oldAngle < 64 || skull->skl_oldAngle >= 100) {
-                    if (skull->gob_platHitType == -1) {
-                        skull->gob_platform = NULL;
-                    }
-                    skull->gob_platHitType = -1;
+                    GOB_ResetPlatformHit((GXObject *)skull);
                     continue;
                 }
             }
@@ -417,368 +396,51 @@ void CyanSkullDoit(CyanSkull *obj)
             iSkullRadiusVel = -0x30000;
             iSkullRadiusAccl = 0x4000;
         }
-        if (skull->gob_platHitType == -1) {
-            skull->gob_platform = NULL;
-        }
-        skull->gob_platHitType = -1;
+        GOB_ResetPlatformHit((GXObject *)skull);
     }
 }
 
 /* 0x43C490
-   Place and size of a skull on the tilted circle. The long blocks are the inlined sine function */
+   Place and size of a skull on the tilted circle */
 void CyanSkullDraw(CyanSkull *obj)
 {
+    int angle;
     int radius;
     int depth;
-    int *table;
-    int invScale;
-    int *table3;
-    uint cosine;
-    uint sine;
-    uint sinTilt;
-    uint sign;
-    uint angle;
-    int negValue;
     int dist;
+    int scale;
+    uint savedPixc;
 
     angle = obj->skl_angle;
-    cosine = (iWheelSpin << 3) >> 31;
-    if ((int)angle < 0) {
-        if ((int)angle < -0x100) {
-            sine = (int)-angle >> 31;
-            radius = ((((-angle ^ sine) - sine) & 0xff) ^ sine) - sine;
-            if (radius <= 128) {
-                if (radius <= 64) {
-                    sine = aiSinQuarter[radius];
-                }
-                else {
-                    sine = aiSinQuarter[128 - radius];
-                }
-            }
-            else if (radius - 128 <= 0x40) {
-                sine = -aiSinQuarter[radius - 128];
-            }
-            else {
-                sine = -aiSinQuarter[0x100 - radius];
-            }
-        }
-        else if ((int)angle < -0x80) {
-            if ((int)(-0x80 - angle) <= 0x40) {
-                sine = -aiSinQuarter[-0x80 - angle];
-            }
-            else {
-                sine = -aiSinQuarter[angle + 0x100];
-            }
-        }
-        else {
-            if ((int)angle > -65) {
-                table = aiSinQuarter;
-                goto LAB_0043c610;
-            }
-            sine = aiSinQuarter[angle + 0x80];
-        }
-    LAB_0043c61b:
-        sine = -sine;
-    }
-    else if ((int)angle <= 0x100) {
-        if ((int)angle > 0x80) {
-            if ((int)(angle - 0x80) <= 0x40) {
-                sine = aiSinQuarter[angle - 0x80];
-            }
-            else {
-                table = aiSinQuarter + 0x100;
-            LAB_0043c610:
-                sine = table[-angle];
-            }
-            goto LAB_0043c61b;
-        }
-        if ((int)angle <= 64) {
-            sine = aiSinQuarter[angle];
-        }
-        else {
-            sine = aiSinQuarter[0x80 - angle];
-        }
-    }
-    else {
-        sine = (int)angle >> 31;
-        radius = ((((angle ^ sine) - sine) & 0xff) ^ sine) - sine;
-        if (radius > 128) {
-            if (radius - 128 <= 0x40) {
-                sine = aiSinQuarter[radius - 128];
-            }
-            else {
-                sine = aiSinQuarter[0x100 - radius];
-            }
-            goto LAB_0043c61b;
-        }
-        if (radius <= 64) {
-            sine = aiSinQuarter[radius];
-        }
-        else {
-            sine = aiSinQuarter[128 - radius];
-        }
-    }
-    radius = (int)(iSkullRadius + (((iWheelSpin << 3) ^ cosine) - cosine)) >> 8;
-    cosine = angle + 0x40;
-    if ((int)cosine < 0) {
-        if ((int)cosine < -256) {
-            cosine = (int)(-angle - 64) >> 31;
-            depth = (((((-angle - 0x40) ^ cosine) - cosine) & 0xff) ^ cosine) - cosine;
-            if (depth <= 128) {
-                if (depth <= 64) {
-                    negValue = aiSinQuarter[depth];
-                }
-                else {
-                    depth *= 4;
-                    negValue = *(int *)((int)(aiSinQuarter + 128) - depth);
-                }
-            }
-            else if (depth - 128 <= 0x40) {
-                negValue = -aiSinQuarter[depth - 128];
-            }
-            else {
-                negValue = -aiSinQuarter[0x100 - depth];
-            }
-        }
-        else if ((int)cosine < -128) {
-            if ((int)(-0xc0 - angle) <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negValue = -aiSinQuarter[-0xc0 - angle];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negValue = -aiSinQuarter[angle + 0x140];
-            }
-        }
-        else {
-            if ((int)cosine > -65) {
-                depth = angle * 4;
-                negValue = *(int *)((int)(aiSinQuarter - 64) - depth);
-                goto LAB_0043c792;
-            }
-            negValue = aiSinQuarter[angle + 0xc0];
-        }
-    LAB_0043c792:
-        cosine = -negValue;
-    }
-    else if ((int)cosine <= 256) {
-        if ((int)cosine > 128) {
-            if ((int)(angle - 0x40) <= 0x40) {
-                negValue = aiSinQuarter[angle - 0x40];
-            }
-            else {
-                negValue = aiSinQuarter[0xc0 - angle];
-            }
-            goto LAB_0043c792;
-        }
-        if ((int)cosine <= 64) {
-            cosine = aiSinQuarter[angle + 0x40];
-        }
-        else {
-            cosine = aiSinQuarter[0x40 - angle];
-        }
-    }
-    else {
-        sinTilt = (int)cosine >> 31;
-        depth = ((((cosine ^ sinTilt) - sinTilt) & 0xff) ^ sinTilt) - sinTilt;
-        if (depth > 128) {
-            if (depth - 128 > 0x40) {
-                depth *= 4;
-                negValue = *(int *)((int)(aiSinQuarter + 0x100) - depth);
-                goto LAB_0043c792;
-            }
-            negValue = aiSinQuarter[depth - 128];
-            goto LAB_0043c792;
-        }
-        if (depth <= 64) {
-            cosine = aiSinQuarter[depth];
-        }
-        else {
-            cosine = aiSinQuarter[128 - depth];
-        }
-    }
-    if (iSkullTilt < 0) {
-        if (iSkullTilt < -256) {
-            depth = -iSkullTilt % 256;
-            if (depth <= 128) {
-                if (depth <= 64) {
-                    sinTilt = aiSinQuarter[depth];
-                }
-                else {
-                    sinTilt = aiSinQuarter[128 - depth];
-                }
-            }
-            else if (depth - 128 <= 0x40) {
-                sinTilt = -aiSinQuarter[depth - 128];
-            }
-            else {
-                sinTilt = -aiSinQuarter[0x100 - depth];
-            }
-        }
-        else if (iSkullTilt < -128) {
-            if (-128 - iSkullTilt <= 0x40) {
-                sinTilt = -aiSinQuarter[-128 - iSkullTilt];
-            }
-            else {
-                sinTilt = -aiSinQuarter[iSkullTilt + 0x100];
-            }
-        }
-        else {
-            if (iSkullTilt > -65) {
-                table = aiSinQuarter;
-                goto LAB_0043c927;
-            }
-            sinTilt = aiSinQuarter[iSkullTilt + 128];
-        }
-    LAB_0043c934:
-        sinTilt = -sinTilt;
-    }
-    else if (iSkullTilt <= 256) {
-        if (iSkullTilt > 128) {
-            if (iSkullTilt - 128 <= 0x40) {
-                sinTilt = aiSinQuarter[iSkullTilt - 128];
-            }
-            else {
-                table = aiSinQuarter + 0x100;
-            LAB_0043c927:
-                sinTilt = table[-iSkullTilt];
-            }
-            goto LAB_0043c934;
-        }
-        if (iSkullTilt <= 64) {
-            sinTilt = aiSinQuarter[iSkullTilt];
-        }
-        else {
-            sinTilt = aiSinQuarter[128 - iSkullTilt];
-        }
-    }
-    else {
-        depth = iSkullTilt % 256;
-        if (depth > 128) {
-            if (depth - 128 <= 0x40) {
-                sinTilt = aiSinQuarter[depth - 128];
-            }
-            else {
-                sinTilt = aiSinQuarter[0x100 - depth];
-            }
-            goto LAB_0043c934;
-        }
-        if (depth <= 64) {
-            sinTilt = aiSinQuarter[depth];
-        }
-        else {
-            sinTilt = aiSinQuarter[128 - depth];
-        }
-    }
-    depth = (((int)sine >> 8) * radius) >> 8;
-    sine = iSkullTilt + 64;
-    if ((int)sine < 0) {
-        if ((int)sine < -256) {
-            sine = (int)(-iSkullTilt - 64U) >> 31;
-            invScale = (((((-iSkullTilt - 0x40U) ^ sine) - sine) & 0xff) ^ sine) - sine;
-            if (invScale <= 0x80) {
-                if (invScale <= 64) {
-                    negValue = aiSinQuarter[invScale];
-                }
-                else {
-                    negValue = aiSinQuarter[0x80 - invScale];
-                }
-            }
-            else if (invScale - 0x80 <= 0x40) {
-                negValue = -aiSinQuarter[invScale - 0x80];
-            }
-            else {
-                negValue = -aiSinQuarter[0x100 - invScale];
-            }
-        }
-        else if ((int)sine < -128) {
-            if (-192 - iSkullTilt <= 0x40) {
-                negValue = -aiSinQuarter[-192 - iSkullTilt];
-            }
-            else {
-                negValue = -aiSinQuarter[iSkullTilt + 320];
-            }
-        }
-        else {
-            if ((int)sine > -65) {
-                table3 = aiSinQuarter - 64;
-                goto LAB_0043cac7;
-            }
-            negValue = aiSinQuarter[iSkullTilt + 192];
-        }
-    }
-    else if ((int)sine <= 256) {
-        if ((int)sine <= 128) {
-            if ((int)sine <= 64) {
-                sine = aiSinQuarter[iSkullTilt + 64];
-            }
-            else {
-                sine = aiSinQuarter[64 - iSkullTilt];
-            }
-            goto LAB_0043cad6;
-        }
-        if (iSkullTilt - 64 <= 0x40) {
-            negValue = aiSinQuarter[iSkullTilt - 64];
-        }
-        else {
-            table3 = aiSinQuarter + 192;
-        LAB_0043cac7:
-            negValue = table3[-iSkullTilt];
-        }
-    }
-    else {
-        sign = (int)sine >> 31;
-        invScale = ((((sine ^ sign) - sign) & 0xff) ^ sign) - sign;
-        if (invScale <= 0x80) {
-            if (invScale <= 64) {
-                sine = aiSinQuarter[invScale];
-            }
-            else {
-                sine = aiSinQuarter[0x80 - invScale];
-            }
-            goto LAB_0043cad6;
-        }
-        if (invScale - 0x80 <= 0x40) {
-            negValue = aiSinQuarter[invScale - 0x80];
-        }
-        else {
-            negValue = aiSinQuarter[0x100 - invScale];
-        }
-    }
-    sine = -negValue;
-LAB_0043cad6:
+    radius = (iSkullRadius + abs(iWheelSpin << 3)) >> 8;
+    depth = ((UTL_Sin(angle) >> 8) * radius) >> 8;
     /* Distance to the viewer from the tilt: size */
-    invScale = 0x10000000;
-    dist = 0x10000 - ((((int)sine >> 8) * depth) >> 7);
-    if (dist >= 16) {
-        invScale = (int)(0x10000000 / (__int64)(dist >> 4));
-    }
-    obj->gob_xScale = invScale;
-    obj->gob_yScale = invScale;
-    obj->gob_xpos = pMorphina->gob_xpos + ((int)cosine >> 8) * radius;
-    obj->gob_ypos = pMorphina->gob_ypos + ((int)sinTilt >> 8) * depth + iSkullOffsetY;
-    cosine = obj->gob_flashTime - 1;
-    obj->gob_flashTime = cosine;
-    if ((int)cosine < 0) {
+    dist = 0x10000 - (((UTL_Cos(iSkullTilt) >> 8) * depth) >> 7);
+    scale = dist < 16 ? 0x10000000 : 0x10000000 / (dist >> 4);
+    obj->gob_xScale = scale;
+    obj->gob_yScale = scale;
+    obj->gob_xpos = pMorphina->gob_xpos + (UTL_Cos(angle) >> 8) * radius;
+    obj->gob_ypos = pMorphina->gob_ypos + (UTL_Sin(iSkullTilt) >> 8) * depth + iSkullOffsetY;
+    obj->gob_flashTime--;
+    if (obj->gob_flashTime < 0) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        if ((int)angle > 16 && (int)angle < 112) {
-            angle = obj->gob_pixc;
+        if (angle > 16 && angle < 112) {
             /* Skulls in front are drawn twice, so they glow */
+            savedPixc = obj->gob_pixc;
             obj->gob_pixc = 0x1f801c80;
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-            obj->gob_pixc = angle;
+            obj->gob_pixc = savedPixc;
         }
     }
+    else if ((obj->gob_flashTime & 1) != 0) {
+        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+    }
     else {
-        angle = (int)cosine >> 31;
-        if (((((cosine ^ angle) - angle) & 1) ^ angle) != angle) {
-            GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-            return;
-        }
-        angle = obj->gob_pixc;
+        /* Hit: flashes every second frame */
+        savedPixc = obj->gob_pixc;
         obj->gob_pixc = 0x1d001d00;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        obj->gob_pixc = angle;
+        obj->gob_pixc = savedPixc;
     }
 }
 

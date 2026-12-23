@@ -146,218 +146,53 @@ void RezBossShoot(RezBoss *rez)
 /* 0x42F910
    Beam from the hand of Rez (hot spot 0) down to the floor at y = 576, with a spark where it lands. angle:
    0-255.
-   The line is kept for RezBossBeamHitsGex. The long blocks are the sine function, inlined twice (tangent = sin
-   / cos) */
+   The line is kept for RezBossBeamHitsGex */
 void RezBossDrawBeam(RezBoss *rez, int angle)
 {
-    int foldedB;
-    int foldedA;
-    int foldedD;
-    int foldedC;
     Particle *spark;
-    int invZoom;
-    int handX;
     E_OB flipX;
-    int x0;
-    int x1;
-    uint sign;
-    uint *entry2;
-    int *entry;
-    int x3;
-    int negCos;
-    int cosine;
-    int y0;
-    int reach;
-    int floorX;
-    int x2;
     int spotX;
     int spotY;
-    int floorX2;
+    int handX;
+    int handY;
     int handX2;
-    int savedX;
-    int savedY;
-    int y1;
-    int dx;
+    int handY2;
+    int floorX;
+    int floorX2;
+    int cosine;
+    int reach;
+    int invZoom;
+    int screenX;
+    int screenY;
+    int floorY;
     int origGroup;
-    uint sine;
+    int origIndex;
+    int origX;
+    int origY;
 
     if (GOB_GetHotSpot((GXObject *)rez, 0, 0, &spotX, &spotY) == 0) {
         return;
     }
     handX = spotX + rez->gob_xpos;
-    iRezBeamY0 = spotY + rez->gob_ypos;
+    handY = spotY + rez->gob_ypos;
     flipX = rez->gob_flags & OB_FLIPX;
-    /* savedX, savedY and handX2 first hold y0, y1 and x1 of the beam; at the end they save the position and
-   frame of Rez */
-    savedY = iRezBeamY0 + 0x10000;
-    handX2 = (flipX == 0 ? 0x10000 : -0x10000) + handX;
-    /* Cosine of the angle */
-    sine = angle + 64;
-    if ((int)sine < 0) {
-        if ((int)sine < -256) {
-            sine = (int)(-angle - 64U) >> 31;
-            foldedA = (((((-angle - 0x40U) ^ sine) - sine) & 0xff) ^ sine) - sine;
-            if (foldedA <= 128) {
-                if (foldedA <= 64) {
-                    negCos = aiSinQuarter[foldedA];
-                }
-                else {
-                    negCos = aiSinQuarter[128 - foldedA];
-                }
-            }
-            else if (foldedA - 128 <= 0x40) {
-                negCos = -aiSinQuarter[foldedA - 128];
-            }
-            else {
-                negCos = -aiSinQuarter[0x100 - foldedA];
-            }
-        }
-        else if ((int)sine < -128) {
-            if (-0xc0 - angle <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negCos = -aiSinQuarter[-0xc0 - angle];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negCos = -aiSinQuarter[angle + 320];
-            }
-        }
-        else if ((int)sine < -64) {
-            negCos = aiSinQuarter[angle + 0xc0];
-        }
-        else {
-            negCos = (aiSinQuarter - 64)[-angle];
-        }
-    LAB_0042fb00:
-        sine = -negCos;
-    }
-    else if ((int)sine <= 256) {
-        if ((int)sine > 128) {
-            if (angle - 64 <= 0x40) {
-                negCos = aiSinQuarter[angle - 64];
-            }
-            else {
-                negCos = aiSinQuarter[0xc0 - angle];
-            }
-            goto LAB_0042fb00;
-        }
-        if ((int)sine <= 64) {
-            sine = aiSinQuarter[angle + 64];
-        }
-        else {
-            sine = aiSinQuarter[64 - angle];
-        }
-    }
-    else {
-        sign = (int)sine >> 31;
-        foldedB = ((((sine ^ sign) - sign) & 0xff) ^ sign) - sign;
-        if (foldedB > 128) {
-            if (foldedB - 128 <= 0x40) {
-                negCos = aiSinQuarter[foldedB - 128];
-            }
-            else {
-                negCos = aiSinQuarter[0x100 - foldedB];
-            }
-            goto LAB_0042fb00;
-        }
-        if (foldedB <= 64) {
-            sine = aiSinQuarter[foldedB];
-        }
-        else {
-            sine = aiSinQuarter[128 - foldedB];
-        }
-    }
-    /* Sine of the angle, with the sign turned round */
-    cosine = (int)sine >> 8;
+    /* One pixel wide at the hand */
+    handX2 = flipX == 0 ? handX + 0x10000 : handX - 0x10000;
+    handY2 = handY + 0x10000;
+    iRezBeamY0 = handY;
+    /* Way to the side: height * tangent */
+    cosine = UTL_Cos(angle) >> 8;
     if (cosine == 0) {
         cosine = 1;
     }
-    if (angle < 0) {
-        if (angle < -0x100) {
-            foldedC = -angle % 0x100;
-            if (foldedC <= 128) {
-                if (foldedC > 64) {
-                    entry2 = aiSinQuarter + 128 - foldedC;
-                    goto LAB_0042fc64;
-                }
-                sine = aiSinQuarter[foldedC];
-            }
-            else if (foldedC - 128 <= 0x40) {
-                sine = -aiSinQuarter[foldedC - 128];
-            }
-            else {
-                sine = -aiSinQuarter[0x100 - foldedC];
-            }
-        }
-        else if (angle < -0x80) {
-            if (-0x80 - angle <= 0x40) {
-                sine = -aiSinQuarter[-0x80 - angle];
-            }
-            else {
-                sine = -aiSinQuarter[angle + 0x100];
-            }
-        }
-        else {
-            if (angle > -65) {
-                entry = aiSinQuarter;
-                entry2 = (uint *)(entry - angle);
-                goto LAB_0042fc64;
-            }
-            sine = aiSinQuarter[angle + 0x80];
-        }
-    }
-    else if (angle <= 0x100) {
-        if (angle <= 0x80) {
-            if (angle <= 64) {
-                sine = aiSinQuarter[angle];
-            }
-            else {
-                sine = aiSinQuarter[0x80 - angle];
-            }
-            goto LAB_0042fc68;
-        }
-        if (angle - 0x80 > 0x40) {
-            entry2 = (uint *)(aiSinQuarter + 0x100 - angle);
-            goto LAB_0042fc64;
-        }
-        sine = aiSinQuarter[angle - 0x80];
-    }
-    else {
-        foldedD = angle % 0x100;
-        if (foldedD <= 128) {
-            if (foldedD <= 64) {
-                sine = aiSinQuarter[foldedD];
-            }
-            else {
-                sine = aiSinQuarter[128 - foldedD];
-            }
-            goto LAB_0042fc68;
-        }
-        if (foldedD - 128 <= 0x40) {
-            sine = aiSinQuarter[foldedD - 128];
-        }
-        else {
-            entry2 = (uint *)(aiSinQuarter + 0x100 - foldedD);
-        LAB_0042fc64:
-            sine = *entry2;
-        }
-    }
-    sine = -sine;
-LAB_0042fc68:
-    reach = (((int)(sine << 8) / cosine) >> 8) * ((0x2400000 - iRezBeamY0) >> 8);
-    dx = -reach;
-    if (flipX != 0) {
-        dx = reach;
-    }
-    floorX = dx + handX;
+    reach = (((UTL_Sin(angle) << 8) / cosine) >> 8) * ((0x2400000 - handY) >> 8);
+    floorX = flipX == 0 ? handX - reach : handX + reach;
+    /* Six pixels wide on the floor, the line for the collision is in the middle */
     floorX2 = floorX - 0x60000;
-    iRezBeamX1 = floorX - 0x30000;
-    /* Spark where the beam meets the floor */
-    iRezBeamY1 = 0x2400000;
     iRezBeamX0 = handX;
-    spotX = handX;
-    spotY = iRezBeamY0;
-    savedX = iRezBeamY0;
+    iRezBeamX1 = floorX - 0x30000;
+    iRezBeamY1 = 0x2400000;
+    /* Spark where the beam meets the floor */
     spark = (Particle *)GOB_AddObject(OBT_PARTICLE, floorX - 0x30000, 0x2400000, pPlayerObjectLoadData);
     if (spark != NULL) {
         spark->gob_flags |= OB_ALLOWYCHANGE;
@@ -370,32 +205,28 @@ LAB_0042fc68:
         spark->gob_flags2 |= OB2_SCALED_DRAW;
         GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)rez);
     }
-    if (iZoom <= 16) {
-        invZoom = 0x10000000;
-    }
-    else {
-        invZoom = (int)(0x10000000 / (__int64)(iZoom >> 4));
-    }
+    /* Level position -> screen position with the zoom */
+    invZoom = iZoom <= 16 ? 0x10000000 : 0x10000000 / (iZoom >> 4);
     invZoom >>= 8;
-    x0 = ((handX - iZoomCentreX) >> 8) * invZoom - iCameraX + iZoomCentreX + iZoomShiftX;
-    x2 = ((floorX - iZoomCentreX) >> 8) * invZoom - iCameraX + iZoomCentreX + iZoomShiftX;
-    x1 = ((handX2 - iZoomCentreX) >> 8) * invZoom - iCameraX + iZoomCentreX + iZoomShiftX;
-    x3 = ((floorX2 - iZoomCentreX) >> 8) * invZoom - iCameraX + iZoomCentreX + iZoomShiftX;
-    y0 = ((savedX - iZoomCentreY) >> 8) * invZoom - iCameraY + iZoomShiftY + iZoomCentreY;
-    y1 = ((savedY - iZoomCentreY) >> 8) * invZoom - iCameraY + iZoomShiftY + iZoomCentreY;
-    floorX2 = ((0x2400000 - iZoomCentreY) >> 8) * invZoom - iCameraY + iZoomShiftY + iZoomCentreY;
-    handX2 = rez->gob_currentFrameIndex;
+    screenX = iZoomCentreX + iZoomShiftX - iCameraX;
+    screenY = iZoomCentreY + iZoomShiftY - iCameraY;
+    floorY = ((0x2400000 - iZoomCentreY) >> 8) * invZoom + screenY;
+    origIndex = rez->gob_currentFrameIndex;
     origGroup = rez->gob_currentFrameGroup;
-    savedY = rez->gob_ypos;
-    savedX = rez->gob_xpos;
+    origY = rez->gob_ypos;
+    origX = rez->gob_xpos;
+    /* The beam is frame 0 of animation 0x12, stretched to 4 corners */
     rez->gob_currentFrameGroup = 18;
     rez->gob_currentFrameIndex = 0;
-    /* The beam is frame 0 of animation 0x12, stretched to 4 corners */
-    GOB_DisplayCelToQuad((GXObject *)rez, 0, x0, y0, x1, y1, x2, floorX2, x3, floorX2);
+    GOB_DisplayCelToQuad(
+        (GXObject *)rez, 0, ((handX - iZoomCentreX) >> 8) * invZoom + screenX,
+        ((handY - iZoomCentreY) >> 8) * invZoom + screenY, ((handX2 - iZoomCentreX) >> 8) * invZoom + screenX,
+        ((handY2 - iZoomCentreY) >> 8) * invZoom + screenY, ((floorX - iZoomCentreX) >> 8) * invZoom + screenX, floorY,
+        ((floorX2 - iZoomCentreX) >> 8) * invZoom + screenX, floorY);
     rez->gob_currentFrameGroup = origGroup;
-    rez->gob_currentFrameIndex = handX2;
-    rez->gob_xpos = savedX;
-    rez->gob_ypos = savedY;
+    rez->gob_currentFrameIndex = origIndex;
+    rez->gob_xpos = origX;
+    rez->gob_ypos = origY;
 }
 
 /* 0x42FF10
@@ -496,19 +327,7 @@ void RezBossDoit(RezBoss *rez)
         nRezWaitTicks--;
         return;
     }
-    rez->gob_xold = rez->gob_xpos;
-    rez->gob_yold = rez->gob_ypos;
-    rez->gob_oldFlags = rez->gob_flags;
-    rez->gob_oldGroup = rez->gob_currentFrameGroup;
-    rez->gob_oldIndex = rez->gob_currentFrameIndex;
-    rez->gob_leftEdge = 0;
-    flags2 = rez->gob_flags2;
-    rez->gob_rightEdge = 0;
-    rez->gob_topEdge = 0;
-    rez->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    rez->gob_flags2 = flags2;
-    rez->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)rez);
     /* Intro: all buttons are ignored */
     if (bRezPadLocked != 0) {
         abPadHeld.left = 0;
@@ -636,10 +455,7 @@ void RezBossDoit(RezBoss *rez)
             case RC_WAIT:
                 nRezWaitTicks = (int)*pRezSequence;
                 pRezSequence++;
-                if (rez->gob_platHitType == -1) {
-                    rez->gob_platform = NULL;
-                }
-                rez->gob_platHitType = -1;
+                GOB_ResetPlatformHit((GXObject *)rez);
                 return;
             case RC_INVULNERABLE:
                 /* Nothing can hurt him (class 5 checks flashTime) */
@@ -754,27 +570,21 @@ void RezBossDoit(RezBoss *rez)
     }
     else {
         if (iRezOldDepth <= 0 || rez->rez_depth != 0) {
-            if (rez->gob_platHitType == -1) {
-                rez->gob_platform = NULL;
-            }
-            rez->gob_platHitType = -1;
+            GOB_ResetPlatformHit((GXObject *)rez);
             return;
         }
         value = 3;
     }
     /* He passes the depth of the monitors: draw him behind or in front of them */
     GOB_SetObjectDisplayPriority((GXObject *)rez, value);
-    if (rez->gob_platHitType == -1) {
-        rez->gob_platform = NULL;
-    }
-    rez->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)rez);
 }
 
 /* 0x4308D0
    Rez (type 229): draw with zoom, flashes when hit */
 void RezBossDraw(RezBoss *obj)
 {
-    uint value;
+    int value;
     uint sign;
     int origX;
     int origXScale;
@@ -788,11 +598,11 @@ void RezBossDraw(RezBoss *obj)
     ZOOM_ApplyToObjectShifted((GXObject *)obj);
     value = obj->gob_flashTime - 1;
     obj->gob_flashTime = value;
-    if ((int)value <= 0) {
+    if (value <= 0) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     }
     else {
-        sign = (int)value >> 31;
+        sign = value >> 31;
         if (((((value ^ sign) - sign) & 1) ^ sign) == sign) {
             value = obj->gob_pixc;
             obj->gob_pixc = 0x1d001d00;
@@ -821,12 +631,12 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
     int xAtBottom;
     int yAtLeft;
     int yAtRight;
-    uint dx;
+    int dx;
     int boxLeft;
     int boxTop;
     int boxBottom;
     int boxRight;
-    uint dy;
+    int dy;
 
     dx = x1 - x0;
     dy = y1 - y0;
@@ -838,23 +648,23 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
         (boxBottom < y0 && boxBottom < y1)) {
         return 0;
     }
-    xAtBottom = (int)dx >> 8;
+    xAtBottom = dx >> 8;
     if ((dy & 0xffff0000) == 0) {
         xAtTop = ((boxTop - y0) >> 8) * xAtBottom;
         xAtBottom *= (boxBottom - y0) >> 8;
     }
     else {
-        xAtTop = ((boxTop - y0) >> 8) * xAtBottom / ((int)dy >> 16);
-        xAtBottom = ((boxBottom - y0) >> 8) * xAtBottom / ((int)dy >> 16);
+        xAtTop = ((boxTop - y0) >> 8) * xAtBottom / (dy >> 16);
+        xAtBottom = ((boxBottom - y0) >> 8) * xAtBottom / (dy >> 16);
     }
-    yAtRight = (int)dy >> 8;
+    yAtRight = dy >> 8;
     if ((dx & 0xffff0000) == 0) {
         yAtLeft = ((boxLeft - x0) >> 8) * yAtRight;
         yAtRight *= (boxRight - x0) >> 8;
     }
     else {
-        yAtLeft = ((boxLeft - x0) >> 8) * yAtRight / ((int)dx >> 16);
-        yAtRight = ((boxRight - x0) >> 8) * yAtRight / ((int)dx >> 16);
+        yAtLeft = ((boxLeft - x0) >> 8) * yAtRight / (dx >> 16);
+        yAtRight = ((boxRight - x0) >> 8) * yAtRight / (dx >> 16);
     }
     if ((xAtTop + x0 < boxLeft || boxRight <= xAtTop + x0) &&
         (xAtBottom + x0 < boxLeft || boxRight <= xAtBottom + x0) &&
@@ -1052,83 +862,75 @@ void RezArenaMonitorDraw(RezMonitor *obj)
    TV of the Rez arena (type 232): breaks into 6 burning pieces when its script sets rtv_bExplode */
 void RezArenaTvDoit(RezTv *obj)
 {
-    uint rnd;
-    Particle *piece;
-    RezTv *tvPiece;
+    Particle *smoke;
+    RezTv *piece;
     int spot;
-    uint sign;
-    int value;
-    int y;
+    int rnd;
     int x;
-    uint rndPiece;
+    int y;
 
-    /* Flying piece: spins, falls, smokes */
+    obj->gob_flags2 |= OB2_SCALED_DRAW;
     if (obj->rtv_part == RZP_TV_PIECE) {
+        /* Flying piece: spins, falls, smokes */
         rnd = rand();
-        sign = (int)rnd >> 31;
-        obj->gob_flags2 |= OB2_SCALED_DRAW;
-        value = obj->gob_xAccl + obj->gob_xVel;
-        spot = obj->gob_yAccl + obj->gob_yVel;
-        obj->gob_xVel = value;
-        obj->gob_yVel = spot;
-        obj->gob_xpos += value;
-        obj->gob_ypos += spot;
-        obj->gob_angle = (obj->rtv_spin + obj->gob_angle) & 0xff0000;
-        if (GOB_GetHotSpot((GXObject *)obj, 0, ((((rnd ^ sign) - sign) & 3) ^ sign) - sign, &x, &y) != 0) {
+        obj->gob_xVel += obj->gob_xAccl;
+        obj->gob_yVel += obj->gob_yAccl;
+        obj->gob_xpos += obj->gob_xVel;
+        obj->gob_ypos += obj->gob_yVel;
+        obj->gob_angle = (obj->gob_angle + obj->rtv_spin) & 0xff0000;
+        if (GOB_GetHotSpot((GXObject *)obj, 0, rnd % 4, &x, &y) != 0) {
             x += obj->gob_xpos;
             y += obj->gob_ypos;
-            piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
-            if (piece != NULL) {
-                piece->gob_flags |= OB_ALLOWYCHANGE;
-                piece->gob_maxyVel = 0x7fff0000;
-                piece->gob_yVel = 0;
-                piece->gob_yAccl = 0xa000;
-                piece->gob_currentFrameGroup = 27;
-                piece->prt_ticksPerFrame = 3;
-                piece->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                piece->gob_flags2 |= OB2_SCALED_DRAW;
-                GOB_PutObjectInfrontOfObject((GXObject *)piece, (GXObject *)obj);
+            smoke = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
+            if (smoke != NULL) {
+                smoke->gob_flags |= OB_ALLOWYCHANGE;
+                smoke->gob_maxyVel = 0x7fff0000;
+                smoke->gob_yVel = 0;
+                smoke->gob_yAccl = 0xa000;
+                smoke->gob_currentFrameGroup = 27;
+                smoke->prt_ticksPerFrame = 3;
+                smoke->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                smoke->gob_flags2 |= OB2_SCALED_DRAW;
+                GOB_PutObjectInfrontOfObject((GXObject *)smoke, (GXObject *)obj);
             }
         }
         if (obj->gob_ypos > 0x2a00000 || obj->gob_xpos > 0x5800000 || obj->gob_xpos < 0xe00000) {
             GOB_RemoveMapObject((GXObject *)obj);
         }
+        return;
     }
-    else {
-        obj->gob_flags2 |= OB2_SCALED_DRAW;
-        /* Whole TV: runs its script */
-        ScriptObjDoit((GXObject *)obj);
-        if (obj->rtv_bExplode != 0) {
-            /* The script wants it to explode: 6 pieces, one from each hot spot */
-            obj->rtv_bExplode = 0;
-            for (spot = 0; spot < 6; spot++) {
-                if (GOB_GetHotSpot((GXObject *)obj, 0, spot, &x, &y) != 0) {
-                    x += obj->gob_xpos;
-                    y += obj->gob_ypos;
-                    tvPiece = (RezTv *)GOB_AddObject(OBT_REZ_ARENA_TV, x, y, obj->gob_objectLoadData);
-                    if (tvPiece != NULL) {
-                        rndPiece = rand();
-                        rnd = (int)rndPiece >> 31;
-                        tvPiece->gob_currentFrameGroup = 3;
-                        tvPiece->gob_currentFrameIndex = spot + 1;
-                        tvPiece->rtv_part = RZP_TV_PIECE;
-                        if (((((rndPiece ^ rnd) - rnd) & 1) ^ rnd) == rnd) {
-                            tvPiece->rtv_spin = (8 - (((((rndPiece ^ rnd) - rnd) & 0xf) ^ rnd) - rnd)) * 0x10000;
-                        }
-                        else {
-                            tvPiece->rtv_spin = (((((rndPiece ^ rnd) - rnd) & 0xf) ^ rnd) - rnd + 8) * 0x10000;
-                        }
-                        tvPiece->gob_yAccl = 0x10000;
-                        rnd = y - obj->gob_ypos + 0x140000;
-                        tvPiece->gob_yVel = (int)rndPiece % ((int)rnd >> 17) * 0x10000 + ((int)(rnd & 0xfffe0001) >> 1);
-                        tvPiece->gob_xAccl = 0;
-                        rnd = x - obj->gob_xpos;
-                        tvPiece->gob_xVel = (int)rndPiece % ((int)rnd >> 18) * 0x10000 + ((int)(rnd & 0xfffc0003) >> 2);
-                        tvPiece->gob_drawFunc = (ObjectFunc *)BurningObjDraw;
-                        tvPiece->gob_flags2 |= OB2_SCALED_DRAW;
-                        GOB_PutObjectInfrontOfObject((GXObject *)tvPiece, (GXObject *)obj);
-                    }
+    /* Whole TV: runs its script */
+    ScriptObjDoit((GXObject *)obj);
+    if (obj->rtv_bExplode != 0) {
+        /* The script wants it to explode: 6 pieces, one from each hot spot */
+        obj->rtv_bExplode = 0;
+        for (spot = 0; spot < 6; spot++) {
+            if (GOB_GetHotSpot((GXObject *)obj, 0, spot, &x, &y) == 0) {
+                continue;
+            }
+            x += obj->gob_xpos;
+            y += obj->gob_ypos;
+            piece = (RezTv *)GOB_AddObject(OBT_REZ_ARENA_TV, x, y, obj->gob_objectLoadData);
+            if (piece != NULL) {
+                rnd = rand();
+                piece->gob_currentFrameGroup = 3;
+                piece->gob_currentFrameIndex = spot + 1;
+                piece->rtv_part = RZP_TV_PIECE;
+                if (rnd % 2 == 0) {
+                    piece->rtv_spin = (8 - rnd % 16) * 0x10000;
                 }
+                else {
+                    piece->rtv_spin = (8 + rnd % 16) * 0x10000;
+                }
+                piece->gob_yAccl = 0x10000;
+                y += 0x140000 - obj->gob_ypos;
+                piece->gob_yVel = rnd % (y >> 17) * 0x10000 + ((int)(y & 0xfffe0001) >> 1);
+                piece->gob_xAccl = 0;
+                x -= obj->gob_xpos;
+                piece->gob_xVel = rnd % (x >> 18) * 0x10000 + ((int)(x & 0xfffc0003) >> 2);
+                piece->gob_drawFunc = (ObjectFunc *)BurningObjDraw;
+                piece->gob_flags2 |= OB2_SCALED_DRAW;
+                GOB_PutObjectInfrontOfObject((GXObject *)piece, (GXObject *)obj);
             }
         }
     }

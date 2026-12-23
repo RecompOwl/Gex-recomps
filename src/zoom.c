@@ -30,20 +30,15 @@ int ZOOM_UnscaleY(int y, int invZoom)
    Scales an object position and size about the zoom centre (iZoomCentreX/Y) by 1 / iZoom */
 void ZOOM_ApplyToObject(GXObject *obj)
 {
+    int zoom;
     int invZoom;
-    uint zoom;
 
-    if (obj->gob_type == OBT_PLAYER) {
-        zoom = iZoom;
-    }
-    else {
+    zoom = iZoom;
+    if (obj->gob_type != OBT_PLAYER) {
         /* Every zoomed object can have its own extra zoom in gob_work2 */
-        zoom = obj->gob_work2 + iZoom;
+        zoom += obj->gob_work2;
     }
-    invZoom = 0x10000000;
-    if ((int)((zoom ^ ((int)zoom >> 31)) - ((int)zoom >> 31)) >= 0x10) {
-        invZoom = (int)(0x10000000 / (__int64)((int)zoom >> 4));
-    }
+    invZoom = abs(zoom) < 16 ? 0x10000000 : 0x10000000 / (zoom >> 4);
     invZoom >>= 8;
     obj->gob_xScale = (obj->gob_xScale >> 8) * invZoom;
     obj->gob_yScale = (obj->gob_yScale >> 8) * invZoom;

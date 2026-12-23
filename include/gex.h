@@ -6,5 +6,6 @@
 #include "gex_types.h"
 #include "gex_functions.h"
 #include "gex_globals.h"
+#include "gex_inline.h"
 
 #endif

@@ -43,32 +43,19 @@ void PerspBlockInit(PerspBlock *obj)
    centre (160, 120): back by -d/2, front by +d (perspective). Widescreen: hard-coded 320x240 screen. */
 void PerspBlockDoit(PerspBlock *obj)
 {
-    int dy;
-    E_OB2 flags2;
-    int dx;
     GXObject *back;
     GXObject *front;
+    int dx;
+    int dy;
 
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
     back = obj->pbk_back;
     front = obj->pbk_front;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        /* Back edge: half as far from the middle of the screen */
         dx = obj->gob_xpos - iCameraX - 0xa00000;
         dy = obj->gob_ypos - iCameraY - 0x780000;
         if (back != NULL) {
+            /* Back edge: half as far from the middle of the screen */
             back->gob_xpos = obj->gob_xpos - (dx >> 1);
             back->gob_ypos = obj->gob_ypos - (dy >> 1);
         }
@@ -86,10 +73,7 @@ void PerspBlockDoit(PerspBlock *obj)
             GOB_RemoveObject(back);
         }
     }
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x43AA40
@@ -394,7 +378,7 @@ void RainDoit(void)
 {
     int nSpawn;
     int speed;
-    uint r;
+    int r;
     int x;
     int camX;
     int edgePos;
@@ -417,7 +401,7 @@ void RainDoit(void)
             if (nSpawn != 0) {
                 nSpawn--;
                 r = rand();
-                sign = (int)r >> 31;
+                sign = r >> 31;
                 speed = ((((r ^ sign) - sign) & 0x7ffff) ^ sign) - sign;
                 edgePos = rand();
                 camX = iCameraX;

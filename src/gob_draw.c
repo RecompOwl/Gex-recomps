@@ -1,5 +1,56 @@
 #include "gex.h"
 
+/* Point on the screen in pixels */
+typedef struct CelPoint {
+    short x;
+    short y;
+} CelPoint;
+
+/* Inlined in the original: half of the way since the last frame in pixels, for the second draw list. 0 if the object was
+   not shown in the last frame or moved more than 100 pixels */
+static __inline void GOB_GetHalfStep(GXObject *obj, short *dx, short *dy)
+{
+    if ((obj->gob_flags2 & OB2_NO_INTERPOLATION) == 0 && obj->gob_lastShown - uTimer == -1) {
+        *dx = ((obj->gob_xpos - obj->gob_last_x) >> 16) / 2 - i16CamHalfDX;
+        *dy = ((obj->gob_ypos - obj->gob_last_y) >> 16) / 2 - i16CamHalfDY;
+        if (abs(*dx) + abs(*dy) <= 100) {
+            return;
+        }
+    }
+    *dx = 0;
+    *dy = 0;
+}
+
+/* Inlined in the original: the point pos/size of the way from a to b */
+static __inline CelPoint GOB_PointBetween(CelPoint a, CelPoint b, int pos, int size)
+{
+    if (pos == 0) {
+        return a;
+    }
+    if (pos == size) {
+        return b;
+    }
+    if (b.x != a.x) {
+        a.x += (b.x - a.x) * pos / size;
+    }
+    if (b.y != a.y) {
+        a.y += (b.y - a.y) * pos / size;
+    }
+    return a;
+}
+
+/* Inlined in the original: where pixel (x, y) of a width x height image lies when the image is stretched over a quad
+   (top left, top right, bottom left, bottom right) */
+static __inline CelPoint GOB_PointInQuad(const CelPoint *quad, int x, int y, int width, int height)
+{
+    CelPoint topPoint;
+    CelPoint bottomPoint;
+
+    topPoint = GOB_PointBetween(quad[0], quad[1], x, width);
+    bottomPoint = GOB_PointBetween(quad[2], quad[3], x, width);
+    return GOB_PointBetween(topPoint, bottomPoint, y, height);
+}
+
 /* 0x441130
    Primitive buffer = aPrimBuffer (0x46dc40..0x47edb0, ring: allocation wraps to the start) */
 void DRAW_InitPrimBuffer(void)
@@ -19,211 +70,50 @@ void DRAW_InitPrimBuffer(void)
    3DO retail (LaunchMe) address: 0x1D1B0 */
 void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
 {
-    uint angle;
-    CD_UIMAGE *image;
-    short maxXTop;
-    short minYRight;
-    short maxYRight;
-    ushort tpage2;
     GXObFrame *frame;
-    int objX;
-    int objY;
-    uint angleHi;
-    int sinIdx2;
-    int sinIdx1;
-    int *sinTab1;
-    int cosIdx2;
-    int *cosTab1;
-    int cosIdx1;
-    uint absLeft;
-    uint absCos;
-    uint absTop;
-    uint absSin;
-    int sinIdx4;
-    int *sinTab2;
-    int sinIdx3;
-    int cosIdx4;
-    int cosIdx3;
-    uint absRight;
-    uint absCos2;
-    uint trYRot;
-    uint absTlX;
-    uint absXScale;
-    uint absTrX;
-    uint absBlX;
-    uint absBrX;
-    uint absTlY;
-    uint absYScale;
-    uint yScaleLo;
-    int absYScaleB;
-    uint absTrY;
-    uint absBlY;
-    uint absBrY;
-    int width16;
-    int height16;
-    uint rgb;
-    ushort *plut;
-    int offY;
-    uint angle8;
-    uint rightLo;
-    uint xScaleLo;
-    uint brXScaled;
-    int yScaleHi;
-    short maxX;
-    uint rgbCode;
-    int v0;
-    int u1;
-    int v1;
-    int u2;
-    int v2;
-    int u3;
-    int v3;
-    int moveX;
-    uint signX;
-    uint flags;
-    uint flip;
-    uint angleSign;
-    uint sinSign1;
-    uint cosSign2;
-    uint cosSign1;
-    int absCosB;
-    int leftHi;
-    int leftCos;
-    int absSinB;
-    int topHi;
-    uint sinSign3;
-    uint cosSign4;
-    int *cosTab3;
-    uint cosSign3;
-    int *cosTab2;
-    int rightCos;
-    int absXScaleB;
-    uint trXLo;
-    uint blXLo;
-    uint blXScaled;
-    uint brXLo;
-    uint tlYLo;
-    uint trYLo;
-    uint blYLo;
+    GXObImage **ppImage;
+    GXObImage *img;
+    CD_UIMAGE *image;
     CD_IMAGEPART *part;
-    short minXTop;
-    uint trXRot;
-    int xScaleHi;
-    POLY_FT4 *poly;
-    POLY_FT4 *polyB;
-    int moveY;
-    uint sin;
-    int topCos;
-    int u0;
-    int u0top;
-    int u2top;
-    int topSin;
-    int negCos2;
-    ushort clut;
-    short interpDx;
-    short interpDy;
-    uint bottomLeft;
-    uint topLeft;
-    uint bottomRight;
-    uint topRight;
-    uint pixc;
-    uint tlYRot;
     DrawCacheSlot *slot;
     DrawTexInfo *tex;
-    short x0;
-    short y0;
-    short x1;
-    short y1;
-    short x2;
-    short y2;
-    short x3;
-    short y3;
-    uint tlX;
-    uint tlY;
-    uint blX;
-    uint blY;
-    uint brX;
-    uint brY;
-    uint tlXRot;
-    GXObImage *img;
-    uint from0;
-    uint from1;
-    uint from2;
-    uint from3;
-    GXObImage **ppImage;
-    uint topLo;
-    uint leftLo;
-    uint topRel;
-    uint rightRel;
-    int *pHeight;
-    uint bottomPt0;
-    uint topPt0;
-    uint lerp0;
-    uint bottomPt1;
-    uint topPt1;
-    uint lerp1;
-    uint bottomPt2;
-    uint topPt2;
-    uint lerp2;
-    uint bottomPt3;
-    uint topPt3;
-    uint lerp3;
-    uint cosLo;
-    uint sinLo;
-    uint xScale;
-    uint yScale;
-    uint flipY;
-    uint bLeftPos;
-    uint bSinPos;
-    uint flipX;
+    POLY_FT4 *poly;
     ushort *objPlut;
-    byte dataFlags;
-    bool bYScalePos;
-    bool bXScalePos;
-    short minY;
-    short bottomY0;
-    short bottomY2;
-    short maxY;
-    short minX;
-    ushort dataOffset;
-    ushort tpage;
-    int top;
-    int leftSin;
-    short partX0;
-    short topY0;
-    short bottomY1;
-    short topY1;
-    short partX2;
-    short topY2;
-    short bottomY3;
-    short topY3;
-    int left;
+    IntPoint corners[4];
+    CelPoint quad[4];
+    CelPoint point;
+    int angle;
+    int xScale;
+    int yScale;
+    int objX;
+    int objY;
     int offX;
-    uint offset;
-    uint sin2;
-    uint negSin2;
-    uint trX;
-    uint cosAngle2;
-    uint trY;
-    uint point0;
-    uint bottom1;
-    uint imgFlags;
-    uint cos2;
-    uint blYScaled;
-    uint bottom0;
-    uint point3;
-    int width;
-    int bottom;
-    uint cosAngle;
-    uint point2;
-    uint bottom3;
-    uint cos;
+    int offY;
+    int left;
     int right;
-    int negCos;
-    uint sinVal2;
-    uint brYScaled;
-    uint point1;
-    uint bottom2;
+    int top;
+    int bottom;
+    int width;
+    int height;
+    int partRight;
+    int partBottom;
+    int swap;
+    int i;
+    uint flags;
+    uint flip;
+    uint pixc;
+    uint rgbCode;
+    short minX;
+    short maxX;
+    short minY;
+    short maxY;
+    short interpDx;
+    short interpDy;
+    ushort tpage;
+    ushort clut;
+    byte depth;
+    uchar u;
+    uchar v;
 
     angle = obj->gob_angle;
     xScale = obj->gob_xScale;
@@ -236,1000 +126,170 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     if (frame == NULL) {
         return;
     }
-    /* Interpolation: half the way since the last frame, only below 100 px */
     objX = obj->gob_xpos - iCameraXFloored;
     objY = obj->gob_ypos - iCameraYFloored;
     /* Pre-cull: 256 px around the 320x240 screen */
-    if (objX < -0xffffff) {
-        return;
-    }
-    if (objX >= 0x2400000) {
-        return;
-    }
-    if (objY < -0xffffff) {
-        return;
-    }
-    if (objY >= 0x1f00000) {
+    if (objX < -0xffffff || objX >= 0x2400000 || objY < -0xffffff || objY >= 0x1f00000) {
         return;
     }
     objPlut = obj->gob_plut;
-    if ((obj->gob_flags2 & OB2_NO_INTERPOLATION) == 0 && obj->gob_lastShown - uTimer == -1) {
-        moveX = obj->gob_xpos - obj->gob_last_x;
-        if (moveX < 0) {
-            moveX += 0x10000;
-        }
-        interpDx = (short)(moveX >> 17) - i16CamHalfDX;
-        moveY = obj->gob_ypos - obj->gob_last_y;
-        if (moveY < 0) {
-            moveY += 0x10000;
-        }
-        interpDy = (short)(moveY >> 17) - i16CamHalfDY;
-        signX = (int)interpDx >> 31;
-        if ((int)(abs((int)interpDy) - signX + ((int)interpDx ^ signX)) <= 100) {
-            goto LAB_004412c3;
-        }
+    GOB_GetHalfStep(obj, &interpDx, &interpDy);
+    if (frame->gxfrm_images == NULL) {
+        return;
     }
-    interpDx = 0;
-    interpDy = 0;
-LAB_004412c3:
-    ppImage = frame->gxfrm_images;
-    if (ppImage != NULL) {
-        while ((img = *ppImage) != NULL) {
-            ppImage++;
-            image = img->gximg_image;
-            part = image->cdu_parts;
-            if (part->cdp_dataOffset != 0) {
-                offset = img->gximg_offset;
-                imgFlags = img->gximg_flags;
-                flags = (obj->gob_flags >> 2) | imgFlags;
-                if ((imgFlags & 0x80000000) == 0) {
-                    /* Part of the frame: mirrored offsets, rectangle around the object position */
-                    offX = image->cdu_image.cdi_xOffset;
-                }
-                else {
-                    offX = image->cdu_image.cdi_width - image->cdu_image.cdi_xOffset;
-                }
-                if ((imgFlags & 0x40000000) == 0) {
-                    offY = image->cdu_image.cdi_yOffset;
-                }
-                else {
-                    offY = image->cdu_image.cdi_height - image->cdu_image.cdi_yOffset;
-                }
-                if ((flags & 0x20000000) == 0) {
-                    left = offX + (offset & 0xffff0000) + objX;
-                }
-                else {
-                    left = objX - (offset & 0xffff0000) - offX;
-                }
-                if ((flags & 0x10000000) == 0) {
-                    top = offY + offset * 0x10000 + objY;
-                }
-                else {
-                    top = objY - offY + offset * -0x10000;
-                }
-                flip = flags ^ (flags * 4);
-                /* Corners as x, y pairs, exchanged when mirrored */
-                flipX = flip & 0x80000000;
-                width = image->cdu_image.cdi_width;
-                if (flipX == 0) {
-                    right = left + width;
-                }
-                else {
-                    right = left;
-                    left -= width;
-                }
-                flipY = flip & 0x40000000;
-                if (flipY == 0) {
-                    bottom = top + image->cdu_image.cdi_height;
-                }
-                else {
-                    bottom = top;
-                    top -= image->cdu_image.cdi_height;
-                }
-                pHeight = &image->cdu_image.cdi_height;
-                /* Rectangle relative to the turning point */
-                blX = left - objX;
-                brX = right - objX;
-                topRel = top - objY;
-                blY = bottom - objY;
-                /* Inline sin(angle), 256 steps */
-                angleHi = angle & 0xffff0000;
-                angle8 = (int)angle >> 16;
-                angleSign = (int)angle >> 31;
-                if ((int)angleHi < 0) {
-                    if ((int)angleHi < -0x1000000) {
-                        sinSign1 = (int)-angle8 >> 31;
-                        sinIdx1 = ((((-angle8 ^ sinSign1) - sinSign1) & 0xff) ^ sinSign1) - sinSign1;
-                        if (sinIdx1 <= 128) {
-                            if (sinIdx1 <= 64) {
-                                sin = aiSinQuarter[sinIdx1];
-                            }
-                            else {
-                                sin = aiSinQuarter[128 - sinIdx1];
-                            }
-                        }
-                        else if (sinIdx1 - 128 <= 0x40) {
-                            sin = -aiSinQuarter[sinIdx1 - 128];
-                        }
-                        else {
-                            sin = -aiSinQuarter[0x100 - sinIdx1];
-                        }
-                    }
-                    else if ((int)angleHi < -0x800000) {
-                        if ((int)(-0x80 - angle8) <= 0x40) {
-                            sin = -aiSinQuarter[-0x80 - angle8];
-                        }
-                        else {
-                            sin = -aiSinQuarter[angle8 + 0x100];
-                        }
-                    }
-                    else {
-                        if ((int)angleHi > -0x400001) {
-                            sinTab1 = aiSinQuarter;
-                            goto LAB_004415db;
-                        }
-                        sin = aiSinQuarter[angle8 + 0x80];
-                    }
-                LAB_004415e6:
-                    sin = -sin;
-                }
-                else if ((int)angleHi <= 0x1000000) {
-                    if ((int)angleHi > 0x800000) {
-                        if ((int)(angle8 - 0x80) <= 0x40) {
-                            sin = aiSinQuarter[angle8 - 0x80];
-                        }
-                        else {
-                            sinTab1 = aiSinQuarter + 0x100;
-                        LAB_004415db:
-                            sin = sinTab1[-angle8];
-                        }
-                        goto LAB_004415e6;
-                    }
-                    if ((int)angleHi <= 0x400000) {
-                        sin = aiSinQuarter[angle8];
-                    }
-                    else {
-                        sin = aiSinQuarter[0x80 - angle8];
-                    }
-                }
-                else {
-                    sinIdx2 = ((((angle8 ^ angleSign) - angleSign) & 0xff) ^ angleSign) - angleSign;
-                    if (sinIdx2 > 128) {
-                        if (sinIdx2 - 128 <= 0x40) {
-                            sin = aiSinQuarter[sinIdx2 - 128];
-                        }
-                        else {
-                            sinVal2 = aiSinQuarter[0x100 - sinIdx2];
-                            sin = sinVal2;
-                        }
-                        goto LAB_004415e6;
-                    }
-                    if (sinIdx2 <= 64) {
-                        sin = aiSinQuarter[sinIdx2];
-                    }
-                    else {
-                        sin = aiSinQuarter[128 - sinIdx2];
-                    }
-                }
-                /* Inline cos = sin(angle + 90 deg) */
-                cosAngle = angle8 + 0x40;
-                if ((int)cosAngle < 0) {
-                    if ((int)(angle8 + 0x40) < -0x100) {
-                        cosSign1 = (int)(-angle8 - 64) >> 31;
-                        cosIdx1 = (((((-angle8 - 0x40) ^ cosSign1) - cosSign1) & 0xff) ^ cosSign1) - cosSign1;
-                        if (cosIdx1 <= 128) {
-                            if (cosIdx1 <= 64) {
-                                negCos = aiSinQuarter[cosIdx1];
-                            }
-                            else {
-                                negCos = aiSinQuarter[128 - cosIdx1];
-                            }
-                        }
-                        else if (cosIdx1 - 128 <= 0x40) {
-                            negCos = -aiSinQuarter[cosIdx1 - 128];
-                        }
-                        else {
-                            negCos = -aiSinQuarter[0x100 - cosIdx1];
-                        }
-                    }
-                    else if ((int)(angle8 + 0x40) < -0x80) {
-                        if ((int)(-0xc0 - angle8) <= 0x40) {
-                            negCos = -aiSinQuarter[-0xc0 - angle8];
-                        }
-                        else {
-                            negCos = -aiSinQuarter[angle8 + 0x140];
-                        }
-                    }
-                    else {
-                        if ((int)(angle8 + 0x40) > -0x41) {
-                            cosTab1 = aiSinQuarter - 64;
-                            goto LAB_00441755;
-                        }
-                        negCos = aiSinQuarter[angle8 + 0xc0];
-                    }
-                LAB_00441760:
-                    cos = -negCos;
-                }
-                else if ((int)cosAngle <= 0x100) {
-                    if ((int)(angle8 + 0x40) > 0x80) {
-                        if ((int)(angle8 - 0x40) <= 0x40) {
-                            negCos = aiSinQuarter[angle8 - 0x40];
-                        }
-                        else {
-                            cosTab1 = aiSinQuarter + 192;
-                        LAB_00441755:
-                            negCos = cosTab1[-angle8];
-                        }
-                        goto LAB_00441760;
-                    }
-                    if ((int)(angle8 + 0x40) <= 0x40) {
-                        cos = aiSinQuarter[angle8 + 0x40];
-                    }
-                    else {
-                        cos = aiSinQuarter[0x40 - angle8];
-                    }
-                }
-                else {
-                    cosSign2 = (int)cosAngle >> 31;
-                    cosIdx2 = ((((cosAngle ^ cosSign2) - cosSign2) & 0xff) ^ cosSign2) - cosSign2;
-                    if (cosIdx2 > 128) {
-                        if (cosIdx2 - 128 <= 0x40) {
-                            negCos = aiSinQuarter[cosIdx2 - 128];
-                        }
-                        else {
-                            negCos = aiSinQuarter[0x100 - cosIdx2];
-                        }
-                        goto LAB_00441760;
-                    }
-                    if (cosIdx2 <= 64) {
-                        cos = aiSinQuarter[cosIdx2];
-                    }
-                    else {
-                        cos = aiSinQuarter[128 - cosIdx2];
-                    }
-                }
-                /* Inline fixed-point multiplications: upper left corner */
-                absLeft = (blX ^ ((int)blX >> 31)) - ((int)blX >> 31);
-                absCos = (cos ^ ((int)cos >> 31)) - ((int)cos >> 31);
-                cosLo = absCos & 0xffff;
-                absCosB = cosLo + (absCos & 0xffff0000);
-                leftHi = (int)absLeft >> 16;
-                leftLo = absLeft & 0xffff;
-                leftCos = ((int)(cosLo * leftLo) >> 16) + absCosB * leftHi + ((int)absCos >> 16) * leftLo;
-                bLeftPos = (int)blX > 0;
-                if (((int)cos > 0) != bLeftPos) {
-                    leftCos = -leftCos;
-                }
-                absTop = (topRel ^ ((int)topRel >> 31)) - ((int)topRel >> 31);
-                absSin = (sin ^ ((int)sin >> 31)) - ((int)sin >> 31);
-                sinLo = absSin & 0xffff;
-                absSinB = sinLo + (absSin & 0xffff0000);
-                topLo = absTop & 0xffff;
-                topHi = (int)absTop >> 16;
-                topSin = ((int)absSin >> 16) * topLo + ((int)(sinLo * topLo) >> 16) + absSinB * topHi;
-                bSinPos = (int)sin > 0;
-                if (((int)topRel > 0) == bSinPos) {
-                    topSin = -topSin;
-                }
-                tlX = leftCos + topSin;
-                topCos = ((int)(cosLo * topLo) >> 16) + absCosB * topHi + ((int)absCos >> 16) * topLo;
-                if ((uint)((int)cos > 0) != (uint)((int)topRel > 0)) {
-                    topCos = -topCos;
-                }
-                leftSin = ((int)absSin >> 16) * leftLo + ((int)(sinLo * leftLo) >> 16) + absSinB * leftHi;
-                if (bSinPos != bLeftPos) {
-                    leftSin = -leftSin;
-                }
-                tlYRot = topCos + leftSin;
-                tlY = tlYRot;
-                /* Same sine again for the upper right corner */
-                if ((int)angleHi < 0) {
-                    if ((int)angleHi < -0x1000000) {
-                        sinSign3 = (int)-angle8 >> 31;
-                        sinIdx3 = ((((-angle8 ^ sinSign3) - sinSign3) & 0xff) ^ sinSign3) - sinSign3;
-                        if (sinIdx3 <= 128) {
-                            if (sinIdx3 <= 64) {
-                                negSin2 = aiSinQuarter[sinIdx3];
-                            }
-                            else {
-                                negSin2 = aiSinQuarter[128 - sinIdx3];
-                            }
-                        }
-                        else if (sinIdx3 - 128 <= 0x40) {
-                            negSin2 = -aiSinQuarter[sinIdx3 - 128];
-                        }
-                        else {
-                            negSin2 = -aiSinQuarter[0x100 - sinIdx3];
-                        }
-                    }
-                    else if ((int)angleHi < -0x800000) {
-                        if ((int)(-0x80 - angle8) <= 0x40) {
-                            negSin2 = -aiSinQuarter[-0x80 - angle8];
-                        }
-                        else {
-                            negSin2 = -aiSinQuarter[angle8 + 0x100];
-                        }
-                    }
-                    else {
-                        if ((int)angleHi > -0x400001) {
-                            sinTab2 = aiSinQuarter;
-                            goto LAB_00441ae5;
-                        }
-                        negSin2 = aiSinQuarter[angle8 + 0x80];
-                    }
-                LAB_00441af0:
-                    sin2 = -negSin2;
-                }
-                else if ((int)angleHi <= 0x1000000) {
-                    if ((int)angleHi > 0x800000) {
-                        if ((int)(angle8 - 0x80) <= 0x40) {
-                            negSin2 = aiSinQuarter[angle8 - 0x80];
-                        }
-                        else {
-                            sinTab2 = aiSinQuarter + 0x100;
-                        LAB_00441ae5:
-                            negSin2 = sinTab2[-angle8];
-                        }
-                        goto LAB_00441af0;
-                    }
-                    if ((int)angleHi <= 0x400000) {
-                        sin2 = aiSinQuarter[angle8];
-                    }
-                    else {
-                        sin2 = aiSinQuarter[0x80 - angle8];
-                    }
-                }
-                else {
-                    sinIdx4 = ((((angle8 ^ angleSign) - angleSign) & 0xff) ^ angleSign) - angleSign;
-                    if (sinIdx4 > 128) {
-                        if (sinIdx4 - 128 <= 0x40) {
-                            negSin2 = aiSinQuarter[sinIdx4 - 128];
-                        }
-                        else {
-                            negSin2 = aiSinQuarter[0x100 - sinIdx4];
-                        }
-                        goto LAB_00441af0;
-                    }
-                    if (sinIdx4 <= 64) {
-                        sin2 = aiSinQuarter[sinIdx4];
-                    }
-                    else {
-                        sin2 = aiSinQuarter[128 - sinIdx4];
-                    }
-                }
-                cosAngle2 = angle8 + 0x40;
-                if ((int)cosAngle2 < 0) {
-                    if ((int)(angle8 + 0x40) < -0x100) {
-                        cosSign3 = (int)(-angle8 - 64) >> 31;
-                        cosIdx3 = (((((-angle8 - 0x40) ^ cosSign3) - cosSign3) & 0xff) ^ cosSign3) - cosSign3;
-                        if (cosIdx3 <= 128) {
-                            if (cosIdx3 <= 64) {
-                                negCos2 = aiSinQuarter[cosIdx3];
-                            }
-                            else {
-                                negCos2 = aiSinQuarter[128 - cosIdx3];
-                            }
-                        }
-                        else if (cosIdx3 - 128 <= 0x40) {
-                            negCos2 = -aiSinQuarter[cosIdx3 - 128];
-                        }
-                        else {
-                            negCos2 = -aiSinQuarter[0x100 - cosIdx3];
-                        }
-                    }
-                    else if ((int)(angle8 + 0x40) < -0x80) {
-                        if ((int)(-0xc0 - angle8) <= 0x40) {
-                            negCos2 = -aiSinQuarter[-0xc0 - angle8];
-                        }
-                        else {
-                            negCos2 = -aiSinQuarter[angle8 + 0x140];
-                        }
-                    }
-                    else {
-                        if ((int)(angle8 + 0x40) > -0x41) {
-                            cosTab2 = aiSinQuarter - 64;
-                            goto LAB_00441c57;
-                        }
-                        negCos2 = aiSinQuarter[angle8 + 0xc0];
-                    }
-                LAB_00441c5e:
-                    cos2 = -negCos2;
-                }
-                else if ((int)cosAngle2 <= 0x100) {
-                    if ((int)(angle8 + 0x40) > 0x80) {
-                        if ((int)(angle8 - 0x40) <= 0x40) {
-                            negCos2 = aiSinQuarter[angle8 - 0x40];
-                        }
-                        else {
-                            cosTab3 = aiSinQuarter + 192;
-                            cosTab2 = cosTab3;
-                        LAB_00441c57:
-                            negCos2 = cosTab2[-angle8];
-                        }
-                        goto LAB_00441c5e;
-                    }
-                    if ((int)(angle8 + 0x40) <= 0x40) {
-                        cos2 = aiSinQuarter[angle8 + 0x40];
-                    }
-                    else {
-                        cos2 = aiSinQuarter[0x40 - angle8];
-                    }
-                }
-                else {
-                    cosSign4 = (int)cosAngle2 >> 31;
-                    cosIdx4 = ((((cosAngle2 ^ cosSign4) - cosSign4) & 0xff) ^ cosSign4) - cosSign4;
-                    if (cosIdx4 > 128) {
-                        if (cosIdx4 - 128 <= 0x40) {
-                            negCos2 = aiSinQuarter[cosIdx4 - 128];
-                        }
-                        else {
-                            negCos2 = aiSinQuarter[0x100 - cosIdx4];
-                        }
-                        goto LAB_00441c5e;
-                    }
-                    if (cosIdx4 <= 64) {
-                        cos2 = aiSinQuarter[cosIdx4];
-                    }
-                    else {
-                        cos2 = aiSinQuarter[128 - cosIdx4];
-                    }
-                }
-                absRight = (brX ^ ((int)brX >> 31)) - ((int)brX >> 31);
-                absCos2 = (cos2 ^ ((int)cos2 >> 31)) - ((int)cos2 >> 31);
-                rightLo = absRight & 0xffff;
-                rightCos = ((int)((absCos2 & 0xffff) * rightLo) >> 16) +
-                           ((absCos2 & 0xffff0000) + (absCos2 & 0xffff)) * ((int)absRight >> 16) +
-                           ((int)absCos2 >> 16) * rightLo;
-                if (((int)cos2 > 0) != ((int)brX > 0)) {
-                    rightCos = -rightCos;
-                }
-                brY = blY;
-                tlXRot = tlX;
-                rightRel = brX;
-                trXRot = rightCos - UTL_FixedMul(topRel, sin2);
-                trYRot = UTL_FixedMul(rightRel, sin2) + UTL_FixedMul(topRel, cos2);
-                /* Lower corners */
-                UTL_RotatePoint((int *)&blX, (int *)&blY, angle);
-                UTL_RotatePoint((int *)&brX, (int *)&brY, angle);
-                /* Scale after turning */
-                trX = trXRot;
-                if (xScale != 0x10000) {
-                    absTlX = (tlXRot ^ ((int)tlXRot >> 31)) - ((int)tlXRot >> 31);
-                    absXScale = (xScale ^ ((int)xScale >> 31)) - ((int)xScale >> 31);
-                    xScaleHi = (int)absXScale >> 16;
-                    xScaleLo = absXScale & 0xffff;
-                    tlX = ((int)(xScaleLo * (absTlX & 0xffff)) >> 16) +
-                          ((absTlX & 0xffff0000) + (absTlX & 0xffff)) * xScaleHi + ((int)absTlX >> 16) * xScaleLo;
-                    bXScalePos = (int)xScale > 0;
-                    if (((int)tlXRot > 0) != bXScalePos) {
-                        tlX = -tlX;
-                    }
-                    absTrX = (trXRot ^ ((int)trXRot >> 31)) - ((int)trXRot >> 31);
-                    absXScaleB = (absXScale & 0xffff0000) + xScaleLo;
-                    trXLo = absTrX & 0xffff;
-                    trX = xScaleHi * trXLo + ((int)absTrX >> 16) * absXScaleB + ((int)(xScaleLo * trXLo) >> 16);
-                    if (((int)trXRot > 0) != bXScalePos) {
-                        trX = -trX;
-                    }
-                    absBlX = (blX ^ ((int)blX >> 31)) - ((int)blX >> 31);
-                    blXLo = absBlX & 0xffff;
-                    blXScaled = ((int)(blXLo * xScaleLo) >> 16) + ((int)absBlX >> 16) * absXScaleB + blXLo * xScaleHi;
-                    if (((int)blX > 0) != bXScalePos) {
-                        blXScaled = -blXScaled;
-                    }
-                    absBrX = (brX ^ ((int)brX >> 31)) - ((int)brX >> 31);
-                    brXLo = absBrX & 0xffff;
-                    brXScaled = ((int)(xScaleLo * brXLo) >> 16) + ((int)absBrX >> 16) * absXScaleB + xScaleHi * brXLo;
-                    if (((int)brX > 0) != bXScalePos) {
-                        brXScaled = -brXScaled;
-                    }
-                    blX = blXScaled;
-                    brX = brXScaled;
-                }
-                /* Scale up and down */
-                trY = trYRot;
-                if (yScale != 0x10000) {
-                    absTlY = (tlYRot ^ ((int)tlYRot >> 31)) - ((int)tlYRot >> 31);
-                    absYScale = (yScale ^ ((int)yScale >> 31)) - ((int)yScale >> 31);
-                    yScaleHi = (int)absYScale >> 16;
-                    yScaleLo = absYScale & 0xffff;
-                    absYScaleB = yScaleLo + (absYScale & 0xffff0000);
-                    tlYLo = absTlY & 0xffff;
-                    tlY = ((int)absTlY >> 16) * absYScaleB + ((int)(yScaleLo * tlYLo) >> 16) + yScaleHi * tlYLo;
-                    bYScalePos = (int)yScale > 0;
-                    if (((int)tlYRot > 0) != bYScalePos) {
-                        tlY = -tlY;
-                    }
-                    absTrY = (trYRot ^ ((int)trYRot >> 31)) - ((int)trYRot >> 31);
-                    trYLo = absTrY & 0xffff;
-                    trY = ((int)(yScaleLo * trYLo) >> 16) + ((int)absTrY >> 16) * absYScaleB + yScaleHi * trYLo;
-                    if (((int)trYRot > 0) != bYScalePos) {
-                        trY = -trY;
-                    }
-                    absBlY = (blY ^ ((int)blY >> 31)) - ((int)blY >> 31);
-                    blYLo = absBlY & 0xffff;
-                    blYScaled = ((int)(yScaleLo * blYLo) >> 16) + ((int)absBlY >> 16) * absYScaleB + yScaleHi * blYLo;
-                    if (((int)blY > 0) != bYScalePos) {
-                        blYScaled = -blYScaled;
-                    }
-                    absBrY = (brY ^ ((int)brY >> 31)) - ((int)brY >> 31);
-                    brYScaled = ((absBrY & 0xffff0000) + (absBrY & 0xffff)) * yScaleHi +
-                                ((int)absBrY >> 16) * yScaleLo + ((int)((absBrY & 0xffff) * yScaleLo) >> 16);
-                    if (((int)brY > 0) != bYScalePos) {
-                        brYScaled = -brYScaled;
-                    }
-                    blY = blYScaled;
-                    brY = brYScaled;
-                }
-                if (flipX == 0) {
-                    if (flipY == 0) {
-                        topRight = CONCAT22((short)((trY + objY) >> 16), (short)((trX + objX) >> 16));
-                        topLeft = CONCAT22((short)((tlY + objY) >> 16), (short)((tlX + objX) >> 16));
-                        bottomLeft = CONCAT22((short)((blY + objY) >> 16), (short)((blX + objX) >> 16));
-                        bottomRight = CONCAT22((short)((brY + objY) >> 16), (short)((objX + brX) >> 16));
-                    }
-                    else {
-                        bottomRight = CONCAT22((short)((trY + objY) >> 16), (short)((trX + objX) >> 16));
-                        bottomLeft = CONCAT22((short)((tlY + objY) >> 16), (short)((tlX + objX) >> 16));
-                        topLeft = CONCAT22((short)((blY + objY) >> 16), (short)((blX + objX) >> 16));
-                        topRight = CONCAT22((short)((brY + objY) >> 16), (short)((objX + brX) >> 16));
-                    }
-                }
-                else if (flipY == 0) {
-                    topLeft = CONCAT22((short)((trY + objY) >> 16), (short)((trX + objX) >> 16));
-                    topRight = CONCAT22((short)((tlY + objY) >> 16), (short)((tlX + objX) >> 16));
-                    bottomRight = CONCAT22((short)((blY + objY) >> 16), (short)((blX + objX) >> 16));
-                    bottomLeft = CONCAT22((short)((brY + objY) >> 16), (short)((objX + brX) >> 16));
-                }
-                else {
-                    bottomLeft = CONCAT22((short)((trY + objY) >> 16), (short)((trX + objX) >> 16));
-                    bottomRight = CONCAT22((short)((tlY + objY) >> 16), (short)((tlX + objX) >> 16));
-                    topRight = CONCAT22((short)((blY + objY) >> 16), (short)((blX + objX) >> 16));
-                    topLeft = CONCAT22((short)((brY + objY) >> 16), (short)((objX + brX) >> 16));
-                }
-                maxX = (short)bottomRight;
-                if ((short)bottomRight <= (short)bottomLeft) {
-                    maxX = (short)bottomLeft;
-                }
-                maxXTop = (short)topRight;
-                if ((short)topRight <= (short)topLeft) {
-                    maxXTop = (short)topLeft;
-                }
-                if (maxX <= maxXTop) {
-                    maxX = maxXTop;
-                }
-                minY = WORD_AT(bottomRight, 2);
-                if (WORD_AT(bottomLeft, 2) <= WORD_AT(bottomRight, 2)) {
-                    minY = WORD_AT(bottomLeft, 2);
-                }
-                minYRight = WORD_AT(topRight, 2);
-                if (WORD_AT(topLeft, 2) <= WORD_AT(topRight, 2)) {
-                    minYRight = WORD_AT(topLeft, 2);
-                }
-                if (minYRight <= minY) {
-                    minY = minYRight;
-                }
-                maxY = WORD_AT(bottomRight, 2);
-                if (WORD_AT(bottomRight, 2) <= WORD_AT(bottomLeft, 2)) {
-                    maxY = WORD_AT(bottomLeft, 2);
-                }
-                maxYRight = WORD_AT(topRight, 2);
-                if (WORD_AT(topRight, 2) <= WORD_AT(topLeft, 2)) {
-                    maxYRight = WORD_AT(topLeft, 2);
-                }
-                if (maxY <= maxYRight) {
-                    maxY = maxYRight;
-                }
-                minX = (short)bottomRight;
-                if ((short)bottomLeft <= (short)bottomRight) {
-                    minX = (short)bottomLeft;
-                }
-                minXTop = (short)topRight;
-                if ((short)topLeft <= (short)topRight) {
-                    minXTop = (short)topLeft;
-                }
-                if (minXTop <= minX) {
-                    minX = minXTop;
-                }
-                /* Quad bounding box against the 320x240 screen */
-                if (minX < 320 && maxX >= 0 && minY < 240 && maxY >= 0) {
-                    /* On the screen: load texture and palette */
-                    dataFlags = image->cdu_image.cdi_flags;
-                    width16 = image->cdu_image.cdi_width >> 16;
-                    height16 = *pHeight >> 16;
-                    pixc = obj->gob_pixc;
-                    if (pixc == 0) {
-                        pixc = img->gximg_pixc;
-                    }
-                    rgb = DRAW_PixcToRGB(pixc);
-                    if ((image->cdu_image.cdi_flags & 0x40) == 0) {
-                        if ((short)image[1].cdu_image.cdi_width == 0) {
-                            slot = DRAW_CacheImage(image);
-                        }
-                        else {
-                            slot = DRAW_CacheImageMulti(image);
-                        }
-                    }
-                    else {
-                        tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-                    }
-                    if ((dataFlags & 3) != 2) {
-                        plut = objPlut;
-                        if (objPlut == NULL) {
-                            plut = img->gximg_plut;
-                        }
-                        clut = DRAW_CacheClut(plut);
-                    }
-                    rgbCode = rgb | ((pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000);
-                    dataOffset = part->cdp_dataOffset;
-                    poly = (POLY_FT4 *)pPrimBufCursor;
-                    while (pPrimBufCursor = &poly->tag, dataOffset != 0) {
-                        pPrimBufCursor = &poly[2].tag;
-                        if (pPrimBufEnd < pPrimBufCursor) {
-                            pPrimBufCursor = pPrimBufStart + 20;
-                            poly = (POLY_FT4 *)pPrimBufStart;
-                        }
-                        poly->r0 = (char)rgbCode;
-                        poly->g0 = (char)(rgbCode >> 8);
-                        poly->b0 = (char)(rgbCode >> 16);
-                        poly->code = (char)(rgbCode >> 24);
-                        poly->clut = clut;
-                        /* Large pictures have several parts: each corner is interpolated from the 4 corners of
-   the whole */
-                        partX0 = part->cdp_x;
-                        if (partX0 == 0) {
-                            bottom0 = bottomLeft;
-                        }
-                        else {
-                            u0 = (int)partX0;
-                            if (width16 == u0) {
-                                bottom0 = bottomRight;
-                            }
-                            else {
-                                WORD_AT(bottomPt0, 0) = (short)bottomLeft;
-                                if ((short)bottomRight != (short)bottomLeft) {
-                                    WORD_AT(bottomPt0, 0) =
-                                        (short)bottomLeft +
-                                        (short)(((int)(short)bottomRight - (int)(short)bottomLeft) * u0 / width16);
-                                }
-                                bottomY0 = WORD_AT(bottomLeft, 2);
-                                if (WORD_AT(bottomRight, 2) != WORD_AT(bottomLeft, 2)) {
-                                    bottomY0 = WORD_AT(bottomLeft, 2) +
-                                               (short)(((int)SHORT_AT(bottomRight, 2) - (int)SHORT_AT(bottomLeft, 2)) *
-                                                       u0 / width16);
-                                }
-                                bottomPt0 = CONCAT22(bottomY0, (short)bottomPt0);
-                                bottom0 = bottomPt0;
-                            }
-                        }
-                        if (partX0 == 0) {
-                            point0 = topLeft;
-                        }
-                        else {
-                            u0top = (int)partX0;
-                            if (width16 == u0top) {
-                                point0 = topRight;
-                            }
-                            else {
-                                WORD_AT(topPt0, 0) = (short)topLeft;
-                                if ((short)topRight != (short)topLeft) {
-                                    WORD_AT(topPt0, 0) =
-                                        (short)topLeft +
-                                        (short)(((int)(short)topRight - (int)(short)topLeft) * u0top / width16);
-                                }
-                                topY0 = WORD_AT(topLeft, 2);
-                                if (WORD_AT(topRight, 2) != WORD_AT(topLeft, 2)) {
-                                    topY0 = WORD_AT(topLeft, 2) +
-                                            (short)(((int)SHORT_AT(topRight, 2) - (int)SHORT_AT(topLeft, 2)) * u0top /
-                                                    width16);
-                                }
-                                topPt0 = CONCAT22(topY0, (short)topPt0);
-                                point0 = topPt0;
-                            }
-                        }
-                        if (part->cdp_y == 0) {
-                        }
-                        else {
-                            v0 = (int)part->cdp_y;
-                            if (height16 == v0) {
-                                point0 = bottom0;
-                            }
-                            else {
-                                WORD_AT(from0, 0) = (short)bottom0;
-                                x0 = (short)point0;
-                                WORD_AT(lerp0, 0) = x0;
-                                if (x0 != (short)from0) {
-                                    WORD_AT(lerp0, 0) = x0 + (short)(((int)(short)from0 - (int)x0) * v0 / height16);
-                                }
-                                WORD_AT(from0, 2) = (short)(bottom0 >> 16);
-                                y0 = (short)(point0 >> 16);
-                                if (y0 != WORD_AT(from0, 2)) {
-                                    y0 += (short)(((int)SHORT_AT(from0, 2) - (int)y0) * v0 / height16);
-                                }
-                                lerp0 = CONCAT22(y0, (short)lerp0);
-                                point0 = lerp0;
-                            }
-                        }
-                        poly->x0 = (short)point0;
-                        poly->y0 = (short)(point0 >> 16);
-                        /* Upper right corner */
-                        u1 = (uint)part->cdp_width + (int)part->cdp_x;
-                        if (u1 == 0) {
-                            bottom1 = bottomLeft;
-                        }
-                        else if (width16 == u1) {
-                            bottom1 = bottomRight;
-                        }
-                        else {
-                            WORD_AT(bottomPt1, 0) = (short)bottomLeft;
-                            if ((short)bottomRight != (short)bottomLeft) {
-                                WORD_AT(bottomPt1, 0) =
-                                    (short)bottomLeft +
-                                    (short)(((int)(short)bottomRight - (int)(short)bottomLeft) * u1 / width16);
-                            }
-                            bottomY1 = WORD_AT(bottomLeft, 2);
-                            if (WORD_AT(bottomRight, 2) != WORD_AT(bottomLeft, 2)) {
-                                bottomY1 = WORD_AT(bottomLeft, 2) +
-                                           (short)(((int)SHORT_AT(bottomRight, 2) - (int)SHORT_AT(bottomLeft, 2)) * u1 /
-                                                   width16);
-                            }
-                            bottomPt1 = CONCAT22(bottomY1, (short)bottomPt1);
-                            bottom1 = bottomPt1;
-                        }
-                        if (u1 == 0) {
-                            point1 = topLeft;
-                        }
-                        else if (width16 == u1) {
-                            point1 = topRight;
-                        }
-                        else {
-                            WORD_AT(topPt1, 0) = (short)topLeft;
-                            if ((short)topRight != (short)topLeft) {
-                                WORD_AT(topPt1, 0) =
-                                    (short)topLeft +
-                                    (short)(((int)(short)topRight - (int)(short)topLeft) * u1 / width16);
-                            }
-                            topY1 = WORD_AT(topLeft, 2);
-                            if (WORD_AT(topRight, 2) != WORD_AT(topLeft, 2)) {
-                                topY1 =
-                                    WORD_AT(topLeft, 2) +
-                                    (short)(((int)SHORT_AT(topRight, 2) - (int)SHORT_AT(topLeft, 2)) * u1 / width16);
-                            }
-                            topPt1 = CONCAT22(topY1, (short)topPt1);
-                            point1 = topPt1;
-                        }
-                        if (part->cdp_y == 0) {
-                        }
-                        else {
-                            v1 = (int)part->cdp_y;
-                            if (height16 == v1) {
-                                point1 = bottom1;
-                            }
-                            else {
-                                WORD_AT(from1, 0) = (short)bottom1;
-                                x1 = (short)point1;
-                                WORD_AT(lerp1, 0) = x1;
-                                if (x1 != (short)from1) {
-                                    WORD_AT(lerp1, 0) = x1 + (short)(((int)(short)from1 - (int)x1) * v1 / height16);
-                                }
-                                WORD_AT(from1, 2) = (short)(bottom1 >> 16);
-                                y1 = (short)(point1 >> 16);
-                                if (y1 != WORD_AT(from1, 2)) {
-                                    y1 += (short)(((int)SHORT_AT(from1, 2) - (int)y1) * v1 / height16);
-                                }
-                                lerp1 = CONCAT22(y1, (short)lerp1);
-                                point1 = lerp1;
-                            }
-                        }
-                        poly->x1 = (short)point1;
-                        poly->y1 = (short)(point1 >> 16);
-                        /* Lower left corner */
-                        partX2 = part->cdp_x;
-                        if (partX2 == 0) {
-                            bottom2 = bottomLeft;
-                        }
-                        else {
-                            u2 = (int)partX2;
-                            if (width16 == u2) {
-                                bottom2 = bottomRight;
-                            }
-                            else {
-                                WORD_AT(bottomPt2, 0) = (short)bottomLeft;
-                                if ((short)bottomRight != (short)bottomLeft) {
-                                    WORD_AT(bottomPt2, 0) =
-                                        (short)bottomLeft +
-                                        (short)(((int)(short)bottomRight - (int)(short)bottomLeft) * u2 / width16);
-                                }
-                                bottomY2 = WORD_AT(bottomLeft, 2);
-                                if (WORD_AT(bottomRight, 2) != WORD_AT(bottomLeft, 2)) {
-                                    bottomY2 = WORD_AT(bottomLeft, 2) +
-                                               (short)(((int)SHORT_AT(bottomRight, 2) - (int)SHORT_AT(bottomLeft, 2)) *
-                                                       u2 / width16);
-                                }
-                                bottomPt2 = CONCAT22(bottomY2, (short)bottomPt2);
-                                bottom2 = bottomPt2;
-                            }
-                        }
-                        if (partX2 == 0) {
-                            point2 = topLeft;
-                        }
-                        else {
-                            u2top = (int)partX2;
-                            if (width16 == u2top) {
-                                point2 = topRight;
-                            }
-                            else {
-                                WORD_AT(topPt2, 0) = (short)topLeft;
-                                if ((short)topRight != (short)topLeft) {
-                                    WORD_AT(topPt2, 0) =
-                                        (short)topLeft +
-                                        (short)(((int)(short)topRight - (int)(short)topLeft) * u2top / width16);
-                                }
-                                topY2 = WORD_AT(topLeft, 2);
-                                if (WORD_AT(topRight, 2) != WORD_AT(topLeft, 2)) {
-                                    topY2 = WORD_AT(topLeft, 2) +
-                                            (short)(((int)SHORT_AT(topRight, 2) - (int)SHORT_AT(topLeft, 2)) * u2top /
-                                                    width16);
-                                }
-                                topPt2 = CONCAT22(topY2, (short)topPt2);
-                                point2 = topPt2;
-                            }
-                        }
-                        v2 = (uint)part->cdp_height + (int)part->cdp_y;
-                        if (v2 == 0) {
-                        }
-                        else if (height16 == v2) {
-                            point2 = bottom2;
-                        }
-                        else {
-                            WORD_AT(from2, 0) = (short)bottom2;
-                            x2 = (short)point2;
-                            WORD_AT(lerp2, 0) = x2;
-                            if (x2 != (short)from2) {
-                                WORD_AT(lerp2, 0) = x2 + (short)(((int)(short)from2 - (int)x2) * v2 / height16);
-                            }
-                            WORD_AT(from2, 2) = (short)(bottom2 >> 16);
-                            y2 = (short)(point2 >> 16);
-                            if (y2 != WORD_AT(from2, 2)) {
-                                y2 += (short)(((int)SHORT_AT(from2, 2) - (int)y2) * v2 / height16);
-                            }
-                            lerp2 = CONCAT22(y2, (short)lerp2);
-                            point2 = lerp2;
-                        }
-                        poly->x2 = (short)point2;
-                        poly->y2 = (short)(point2 >> 16);
-                        /* Lower right corner */
-                        u3 = (uint)part->cdp_width + (int)part->cdp_x;
-                        if (u3 == 0) {
-                            bottom3 = bottomLeft;
-                        }
-                        else if (width16 == u3) {
-                            bottom3 = bottomRight;
-                        }
-                        else {
-                            WORD_AT(bottomPt3, 0) = (short)bottomLeft;
-                            if ((short)bottomRight != (short)bottomLeft) {
-                                WORD_AT(bottomPt3, 0) =
-                                    (short)bottomLeft +
-                                    (short)(((int)(short)bottomRight - (int)(short)bottomLeft) * u3 / width16);
-                            }
-                            bottomY3 = WORD_AT(bottomLeft, 2);
-                            if (WORD_AT(bottomRight, 2) != WORD_AT(bottomLeft, 2)) {
-                                bottomY3 = WORD_AT(bottomLeft, 2) +
-                                           (short)(((int)SHORT_AT(bottomRight, 2) - (int)SHORT_AT(bottomLeft, 2)) * u3 /
-                                                   width16);
-                            }
-                            bottomPt3 = CONCAT22(bottomY3, (short)bottomPt3);
-                            bottom3 = bottomPt3;
-                        }
-                        if (u3 == 0) {
-                            point3 = topLeft;
-                        }
-                        else if (width16 == u3) {
-                            point3 = topRight;
-                        }
-                        else {
-                            WORD_AT(topPt3, 0) = (short)topLeft;
-                            if ((short)topRight != (short)topLeft) {
-                                WORD_AT(topPt3, 0) =
-                                    (short)topLeft +
-                                    (short)(((int)(short)topRight - (int)(short)topLeft) * u3 / width16);
-                            }
-                            topY3 = WORD_AT(topLeft, 2);
-                            if (WORD_AT(topRight, 2) != WORD_AT(topLeft, 2)) {
-                                topY3 =
-                                    WORD_AT(topLeft, 2) +
-                                    (short)(((int)SHORT_AT(topRight, 2) - (int)SHORT_AT(topLeft, 2)) * u3 / width16);
-                            }
-                            topPt3 = CONCAT22(topY3, (short)topPt3);
-                            point3 = topPt3;
-                        }
-                        v3 = (uint)part->cdp_height + (int)part->cdp_y;
-                        if (v3 == 0) {
-                        }
-                        else if (height16 == v3) {
-                            point3 = bottom3;
-                        }
-                        else {
-                            WORD_AT(from3, 0) = (short)bottom3;
-                            x3 = (short)point3;
-                            WORD_AT(lerp3, 0) = x3;
-                            if (x3 != (short)from3) {
-                                WORD_AT(lerp3, 0) = x3 + (short)(((int)(short)from3 - (int)x3) * v3 / height16);
-                            }
-                            WORD_AT(from3, 2) = (short)(bottom3 >> 16);
-                            y3 = (short)(point3 >> 16);
-                            if (y3 != WORD_AT(from3, 2)) {
-                                y3 += (short)(((int)SHORT_AT(from3, 2) - (int)y3) * v3 / height16);
-                            }
-                            lerp3 = CONCAT22(y3, (short)lerp3);
-                            point3 = lerp3;
-                        }
-                        poly->x3 = (short)point3;
-                        poly->y3 = (short)(point3 >> 16);
-                        if ((image->cdu_image.cdi_flags & 0x40) == 0) {
-                            tpage = slot->dcs_tpage;
-                            if ((pixc & 1) == 0) {
-                                tpage |= 0x20;
-                            }
-                            poly->tpage = tpage;
-                            u16LastTPage = poly->tpage;
-                            poly->u0 = slot->dcs_u;
-                            poly->v0 = slot->dcs_v;
-                            poly->u1 = part->cdp_width + slot->dcs_u + 255;
-                            poly->v1 = slot->dcs_v;
-                            poly->u2 = slot->dcs_u;
-                            poly->v2 = slot->dcs_v + part->cdp_height + 255;
-                            poly->u3 = part->cdp_width + slot->dcs_u + 255;
-                            poly->v3 = slot->dcs_v + part->cdp_height + 255;
-                            slot = slot->dcs_prev;
-                        }
-                        else {
-                            tpage2 = tex->dti_tpage;
-                            if ((pixc & 1) == 0) {
-                                tpage2 |= 0x20;
-                            }
-                            poly->tpage = tpage2;
-                            u16LastTPage = poly->tpage;
-                            poly->u0 = tex->dti_u;
-                            poly->v0 = tex->dti_v;
-                            poly->u1 = tex->dti_u + part->cdp_width + 255;
-                            poly->v1 = tex->dti_v;
-                            poly->u2 = tex->dti_u;
-                            poly->v2 = part->cdp_height + tex->dti_v + 255;
-                            poly->u3 = tex->dti_u + part->cdp_width + 255;
-                            poly->v3 = part->cdp_height + tex->dti_v + 255;
-                            tex++;
-                        }
-                        *pCelListTailA = (uint)poly;
-                        /* Second copy for the interpolated half frame */
-                        polyB = poly + 1;
-                        pCelListTailA = &poly->tag;
-                        *polyB = *poly;
-                        if (interpDx != 0) {
-                            poly[1].x0 -= interpDx;
-                            poly[1].x1 -= interpDx;
-                            poly[1].x2 -= interpDx;
-                            poly[1].x3 -= interpDx;
-                        }
-                        if (interpDy != 0) {
-                            poly[1].y0 -= interpDy;
-                            poly[1].y1 -= interpDy;
-                            poly[1].y2 -= interpDy;
-                            poly[1].y3 -= interpDy;
-                        }
-                        part++;
-                        *pCelListTailB = (uint)polyB;
-                        dataOffset = part->cdp_dataOffset;
-                        poly = (POLY_FT4 *)pPrimBufCursor;
-                        pCelListTailB = &polyB->tag;
-                        from0 = bottom0;
-                        from1 = bottom1;
-                        from2 = bottom2;
-                        from3 = bottom3;
-                    }
-                }
+    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
+        image = img->gximg_image;
+        if (image->cdu_parts[0].cdp_dataOffset == 0) {
+            continue;
+        }
+        /* Rectangle of the image on the screen; 0x80000000/0x40000000 = image mirrored, 0x20000000/0x10000000 = object
+           mirrored */
+        width = image->cdu_image.cdi_width;
+        height = image->cdu_image.cdi_height;
+        flags = (obj->gob_flags >> 2) | img->gximg_flags;
+        offX = (flags & 0x80000000) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
+        offY = (flags & 0x40000000) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
+        offX += img->gximg_offset & 0xffff0000;
+        offY += img->gximg_offset << 16;
+        left = (flags & 0x20000000) == 0 ? objX + offX : objX - offX;
+        top = (flags & 0x10000000) == 0 ? objY + offY : objY - offY;
+        flip = flags ^ (flags << 2);
+        if ((flip & 0x80000000) != 0) {
+            left -= width;
+        }
+        if ((flip & 0x40000000) != 0) {
+            top -= height;
+        }
+        right = left + width;
+        bottom = top + height;
+        /* Corners relative to the position of the object: top left, top right, bottom left, bottom right */
+        corners[0].x = left - objX;
+        corners[0].y = top - objY;
+        corners[1].x = right - objX;
+        corners[1].y = top - objY;
+        corners[2].x = left - objX;
+        corners[2].y = bottom - objY;
+        corners[3].x = right - objX;
+        corners[3].y = bottom - objY;
+        /* Mirrored images: exchange left and right (1), top and bottom (2) */
+        swap = ((flip & 0x80000000) != 0 ? 1 : 0) | ((flip & 0x40000000) != 0 ? 2 : 0);
+        for (i = 0; i < 4; i++) {
+            UTL_RotatePoint(&corners[i].x, &corners[i].y, angle);
+            /* Scale after turning */
+            if (xScale != 0x10000) {
+                corners[i].x = UTL_FixedMul(corners[i].x, xScale);
             }
+            if (yScale != 0x10000) {
+                corners[i].y = UTL_FixedMul(corners[i].y, yScale);
+            }
+            quad[i ^ swap].x = (short)((corners[i].x + objX) >> 16);
+            quad[i ^ swap].y = (short)((corners[i].y + objY) >> 16);
+        }
+        /* Bounding box of the quad against the 320x240 screen */
+        minX = maxX = quad[0].x;
+        minY = maxY = quad[0].y;
+        for (i = 1; i < 4; i++) {
+            if (quad[i].x < minX) {
+                minX = quad[i].x;
+            }
+            if (quad[i].x > maxX) {
+                maxX = quad[i].x;
+            }
+            if (quad[i].y < minY) {
+                minY = quad[i].y;
+            }
+            if (quad[i].y > maxY) {
+                maxY = quad[i].y;
+            }
+        }
+        if (minX >= 320 || maxX < 0 || minY >= 240 || maxY < 0) {
+            continue;
+        }
+        /* On the screen: load texture and palette */
+        depth = image->cdu_image.cdi_flags & 3;
+        width = image->cdu_image.cdi_width >> 16;
+        height = image->cdu_image.cdi_height >> 16;
+        pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
+        rgbCode = DRAW_PixcToRGB(pixc);
+        if ((image->cdu_image.cdi_flags & 0x40) != 0) {
+            tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
+        }
+        else if (image->cdu_parts[1].cdp_dataOffset == 0) {
+            slot = DRAW_CacheImage(image);
+        }
+        else {
+            slot = DRAW_CacheImageMulti(image);
+        }
+        if (depth != 2) {
+            clut = DRAW_CacheClut(objPlut != NULL ? objPlut : img->gximg_plut);
+        }
+        rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
+        /* Large images have several parts: each gets its share of the quad */
+        for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
+            poly = (POLY_FT4 *)pPrimBufCursor;
+            pPrimBufCursor += 20;
+            if (pPrimBufEnd < pPrimBufCursor) {
+                poly = (POLY_FT4 *)pPrimBufStart;
+                pPrimBufCursor = pPrimBufStart + 20;
+            }
+            poly->r0 = (uchar)rgbCode;
+            poly->g0 = (uchar)(rgbCode >> 8);
+            poly->b0 = (uchar)(rgbCode >> 16);
+            poly->code = (uchar)(rgbCode >> 24);
+            poly->clut = clut;
+            partRight = part->cdp_x + part->cdp_width;
+            partBottom = part->cdp_y + part->cdp_height;
+            point = GOB_PointInQuad(quad, part->cdp_x, part->cdp_y, width, height);
+            poly->x0 = point.x;
+            poly->y0 = point.y;
+            point = GOB_PointInQuad(quad, partRight, part->cdp_y, width, height);
+            poly->x1 = point.x;
+            poly->y1 = point.y;
+            point = GOB_PointInQuad(quad, part->cdp_x, partBottom, width, height);
+            poly->x2 = point.x;
+            poly->y2 = point.y;
+            point = GOB_PointInQuad(quad, partRight, partBottom, width, height);
+            poly->x3 = point.x;
+            poly->y3 = point.y;
+            if ((image->cdu_image.cdi_flags & 0x40) == 0) {
+                tpage = slot->dcs_tpage;
+                u = slot->dcs_u;
+                v = slot->dcs_v;
+                slot = slot->dcs_prev;
+            }
+            else {
+                tpage = tex->dti_tpage;
+                u = tex->dti_u;
+                v = tex->dti_v;
+                tex++;
+            }
+            if ((pixc & 1) == 0) {
+                tpage |= 0x20;
+            }
+            poly->tpage = tpage;
+            u16LastTPage = tpage;
+            poly->u0 = u;
+            poly->v0 = v;
+            poly->u1 = u + part->cdp_width - 1;
+            poly->v1 = v;
+            poly->u2 = u;
+            poly->v2 = v + part->cdp_height - 1;
+            poly->u3 = u + part->cdp_width - 1;
+            poly->v3 = v + part->cdp_height - 1;
+            *pCelListTailA = (uint)poly;
+            pCelListTailA = &poly->tag;
+            /* Second copy for the interpolated half frame */
+            poly[1] = poly[0];
+            poly[1].x0 -= interpDx;
+            poly[1].x1 -= interpDx;
+            poly[1].x2 -= interpDx;
+            poly[1].x3 -= interpDx;
+            poly[1].y0 -= interpDy;
+            poly[1].y1 -= interpDy;
+            poly[1].y2 -= interpDy;
+            poly[1].y3 -= interpDy;
+            *pCelListTailB = (uint)&poly[1];
+            pCelListTailB = &poly[1].tag;
         }
     }
 }
@@ -1238,16 +298,13 @@ LAB_004412c3:
    16.16 fixed-point multiply */
 int UTL_FixedMul(int a, int b)
 {
-    uint absA;
-    uint absB;
+    int absA;
+    int absB;
     int r;
-    uint aLo;
 
     absA = abs(a);
     absB = abs(b);
-    aLo = absA & 0xffff;
-    r = ((absB & 0xffff0000) + (absB & 0xffff)) * ((int)absA >> 16) + ((int)absB >> 16) * aLo +
-        ((int)((absB & 0xffff) * aLo) >> 16);
+    r = absB * (absA >> 16) + (absB >> 16) * (absA & 0xffff) + ((int)((absB & 0xffffU) * (absA & 0xffffU)) >> 16);
     if ((b > 0) != (a > 0)) {
         r = -r;
     }
@@ -1258,308 +315,56 @@ int UTL_FixedMul(int a, int b)
    Rotates (*x, *y) by angle (0x1000000 = 360 deg) with the sine tables */
 void UTL_RotatePoint(int *x, int *y, int angle)
 {
-    uint angleHi;
-    int sinIdx2;
-    int *sinTab;
-    int sinIdx1;
-    int cosIdx2;
-    int cosIdx1;
-    uint absX;
-    uint absCos;
-    uint absY;
-    uint absSin;
-    uint sinSign2;
-    uint sinSign1;
-    uint cosSign2;
-    uint *pCos;
-    int *cosTab;
-    uint cosSign1;
-    uint cosLo;
-    int absCosB;
-    int xHi;
-    int absSinB;
-    int yHi;
-    int ySin;
-    int yCos;
-    int negCos;
-    uint sinLo;
-    uint angle8;
-    uint xLo;
-    uint yLo;
-    uint cos;
-    uint cosAngle;
-    uint oldX;
-    int xSin;
-    uint oldY;
-    uint sin;
-    uint negSin;
-    int xCos;
+    int sin;
+    int cos;
+    int oldX;
+    int oldY;
 
-    /* Inline sin(angle) */
-    angleHi = angle & 0xffff0000;
-    angle8 = angle >> 16;
-    if ((int)angleHi < 0) {
-        if ((int)angleHi < -0x1000000) {
-            sinSign1 = (int)-angle8 >> 31;
-            sinIdx1 = ((((-angle8 ^ sinSign1) - sinSign1) & 0xff) ^ sinSign1) - sinSign1;
-            if (sinIdx1 <= 128) {
-                if (sinIdx1 <= 64) {
-                    negSin = aiSinQuarter[sinIdx1];
-                }
-                else {
-                    negSin = aiSinQuarter[128 - sinIdx1];
-                }
-            }
-            else if (sinIdx1 - 128 <= 0x40) {
-                negSin = -aiSinQuarter[sinIdx1 - 128];
-            }
-            else {
-                negSin = -aiSinQuarter[0x100 - sinIdx1];
-            }
-        }
-        else if ((int)angleHi < -0x800000) {
-            if ((int)(-0x80 - angle8) <= 0x40) {
-                negSin = -aiSinQuarter[-0x80 - angle8];
-            }
-            else {
-                negSin = -aiSinQuarter[angle8 + 0x100];
-            }
-        }
-        else {
-            if ((int)angleHi > -0x400001) {
-                sinTab = aiSinQuarter;
-                goto LAB_00442fdb;
-            }
-            negSin = aiSinQuarter[angle8 + 0x80];
-        }
-    LAB_00442fe6:
-        sin = -negSin;
-    }
-    else if ((int)angleHi <= 0x1000000) {
-        if ((int)angleHi > 0x800000) {
-            if ((int)(angle8 - 0x80) <= 0x40) {
-                negSin = aiSinQuarter[angle8 - 0x80];
-            }
-            else {
-                sinTab = aiSinQuarter + 0x100;
-            LAB_00442fdb:
-                negSin = sinTab[-angle8];
-            }
-            goto LAB_00442fe6;
-        }
-        if ((int)angleHi <= 0x400000) {
-            sin = aiSinQuarter[angle8];
-        }
-        else {
-            sin = aiSinQuarter[0x80 - angle8];
-        }
-    }
-    else {
-        sinSign2 = angle >> 31;
-        sinIdx2 = ((((angle8 ^ sinSign2) - sinSign2) & 0xff) ^ sinSign2) - sinSign2;
-        if (sinIdx2 > 128) {
-            if (sinIdx2 - 128 <= 0x40) {
-                negSin = aiSinQuarter[sinIdx2 - 128];
-            }
-            else {
-                negSin = aiSinQuarter[0x100 - sinIdx2];
-            }
-            goto LAB_00442fe6;
-        }
-        if (sinIdx2 <= 64) {
-            sin = aiSinQuarter[sinIdx2];
-        }
-        else {
-            sin = aiSinQuarter[128 - sinIdx2];
-        }
-    }
-    /* Inline cos(angle) */
-    cosAngle = angle8 + 0x40;
-    if ((int)cosAngle < 0) {
-        if ((int)cosAngle < -0x100) {
-            cosSign1 = (int)(-angle8 - 64) >> 31;
-            cosIdx1 = (((((-angle8 - 0x40) ^ cosSign1) - cosSign1) & 0xff) ^ cosSign1) - cosSign1;
-            if (cosIdx1 <= 128) {
-                if (cosIdx1 > 64) {
-                    pCos = aiSinQuarter + 128 - cosIdx1;
-                    goto LAB_0044313f;
-                }
-                negCos = aiSinQuarter[cosIdx1];
-            }
-            else if (cosIdx1 - 128 <= 0x40) {
-                negCos = -aiSinQuarter[cosIdx1 - 128];
-            }
-            else {
-                negCos = -aiSinQuarter[0x100 - cosIdx1];
-            }
-        }
-        else if ((int)cosAngle < -0x80) {
-            if ((int)(-0xc0 - angle8) <= 0x40) {
-                /* Not text: 0x45a2c8 = aiSinQuarter - 192 entries */
-                negCos = -aiSinQuarter[-0xc0 - angle8];
-            }
-            else {
-                /* Not text: 0x45aac8 = aiSinQuarter + 320 entries */
-                negCos = -aiSinQuarter[angle8 + 0x140];
-            }
-        }
-        else {
-            if ((int)cosAngle > -65) {
-                pCos = (uint *)((int)(aiSinQuarter - 64) + angle8 * -4);
-                goto LAB_0044313f;
-            }
-            negCos = aiSinQuarter[angle8 + 0xc0];
-        }
-    }
-    else if ((int)cosAngle <= 0x100) {
-        if ((int)cosAngle <= 0x80) {
-            if ((int)cosAngle <= 64) {
-                cos = aiSinQuarter[angle8 + 0x40];
-            }
-            else {
-                cos = aiSinQuarter[0x40 - angle8];
-            }
-            goto LAB_00443143;
-        }
-        if ((int)(angle8 - 0x40) > 0x40) {
-            cosTab = aiSinQuarter + 192;
-            pCos = (uint *)((int)cosTab + angle8 * -4);
-            goto LAB_0044313f;
-        }
-        negCos = aiSinQuarter[angle8 - 0x40];
-    }
-    else {
-        cosSign2 = (int)cosAngle >> 31;
-        cosIdx2 = ((((cosAngle ^ cosSign2) - cosSign2) & 0xff) ^ cosSign2) - cosSign2;
-        if (cosIdx2 <= 128) {
-            if (cosIdx2 <= 64) {
-                cos = aiSinQuarter[cosIdx2];
-            }
-            else {
-                cos = aiSinQuarter[128 - cosIdx2];
-            }
-            goto LAB_00443143;
-        }
-        if (cosIdx2 - 128 <= 0x40) {
-            negCos = aiSinQuarter[cosIdx2 - 128];
-        }
-        else {
-            pCos = (uint *)(aiSinQuarter + 0x100 - cosIdx2);
-        LAB_0044313f:
-            negCos = *pCos;
-        }
-    }
-    cos = -negCos;
-LAB_00443143:
-    /* x = x cos + y -sin, y = y cos + x sin, 16.16 multiplications written out */
+    sin = UTL_Sin(angle >> 16);
+    cos = UTL_Cos(angle >> 16);
     oldX = *x;
-    absX = (oldX ^ ((int)oldX >> 31)) - ((int)oldX >> 31);
-    absCos = (cos ^ ((int)cos >> 31)) - ((int)cos >> 31);
-    cosLo = absCos & 0xffff;
-    absCosB = cosLo + (absCos & 0xffff0000);
-    xHi = (int)absX >> 16;
-    xLo = absX & 0xffff;
-    xCos = ((int)(cosLo * xLo) >> 16) + absCosB * xHi + ((int)absCos >> 16) * xLo;
-    if (((int)oldX > 0) != ((int)cos > 0)) {
-        xCos = -xCos;
-    }
     oldY = *y;
-    absY = (oldY ^ ((int)oldY >> 31)) - ((int)oldY >> 31);
-    absSin = (sin ^ ((int)sin >> 31)) - ((int)sin >> 31);
-    sinLo = absSin & 0xffff;
-    absSinB = (absSin & 0xffff0000) + sinLo;
-    yLo = absY & 0xffff;
-    yHi = (int)absY >> 16;
-    ySin = ((int)absSin >> 16) * yLo + ((int)(sinLo * yLo) >> 16) + absSinB * yHi;
-    if (((int)sin > 0) == ((int)oldY > 0)) {
-        ySin = -ySin;
-    }
-    yCos = ((int)(cosLo * yLo) >> 16) + absCosB * yHi + ((int)absCos >> 16) * yLo;
-    if (((int)oldY > 0) != ((int)cos > 0)) {
-        yCos = -yCos;
-    }
-    xSin = ((int)(sinLo * xLo) >> 16) + absSinB * xHi + ((int)absSin >> 16) * xLo;
-    if (((int)sin > 0) != ((int)oldX > 0)) {
-        xSin = -xSin;
-    }
-    *x = xCos + ySin;
-    *y = yCos + xSin;
+    *x = UTL_FixedMul(oldX, cos) - UTL_FixedMul(oldY, sin);
+    *y = UTL_FixedMul(oldY, cos) + UTL_FixedMul(oldX, sin);
 }
 
 /* 0x4432C0
    Draws an object scaled (gob_xScale/gob_yScale) as POLY_FT4 quads; scale 1.0 falls back to GOB_DisplayObject */
 void GOB_DisplayObjectScaled(GXObject *obj)
 {
-    CD_UIMAGE *image;
-    short x1;
-    short y0;
-    short y2;
-    ushort tpage2;
     GXObFrame *frame;
+    GXObImage **ppImage;
+    GXObImage *img;
+    CD_UIMAGE *image;
+    CD_IMAGEPART *part;
+    DrawCacheSlot *slot;
+    DrawTexInfo *tex;
+    POLY_FT4 *poly;
+    ushort *objPlut;
+    int xScale;
+    int yScale;
     int objX;
     int objY;
-    uint flipX;
-    uint absLeft;
-    uint absXScale;
-    uint absRight;
-    uint topRel;
-    uint absTop;
-    uint absYScale;
-    uint absBottom;
-    int width16;
-    uint rgb;
-    ushort *plut;
-    uint xScaleLo;
-    int rightScaled;
-    uint bottomRel;
-    uint rgbCode;
-    int moveX;
-    uint signX;
-    int absXScaleB;
-    uint leftLo;
-    uint rightLo;
-    uint topLo;
-    CD_IMAGEPART *part;
-    POLY_FT4 *poly;
-    POLY_FT4 *polyB;
-    int moveY;
-    uint flags;
-    uint flip;
-    uint flipY;
-    uint leftRel;
-    uint rightRel;
-    uint yScaleLo;
-    ushort clut;
-    short interpDx;
-    short interpDy;
-    int left;
-    int top;
-    DrawCacheSlot *slot;
-    int right16;
-    int bottom16;
-    DrawTexInfo *tex;
-    int *pHeight;
-    GXObImage **ppImage;
-    uint pixc;
-    uint imgFlags;
-    uint offset;
-    int topScaled;
-    int bottomScaled;
-    int oldTop;
-    byte dataFlags;
-    uint xScale;
-    uint yScale;
     int offX;
     int offY;
+    int left;
     int right;
+    int top;
     int bottom;
-    short x0;
-    ushort tpage;
-    ushort *objPlut;
-    GXObImage *img;
+    int width;
     int height;
-    int leftScaled;
-    int oldRight;
+    int old;
+    uint flags;
+    uint flip;
+    uint pixc;
+    uint rgbCode;
+    short interpDx;
+    short interpDy;
+    ushort tpage;
+    ushort clut;
+    byte depth;
+    uchar u;
+    uchar v;
 
     xScale = obj->gob_xScale;
     yScale = obj->gob_yScale;
@@ -1571,271 +376,140 @@ void GOB_DisplayObjectScaled(GXObject *obj)
     if (frame == NULL) {
         return;
     }
-    /* Interpolation: half the way since the last frame, only below 100 px */
     objX = obj->gob_xpos - iCameraXFloored;
     objY = obj->gob_ypos - iCameraYFloored;
     objPlut = obj->gob_plut;
-    if ((obj->gob_flags2 & OB2_NO_INTERPOLATION) == 0 && obj->gob_lastShown - uTimer == -1) {
-        moveX = obj->gob_xpos - obj->gob_last_x;
-        if (moveX < 0) {
-            moveX += 0x10000;
-        }
-        interpDx = (short)(moveX >> 17) - i16CamHalfDX;
-        moveY = obj->gob_ypos - obj->gob_last_y;
-        if (moveY < 0) {
-            moveY += 0x10000;
-        }
-        interpDy = (short)(moveY >> 17) - i16CamHalfDY;
-        signX = (int)interpDx >> 31;
-        if ((int)(abs((int)interpDy) - signX + ((int)interpDx ^ signX)) <= 100) {
-            goto LAB_004433dc;
-        }
+    GOB_GetHalfStep(obj, &interpDx, &interpDy);
+    if (frame->gxfrm_images == NULL) {
+        return;
     }
-    interpDx = 0;
-    interpDy = 0;
-LAB_004433dc:
-    ppImage = frame->gxfrm_images;
-    if (ppImage != NULL) {
-        while ((img = *ppImage) != NULL) {
-            ppImage++;
-            image = img->gximg_image;
-            part = image->cdu_parts;
-            if (part->cdp_dataOffset != 0) {
-                imgFlags = img->gximg_flags;
-                offset = img->gximg_offset;
-                flags = (obj->gob_flags >> 2) | imgFlags;
-                if ((imgFlags & 0x80000000) == 0) {
-                    offX = image->cdu_image.cdi_xOffset;
-                }
-                else {
-                    offX = image->cdu_image.cdi_width - image->cdu_image.cdi_xOffset;
-                }
-                if ((imgFlags & 0x40000000) == 0) {
-                    offY = image->cdu_image.cdi_yOffset;
-                }
-                else {
-                    offY = image->cdu_image.cdi_height - image->cdu_image.cdi_yOffset;
-                }
-                if ((flags & 0x20000000) == 0) {
-                    left = offX + (offset & 0xffff0000) + objX;
-                }
-                else {
-                    left = objX - offX - (offset & 0xffff0000);
-                }
-                if ((flags & 0x10000000) == 0) {
-                    top = offY + offset * 0x10000 + objY;
-                }
-                else {
-                    top = objY - offY + offset * -0x10000;
-                }
-                flip = flags ^ (flags * 4);
-                flipX = flip & 0x80000000;
-                if (flipX == 0) {
-                    right = left + image->cdu_image.cdi_width;
-                }
-                else {
-                    right = left;
-                    left -= image->cdu_image.cdi_width;
-                }
-                flipY = flip & 0x40000000;
-                if (flipY == 0) {
-                    bottom = top + image->cdu_image.cdi_height;
-                }
-                else {
-                    bottom = top;
-                    top -= image->cdu_image.cdi_height;
-                }
-                pHeight = &image->cdu_image.cdi_height;
-                if (xScale == 0x10000) {
-                    left >>= 16;
-                }
-                else {
-                    /* Scale around the object position */
-                    leftRel = left - objX;
-                    absLeft = (leftRel ^ ((int)leftRel >> 31)) - ((int)leftRel >> 31);
-                    absXScale = (xScale ^ ((int)xScale >> 31)) - ((int)xScale >> 31);
-                    xScaleLo = absXScale & 0xffff;
-                    absXScaleB = (absXScale & 0xffff0000) + xScaleLo;
-                    leftLo = absLeft & 0xffff;
-                    leftScaled = ((int)absLeft >> 16) * absXScaleB + ((int)(xScaleLo * leftLo) >> 16) +
-                                 ((int)absXScale >> 16) * leftLo;
-                    if (((int)leftRel > 0) != ((int)xScale > 0)) {
-                        leftScaled = -leftScaled;
-                    }
-                    left = (objX + leftScaled) >> 16;
-                    rightRel = right - objX;
-                    absRight = (rightRel ^ ((int)rightRel >> 31)) - ((int)rightRel >> 31);
-                    rightLo = absRight & 0xffff;
-                    rightScaled = ((int)(xScaleLo * rightLo) >> 16) + ((int)absRight >> 16) * absXScaleB +
-                                  ((int)absXScale >> 16) * rightLo;
-                    if (((int)rightRel > 0) == ((int)xScale > 0)) {
-                        right = rightScaled + objX;
-                    }
-                    else {
-                        right = objX - rightScaled;
-                    }
-                }
-                right16 = right >> 16;
-                oldRight = right16;
-                if (yScale == 0x10000) {
-                    top >>= 16;
-                    bottom16 = bottom >> 16;
-                }
-                else {
-                    topRel = top - objY;
-                    absTop = (topRel ^ ((int)topRel >> 31)) - ((int)topRel >> 31);
-                    absYScale = (yScale ^ ((int)yScale >> 31)) - ((int)yScale >> 31);
-                    topLo = absTop & 0xffff;
-                    yScaleLo = absYScale & 0xffff;
-                    topScaled = ((int)absYScale >> 16) * topLo +
-                                ((absYScale & 0xffff0000) + yScaleLo) * ((int)absTop >> 16) +
-                                ((int)(yScaleLo * topLo) >> 16);
-                    if (((int)topRel > 0) != ((int)yScale > 0)) {
-                        topScaled = -topScaled;
-                    }
-                    top = (objY + topScaled) >> 16;
-                    bottomRel = bottom - objY;
-                    absBottom = (bottomRel ^ ((int)bottomRel >> 31)) - ((int)bottomRel >> 31);
-                    bottomScaled = ((absBottom & 0xffff0000) + (absBottom & 0xffff)) * ((int)absYScale >> 16) +
-                                   ((int)absBottom >> 16) * yScaleLo + ((int)(yScaleLo * (absBottom & 0xffff)) >> 16);
-                    if (((int)bottomRel > 0) == ((int)yScale > 0)) {
-                        bottom16 = (bottomScaled + objY) >> 16;
-                    }
-                    else {
-                        bottom16 = (objY - bottomScaled) >> 16;
-                    }
-                }
-                oldTop = top;
-                /* 320 x 240 screen, fixed */
-                if (left < 320 && right16 >= 0 && top < 240 && bottom16 >= 0) {
-                    dataFlags = image->cdu_image.cdi_flags;
-                    width16 = image->cdu_image.cdi_width >> 16;
-                    height = *pHeight;
-                    pixc = obj->gob_pixc;
-                    if (pixc == 0) {
-                        pixc = img->gximg_pixc;
-                    }
-                    rgb = DRAW_PixcToRGB(pixc);
-                    if (flipX == 0) {
-                        if (flipY != 0) {
-                            top = bottom16;
-                            bottom16 = oldTop;
-                        }
-                    }
-                    else {
-                        right16 = left;
-                        left = oldRight;
-                        if (flipY != 0) {
-                            top = bottom16;
-                            bottom16 = oldTop;
-                        }
-                    }
-                    if ((image->cdu_image.cdi_flags & 0x40) == 0) {
-                        if ((short)image[1].cdu_image.cdi_width == 0) {
-                            slot = DRAW_CacheImage(image);
-                        }
-                        else {
-                            slot = DRAW_CacheImageMulti(image);
-                        }
-                    }
-                    else {
-                        tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-                    }
-                    if ((dataFlags & 3) != 2) {
-                        plut = objPlut;
-                        if (objPlut == NULL) {
-                            plut = img->gximg_plut;
-                        }
-                        clut = DRAW_CacheClut(plut);
-                    }
-                    rgbCode = rgb | ((pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000);
-                    /* Large pictures have several parts */
-                    for (; part->cdp_dataOffset != 0; part++) {
-                        if (pPrimBufEnd < pPrimBufCursor + 20) {
-                            poly = (POLY_FT4 *)pPrimBufStart;
-                            pPrimBufCursor = pPrimBufStart + 20;
-                        }
-                        else {
-                            poly = (POLY_FT4 *)pPrimBufCursor;
-                            pPrimBufCursor += 20;
-                        }
-                        poly->r0 = (char)rgbCode;
-                        poly->g0 = (char)(rgbCode >> 8);
-                        poly->b0 = (char)(rgbCode >> 16);
-                        poly->code = (char)(rgbCode >> 24);
-                        poly->clut = clut;
-                        x0 = (short)((int)part->cdp_x * (right16 - left) / width16) + (short)left;
-                        poly->x2 = x0;
-                        poly->x0 = x0;
-                        x1 = (short)((int)(((uint)part->cdp_width + (int)part->cdp_x) * (right16 - left)) / width16);
-                        x1 += (short)left;
-                        poly->x3 = x1;
-                        poly->x1 = x1;
-                        y0 = (short)((int)part->cdp_y * (bottom16 - top) / (height >> 16));
-                        y0 += (short)top;
-                        poly->y1 = y0;
-                        poly->y0 = y0;
-                        y2 = (short)((int)(((uint)part->cdp_height + (int)part->cdp_y) * (bottom16 - top)) /
-                                     (height >> 16));
-                        y2 += (short)top;
-                        poly->y3 = y2;
-                        poly->y2 = y2;
-                        if ((image->cdu_image.cdi_flags & 0x40) == 0) {
-                            tpage = slot->dcs_tpage;
-                            if ((pixc & 1) == 0) {
-                                tpage |= 0x20;
-                            }
-                            poly->tpage = tpage;
-                            u16LastTPage = poly->tpage;
-                            poly->u0 = slot->dcs_u;
-                            poly->v0 = slot->dcs_v;
-                            poly->u1 = part->cdp_width + slot->dcs_u + 255;
-                            poly->v1 = slot->dcs_v;
-                            poly->u2 = slot->dcs_u;
-                            poly->v2 = part->cdp_height + slot->dcs_v + 255;
-                            poly->u3 = part->cdp_width + slot->dcs_u + 255;
-                            poly->v3 = part->cdp_height + slot->dcs_v + 255;
-                            slot = slot->dcs_prev;
-                        }
-                        else {
-                            tpage2 = tex->dti_tpage;
-                            if ((pixc & 1) == 0) {
-                                tpage2 |= 0x20;
-                            }
-                            poly->tpage = tpage2;
-                            u16LastTPage = poly->tpage;
-                            poly->u0 = tex->dti_u;
-                            poly->v0 = tex->dti_v;
-                            poly->u1 = tex->dti_u + part->cdp_width + 255;
-                            poly->v1 = tex->dti_v;
-                            poly->u2 = tex->dti_u;
-                            poly->v2 = tex->dti_v + part->cdp_height + 255;
-                            poly->u3 = tex->dti_u + part->cdp_width + 255;
-                            poly->v3 = tex->dti_v + part->cdp_height + 255;
-                            tex++;
-                        }
-                        *pCelListTailA = (uint)poly;
-                        /* Second copy for the interpolated half frame */
-                        polyB = poly + 1;
-                        pCelListTailA = &poly->tag;
-                        *polyB = *poly;
-                        if (interpDx != 0) {
-                            poly[1].x0 -= interpDx;
-                            poly[1].x1 -= interpDx;
-                            poly[1].x2 -= interpDx;
-                            poly[1].x3 -= interpDx;
-                        }
-                        if (interpDy != 0) {
-                            poly[1].y0 -= interpDy;
-                            poly[1].y1 -= interpDy;
-                            poly[1].y2 -= interpDy;
-                            poly[1].y3 -= interpDy;
-                        }
-                        *pCelListTailB = (uint)polyB;
-                        pCelListTailB = &polyB->tag;
-                    }
-                }
+    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
+        image = img->gximg_image;
+        if (image->cdu_parts[0].cdp_dataOffset == 0) {
+            continue;
+        }
+        /* Rectangle of the image on the screen; 0x80000000/0x40000000 = image mirrored, 0x20000000/0x10000000 = object
+           mirrored */
+        width = image->cdu_image.cdi_width;
+        height = image->cdu_image.cdi_height;
+        flags = (obj->gob_flags >> 2) | img->gximg_flags;
+        offX = (flags & 0x80000000) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
+        offY = (flags & 0x40000000) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
+        offX += img->gximg_offset & 0xffff0000;
+        offY += img->gximg_offset << 16;
+        left = (flags & 0x20000000) == 0 ? objX + offX : objX - offX;
+        top = (flags & 0x10000000) == 0 ? objY + offY : objY - offY;
+        flip = flags ^ (flags << 2);
+        if ((flip & 0x80000000) != 0) {
+            left -= width;
+        }
+        if ((flip & 0x40000000) != 0) {
+            top -= height;
+        }
+        right = left + width;
+        bottom = top + height;
+        /* Scale around the position of the object */
+        if (xScale != 0x10000) {
+            left = objX + UTL_FixedMul(left - objX, xScale);
+            right = objX + UTL_FixedMul(right - objX, xScale);
+        }
+        if (yScale != 0x10000) {
+            top = objY + UTL_FixedMul(top - objY, yScale);
+            bottom = objY + UTL_FixedMul(bottom - objY, yScale);
+        }
+        left >>= 16;
+        right >>= 16;
+        top >>= 16;
+        bottom >>= 16;
+        /* 320 x 240 screen, fixed */
+        if (left >= 320 || right < 0 || top >= 240 || bottom < 0) {
+            continue;
+        }
+        /* On the screen: load texture and palette */
+        depth = image->cdu_image.cdi_flags & 3;
+        width = image->cdu_image.cdi_width >> 16;
+        height = image->cdu_image.cdi_height >> 16;
+        pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
+        rgbCode = DRAW_PixcToRGB(pixc);
+        if ((flip & 0x80000000) != 0) {
+            old = left;
+            left = right;
+            right = old;
+        }
+        if ((flip & 0x40000000) != 0) {
+            old = top;
+            top = bottom;
+            bottom = old;
+        }
+        if ((image->cdu_image.cdi_flags & 0x40) != 0) {
+            tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
+        }
+        else if (image->cdu_parts[1].cdp_dataOffset == 0) {
+            slot = DRAW_CacheImage(image);
+        }
+        else {
+            slot = DRAW_CacheImageMulti(image);
+        }
+        if (depth != 2) {
+            clut = DRAW_CacheClut(objPlut != NULL ? objPlut : img->gximg_plut);
+        }
+        rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
+        /* Large images have several parts */
+        for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
+            poly = (POLY_FT4 *)pPrimBufCursor;
+            pPrimBufCursor += 20;
+            if (pPrimBufEnd < pPrimBufCursor) {
+                poly = (POLY_FT4 *)pPrimBufStart;
+                pPrimBufCursor = pPrimBufStart + 20;
             }
+            poly->r0 = (uchar)rgbCode;
+            poly->g0 = (uchar)(rgbCode >> 8);
+            poly->b0 = (uchar)(rgbCode >> 16);
+            poly->code = (uchar)(rgbCode >> 24);
+            poly->clut = clut;
+            poly->x0 = poly->x2 = left + part->cdp_x * (right - left) / width;
+            poly->x1 = poly->x3 = left + (part->cdp_x + part->cdp_width) * (right - left) / width;
+            poly->y0 = poly->y1 = top + part->cdp_y * (bottom - top) / height;
+            poly->y2 = poly->y3 = top + (part->cdp_y + part->cdp_height) * (bottom - top) / height;
+            if ((image->cdu_image.cdi_flags & 0x40) == 0) {
+                tpage = slot->dcs_tpage;
+                u = slot->dcs_u;
+                v = slot->dcs_v;
+                slot = slot->dcs_prev;
+            }
+            else {
+                tpage = tex->dti_tpage;
+                u = tex->dti_u;
+                v = tex->dti_v;
+                tex++;
+            }
+            if ((pixc & 1) == 0) {
+                tpage |= 0x20;
+            }
+            poly->tpage = tpage;
+            u16LastTPage = tpage;
+            poly->u0 = u;
+            poly->v0 = v;
+            poly->u1 = u + part->cdp_width - 1;
+            poly->v1 = v;
+            poly->u2 = u;
+            poly->v2 = v + part->cdp_height - 1;
+            poly->u3 = u + part->cdp_width - 1;
+            poly->v3 = v + part->cdp_height - 1;
+            *pCelListTailA = (uint)poly;
+            pCelListTailA = &poly->tag;
+            /* Second copy for the interpolated half frame */
+            poly[1] = poly[0];
+            poly[1].x0 -= interpDx;
+            poly[1].x1 -= interpDx;
+            poly[1].x2 -= interpDx;
+            poly[1].x3 -= interpDx;
+            poly[1].y0 -= interpDy;
+            poly[1].y1 -= interpDy;
+            poly[1].y2 -= interpDy;
+            poly[1].y3 -= interpDy;
+            *pCelListTailB = (uint)&poly[1];
+            pCelListTailB = &poly[1].tag;
         }
     }
 }
@@ -1847,461 +521,134 @@ LAB_004433dc:
    3DO retail (LaunchMe) address: 0x1DE4C */
 void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3)
 {
-    CD_UIMAGE *image;
-    short tlX;
-    short tlY;
-    short trX;
-    short trY;
-    short blX;
-    short blY;
-    short brX;
-    short brY;
-    ushort tpage2;
     GXObFrame *frame;
-    int height16;
-    uint pixc;
-    uint rgb;
-    uint rgbCode;
-    int u0top;
-    int v0;
-    int u1;
-    int v1;
-    int u2;
-    int u2top;
-    int v2;
-    int u3;
-    int v3;
+    GXObImage *img;
+    CD_UIMAGE *image;
     CD_IMAGEPART *part;
-    int width16;
-    ushort *plut;
-    POLY_FT4 *poly;
-    int u0;
-    ushort clut;
-    uint bottomLeft;
-    uint topLeft;
-    uint bottomRight;
-    uint topRight;
     DrawCacheSlot *slot;
     DrawTexInfo *tex;
-    short px0;
-    short py0;
-    short px1;
-    short py1;
-    short px2;
-    short py2;
-    short px3;
-    short py3;
-    short bottomX0;
-    short bottomY0;
-    short bottomX1;
-    short bottomY1;
-    short bottomX2;
-    short bottomY2;
-    short bottomX3;
-    short bottomY3;
-    uint bottom0;
-    uint top0;
-    uint point0;
-    uint bottom1;
-    uint top1;
-    uint point1;
-    uint bottom2;
-    uint top2;
-    uint point2;
-    uint bottom3;
-    uint top3;
-    uint point3;
-    GXObImage *img;
-    short bX0;
-    short tY0;
-    short bY1;
-    short tY1;
-    short bX2;
-    short tY2;
-    short bY3;
-    short tY3;
-    ushort dataOffset;
+    POLY_FT4 *poly;
+    ushort *plut;
+    CelPoint quad[4];
+    CelPoint point;
+    int width;
+    int height;
+    int partRight;
+    int partBottom;
+    uint pixc;
+    uint rgbCode;
     ushort tpage;
-    short bY0;
-    short bY2;
-    short partX0;
-    short tX0;
-    short bX1;
-    short tX1;
-    short partX2;
-    short tX2;
-    short bX3;
-    short tX3;
-    POLY_FT4 *polyB;
-    byte dataFlags;
+    ushort clut;
+    byte depth;
+    uchar u;
+    uchar v;
 
-    if (obj->gob_currentFrameIndex >= 0) {
-        frame = GOB_GetCurrentFrame(obj);
-        if (frame != NULL) {
-            plut = obj->gob_plut;
-            if (frame->gxfrm_images != NULL) {
-                img = frame->gxfrm_images[imageIndex];
-                image = img->gximg_image;
-                part = image->cdu_parts;
-                if (part->cdp_dataOffset != 0) {
-                    width16 = image->cdu_image.cdi_width >> 16;
-                    height16 = image->cdu_image.cdi_height >> 16;
-                    dataFlags = image->cdu_image.cdi_flags;
-                    /* The object's blend setting wins over the image's */
-                    pixc = obj->gob_pixc;
-                    if (pixc == 0) {
-                        pixc = img->gximg_pixc;
-                    }
-                    rgb = DRAW_PixcToRGB(pixc);
-                    /* 0x40: already in VRAM, otherwise load it into the cache */
-                    if ((image->cdu_image.cdi_flags & 0x40) == 0) {
-                        if ((short)image[1].cdu_image.cdi_width == 0) {
-                            slot = DRAW_CacheImage(image);
-                        }
-                        else {
-                            slot = DRAW_CacheImageMulti(image);
-                        }
-                    }
-                    else {
-                        tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-                    }
-                    if ((dataFlags & 3) != 2) {
-                        if (plut == NULL) {
-                            plut = img->gximg_plut;
-                        }
-                        /* Everything but 16-bit needs a palette */
-                        clut = DRAW_CacheClut(plut);
-                    }
-                    tlX = (short)((uint)x0 >> 16);
-                    /* Corners in whole pixels, y in the upper half */
-                    tlY = (short)((uint)y0 >> 16);
-                    topLeft = CONCAT22(tlY, tlX);
-                    trX = (short)((uint)x1 >> 16);
-                    trY = (short)((uint)y1 >> 16);
-                    topRight = CONCAT22(trY, trX);
-                    blX = (short)((uint)x3 >> 16);
-                    blY = (short)((uint)y3 >> 16);
-                    bottomLeft = CONCAT22(blY, blX);
-                    brX = (short)((uint)x2 >> 16);
-                    brY = (short)((uint)y2 >> 16);
-                    bottomRight = CONCAT22(brY, brX);
-                    rgbCode = rgb | ((pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000);
-                    /* One textured quad per image part */
-                    dataOffset = part->cdp_dataOffset;
-                    poly = (POLY_FT4 *)pPrimBufCursor;
-                    while (pPrimBufCursor = &poly->tag, dataOffset != 0) {
-                        pPrimBufCursor = &poly[2].tag;
-                        /* Buffer full: start again at the beginning */
-                        if (pPrimBufEnd < pPrimBufCursor) {
-                            pPrimBufCursor = pPrimBufStart + 20;
-                            poly = (POLY_FT4 *)pPrimBufStart;
-                        }
-                        poly->r0 = (char)rgbCode;
-                        poly->g0 = (char)(rgbCode >> 8);
-                        poly->b0 = (char)(rgbCode >> 16);
-                        poly->code = (char)(rgbCode >> 24);
-                        poly->clut = clut;
-                        /* Corner 0: point on the bottom edge, point on the top edge, then between the two */
-                        partX0 = part->cdp_x;
-                        if (partX0 == 0) {
-                            bottom0 = bottomLeft;
-                        }
-                        else {
-                            u0 = (int)partX0;
-                            if (width16 == u0) {
-                                bottom0 = bottomRight;
-                            }
-                            else {
-                                bX0 = blX;
-                                if (brX != blX) {
-                                    bX0 = (short)(((int)brX - (int)blX) * u0 / width16) + blX;
-                                }
-                                bY0 = blY;
-                                if (brY != blY) {
-                                    bY0 = (short)(((int)brY - (int)blY) * u0 / width16) + blY;
-                                }
-                                bottom0 = CONCAT22(bY0, bX0);
-                            }
-                        }
-                        if (partX0 == 0) {
-                            top0 = topLeft;
-                        }
-                        else {
-                            u0top = (int)partX0;
-                            if (width16 == u0top) {
-                                top0 = topRight;
-                            }
-                            else {
-                                tX0 = tlX;
-                                if (trX != tlX) {
-                                    tX0 = (short)(((int)trX - (int)tlX) * u0top / width16) + tlX;
-                                }
-                                tY0 = tlY;
-                                if (trY != tlY) {
-                                    tY0 = (short)(((int)trY - (int)tlY) * u0top / width16) + tlY;
-                                }
-                                top0 = CONCAT22(tY0, tX0);
-                            }
-                        }
-                        if (part->cdp_y == 0) {
-                            point0 = top0;
-                        }
-                        else {
-                            v0 = (int)part->cdp_y;
-                            if (height16 == v0) {
-                                point0 = bottom0;
-                            }
-                            else {
-                                bottomX0 = (short)bottom0;
-                                px0 = (short)top0;
-                                WORD_AT(point0, 0) = px0;
-                                if (px0 != bottomX0) {
-                                    WORD_AT(point0, 0) = px0 + (short)(((int)bottomX0 - (int)px0) * v0 / height16);
-                                }
-                                bottomY0 = (short)(bottom0 >> 16);
-                                py0 = (short)(top0 >> 16);
-                                if (py0 != bottomY0) {
-                                    py0 += (short)(((int)bottomY0 - (int)py0) * v0 / height16);
-                                }
-                                point0 = CONCAT22(py0, (short)point0);
-                            }
-                        }
-                        poly->x0 = (short)point0;
-                        poly->y0 = (short)(point0 >> 16);
-                        /* Corner 1, top right */
-                        u1 = (uint)part->cdp_width + (int)part->cdp_x;
-                        if (u1 == 0) {
-                            bottom1 = bottomLeft;
-                        }
-                        else if (width16 == u1) {
-                            bottom1 = bottomRight;
-                        }
-                        else {
-                            bX1 = blX;
-                            if (brX != blX) {
-                                bX1 = (short)(((int)brX - (int)blX) * u1 / width16) + blX;
-                            }
-                            bY1 = blY;
-                            if (brY != blY) {
-                                bY1 = (short)(((int)brY - (int)blY) * u1 / width16) + blY;
-                            }
-                            bottom1 = CONCAT22(bY1, bX1);
-                        }
-                        if (u1 == 0) {
-                            top1 = topLeft;
-                        }
-                        else if (width16 == u1) {
-                            top1 = topRight;
-                        }
-                        else {
-                            tX1 = tlX;
-                            if (trX != tlX) {
-                                tX1 = (short)(((int)trX - (int)tlX) * u1 / width16) + tlX;
-                            }
-                            tY1 = tlY;
-                            if (trY != tlY) {
-                                tY1 = (short)(((int)trY - (int)tlY) * u1 / width16) + tlY;
-                            }
-                            top1 = CONCAT22(tY1, tX1);
-                        }
-                        if (part->cdp_y == 0) {
-                            point1 = top1;
-                        }
-                        else {
-                            v1 = (int)part->cdp_y;
-                            if (height16 == v1) {
-                                point1 = bottom1;
-                            }
-                            else {
-                                bottomX1 = (short)bottom1;
-                                px1 = (short)top1;
-                                WORD_AT(point1, 0) = px1;
-                                if (px1 != bottomX1) {
-                                    WORD_AT(point1, 0) = px1 + (short)(((int)bottomX1 - (int)px1) * v1 / height16);
-                                }
-                                bottomY1 = (short)(bottom1 >> 16);
-                                py1 = (short)(top1 >> 16);
-                                if (py1 != bottomY1) {
-                                    py1 += (short)(((int)bottomY1 - (int)py1) * v1 / height16);
-                                }
-                                point1 = CONCAT22(py1, (short)point1);
-                            }
-                        }
-                        poly->x1 = (short)point1;
-                        poly->y1 = (short)(point1 >> 16);
-                        /* Corner 2, bottom left */
-                        partX2 = part->cdp_x;
-                        if (partX2 == 0) {
-                            bottom2 = bottomLeft;
-                        }
-                        else {
-                            u2 = (int)partX2;
-                            if (width16 == u2) {
-                                bottom2 = bottomRight;
-                            }
-                            else {
-                                bX2 = blX;
-                                if (brX != blX) {
-                                    bX2 = (short)(((int)brX - (int)blX) * u2 / width16) + blX;
-                                }
-                                bY2 = blY;
-                                if (brY != blY) {
-                                    bY2 = (short)(((int)brY - (int)blY) * u2 / width16) + blY;
-                                }
-                                bottom2 = CONCAT22(bY2, bX2);
-                            }
-                        }
-                        if (partX2 == 0) {
-                            top2 = topLeft;
-                        }
-                        else {
-                            u2top = (int)partX2;
-                            if (width16 == u2top) {
-                                top2 = topRight;
-                            }
-                            else {
-                                tX2 = tlX;
-                                if (trX != tlX) {
-                                    tX2 = (short)(((int)trX - (int)tlX) * u2top / width16) + tlX;
-                                }
-                                tY2 = tlY;
-                                if (trY != tlY) {
-                                    tY2 = (short)(((int)trY - (int)tlY) * u2top / width16) + tlY;
-                                }
-                                top2 = CONCAT22(tY2, tX2);
-                            }
-                        }
-                        v2 = (uint)part->cdp_height + (int)part->cdp_y;
-                        if (v2 == 0) {
-                            point2 = top2;
-                        }
-                        else if (height16 == v2) {
-                            point2 = bottom2;
-                        }
-                        else {
-                            bottomX2 = (short)bottom2;
-                            px2 = (short)top2;
-                            WORD_AT(point2, 0) = px2;
-                            if (px2 != bottomX2) {
-                                WORD_AT(point2, 0) = px2 + (short)(((int)bottomX2 - (int)px2) * v2 / height16);
-                            }
-                            bottomY2 = (short)(bottom2 >> 16);
-                            py2 = (short)(top2 >> 16);
-                            if (py2 != bottomY2) {
-                                py2 += (short)(((int)bottomY2 - (int)py2) * v2 / height16);
-                            }
-                            point2 = CONCAT22(py2, (short)point2);
-                        }
-                        poly->x2 = (short)point2;
-                        poly->y2 = (short)(point2 >> 16);
-                        /* Corner 3, bottom right */
-                        u3 = (uint)part->cdp_width + (int)part->cdp_x;
-                        if (u3 == 0) {
-                            bottom3 = bottomLeft;
-                        }
-                        else if (width16 == u3) {
-                            bottom3 = bottomRight;
-                        }
-                        else {
-                            bX3 = blX;
-                            if (brX != blX) {
-                                bX3 = (short)(((int)brX - (int)blX) * u3 / width16) + blX;
-                            }
-                            bY3 = blY;
-                            if (brY != blY) {
-                                bY3 = (short)(((int)brY - (int)blY) * u3 / width16) + blY;
-                            }
-                            bottom3 = CONCAT22(bY3, bX3);
-                        }
-                        if (u3 == 0) {
-                            top3 = topLeft;
-                        }
-                        else if (width16 == u3) {
-                            top3 = topRight;
-                        }
-                        else {
-                            tX3 = tlX;
-                            if (trX != tlX) {
-                                tX3 = (short)(((int)trX - (int)tlX) * u3 / width16) + tlX;
-                            }
-                            tY3 = tlY;
-                            if (trY != tlY) {
-                                tY3 = (short)(((int)trY - (int)tlY) * u3 / width16) + tlY;
-                            }
-                            top3 = CONCAT22(tY3, tX3);
-                        }
-                        v3 = (uint)part->cdp_height + (int)part->cdp_y;
-                        if (v3 == 0) {
-                            point3 = top3;
-                        }
-                        else if (height16 == v3) {
-                            point3 = bottom3;
-                        }
-                        else {
-                            px3 = (short)top3;
-                            bottomX3 = (short)bottom3;
-                            WORD_AT(point3, 0) = px3;
-                            if (bottomX3 != px3) {
-                                WORD_AT(point3, 0) = px3 + (short)(((int)bottomX3 - (int)px3) * v3 / height16);
-                            }
-                            py3 = (short)(top3 >> 16);
-                            bottomY3 = (short)(bottom3 >> 16);
-                            if (bottomY3 != py3) {
-                                py3 += (short)(((int)bottomY3 - (int)py3) * v3 / height16);
-                            }
-                            point3 = CONCAT22(py3, (short)point3);
-                        }
-                        poly->x3 = (short)point3;
-                        poly->y3 = (short)(point3 >> 16);
-                        if ((image->cdu_image.cdi_flags & 0x40) == 0) {
-                            tpage = slot->dcs_tpage;
-                            if ((pixc & 1) == 0) {
-                                /* 0x20 = half transparent */
-                                tpage |= 0x20;
-                            }
-                            poly->tpage = tpage;
-                            u16LastTPage = poly->tpage;
-                            poly->u0 = slot->dcs_u;
-                            poly->v0 = slot->dcs_v;
-                            poly->u1 = part->cdp_width + slot->dcs_u + 255;
-                            poly->v1 = slot->dcs_v;
-                            poly->u2 = slot->dcs_u;
-                            poly->v2 = part->cdp_height + slot->dcs_v + 255;
-                            poly->u3 = part->cdp_width + slot->dcs_u + 255;
-                            poly->v3 = part->cdp_height + slot->dcs_v + 255;
-                            slot = slot->dcs_prev;
-                        }
-                        else {
-                            tpage2 = tex->dti_tpage;
-                            if ((pixc & 1) == 0) {
-                                tpage2 |= 0x20;
-                            }
-                            poly->tpage = tpage2;
-                            u16LastTPage = poly->tpage;
-                            poly->u0 = tex->dti_u;
-                            poly->v0 = tex->dti_v;
-                            poly->u1 = part->cdp_width + tex->dti_u + 255;
-                            poly->v1 = tex->dti_v;
-                            poly->u2 = tex->dti_u;
-                            poly->v2 = part->cdp_height + tex->dti_v + 255;
-                            poly->u3 = part->cdp_width + tex->dti_u + 255;
-                            poly->v3 = part->cdp_height + tex->dti_v + 255;
-                            tex++;
-                        }
-                        polyB = poly + 1;
-                        part++;
-                        *pCelListTailA = (uint)poly;
-                        /* Second copy for draw list B */
-                        pCelListTailA = &poly->tag;
-                        *polyB = *poly;
-                        *pCelListTailB = (uint)polyB;
-                        dataOffset = part->cdp_dataOffset;
-                        poly = (POLY_FT4 *)pPrimBufCursor;
-                        pCelListTailB = &polyB->tag;
-                    }
-                }
-            }
+    if (obj->gob_currentFrameIndex < 0) {
+        return;
+    }
+    frame = GOB_GetCurrentFrame(obj);
+    if (frame == NULL) {
+        return;
+    }
+    plut = obj->gob_plut;
+    if (frame->gxfrm_images == NULL) {
+        return;
+    }
+    img = frame->gxfrm_images[imageIndex];
+    image = img->gximg_image;
+    if (image->cdu_parts[0].cdp_dataOffset == 0) {
+        return;
+    }
+    width = image->cdu_image.cdi_width >> 16;
+    height = image->cdu_image.cdi_height >> 16;
+    depth = image->cdu_image.cdi_flags & 3;
+    /* The object's blend setting wins over the image's */
+    pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
+    rgbCode = DRAW_PixcToRGB(pixc);
+    /* 0x40: already in VRAM, otherwise load it into the cache */
+    if ((image->cdu_image.cdi_flags & 0x40) != 0) {
+        tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
+    }
+    else if (image->cdu_parts[1].cdp_dataOffset == 0) {
+        slot = DRAW_CacheImage(image);
+    }
+    else {
+        slot = DRAW_CacheImageMulti(image);
+    }
+    /* Everything but 16-bit needs a palette */
+    if (depth != 2) {
+        clut = DRAW_CacheClut(plut != NULL ? plut : img->gximg_plut);
+    }
+    /* Corners in whole pixels: top left, top right, bottom left, bottom right */
+    quad[0].x = (short)(x0 >> 16);
+    quad[0].y = (short)(y0 >> 16);
+    quad[1].x = (short)(x1 >> 16);
+    quad[1].y = (short)(y1 >> 16);
+    quad[2].x = (short)(x3 >> 16);
+    quad[2].y = (short)(y3 >> 16);
+    quad[3].x = (short)(x2 >> 16);
+    quad[3].y = (short)(y2 >> 16);
+    rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
+    /* One textured quad per image part */
+    for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
+        poly = (POLY_FT4 *)pPrimBufCursor;
+        pPrimBufCursor += 20;
+        /* Buffer full: start again at the beginning */
+        if (pPrimBufEnd < pPrimBufCursor) {
+            poly = (POLY_FT4 *)pPrimBufStart;
+            pPrimBufCursor = pPrimBufStart + 20;
         }
+        poly->r0 = (uchar)rgbCode;
+        poly->g0 = (uchar)(rgbCode >> 8);
+        poly->b0 = (uchar)(rgbCode >> 16);
+        poly->code = (uchar)(rgbCode >> 24);
+        poly->clut = clut;
+        partRight = part->cdp_x + part->cdp_width;
+        partBottom = part->cdp_y + part->cdp_height;
+        point = GOB_PointInQuad(quad, part->cdp_x, part->cdp_y, width, height);
+        poly->x0 = point.x;
+        poly->y0 = point.y;
+        point = GOB_PointInQuad(quad, partRight, part->cdp_y, width, height);
+        poly->x1 = point.x;
+        poly->y1 = point.y;
+        point = GOB_PointInQuad(quad, part->cdp_x, partBottom, width, height);
+        poly->x2 = point.x;
+        poly->y2 = point.y;
+        point = GOB_PointInQuad(quad, partRight, partBottom, width, height);
+        poly->x3 = point.x;
+        poly->y3 = point.y;
+        if ((image->cdu_image.cdi_flags & 0x40) == 0) {
+            tpage = slot->dcs_tpage;
+            u = slot->dcs_u;
+            v = slot->dcs_v;
+            slot = slot->dcs_prev;
+        }
+        else {
+            tpage = tex->dti_tpage;
+            u = tex->dti_u;
+            v = tex->dti_v;
+            tex++;
+        }
+        if ((pixc & 1) == 0) {
+            /* 0x20 = half transparent */
+            tpage |= 0x20;
+        }
+        poly->tpage = tpage;
+        u16LastTPage = tpage;
+        poly->u0 = u;
+        poly->v0 = v;
+        poly->u1 = u + part->cdp_width - 1;
+        poly->v1 = v;
+        poly->u2 = u;
+        poly->v2 = v + part->cdp_height - 1;
+        poly->u3 = u + part->cdp_width - 1;
+        poly->v3 = v + part->cdp_height - 1;
+        *pCelListTailA = (uint)poly;
+        pCelListTailA = &poly->tag;
+        /* Second copy for draw list B */
+        poly[1] = poly[0];
+        *pCelListTailB = (uint)&poly[1];
+        pCelListTailB = &poly[1].tag;
     }
 }
 
@@ -2380,32 +727,25 @@ void GOB_RezzifyObject(GXObject *obj)
    3DO retail (LaunchMe) address: 0x1E32C */
 void GOB_DisplayObject(GXObject *obj)
 {
-    CD_UIMAGE *image;
     GXObFrame *frame;
+    GXObImage **ppImage;
+    GXObImage *img;
+    CD_UIMAGE *image;
+    ushort *objPlut;
+    uint objPixc;
     int objX;
     int objY;
-    int y;
-    E_OB flipFlags;
-    int moveY;
-    uint signX;
-    ushort *plut;
     int x;
-    int moveX;
-    short interpDy;
-    short interpDx;
-    GXObImage **ppImage;
-    int edgeX;
-    uint offset;
-    int edgeY;
-    uint pixc;
+    int y;
+    int left;
+    int top;
+    int width;
+    int height;
     E_OB imgFlags;
     E_OB gobFlags;
-    int height;
-    int width;
-    int offY;
-    GXObImage *img;
-    uint objPixc;
-    ushort *objPlut;
+    E_OB flipFlags;
+    short interpDx;
+    short interpDy;
 
     frame = GOB_GetCurrentFrame(obj);
     if (frame == NULL) {
@@ -2415,105 +755,32 @@ void GOB_DisplayObject(GXObject *obj)
     objPlut = obj->gob_plut;
     objX = obj->gob_xpos - iCameraXFloored;
     objY = obj->gob_ypos - iCameraYFloored;
-    /* Interpolation delta: half the movement since last frame (only if moved < 100 px) */
-    if ((obj->gob_flags2 & OB2_NO_INTERPOLATION) == 0 && obj->gob_lastShown - uTimer == -1) {
-        moveX = obj->gob_xpos - obj->gob_last_x;
-        if (moveX < 0) {
-            moveX += 0x10000;
-        }
-        interpDx = (short)(moveX >> 17) - i16CamHalfDX;
-        moveY = obj->gob_ypos - obj->gob_last_y;
-        if (moveY < 0) {
-            moveY += 0x10000;
-        }
-        interpDy = (short)(moveY >> 17) - i16CamHalfDY;
-        signX = (int)interpDx >> 31;
-        if ((int)(abs((int)interpDy) - signX + ((int)interpDx ^ signX)) <= 100) {
-            goto LAB_0044467c;
-        }
-    }
-    interpDx = 0;
-    interpDy = 0;
-LAB_0044467c:
-    ppImage = frame->gxfrm_images;
-    img = *ppImage;
-    do {
-        if (img == NULL) {
-            return;
-        }
-        ppImage++;
+    GOB_GetHalfStep(obj, &interpDx, &interpDy);
+    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
         image = img->gximg_image;
-        imgFlags = img->gximg_flags;
-        width = image->cdu_image.cdi_width;
-        gobFlags = obj->gob_flags;
-        height = image->cdu_image.cdi_height;
-        if (image->cdu_parts[0].cdp_dataOffset != 0) {
-            offset = img->gximg_offset;
-            if ((imgFlags & OB_FLIPX) == 0) {
-                x = image->cdu_image.cdi_xOffset;
-            }
-            else {
-                x = width - image->cdu_image.cdi_xOffset;
-            }
-            if ((gobFlags & OB_FLIPX) == 0) {
-                x = x + (offset & 0xffff0000) + objX;
-            }
-            else {
-                x = objX - x - (offset & 0xffff0000);
-            }
-            flipFlags = gobFlags ^ imgFlags;
-            if ((flipFlags & OB_FLIPX) == 0) {
-                edgeX = x;
-                if (width + x >= 0) {
-                    goto joined_r0x0044473b;
-                }
-            }
-            else if (x >= 0) {
-                edgeX = x - width;
-            joined_r0x0044473b:
-                /* Cull against the 320x240 screen (hard-coded 0x1400000 / 0xf00000) */
-                if (edgeX < 0x1400000) {
-                    if ((imgFlags & OB_FLIPY) == 0) {
-                        offY = image->cdu_image.cdi_yOffset;
-                    }
-                    else {
-                        offY = height - image->cdu_image.cdi_yOffset;
-                    }
-                    if ((gobFlags & OB_FLIPY) == 0) {
-                        y = offY + offset * 0x10000 + objY;
-                    }
-                    else {
-                        y = objY - offY + offset * -0x10000;
-                    }
-                    if ((flipFlags & OB_FLIPY) == 0) {
-                        edgeY = y;
-                        if (height + y >= 0) {
-                            goto joined_r0x0044479d;
-                        }
-                    }
-                    else if (y >= 0) {
-                        edgeY = y - height;
-                    joined_r0x0044479d:
-                        if (edgeY < 0xf00000) {
-                            pixc = objPixc;
-                            if (objPixc == 0) {
-                                pixc = img->gximg_pixc;
-                            }
-                            if (objPlut == NULL) {
-                                plut = img->gximg_plut;
-                            }
-                            else {
-                                plut = objPlut;
-                            }
-                            DRAW_AddImageCels(image, (short)((uint)x >> 16), (short)((uint)y >> 16), plut, pixc,
-                                              flipFlags, interpDx, interpDy);
-                        }
-                    }
-                }
-            }
+        if (image->cdu_parts[0].cdp_dataOffset == 0) {
+            continue;
         }
-        img = *ppImage;
-    } while (true);
+        width = image->cdu_image.cdi_width;
+        height = image->cdu_image.cdi_height;
+        gobFlags = obj->gob_flags;
+        imgFlags = img->gximg_flags;
+        flipFlags = gobFlags ^ imgFlags;
+        x = (imgFlags & OB_FLIPX) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
+        x += img->gximg_offset & 0xffff0000;
+        x = (gobFlags & OB_FLIPX) == 0 ? objX + x : objX - x;
+        y = (imgFlags & OB_FLIPY) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
+        y += img->gximg_offset << 16;
+        y = (gobFlags & OB_FLIPY) == 0 ? objY + y : objY - y;
+        left = (flipFlags & OB_FLIPX) == 0 ? x : x - width;
+        top = (flipFlags & OB_FLIPY) == 0 ? y : y - height;
+        /* Cull against the 320x240 screen (hard-coded 0x1400000 / 0xf00000) */
+        if (left + width < 0 || left >= 0x1400000 || top + height < 0 || top >= 0xf00000) {
+            continue;
+        }
+        DRAW_AddImageCels(image, (short)(x >> 16), (short)(y >> 16), objPlut != NULL ? objPlut : img->gximg_plut,
+                          objPixc != 0 ? objPixc : img->gximg_pixc, flipFlags, interpDx, interpDy);
+    }
 }
 
 /* 0x444800

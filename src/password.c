@@ -85,7 +85,7 @@ int M1_ApplyPassword(char *password)
     int levelIndex;
     uint nPlanetX;
     uint level8State;
-    uint nLevels;
+    int nLevels;
     int bitPos;
     int planetXIndex;
     uint bossIndex;
@@ -111,7 +111,7 @@ int M1_ApplyPassword(char *password)
             pLevel = abPasswordLevels + levelIndex;
             levelIndex++;
             abLevelProgress[*pLevel] |= LVP_FINISHED | LVP_OPEN;
-        } while (levelIndex < (int)nLevels);
+        } while (levelIndex < nLevels);
     }
     if ((byte)highestLevel < 19) {
         abLevelProgress[abPasswordLevels[nLevels]] |= LVP_OPEN;

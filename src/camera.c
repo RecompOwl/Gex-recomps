@@ -231,13 +231,13 @@ void CAM_FollowPlayer(void)
     int targetX;
     int playerDy;
     int screenY;
-    uint overY;
+    int overY;
     int xSpeed;
-    uint maxStepX;
+    int maxStepX;
     int screenX;
-    uint overX;
+    int overX;
     int ySpeedPlatDown;
-    uint speedY;
+    int speedY;
     int ySpeedPlat;
     int ySpeedPlatUp;
     int ySpeed;
@@ -538,16 +538,16 @@ void CAM_FollowPlayer(void)
         overX = screenX - targetX;
         overY = screenY - targetY;
         moveX = overX;
-        if ((int)maxStepX < (int)((overX ^ ((int)overX >> 31)) - ((int)overX >> 31))) {
+        if (maxStepX < abs(overX)) {
             moveX = maxStepX;
-            if ((int)overX <= 0) {
+            if (overX <= 0) {
                 moveX = -maxStepX;
             }
         }
         moveY = overY;
-        if ((int)speedY < (int)((overY ^ ((int)overY >> 31)) - ((int)overY >> 31))) {
+        if (speedY < (int)abs(overY)) {
             moveY = speedY;
-            if ((int)overY <= 0) {
+            if (overY <= 0) {
                 moveY = -speedY;
             }
         }

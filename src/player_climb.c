@@ -123,7 +123,7 @@ void PlayerPlatSideCrawl(GXPlayer *player)
     int newXLeft;
     uint edgeX;
     char backHeld;
-    uint footY;
+    int footY;
     bool idle;
 
     PlayerFollowClimbObject(player);
@@ -287,7 +287,7 @@ void PlayerPlatSideCrawl(GXPlayer *player)
                 StartPlayerSideInside90TransFromFloor(player);
                 return;
             }
-            if ((int)footY < fi.fi_bottom) {
+            if (footY < fi.fi_bottom) {
                 player->gob_xpos = x;
                 player->gob_ypos = y;
                 frameStep = 1;

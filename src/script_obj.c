@@ -200,27 +200,10 @@ void SCRIPT_RunObjectScripts(GXObject *obj)
    Script object doit: runs both scripts and the events */
 void ScriptObjDoit(GXObject *obj)
 {
-    E_OB2 flags2;
-
-    flags2 = obj->gob_flags2;
-    if ((flags2 & OB2_SCRIPT_IN_DRAW) == 0) {
-        obj->gob_xold = obj->gob_xpos;
-        obj->gob_yold = obj->gob_ypos;
-        obj->gob_oldFlags = obj->gob_flags;
-        obj->gob_oldGroup = obj->gob_currentFrameGroup;
-        obj->gob_oldIndex = obj->gob_currentFrameIndex;
-        obj->gob_leftEdge = 0;
-        obj->gob_rightEdge = 0;
-        obj->gob_topEdge = 0;
-        flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-        obj->gob_bottomEdge = 0;
-        obj->gob_flags2 = flags2;
-        obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    if ((obj->gob_flags2 & OB2_SCRIPT_IN_DRAW) == 0) {
+        GOB_SaveOldState(obj);
         SCRIPT_RunObjectScripts(obj);
-        if (obj->gob_platHitType == -1) {
-            obj->gob_platform = NULL;
-        }
-        obj->gob_platHitType = -1;
+        GOB_ResetPlatformHit(obj);
     }
 }
 
@@ -228,162 +211,92 @@ void ScriptObjDoit(GXObject *obj)
    Script object that also moves along a path */
 void ScriptPathObjDoit(GXObject *obj)
 {
-    E_OB2 flags2;
-
-    obj->gob_xold = obj->gob_xpos;
-    obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldFlags = obj->gob_flags;
-    obj->gob_oldGroup = obj->gob_currentFrameGroup;
-    obj->gob_oldIndex = obj->gob_currentFrameIndex;
-    obj->gob_leftEdge = 0;
-    flags2 = obj->gob_flags2;
-    obj->gob_rightEdge = 0;
-    obj->gob_topEdge = 0;
-    obj->gob_bottomEdge = 0;
-    flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-    obj->gob_flags2 = flags2;
-    obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    GOB_SaveOldState(obj);
     PlatformPathMove((Platform *)obj);
     SCRIPT_RunObjectScripts(obj);
-    if (obj->gob_platHitType == -1) {
-        obj->gob_platform = NULL;
-    }
-    obj->gob_platHitType = -1;
+    GOB_ResetPlatformHit(obj);
 }
 
 /* 0x433B20
    Script object draw: parent offset, flashing, scaling */
 void ScriptObjDraw(GXObject *obj)
 {
-    E_OB2 flags2;
-    int posY;
-    int posX;
-    uint sign;
-    uint flash;
-    int origX;
-    int origXScale;
-    int origY;
-    int origYScale;
     GXObject *parent;
-    E_OB2 value;
+    int origX;
+    int origY;
+    int drawX;
+    int drawY;
+    int origXScale;
+    int origYScale;
+    uint origPixc;
 
-    value = obj->gob_flags2;
-    parent = obj->gob_parent;
-    flags2 = value & ~OB2_LAST_POS_SET;
-    obj->gob_flags2 = flags2;
-    if ((value & OB2_SCRIPT_IN_DRAW) != 0) {
-        obj->gob_xold = obj->gob_xpos;
-        obj->gob_yold = obj->gob_ypos;
-        obj->gob_oldFlags = obj->gob_flags;
-        obj->gob_oldGroup = obj->gob_currentFrameGroup;
-        obj->gob_oldIndex = obj->gob_currentFrameIndex;
-        obj->gob_leftEdge = 0;
-        obj->gob_rightEdge = 0;
-        obj->gob_topEdge = 0;
-        flags2 ^= ((flags2 * 2) ^ flags2) & OB2_WAS_IN_WATER;
-        obj->gob_bottomEdge = 0;
-        obj->gob_flags2 = flags2;
-        obj->gob_flags2 = flags2 & ~OB2_IN_WATER;
+    if ((obj->gob_flags2 & OB2_SCRIPT_IN_DRAW) != 0) {
+        obj->gob_flags2 &= ~OB2_LAST_POS_SET;
+        GOB_SaveOldState(obj);
         SCRIPT_RunObjectScripts(obj);
-        if (obj->gob_platHitType == -1) {
-            obj->gob_platform = NULL;
-        }
-        obj->gob_platHitType = -1;
+        GOB_ResetPlatformHit(obj);
     }
-    if ((obj->gob_flags2 & OB2_NO_DRAW) == 0) {
-        if (obj->gob_flashTime > 0) {
-            obj->gob_flashTime--;
+    else {
+        obj->gob_flags2 &= ~OB2_LAST_POS_SET;
+    }
+    if ((obj->gob_flags2 & OB2_NO_DRAW) != 0) {
+        return;
+    }
+    if (obj->gob_flashTime > 0) {
+        obj->gob_flashTime--;
+    }
+    if ((obj->gob_flags2 & OB2_REZZIFY) != 0) {
+        GOB_RezzifyObject(obj);
+    }
+    /* Position relative to the parents -> position in the level */
+    origX = obj->gob_xpos;
+    origY = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
+    }
+    parent = obj->gob_parent;
+    if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
+        if (obj->gob_flashTime == 0 || obj->gob_flashTime % 2 != 0) {
+            GOB_DisplayObject(obj);
         }
-        if ((obj->gob_flags2 & OB2_REZZIFY) != 0) {
-            GOB_RezzifyObject(obj);
+        else {
+            /* Flashing: every second tick with this bright pixel mode */
+            origPixc = obj->gob_pixc;
+            obj->gob_pixc = 0x1d001d00;
+            GOB_DisplayObject(obj);
+            obj->gob_pixc = origPixc;
         }
-        posX = 0;
+    }
+    else {
+        drawX = obj->gob_xpos;
+        drawY = obj->gob_ypos;
+        origXScale = obj->gob_xScale;
+        origYScale = obj->gob_yScale;
         if (parent != NULL) {
-            origX = obj->gob_xpos;
-            origY = obj->gob_ypos;
-            posY = 0;
-            for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-                posX += parent->gob_xpos;
-                posY += parent->gob_ypos;
-            }
-            posX = parent->gob_xpos + posX + origX;
-            obj->gob_xpos = posX;
-            posY += origY + parent->gob_ypos;
-            obj->gob_ypos = posY;
-            if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
-                flash = obj->gob_flashTime;
-                if (flash == 0 || (sign = (int)flash >> 31, ((((flash ^ sign) - sign) & 1) ^ sign) != sign)) {
-                    GOB_DisplayObject(obj);
-                }
-                else {
-                    flash = obj->gob_pixc;
-                    /* Flashing: every second tick with this bright pixel mode */
-                    obj->gob_pixc = 0x1d001d00;
-                    GOB_DisplayObject(obj);
-                    obj->gob_pixc = flash;
-                }
-            }
-            else {
-                origXScale = obj->gob_xScale;
-                origYScale = obj->gob_yScale;
-                obj->gob_last_x = posX;
-                obj->gob_last_y = posY;
-                ZOOM_ApplyToObjectShifted(obj);
-                flash = obj->gob_flashTime;
-                if (flash == 0 || (sign = (int)flash >> 31, ((((flash ^ sign) - sign) & 1) ^ sign) != sign)) {
-                    GOB_DisplayObjectScaleAndRotate(obj);
-                }
-                else {
-                    flash = obj->gob_pixc;
-                    obj->gob_pixc = 0x1d001d00;
-                    GOB_DisplayObjectScaleAndRotate(obj);
-                    obj->gob_pixc = flash;
-                }
-                obj->gob_xpos = posX;
-                obj->gob_ypos = posY;
-                obj->gob_xScale = origXScale;
-                obj->gob_yScale = origYScale;
-            }
-            obj->gob_last_x = obj->gob_xpos;
-            obj->gob_last_y = obj->gob_ypos;
-            obj->gob_flags2 |= OB2_LAST_POS_SET;
-            obj->gob_xpos = origX;
-            obj->gob_ypos = origY;
-            return;
+            obj->gob_last_x = drawX;
+            obj->gob_last_y = drawY;
         }
-        if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-            posX = obj->gob_xpos;
-            origX = obj->gob_ypos;
-            origY = obj->gob_xScale;
-            posY = obj->gob_yScale;
-            ZOOM_ApplyToObjectShifted(obj);
-            flash = obj->gob_flashTime;
-            if (flash == 0 || (sign = (int)flash >> 31, ((((flash ^ sign) - sign) & 1) ^ sign) != sign)) {
-                GOB_DisplayObjectScaleAndRotate(obj);
-            }
-            else {
-                flash = obj->gob_pixc;
-                obj->gob_pixc = 0x1d001d00;
-                GOB_DisplayObjectScaleAndRotate(obj);
-                obj->gob_pixc = flash;
-            }
-            obj->gob_xpos = posX;
-            obj->gob_ypos = origX;
-            obj->gob_xScale = origY;
-            obj->gob_yScale = posY;
-            return;
+        ZOOM_ApplyToObjectShifted(obj);
+        if (obj->gob_flashTime == 0 || obj->gob_flashTime % 2 != 0) {
+            GOB_DisplayObjectScaleAndRotate(obj);
         }
-        flash = obj->gob_flashTime;
-        if (flash != 0) {
-            sign = (int)flash >> 31;
-            if (((((flash ^ sign) - sign) & 1) ^ sign) == sign) {
-                flash = obj->gob_pixc;
-                obj->gob_pixc = 0x1d001d00;
-                GOB_DisplayObject(obj);
-                obj->gob_pixc = flash;
-                return;
-            }
+        else {
+            origPixc = obj->gob_pixc;
+            obj->gob_pixc = 0x1d001d00;
+            GOB_DisplayObjectScaleAndRotate(obj);
+            obj->gob_pixc = origPixc;
         }
-        GOB_DisplayObject(obj);
+        obj->gob_xpos = drawX;
+        obj->gob_ypos = drawY;
+        obj->gob_xScale = origXScale;
+        obj->gob_yScale = origYScale;
+    }
+    if (parent != NULL) {
+        obj->gob_last_x = obj->gob_xpos;
+        obj->gob_last_y = obj->gob_ypos;
+        obj->gob_flags2 |= OB2_LAST_POS_SET;
+        obj->gob_xpos = origX;
+        obj->gob_ypos = origY;
     }
 }
