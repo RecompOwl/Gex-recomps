@@ -60,7 +60,7 @@ void SND_MusicStarted(void);
 uint WIN_GetVblankCount(void);
 int WIN_OpenReadme(void);
 int WIN_OpenGexWebPage(int bOnlyCheck);
-int WIN_HandleMenuBarItems(HWND hWnd, int notifyCode, E_Menu commandId);
+int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId);
 int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam);
 int __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, HWND wParam, LPARAM lParam);
 int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam);

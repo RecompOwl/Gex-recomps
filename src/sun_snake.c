@@ -69,30 +69,20 @@ int SunSnakeGetArc(int from, int to, int pos)
    Two different random holes that are on the screen; -1 when fewer than two are visible */
 void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
 {
-    int *pHoleY;
-    int value;
-    int *pVisible;
-    int *pNext;
-    int first;
+    int screenY;
     int nVisible;
+    int from;
+    int to;
+    int i;
 
-    first = iCameraY >> 21;
+    screenY = iCameraY >> 21;
     nVisible = 0;
-    /* Holes are sorted by y; at most 3 on the screen are used */
-    pVisible = aSunSnakeVisibleHoles;
-    for (pHoleY = aSunSnakeHoles + 1; pHoleY < &aSunSnakeHoles[201]; pHoleY += 2) {
-        value = *pHoleY;
-        if (first + 7 < value) {
-            break;
-        }
-        pNext = pVisible;
-        if (first - 1 <= value && pVisible < aSunSnakeVisibleHoles + 6) {
-            pNext = pVisible + 2;
+    /* The holes are sorted by y; at most 5 on the screen are used */
+    for (i = 0; i < 100 && aSunSnakeHoles[i].y <= screenY + 7; i++) {
+        if (aSunSnakeHoles[i].y >= screenY - 1 && nVisible < 5) {
+            aSunSnakeVisibleHoles[nVisible] = aSunSnakeHoles[i];
             nVisible++;
-            *pVisible = pHoleY[-1];
-            pVisible[1] = value;
         }
-        pVisible = pNext;
     }
     if (nVisible < 2) {
         *fromX = -1;
@@ -101,16 +91,14 @@ void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
         *toY = -1;
         return;
     }
-    first = rand();
-    first %= nVisible;
+    from = rand() % nVisible;
     do {
-        value = rand();
-        value %= nVisible;
-    } while (value == first);
-    *fromX = aSunSnakeVisibleHoles[first * 2];
-    *fromY = aSunSnakeVisibleHoles[first * 2 + 1];
-    *toX = aSunSnakeVisibleHoles[value * 2];
-    *toY = aSunSnakeVisibleHoles[value * 2 + 1];
+        to = rand() % nVisible;
+    } while (to == from);
+    *fromX = aSunSnakeVisibleHoles[from].x;
+    *fromY = aSunSnakeVisibleHoles[from].y;
+    *toX = aSunSnakeVisibleHoles[to].x;
+    *toY = aSunSnakeVisibleHoles[to].y;
 }
 
 /* 0x439460

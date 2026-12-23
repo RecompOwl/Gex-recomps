@@ -612,7 +612,7 @@ typedef enum E_POWERUP {
     PU_FULL_HEALTH = 9
 } E_POWERUP;
 
-typedef enum E_PSF {
+enum E_PSF_values {
     PSF_SPEED_TWICE = 0x1,
     PSF_CAN_GRAB_CLIMB = 0x2,
     PSF_NOT_DRAWN_HERE = 0x4,
@@ -629,7 +629,8 @@ typedef enum E_PSF {
     PSF_CAM_FACE = 0x30000000,
     PSF_CAM_AIR = 0x40000000,
     PSF_CAM_TUBE = 0x50000000
-} E_PSF;
+};
+typedef unsigned int E_PSF; /* >> 28 gives the camera mode: must be unsigned */
 
 typedef enum E_REZCMD {
     RC_NONE = 0,

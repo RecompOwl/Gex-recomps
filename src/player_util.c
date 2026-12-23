@@ -9,14 +9,14 @@ uint CAM_GetPlayerDirection(void)
     dir = 6;
     if (pPlayer != NULL) {
         switch (auPlayerStateFlags[pPlayer->gob_state] >> 28) {
-        case 0:
-        case PSF_SPEED_TWICE:
-        case PSF_NOT_DRAWN_HERE:
+        case CAM_GROUND:
+        case CAM_DUCK:
+        case CAM_AIR:
             return (pPlayer->gob_flags & OB_FLIPX) == 0 ? 6 : 10;
-        case PSF_CAN_GRAB_CLIMB:
+        case CAM_SIDE_CRAWL:
             return ((pPlayer->gob_flags & OB_FLIPX) >> 28) | (pPlayer->gob_angle >> 21);
-        case PSF_CAN_GRAB_CLIMB | PSF_SPEED_TWICE:
-        case PSF_NOT_DRAWN_HERE | PSF_SPEED_TWICE:
+        case CAM_FACE_CRAWL:
+        case CAM_TUBE:
             dir = aiSurfaceDirections[pPlayer->gob_angle >> 22];
         }
     }
@@ -1035,7 +1035,7 @@ int PlayerTryGrabWall(GXPlayer *player)
 /* 0x421CC0
    FLIRT false positive unknown_libname_1 inside game code
    TILES_CheckOneXPoint callback: sets bWallAhead
-   [AUTO] */
+   */
 int PlayerFlagWallAhead(void)
 {
     bWallAhead = 1;

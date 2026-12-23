@@ -537,7 +537,7 @@ extern char szErrLoadTooBig[58]; /* 0x45EFD0 */
 extern ScriptEventTest *apfnScriptEvents[27]; /* 0x45F00C: Tests of the script events 1-26 (E_SEVENT), called once a tick by SCRIPT_RunObjectScripts. The tests of 1, 13, 16, 18, 19 (collisions) and 26 are always 0: ScriptObjClid and ScriptObjInit run those. */
 extern int aiTableAngles[289]; /* 0x45F200 */
 extern int aiTableDistances[289]; /* 0x45F688 */
-extern int aSunSnakeHoles[200]; /* 0x45FB10: x, y of the holes in the wall, in tiles, sorted by y */
+extern IntPoint aSunSnakeHoles[100]; /* 0x45FB10: x, y of the holes in the wall, in tiles, sorted by y */
 extern int aiSnakeHeadFrames[10]; /* 0x45FF10 */
 extern int aiSnakeBodyFrames[10]; /* 0x45FF38 */
 extern int aiSnakeTailFrames[10]; /* 0x45FF60 */
@@ -833,7 +833,7 @@ extern int iSunSnakeAngle; /* 0x4645A8 */
 extern int nSunSnakeEndTicks; /* 0x4645AC */
 extern int aaSunSnakeStages[24]; /* 0x4645B0 */
 extern SunSnake *apSunSnakeParts[8]; /* 0x464610 */
-extern int aSunSnakeVisibleHoles[6]; /* 0x464630 */
+extern IntPoint aSunSnakeVisibleHoles[5]; /* 0x464630 */
 extern int iSunSnakeSpeed; /* 0x464658 */
 extern int iSunSnakeAccl; /* 0x46465C */
 extern int aSunSnakeHeights[32]; /* 0x464660 */

@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <digitalv.h>
+#include <mciavi.h>
 #include <commctrl.h>
 #include <prsht.h>
 #include <ddraw.h>
@@ -31,9 +32,37 @@
 #define WM_GEX_FULLSCREEN 1626
 #define WM_GEX_STOP_AVI 1627
 
-/* Resources */
-#define IDI_GEX 0x6c
-#define IDB_CONTROLLER_PAGE 0x79
+/* Resources: menu, icon, dialogs, pictures */
+#define IDR_MAIN_MENU 101
+#define IDI_GEX 108
+#define IDD_ABOUT 109
+#define IDD_SOUND_PAGE 110
+#define IDD_DISPLAY_PAGE 111
+#define IDD_KEYBOARD_PAGE 112
+#define IDD_CONTROLLER_PAGE 113
+#define IDD_CREDITS 126
+#define IDB_DISPLAY_PAGE 119
+#define IDB_SOUND_PAGE 120
+#define IDB_CONTROLLER_PAGE 121
+#define IDB_KEYBOARD_PAGE 122
+#define IDB_ABOUT 123
+#define IDB_CREDITS 125
+
+/* About box */
+#define IDC_ABOUT_CREDITS 3
+#define IDC_ABOUT_VERSION 1040
+#define IDC_ABOUT_PRODUCT_ID 1041
+#define IDC_ABOUT_LOGO 1047
+
+/* "Display" page */
+#define IDC_SIZE_CURRENT 1017
+#define IDC_SIZE_SMALL 1018
+#define IDC_SIZE_LARGE 1019
+#define IDC_SIZE_FULLSCREEN 1020
+#define IDC_DISPLAY_LOGO 1045
+#define IDC_FULLSCREEN_PICTURE 1052
+
+/* "Sound" page */
 #define IDC_MUSIC_SLIDER 1018
 #define IDC_SFX_SLIDER 1019
 #define IDC_VOICE_SLIDER 1020
@@ -41,6 +70,20 @@
 #define IDC_VOICE_CHECK 1022
 #define IDC_MUSIC_CHECK 1023
 #define IDC_DEFAULTS 1027
+#define IDC_SOUND_LOGO 1046
+#define IDC_VOLUME_WEDGE1 1049
+#define IDC_VOLUME_WEDGE2 1050
+#define IDC_VOLUME_WEDGE3 1051
+
+/* "Controller" page */
+#define IDC_JOY_DEFAULTS 1016
+#define IDC_JOY_CONTROL_PANEL 1026
+#define IDC_CONTROLLER_LOGO 1043
+#define IDC_USE_JOYSTICK 1048
+
+/* "Keyboard" page */
+#define IDC_KEY_DEFAULTS 1028
+#define IDC_KEYBOARD_LOGO 1044
 
 /* Sound: samples per second, sizes of the music buffers */
 #define SFX_RATE 11025

@@ -7,27 +7,13 @@
    3DO retail (LaunchMe) address: 0x09528 */
 void InitControllers(int count, Controller *controllers)
 {
-    uint n;
-    int rest;
-    uint offset;
-    int dst;
+    int i;
 
-    dst = (int)controllers;
-    for (n = (uint)(count * 36) >> 2; n != 0; n--) {
-        ((Controller *)dst)->ctl_type = 0;
-        dst = (int)&((Controller *)dst)->ctl_bits;
-    }
-    for (rest = 0; rest < 0; rest++) {
-        *(byte *)dst = 0;
-        dst++;
-    }
+    memset(controllers, 0, count * sizeof(Controller));
     pControllers = controllers;
-    offset = count * 9;
-    do {
-        offset -= 9;
-        (&pControllers[-1].ctl_type)[offset] = 0;
-        offset = offset;
-    } while (offset != 0);
+    for (i = count - 1; i >= 0; i--) {
+        pControllers[i].ctl_type = 0;
+    }
 }
 
 /* 0x40F340
