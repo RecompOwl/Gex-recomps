@@ -1436,8 +1436,9 @@ struct GXObFrame {
 };
 
 struct GXObImage {
-    int gximg_offset;
-    int gximg_flags;
+    short gximg_yOffset;
+    short gximg_xOffset;
+    E_OB gximg_flags; /* OB_FLIPX, OB_FLIPY */
     CD_UIMAGE *gximg_image;
     ushort *gximg_plut;
     int gximg_pixc;

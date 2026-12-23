@@ -5,25 +5,20 @@
    aColorModTable */
 int ResetGraph(void)
 {
-    int n;
-    int i;
+    int brightness;
+    int colour;
 
-    memset(pVram, 0, 0x80000 * sizeof(ushort));
+    memset(pVram, 0, VRAM_WIDTH * VRAM_HEIGHT * sizeof(ushort));
     iShadedClutB = -1;
     iShadedClutG = -1;
     iShadedClutR = -1;
     iShadedClutId = -1;
     memset(aShadedClut, 0, sizeof(aShadedClut));
-    for (i = 0; i != 0x400; i++) {
-        n = (i & 0x1f) * (i >> 5);
-        n /= 16;
-        if (n >= 32) {
-            n = 31;
+    /* A brightness of 16 changes nothing, 31 is almost twice as bright */
+    for (brightness = 0; brightness < 32; brightness++) {
+        for (colour = 0; colour < 32; colour++) {
+            aColorModTable[brightness * 32 + colour] = min(colour * brightness / 16, 31);
         }
-        if (n < 0) {
-            n = 0;
-        }
-        aColorModTable[i] = (uchar)n;
     }
     return 1;
 }
@@ -37,57 +32,60 @@ int ClearImage(RectT *rect, uchar r, uchar g, uchar b)
     int x;
     int y;
 
-    color = ((b & 0xf8) << 7) | ((g & 0xf8) << 2) | (r >> 3);
-    row = pVram + rect->y * 1024 + rect->x;
+    color = MAKE_RGB555(r >> 3, g >> 3, b >> 3);
+    row = pVram + rect->y * VRAM_WIDTH + rect->x;
     for (y = 0; y < rect->height; y++) {
         for (x = 0; x < rect->width; x++) {
             row[x] = color;
         }
-        row += 1024;
+        row += VRAM_WIDTH;
     }
     return 1;
 }
 
+/* Texture page and depth for the following primitives. tpage: see TPAGE */
+static void GPU_SelectTexturePage(uint tpage)
+{
+    pTexPage = pVram + TPAGE_X(tpage);
+    if ((tpage & TPAGE_LOWER_HALF) != 0) {
+        pTexPage += 256 * VRAM_WIDTH;
+    }
+    iTexDepth = TPAGE_DEPTH(tpage);
+}
+
 /* 0x444DC0
-   PS1 SDK function, done in software on PC: draws one primitive by its code: POLY_FT4 0x2c, TILE 0x60, SPRT
-   0x64, TILE_1/8/16 0x68/0x70/0x78, DR_MODE 0xe1 (code | 2 = semi-transparent 50/50) */
+   PS1 SDK function, done in software on PC: draws one primitive by its code. With PRIM_TRANSPARENT it is mixed
+   half and half with the background */
 void DrawPrim(P_TAG *prim)
 {
     TILE *tile;
     uint mode;
-    ushort tpage;
     ushort colour;
     int bSemi;
 
-    bSemi = prim->code & 2;
+    bSemi = prim->code & PRIM_TRANSPARENT;
     switch (prim->code) {
-    case 0x2c:
-    case 0x2e:
-        /* POLY_FT4: with its own texture page and depth */
-        tpage = ((POLY_FT4 *)prim)->tpage;
-        pTexPage = pVram + (tpage & 0xf) * 64;
-        if ((tpage & 0x10) != 0) {
-            pTexPage += 256 * 1024;
-        }
-        iTexDepth = (tpage >> 7) & 3;
+    case PRIM_POLY_FT4:
+    case PRIM_POLY_FT4 | PRIM_TRANSPARENT:
+        /* With its own texture page and depth */
+        GPU_SelectTexturePage(((POLY_FT4 *)prim)->tpage);
         switch (iTexDepth) {
-        case 0:
+        case TEX_4BIT:
             GPU_DrawPolyFT4_4bpp((POLY_FT4 *)prim, bSemi);
             break;
-        case 1:
+        case TEX_8BIT:
             GPU_DrawPolyFT4_8bpp((POLY_FT4 *)prim, bSemi);
             break;
-        case 2:
+        case TEX_16BIT:
             GPU_DrawPolyFT4_16bpp((POLY_FT4 *)prim, bSemi);
             break;
-        case 3:
+        default:
             /* Breakpoint (int 3): stops in the debugger, else the program ends */
             __debugbreak();
         }
         break;
-    case 0x64:
-    case 0x66:
-        /* SPRT */
+    case PRIM_SPRT:
+    case PRIM_SPRT | PRIM_TRANSPARENT:
         if (bSemi == 0) {
             apfnDrawSprt[iTexDepth]((SPRT *)prim);
         }
@@ -95,51 +93,46 @@ void DrawPrim(P_TAG *prim)
             apfnDrawSprtSemi[iTexDepth]((SPRT *)prim);
         }
         break;
-    case 0x60:
-    case 0x62:
-    case 0x68:
-    case 0x6a:
-    case 0x70:
-    case 0x72:
-    case 0x78:
-    case 0x7a:
-        /* TILE with its own size, TILE_1, TILE_8, TILE_16. Colour 24 to 15 bit */
+    case PRIM_TILE:
+    case PRIM_TILE | PRIM_TRANSPARENT:
+    case PRIM_TILE_1:
+    case PRIM_TILE_1 | PRIM_TRANSPARENT:
+    case PRIM_TILE_8:
+    case PRIM_TILE_8 | PRIM_TRANSPARENT:
+    case PRIM_TILE_16:
+    case PRIM_TILE_16 | PRIM_TRANSPARENT:
+        /* Rectangle in one colour */
         tile = (TILE *)prim;
-        colour = ((tile->b0 & 0xf8) << 7) | ((tile->g0 & 0xf8) << 2) | (tile->r0 >> 3);
-        switch (prim->code & 0x18) {
-        case 0:
+        colour = MAKE_RGB555(tile->r0 >> 3, tile->g0 >> 3, tile->b0 >> 3);
+        switch (prim->code & ~PRIM_TRANSPARENT) {
+        case PRIM_TILE:
             GPU_DrawTile(tile->x0, tile->y0, tile->w, tile->h, colour, bSemi);
             break;
-        case 8:
+        case PRIM_TILE_1:
             GPU_DrawTile(tile->x0, tile->y0, 1, 1, colour, bSemi);
             break;
-        case 0x10:
+        case PRIM_TILE_8:
             GPU_DrawTile(tile->x0, tile->y0, 8, 8, colour, bSemi);
             break;
-        case 0x18:
+        case PRIM_TILE_16:
             GPU_DrawTile(tile->x0, tile->y0, 16, 16, colour, bSemi);
         }
         break;
-    case 0xe1:
-        /* DR_MODE: select texture page and depth */
+    case PRIM_DR_MODE:
         mode = ((DR_MODE *)prim)->code[0];
-        pTexPage = pVram + (mode & 0xf) * 64;
-        if ((mode & 0x10) != 0) {
-            pTexPage += 256 * 1024;
-        }
-        iTexDepth = (mode >> 7) & 3;
-        uUnusedBlendMode = (mode & 0x30) == 0 ? 0 : 48;
+        GPU_SelectTexturePage(mode);
+        uUnusedBlendMode = (mode & (TPAGE_ADD | TPAGE_LOWER_HALF)) == 0 ? 0 : 48;
     }
 }
 
 /* 0x445140
-   PS1 SDK function, done in software on PC: DrawOTag: walks a primitive list (tag low 24 bits = next, 0xffffff
-   ends) and calls DrawPrim */
+   PS1 SDK function, done in software on PC: DrawOTag: walks a primitive list (tag low 24 bits = next) and calls
+   DrawPrim */
 void GFX_DrawCelList(P_TAG *list)
 {
     /* The first entry is only the head: a tag without a primitive. The original also calls DrawPrim for it, which reads
        the code behind the variable and finds nothing to draw there */
-    for (list = (P_TAG *)list->tag; ((uint)list & 0xffffff) != 0xffffff; list = (P_TAG *)list->tag) {
+    for (list = (P_TAG *)list->tag; ((uint)list & PRIM_LIST_END) != PRIM_LIST_END; list = (P_TAG *)list->tag) {
         DrawPrim(list);
     }
 }
@@ -155,32 +148,30 @@ int DrawSync(int mode)
    PS1 SDK function, done in software on PC: CLUT id of a palette at VRAM (x, y) */
 ushort GetClut(int x, int y)
 {
-    return ((x >> 4) & 0x3f) | (y << 6);
+    return CLUT_ID(x, y);
 }
 
 /* 0x4451A0
-   PS1 SDK function, done in software on PC: texture page id: depth tp (0 4bpp, 1 8bpp, 2 16bpp), blend abr,
-   VRAM x/y */
+   PS1 SDK function, done in software on PC: texture page id: depth tp (E_TEXDEPTH), blend abr, VRAM x/y */
 ushort GetTPage(int tp, int abr, int x, int y)
 {
-    return ((tp & 3) << 7) | ((abr & 3) << 5) | ((y >> 4) & 0x10) | ((x >> 6) & 0xf);
+    return TPAGE(x, y, tp & 3) | ((abr & 3) << 5);
 }
 
 /* 0x4451E0
-   PS1 SDK function, done in software on PC: LoadImage: copies 16-bit pixels into a VRAM rectangle (stride
-   1024) */
+   PS1 SDK function, done in software on PC: LoadImage: copies 16-bit pixels into a VRAM rectangle */
 void GFX_CopyBlockToVram(RectT *rect, ushort *srcPixels)
 {
     ushort *row;
     int x;
     int y;
 
-    row = pVram + rect->y * 1024 + rect->x;
+    row = pVram + rect->y * VRAM_WIDTH + rect->x;
     for (y = 0; y < rect->height; y++) {
         for (x = 0; x < rect->width; x++) {
             row[x] = *srcPixels++;
         }
-        row += 1024;
+        row += VRAM_WIDTH;
     }
 }
 
@@ -211,8 +202,8 @@ DRAWENV *PutDrawEnv(DRAWENV *env)
 void SetDefDispEnv(DISPENV *env, short x, short y, short w, short h)
 {
     memset(env, 0, sizeof(*env));
-    env->disp.x = x & 0x3ff;
-    env->disp.y = y & 0x1ff;
+    env->disp.x = x & (VRAM_WIDTH - 1);
+    env->disp.y = y & (VRAM_HEIGHT - 1);
     env->disp.width = w;
     env->disp.height = h;
     env->screen.width = 256;
@@ -224,13 +215,13 @@ void SetDefDispEnv(DISPENV *env, short x, short y, short w, short h)
 DRAWENV *SetDefDrawEnv(DRAWENV *env, short x, short y, short w, short h)
 {
     memset(env, 0, sizeof(*env));
-    env->clip.x = x & 0x3ff;
-    env->clip.y = y & 0x1ff;
+    env->clip.x = x & (VRAM_WIDTH - 1);
+    env->clip.y = y & (VRAM_HEIGHT - 1);
     env->clip.width = w;
     env->clip.height = h;
-    env->ofs[0] = x & 0x3ff;
-    env->ofs[1] = y & 0x1ff;
-    env->tpage = GetTPage(0, 0, 640, 0);
+    env->ofs[0] = x & (VRAM_WIDTH - 1);
+    env->ofs[1] = y & (VRAM_HEIGHT - 1);
+    env->tpage = GetTPage(TEX_4BIT, 0, 640, 0);
     env->dtd = 1;
     env->dfe = 1;
     return env;
@@ -244,10 +235,10 @@ void GFX_SetGfxOpen(bool open)
 }
 
 /* 0x445350
-   PS1 SDK function, done in software on PC: builds a DR_MODE (0xe1) primitive */
+   PS1 SDK function, done in software on PC: builds a DR_MODE primitive */
 void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage)
 {
-    p->code[0] = (dtd - 0xf8000 + dfe * 2) * 512 + (tpage & 0x1ffU);
+    p->code[0] = ((uint)PRIM_DR_MODE << 24) + (dfe << 10) + (dtd << 9) + (tpage & 0x1ff);
 }
 
 /* 0x445380
@@ -322,7 +313,7 @@ static void GPU_CopySprt(TexelFunc *getTexel, int bSemi)
     int x;
     int y;
 
-    row = pVram + iDrawY * 1024 + iDrawX;
+    row = pVram + iDrawY * VRAM_WIDTH + iDrawX;
     for (y = 0; y < nDrawH; y++) {
         for (x = 0; x < nDrawW; x++) {
             pixel = getTexel(iDrawU + x, iDrawV + y);
@@ -330,7 +321,7 @@ static void GPU_CopySprt(TexelFunc *getTexel, int bSemi)
                 row[x] = bSemi ? GPU_Blend(pixel, row[x]) : pixel;
             }
         }
-        row += 1024;
+        row += VRAM_WIDTH;
     }
 }
 
@@ -365,11 +356,11 @@ void GPU_DrawSprt_16bpp(SPRT *prim)
     int y;
 
     bSprtTint = 0;
-    /* 0x80 = neutral. Tints only when all three differ from it */
-    if (prim->r0 != 0x80 && prim->g0 != 0x80 && prim->b0 != 0x80) {
-        iSprtTintR = (prim->r0 & 0xf8) << 2;
-        iSprtTintG = (prim->g0 & 0xf8) << 2;
-        iSprtTintB = (prim->b0 & 0xf8) << 2;
+    /* Tints only when all three differ from the normal brightness */
+    if (prim->r0 != PRIM_COLOUR_NORMAL && prim->g0 != PRIM_COLOUR_NORMAL && prim->b0 != PRIM_COLOUR_NORMAL) {
+        iSprtTintR = (prim->r0 >> 3) * 32;
+        iSprtTintG = (prim->g0 >> 3) * 32;
+        iSprtTintB = (prim->b0 >> 3) * 32;
         bSprtTint = 1;
     }
     if (GPU_ClipSprt(prim, 0) == 0) {
@@ -379,18 +370,15 @@ void GPU_DrawSprt_16bpp(SPRT *prim)
         GPU_CopySprt(GPU_GetTexel16bpp, 0);
         return;
     }
-    row = pVram + iDrawY * 1024 + iDrawX;
+    row = pVram + iDrawY * VRAM_WIDTH + iDrawX;
     for (y = 0; y < nDrawH; y++) {
         for (x = 0; x < nDrawW; x++) {
             pixel = GPU_GetTexel16bpp(iDrawU + x, iDrawV + y);
             if (pixel != 0) {
-                /* iSprtTintR/G/B pick a row of aColorModTable */
-                row[x] = (aColorModTable[iSprtTintB | ((pixel >> 10) & 0x1f)] << 10) |
-                         (aColorModTable[iSprtTintG | ((pixel >> 5) & 0x1f)] << 5) |
-                         aColorModTable[iSprtTintR | (pixel & 0x1f)];
+                row[x] = GPU_TintColour(pixel, iSprtTintR, iSprtTintG, iSprtTintB);
             }
         }
-        row += 1024;
+        row += VRAM_WIDTH;
     }
 }
 
@@ -449,7 +437,7 @@ void GPU_DrawTile(int x, int y, int w, int h, ushort colour, int bSemi)
     if (y + h > clipRect.cr_y1) {
         h = clipRect.cr_y1 - y;
     }
-    row = pVram + y * 1024 + x;
+    row = pVram + y * VRAM_WIDTH + x;
     for (; h > 0; h--) {
         for (n = 0; n < w; n++) {
             if (bSemi == 0) {
@@ -460,6 +448,6 @@ void GPU_DrawTile(int x, int y, int w, int h, ushort colour, int bSemi)
                 row[n] = RGB555_HALF(colour) + RGB555_HALF(row[n]);
             }
         }
-        row += 1024;
+        row += VRAM_WIDTH;
     }
 }

@@ -381,7 +381,7 @@ void M1_ProcessBlockAnims(M1Level *lev)
             }
             /* Copy the frame over the block in the block table, so every use of it changes. ban_blockID: bits 5 and
                up = list of 32 blocks, bits 0-4 = block in it */
-            lev->lvl_blocks[anim->ban_blockID >> 5][anim->ban_blockID & 0x1f] = anim->ban_blocks[anim->ban_index];
+            *BLOCK_AT(lev->lvl_blocks, anim->ban_blockID) = anim->ban_blocks[anim->ban_index];
         }
     }
 }

@@ -42,6 +42,22 @@
 #define GEX_POS_SCREEN_INDEX(pos) ((pos) >> 24)
 #define GEX_POS_SCREEN_ROW_INDEX(pos) (((pos) >> 21) & 7)
 
+#define GEX_POS_WHOLE_IN_SCREEN(pos) ((pos) & 0xff0000)
+#define SCREEN_TILES 8
+#define MAP_SCREEN_SIZE (SCREEN_TILES * TILE_SIZE)
+
+/* Numbers in the level data. Blocks are in groups of 32 */
+#define BLOCK_AT(blocks, blockID) (&(blocks)[(blockID) >> 5][(blockID) & 31])
+/* Contours (blk_contourID) and tiles: the number has two flags, the shape or picture is mirrored */
+#define ID_FLIP_X 0x4000
+#define ID_FLIP_Y 0x8000
+#define CONTOUR_NUMBER(contourID) ((contourID) & ~(ID_FLIP_X | ID_FLIP_Y))
+#define TILE_NUMBER(tileID) ((tileID) & 0xfff)
+/* The tile is drawn in front of the objects */
+#define TILE_IN_FRONT 0x2000
+/* Contour 0 has no surface */
+#define HAS_SURFACE(contourID) (((contourID) & 0xfff) != 0)
+
 /* A full turn has 256 steps. The table of sines takes whole steps, objects have angles in 16.16 steps */
 #define DEGREES(degrees) ((int)((degrees) * 256 / 360))
 #define GEX_ANGLE(degrees) FIXED(DEGREES(degrees))

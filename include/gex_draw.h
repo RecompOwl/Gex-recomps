@@ -33,6 +33,14 @@
 #define RGB555_RED 0x001f
 #define RGB555_GREEN 0x03e0
 #define RGB555_BLUE 0x7c00
+#define RGB555_R(colour) ((colour) & 31)
+#define RGB555_G(colour) (((colour) >> 5) & 31)
+#define RGB555_B(colour) (((colour) >> 10) & 31)
+#define MAKE_RGB555(r, g, b) ((r) | ((g) << 5) | ((b) << 10))
+/* The colours of DrawARect and GFX_DrawBackground have red and blue the other way round. Their parts with 8 bits */
+#define RECT_COLOUR_R(colour) (RGB555_B(colour) << 3)
+#define RECT_COLOUR_G(colour) (RGB555_G(colour) << 3)
+#define RECT_COLOUR_B(colour) (RGB555_R(colour) << 3)
 /* This colour is transparent when the primitive is */
 #define RGB555_TRANSPARENT 0x8000
 /* Every part of the colour divided by 2: the sum of two such colours is the mix of both */
@@ -52,6 +60,17 @@
 #define VRAM_HEIGHT 512
 #define TEXTURE_CACHE_X 320
 #define CLUT_CACHE_Y 480
+/* The texture cache has 44 columns and 15 rows of slots with this size. A slot has room for 64 x 32 texels with 4 bits */
+#define TEXTURE_SLOT_WIDTH 16
+#define TEXTURE_SLOT_HEIGHT 32
+#define NUM_TEXTURE_SLOTS 660
+/* Palettes are one pixel high: 12 columns for 16 colours, then 2 columns for 256 colours */
+#define CLUT_16_X 320
+#define CLUT_256_X 512
+#define NUM_CLUT_16_SLOTS 384
+#define NUM_CLUT_256_SLOTS 64
+/* cdi_cacheSlot, plut[-1]: not in the cache */
+#define NOT_CACHED (-1)
 
 /* cdi_flags */
 #define IMG_DEPTH_MASK 0x03
@@ -67,12 +86,30 @@ enum E_TEXDEPTH {
 
 /* Texture page: a part of the VRAM with 256 x 256 texels, and the depth of its texels. It starts at x = 0, 64, 128 ... and
    y = 0 or 256 */
+#define TPAGE_STEP 64
+#define TPAGE_HEIGHT 256
 #define TPAGE_LOWER_HALF 0x10
 #define TPAGE_ADD 0x20
 #define TPAGE(x, y, depth) ((((x) >> 6) & 0xf) | (((y) >> 4) & TPAGE_LOWER_HALF) | ((depth) << 7))
 #define TPAGE_X(tpage) (((tpage) & 0xf) * 64)
 #define TPAGE_DEPTH(tpage) (((tpage) >> 7) & 3)
+/* u16LastTPage: the next primitive needs a DR_MODE in any case */
+#define TPAGE_NONE 0xffff
 
+/* Number of a palette: they start at every 16th pixel. And its first colour */
+#define CLUT_ID(x, y) ((((x) >> 4) & 0x3f) | ((y) << 6))
+#define CLUT_COLOURS(clut) (pVram + (clut) * 16)
+
+/* r0, g0, b0 of a primitive: brightness of its texture, this one changes nothing */
+#define PRIM_COLOUR_NORMAL 0x80
+/* The three as one number, red in the lowest byte */
+#define MAKE_RGB24(r, g, b) ((r) | ((g) << 8) | ((b) << 16))
+#define RGB24_NORMAL MAKE_RGB24(PRIM_COLOUR_NORMAL, PRIM_COLOUR_NORMAL, PRIM_COLOUR_NORMAL)
+#define RGB24_R(rgb) ((uchar)(rgb))
+#define RGB24_G(rgb) ((uchar)((rgb) >> 8))
+#define RGB24_B(rgb) ((uchar)((rgb) >> 16))
+/* The tag that ends a list of primitives */
+#define PRIM_LIST_END 0xffffff
 /* Codes of the primitives */
 enum E_PRIM {
     PRIM_TRANSPARENT = 0x02,

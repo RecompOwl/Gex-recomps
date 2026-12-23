@@ -1,7 +1,11 @@
 #include "gex.h"
 
+/* Place of the font in VRAM: lower right corner of the texture cache */
+#define FONT_X 1008
+#define FONT_Y 384
+
 /* 0x43F700
-   Loads a font (part fileNo) and copies its picture to VRAM (1008, 384)
+   Loads a font (part fileNo) and copies its picture to VRAM
    [OFFICIAL_ALPHA] name verified against alpha 0x50224 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x50224
    3DO retail (LaunchMe) address: 0x6E78C */
@@ -10,7 +14,7 @@ void TXT_LoadFont(FONTType *font, CDIO_Directory *dir, int fileNo)
     FontData *fontData;
     RectT rect;
 
-    font->firstChar = 32;
+    font->firstChar = ' ';
     font->lastChar = 127;
     font->charXAdjust = -1;
     fontData = CDIO_LoadLevToMem(dir, fileNo);
@@ -19,15 +23,15 @@ void TXT_LoadFont(FONTType *font, CDIO_Directory *dir, int fileNo)
     if (pLoadedFontType == NULL) {
         pLoadedFontType = font;
     }
-    rect.x = 0x3f0;
-    rect.y = 0x180;
-    /* Upload the font image to VRAM */
-    rect.width = fontData->fnt_width >> 2;
+    rect.x = FONT_X;
+    rect.y = FONT_Y;
+    /* 4 letter pixels with 4 bits in one of the VRAM */
+    rect.width = fontData->fnt_width / 4;
     rect.height = fontData->fnt_height;
     GFX_CopyBlockToVram(&rect, fontData->fnt_pixels);
-    u8FontU = (char)rect.x << 2;
+    u8FontU = DRAW_TexelColumn(rect.x, TEX_4BIT);
     u8FontV = (uchar)rect.y;
-    u16FontTPage = (short)(((rect.x & 0x3c0U) >> 2) | (rect.y & 0x100U)) >> 4;
+    u16FontTPage = TPAGE(rect.x, rect.y, TEX_4BIT);
     DRAW_ClearOverlappingSlots(&rect, 1);
 }
 
@@ -53,11 +57,11 @@ void TXT_DrawPrint(char *str)
     SPRT *sprt;
     ushort clut;
     byte ch;
-    int halfDx;
-    int halfDy;
+    short halfDx;
+    short halfDy;
 
     /* Select the font palette and texture page */
-    mode = DRAW_AllocPrim(6);
+    mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
     clut = DRAW_CacheClut(pLoadedFontType->plut);
     SetDrawMode(mode, 0, 1, u16FontTPage);
     u16LastTPage = u16FontTPage;
@@ -67,10 +71,8 @@ void TXT_DrawPrint(char *str)
     halfDx = 0;
     halfDy = 0;
     if (pGobToDrawPrint != NULL && pGobToDrawPrint->gob_lastShown == uTimer - 1) {
-        halfDx =
-            (short)((short)(GEX_POS_PIXEL(pGobToDrawPrint->gob_xpos - pGobToDrawPrint->gob_last_x) / 2) - i16CamHalfDX);
-        halfDy =
-            (short)((short)(GEX_POS_PIXEL(pGobToDrawPrint->gob_ypos - pGobToDrawPrint->gob_last_y) / 2) - i16CamHalfDY);
+        halfDx = GEX_POS_PIXEL(pGobToDrawPrint->gob_xpos - pGobToDrawPrint->gob_last_x) / 2 - i16CamHalfDX;
+        halfDy = GEX_POS_PIXEL(pGobToDrawPrint->gob_ypos - pGobToDrawPrint->gob_last_y) / 2 - i16CamHalfDY;
         /* Moved more than 100 px in total: a jump, do not interpolate */
         if (abs(halfDx) + abs(halfDy) > 100) {
             halfDx = 0;
@@ -87,7 +89,7 @@ void TXT_DrawPrint(char *str)
             continue;
         }
         glyph = &pLoadedFontType->data->fnt_glyphs[ch - pLoadedFontType->firstChar];
-        sprt = DRAW_AllocPrim(10);
+        sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
         sprt->code = PRIM_SPRT;
         sprt->x0 = (short)iTxtDrawX;
         sprt->y0 = (short)iTxtDrawY;
@@ -115,8 +117,8 @@ void TXT_DrawPrint(char *str)
    3DO retail (LaunchMe) address: 0x6EA28 */
 void TXT_DrawPrintP(int x, int y, char *txt)
 {
-    iTxtDrawX = x >> 16;
-    iTxtDrawY = y >> 16;
+    iTxtDrawX = GEX_POS_PIXEL(x);
+    iTxtDrawY = GEX_POS_PIXEL(y);
     TXT_DrawPrint(txt);
 }
 

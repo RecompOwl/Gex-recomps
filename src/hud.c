@@ -1,20 +1,29 @@
 #include "gex.h"
 
+/* Animations of the status display. Digits: one frame for each */
+enum { HUDA_GEX = 1, HUDA_PAWS = 2, HUDA_DIGITS = 3, HUDA_FLY = 4 };
+
+/* Frames of HUDA_PAWS */
+#define PAW_EMPTY 0
+#define PAW_FULL 1
+#define MAX_SCORE 9999999
+#define DIGIT_WIDTH GEX_POS(9)
+
 /* 0x41B750
    Type 214: remembers the object as pHudObject and puts it in front */
 void GOB_InitHud(GXObject *obj)
 {
-    GOB_SetObjectDisplayPriority(obj, 9);
+    GOB_SetObjectDisplayPriority(obj, LAYER_FRONT);
     pHudObject = obj;
 }
 
-/* Digits of a number from x on, 9 pixels each */
+/* Digits of a number from x on */
 static void HudDrawDigits(GXObject *obj, char *digits, int nDigits, int x)
 {
     int i;
 
     for (i = 0; i < nDigits; i++) {
-        obj->gob_xpos = iCameraX + x + i * 0x90000;
+        obj->gob_xpos = iCameraX + x + i * DIGIT_WIDTH;
         obj->gob_currentFrameIndex = digits[i] - '0';
         GOB_DisplayObject(obj);
     }
@@ -35,10 +44,10 @@ void GOB_DrawHud(GXObject *obj)
     }
     /* Score */
     obj->gob_flags2 |= OB2_NO_INTERPOLATION;
-    obj->gob_currentFrameGroup = 3;
+    obj->gob_currentFrameGroup = HUDA_DIGITS;
     obj->gob_ypos = iCameraY + GEX_POS(32);
-    if (iScore > 9999999) {
-        iScore = 9999999;
+    if (iScore > MAX_SCORE) {
+        iScore = MAX_SCORE;
     }
     sprintf(text, "%07ld", iScore);
     HudDrawDigits(obj, text, 7, GEX_POS(28));
@@ -46,7 +55,7 @@ void GOB_DrawHud(GXObject *obj)
     if (uTimer % 2 != 0) {
         iHudFlyFrame++;
     }
-    obj->gob_currentFrameGroup = 4;
+    obj->gob_currentFrameGroup = HUDA_FLY;
     obj->gob_currentFrameIndex = iHudFlyFrame;
     obj->gob_xpos = iCameraX + GEX_POS(176);
     obj->gob_ypos = iCameraY + GEX_POS(31);
@@ -55,7 +64,7 @@ void GOB_DrawHud(GXObject *obj)
     obj->gob_angle = 0;
     GOB_DisplayObjectScaleAndRotate(obj);
     iHudFlyFrame = obj->gob_currentFrameIndex;
-    obj->gob_currentFrameGroup = 3;
+    obj->gob_currentFrameGroup = HUDA_DIGITS;
     obj->gob_ypos = iCameraY + GEX_POS(32);
     if (iFlies >= 100) {
         iFlies = 0;
@@ -65,28 +74,28 @@ void GOB_DrawHud(GXObject *obj)
     sprintf(text, "%02ld", iFlies);
     HudDrawDigits(obj, text, 2, GEX_POS(190));
     /* Picture of Gex and lives */
-    obj->gob_currentFrameGroup = 1;
+    obj->gob_currentFrameGroup = HUDA_GEX;
     obj->gob_currentFrameIndex = 0;
     obj->gob_xpos = iCameraX + GEX_POS(144);
     obj->gob_ypos = iCameraY + GEX_POS(30);
     GOB_DisplayObject(obj);
-    obj->gob_currentFrameGroup = 3;
+    obj->gob_currentFrameGroup = HUDA_DIGITS;
     obj->gob_ypos = iCameraY + GEX_POS(32);
-    if (nLives > 99) {
-        nLives = 99;
+    if (nLives > MAX_LIVES) {
+        nLives = MAX_LIVES;
     }
     sprintf(text, "%02ld", nLives);
     HudDrawDigits(obj, text, 2, GEX_POS(144));
     /* Paws from x 296 to the left, closer when there are more */
-    spacing = 0x110000 - nPawContainers * 0x20000;
+    spacing = GEX_POS(17) - nPawContainers * GEX_POS(2);
     for (i = 0; i < 3; i++) {
         if (aiStoredPowerUp[i] >= 0) {
             /* Meant to be 2 pixels, but the unit is 1/65536 pixel: no effect */
             spacing -= 2;
         }
     }
-    obj->gob_currentFrameGroup = 2;
-    obj->gob_currentFrameIndex = 1;
+    obj->gob_currentFrameGroup = HUDA_PAWS;
+    obj->gob_currentFrameIndex = PAW_FULL;
     obj->gob_ypos = iCameraY + GEX_POS(32);
     obj->gob_xpos = iCameraX + GEX_POS(296);
     if (nPawContainers > 8) {
@@ -97,8 +106,7 @@ void GOB_DrawHud(GXObject *obj)
     }
     for (i = 1; i <= nPawContainers; i++) {
         if (i > iHealthPoints) {
-            /* Empty paw */
-            obj->gob_currentFrameIndex = 0;
+            obj->gob_currentFrameIndex = PAW_EMPTY;
         }
         GOB_DisplayObject(obj);
         obj->gob_xpos -= spacing;
@@ -118,7 +126,7 @@ void GOB_DrawHud(GXObject *obj)
             obj->gob_xpos -= spacing;
         }
     }
-    /* Current breath, blinking. The fourth one (0xb1) shows icon 11 at half size */
+    /* Current breath, blinking. The fourth one has another icon at half size */
     if (iBreathPowerUp > PU_NONE) {
         if (auBreathIconPixc[iBreathIconPixc] == 0) {
             iBreathIconPixc = 0;
@@ -141,9 +149,9 @@ void GOB_DrawHud(GXObject *obj)
         obj->gob_pixc = 0;
     }
     obj->gob_objectLoadData = hudLoadData;
-    /* Bonus level: clock x 280, points x 30, y 210 */
+    /* Bonus level: clock and points */
     if (iBonusState != 0) {
-        obj->gob_currentFrameGroup = 3;
+        obj->gob_currentFrameGroup = HUDA_DIGITS;
         obj->gob_ypos = iCameraY + GEX_POS(210);
         if (iBonusCountdownClock < 0) {
             iBonusCountdownClock = 0;
@@ -153,12 +161,12 @@ void GOB_DrawHud(GXObject *obj)
         }
         sprintf(text, "%02ld", iBonusCountdownClock);
         HudDrawDigits(obj, text, 2, GEX_POS(280));
-        obj->gob_currentFrameGroup = 1;
+        obj->gob_currentFrameGroup = HUDA_GEX;
         obj->gob_currentFrameIndex = 0;
         obj->gob_xpos = iCameraX + GEX_POS(20);
         obj->gob_ypos = iCameraY + GEX_POS(210);
         GOB_DisplayObject(obj);
-        obj->gob_currentFrameGroup = 3;
+        obj->gob_currentFrameGroup = HUDA_DIGITS;
         obj->gob_ypos = iCameraY + GEX_POS(210);
         if (nBonusScore < 0) {
             nBonusScore = 0;
@@ -223,7 +231,7 @@ void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy)
         popup->gob_flags |= OB_ALLOWYCHANGE;
         popup->gob_maxyVel = SPEED_NO_LIMIT;
         popup->gob_yVel = GEX_POS(-2);
-        popup->gob_yAccl = 0x400;
+        popup->gob_yAccl = GEX_POS(1.0 / 64);
         popup->spo_score = score;
         GOB_PutObjectInfrontOfObject((GXObject *)popup, obj);
         if (score >= 0) {
@@ -231,7 +239,7 @@ void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy)
             return;
         }
         /* A negative value means extra lives */
-        if (nLives < 99) {
+        if (nLives < MAX_LIVES) {
             nLives -= score;
         }
     }
@@ -252,33 +260,33 @@ void GOB_AddObjectScore(GXObject *obj, int dx, int dy)
    Pause screen: the paw trail starts again at a random edge, walking into the screen */
 void M1_PawTrailRespawn(void)
 {
-    uint edge;
-
-    /* Starts at a random edge, walking into the screen */
-    edge = UTL_ReallyRandom32();
-    switch (edge & 3) {
+    /* Any direction within 135 degrees around the one straight into the screen */
+    switch (UTL_ReallyRandom32() & 3) {
     case 0:
+        /* Left edge */
         iPawTrailX = 0;
-        iPawTrailY = GEX_POS(UTL_ReallyRandom(240));
-        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) + 0x10);
+        iPawTrailY = GEX_POS(UTL_ReallyRandom(SCREEN_HEIGHT));
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(DEGREES(135)) + DEGREES(22.5));
         break;
     case 1:
-        iPawTrailX = GEX_POS(319);
-        iPawTrailY = GEX_POS(UTL_ReallyRandom(240));
-        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) + 0x90);
+        /* Right edge */
+        iPawTrailX = GEX_POS(SCREEN_WIDTH - 1);
+        iPawTrailY = GEX_POS(UTL_ReallyRandom(SCREEN_HEIGHT));
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(DEGREES(135)) + DEGREES(202.5));
         break;
     case 2:
-        iPawTrailX = GEX_POS(UTL_ReallyRandom(320));
+        /* Upper edge */
+        iPawTrailX = GEX_POS(UTL_ReallyRandom(SCREEN_WIDTH));
         iPawTrailY = 0;
-        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) - 0x30);
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(DEGREES(135)) - DEGREES(67.5));
         break;
     case 3:
-        iPawTrailX = GEX_POS(UTL_ReallyRandom(320));
-        iPawTrailY = GEX_POS(239);
-        iPawTrailAngle = FIXED(UTL_ReallyRandom(96) + 0x50);
+        /* Lower edge */
+        iPawTrailX = GEX_POS(UTL_ReallyRandom(SCREEN_WIDTH));
+        iPawTrailY = GEX_POS(SCREEN_HEIGHT - 1);
+        iPawTrailAngle = FIXED(UTL_ReallyRandom(DEGREES(135)) + DEGREES(112.5));
         break;
-    default:;
     }
     nPawTrailTimer = 0;
-    iPawTrailAngle &= 0xff0000;
+    iPawTrailAngle = GEX_ANGLE_WRAP(iPawTrailAngle);
 }

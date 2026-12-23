@@ -79,7 +79,7 @@ GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
         obj->gob_ypos = y;
         obj->gob_xold = x;
         obj->gob_yold = y;
-        obj->gob_oldContourDist = 0x7fffffff;
+        obj->gob_oldContourDist = SURFACE_FAR;
         obj->gob_flags = (aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK) | layer;
         obj->gob_type = type;
         obj->gob_xScale = FIXED(1);
@@ -120,7 +120,7 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
         obj->gob_ypos = y;
         obj->gob_xold = x;
         obj->gob_yold = y;
-        obj->gob_oldContourDist = 0x7fffffff;
+        obj->gob_oldContourDist = SURFACE_FAR;
         obj->gob_flags = (aObjectTypeTable[type].gdat_flags & ~OB_LAYER_MASK) | playbackFlags;
         obj->gob_type = type;
         obj->gob_xScale = FIXED(1);
@@ -198,7 +198,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     obj->gob_ypos = GEX_POS(intro->oin_InitPos);
     obj->gob_xold = obj->gob_xpos;
     obj->gob_yold = obj->gob_ypos;
-    obj->gob_oldContourDist = 0x7fffffff;
+    obj->gob_oldContourDist = SURFACE_FAR;
     obj->gob_flags =
         (intro->oin_FlagsNLoadID & (OB_FLIPX | OB_FLIPY)) | (typeData->gdat_flags & ~OB_LAYER_MASK) | layer;
     obj->gob_xScale = FIXED(1);

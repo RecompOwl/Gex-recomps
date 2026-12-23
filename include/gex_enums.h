@@ -314,6 +314,8 @@ typedef unsigned int E_OB; /* flags use bit 31: must be unsigned */
 
 /* Collision type as a number, as the CLD functions want it: CLD_TYPE(OB_CLD_PLAYER) = 2 */
 #define CLD_TYPE(flags) (((flags) & OB_CLDTYPE_MASK) >> 8)
+/* And back: number to flags */
+#define OB_CLDTYPE(type) ((type) << 8)
 #define CLD_TYPE_OFF 0
 /* Collision priority as a number */
 #define CLD_PRIORITY(flags) (((flags) & OB_CLDPRIO_MASK) >> 4)
@@ -969,6 +971,10 @@ enum E_TILE_values {
     TIL_SOLID = 0x80000000
 };
 typedef unsigned int E_TILE; /* flags use bit 31: must be unsigned */
+/* Number of the block switch (1-3) that changes this tile */
+#define TIL_SWITCH(flags) (((flags) & TIL_SWITCH_MASK) >> 20)
+/* gob_oldContourDist: the object was not near a surface */
+#define SURFACE_FAR 0x7fffffff
 /* Result of M1_GetContourDistAt when the block has no contour */
 #define NO_CONTOUR (-0x7f000000)
 
@@ -1251,6 +1257,48 @@ typedef enum E_MAPDIR {
 #define OBT_MAP_TV_FOUND (~OBT_SCENERY)
 /* uRemotePieces: one bit for each of the 5 pieces */
 #define ALL_REMOTE_PIECES 0x1f
+
+/* Buttons of the PlayStation pad: WIN_PollKeyboardAndJoystick */
+typedef enum E_PSPAD {
+    PSP_L2 = 0x1,
+    PSP_R2 = 0x2,
+    PSP_L1 = 0x4,
+    PSP_R1 = 0x8,
+    PSP_TRIANGLE = 0x10,
+    PSP_CIRCLE = 0x20,
+    PSP_CROSS = 0x40,
+    PSP_SQUARE = 0x80,
+    PSP_SELECT = 0x100,
+    PSP_START = 0x800,
+    PSP_UP = 0x1000,
+    PSP_RIGHT = 0x2000,
+    PSP_DOWN = 0x4000,
+    PSP_LEFT = 0x8000
+} E_PSPAD;
+
+/* Buttons of the 3DO pad: GXINP_GetControlPad. The last three are not from the 3DO */
+#define PAD3DO_DOWN 0x80000000
+#define PAD3DO_UP 0x40000000
+#define PAD3DO_RIGHT 0x20000000
+#define PAD3DO_LEFT 0x10000000
+#define PAD3DO_A 0x8000000
+#define PAD3DO_B 0x4000000
+#define PAD3DO_C 0x2000000
+#define PAD3DO_START 0x1000000
+#define PAD3DO_X 0x800000
+#define PAD3DO_RIGHT_SHIFT 0x400000
+#define PAD3DO_LEFT_SHIFT 0x200000
+#define PAD3DO_TRIANGLE 0x100000
+#define PAD3DO_R2 0x80000
+#define PAD3DO_L2 0x40000
+
+/* Directions in ctl_bits */
+typedef enum E_PADDIR {
+    PADDIR_LEFT = 1,
+    PADDIR_RIGHT = 2,
+    PADDIR_UP = 4,
+    PADDIR_DOWN = 8
+} E_PADDIR;
 
 /* Limits */
 #define MAX_LIVES 99

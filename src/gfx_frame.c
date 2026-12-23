@@ -1,17 +1,21 @@
 #include "gex.h"
 
+/* The picture of oStaticNoise */
+#define NOISE_WIDTH 64
+#define NOISE_HEIGHT 32
+
 /* 0x43EED0
-   Makes a new 64 x 32 noise picture (TV static) and sets it as background */
+   Makes a new noise picture (TV static) and sets it as background */
 void GFX_InitStaticNoise(void)
 {
     int n;
 
-    for (n = 0; n < 512; n++) {
+    for (n = 0; n < _countof(oStaticNoise.pixels); n++) {
         oStaticNoise.pixels[n] = (ushort)uStaticNoiseSeed;
         uStaticNoiseSeed = (int)(uStaticNoiseSeed * 125) % 0x2aaaab;
     }
     bStaticNoise = 1;
-    oStaticNoise.image.cdu_image.cdi_cacheSlot = -1;
+    oStaticNoise.image.cdu_image.cdi_cacheSlot = NOT_CACHED;
     pStaticNoisePlut = apStaticPalettes[iStaticPalette] + 2;
 }
 
@@ -23,10 +27,11 @@ void GFX_Init(void)
     DEBUG_Printf("GFX_Init()\n");
     ResetGraph();
     SetGraphDebug();
-    SetDefDispEnv(aDispEnv, 0, 0, 320, 240);
-    SetDefDispEnv(aDispEnv + 1, 0, 240, 320, 240);
-    SetDefDrawEnv(aDrawEnv, 0, 240, 320, 240);
-    SetDefDrawEnv(aDrawEnv + 1, 0, 0, 320, 240);
+    /* The two pictures are one below the other in VRAM: one is shown while the other is drawn */
+    SetDefDispEnv(&aDispEnv[0], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    SetDefDispEnv(&aDispEnv[1], 0, SCREEN_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT);
+    SetDefDrawEnv(&aDrawEnv[0], 0, SCREEN_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT);
+    SetDefDrawEnv(&aDrawEnv[1], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     aDrawEnv[1].dfe = 1;
     aDrawEnv[0].dfe = 1;
     aDrawEnv[1].isbg = 1;
@@ -41,8 +46,8 @@ void GFX_Init(void)
    [OFFICIAL_STRING] evidence: function prints its own name in the PC build */
 void GFX_OpenGraphics(void)
 {
-    ClearImage(&aDispEnv[0].disp, '\0', '\0', '\0');
-    ClearImage(&aDispEnv[1].disp, '\0', '\0', '\0');
+    ClearImage(&aDispEnv[0].disp, 0, 0, 0);
+    ClearImage(&aDispEnv[1].disp, 0, 0, 0);
     DrawSync(0);
     GFX_SetGfxOpen(true);
     DEBUG_Printf("GFX_OpenGraphics\n");
@@ -77,29 +82,29 @@ void GFX_DrawBackground(uint rgb555)
 
     if (rgb555 != uBackgroundRgb) {
         /* Plain colour: only the clear colour of both draw environments */
-        aDrawEnv[0].r0 = aDrawEnv[1].r0 = (rgb555 >> 7) & 0xf8;
-        aDrawEnv[0].g0 = aDrawEnv[1].g0 = (rgb555 >> 2) & 0xf8;
-        aDrawEnv[0].b0 = aDrawEnv[1].b0 = (uchar)(rgb555 << 3);
+        aDrawEnv[0].r0 = aDrawEnv[1].r0 = RECT_COLOUR_R(rgb555);
+        aDrawEnv[0].g0 = aDrawEnv[1].g0 = RECT_COLOUR_G(rgb555);
+        aDrawEnv[0].b0 = aDrawEnv[1].b0 = RECT_COLOUR_B(rgb555);
         uBackgroundRgb = rgb555;
         bStaticNoise = 0;
     }
     else if (bStaticNoise != 0) {
-        /* TV static: one 64 x 32 noise picture repeated over 320 x 240 */
+        /* TV static: one small noise picture repeated over the screen */
         slot = DRAW_CacheImage(&oStaticNoise.image);
         clut = DRAW_CacheClut(pStaticNoisePlut);
-        mode = DRAW_AllocPrim(6);
-        SetDrawMode(mode, 0, 1, ((slot->dcs_x >> 6) & 0xf) | ((slot->dcs_y >> 4) & 0x10) | 0x20);
+        mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
+        SetDrawMode(mode, 0, 1, TPAGE(slot->dcs_x, slot->dcs_y, TEX_4BIT) | TPAGE_ADD);
         mode[1] = mode[0];
         DRAW_LinkPrims(&mode[0].tag, &mode[1].tag);
-        for (x = 0; x < 320; x += 64) {
-            for (y = 0; y < 240; y += 32) {
-                sprt = DRAW_AllocPrim(10);
+        for (x = 0; x < SCREEN_WIDTH; x += NOISE_WIDTH) {
+            for (y = 0; y < SCREEN_HEIGHT; y += NOISE_HEIGHT) {
+                sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
                 sprt->code = PRIM_SPRT;
                 sprt->x0 = x;
                 sprt->y0 = y;
-                sprt->w = 64;
-                sprt->h = 32;
-                sprt->u0 = (uchar)(slot->dcs_x * 4);
+                sprt->w = NOISE_WIDTH;
+                sprt->h = NOISE_HEIGHT;
+                sprt->u0 = DRAW_TexelColumn(slot->dcs_x, TEX_4BIT);
                 sprt->v0 = (uchar)slot->dcs_y;
                 sprt->clut = clut;
                 sprt->r0 = u8FadeR;
@@ -119,8 +124,8 @@ void GFX_DrawBackground(uint rgb555)
 void GFX_FlipBuffers(void)
 {
     iDisplayBuffer ^= 1;
-    PutDispEnv(aDispEnv + iDisplayBuffer);
-    PutDrawEnv(aDrawEnv + iDisplayBuffer);
+    PutDispEnv(&aDispEnv[iDisplayBuffer]);
+    PutDrawEnv(&aDrawEnv[iDisplayBuffer]);
 }
 
 /* 0x43F2D0

@@ -73,11 +73,11 @@ void ScriptObjStepX(GXObject *obj, int dx)
     contourFeet = block->blk_contourID;
     /* Above the contour of a tile the tile is not solid */
     xInTile = GEX_POS_IN_TILE(obj->gob_xpos + xEdge);
-    if ((contourTop & 0xfff) != 0 &&
+    if (HAS_SURFACE(contourTop) &&
         GEX_POS_IN_TILE(obj->gob_ypos + top) < M1_GetContourHeight(pLevData, contourTop, xInTile)) {
         tileTop = 0;
     }
-    if ((contourFeet & 0xfff) != 0 &&
+    if (HAS_SURFACE(contourFeet) &&
         GEX_POS_IN_TILE(obj->gob_ypos - GEX_POS(1)) < M1_GetContourHeight(pLevData, contourFeet, xInTile)) {
         tileFeet &= ~TIL_OBJ_SOLID;
     }
@@ -93,7 +93,7 @@ void ScriptObjStepX(GXObject *obj, int dx)
             return;
         }
         block = M1_GetBlockAt(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos);
-        if ((block->blk_contourID & 0xfff) == 0 ||
+        if (!HAS_SURFACE(block->blk_contourID) ||
             M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_IN_TILE(obj->gob_xpos + xEdge)) == 0) {
             /* No ground ahead */
             slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
@@ -201,11 +201,11 @@ static void ScriptObjTestY(GXObject *obj, int dy)
     contourLeft = block->blk_contourID;
     /* The column of the right probe; the game uses it for the left one too */
     xInTile = GEX_POS_IN_TILE(obj->gob_xpos + GEX_POS(16));
-    if ((contourRight & 0xfff) != 0 &&
+    if (HAS_SURFACE(contourRight) &&
         GEX_POS_IN_TILE(obj->gob_ypos + top) < M1_GetContourHeight(pLevData, contourRight, xInTile)) {
         tileTopRight = 0;
     }
-    if ((contourLeft & 0xfff) != 0 &&
+    if (HAS_SURFACE(contourLeft) &&
         GEX_POS_IN_TILE(obj->gob_ypos + top) < M1_GetContourHeight(pLevData, contourLeft, xInTile)) {
         tileTopLeft = 0;
     }

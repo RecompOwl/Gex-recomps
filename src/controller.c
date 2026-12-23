@@ -28,6 +28,7 @@ uint ReadBitsFromDigital(int nPad)
     if (GXINP_GetControlPad(nPad + 1, 0, &uBits) < 0) {
         return 0;
     }
+    /* The four directions go down to the lowest bits (E_PADDIR), and the extra buttons are lost */
     return (uBits >> 28) | (uBits & 0xffc000f);
 }
 
@@ -190,7 +191,7 @@ void PlayRecording(InputRecording *rec)
         else if (opcode == 1) {
             /* 1: ticks, then 4 bytes of buttons */
             rec->ir_ticks = args[0];
-            rec->ir_bits = (args[1] << 24) | (args[2] << 16) | (args[3] << 8) | args[4];
+            rec->ir_bits = (args[1] << 24) | (args[2] << 16) | (args[3] << 8) | args[4]; /* highest byte first */
             rec->ir_pos += 5;
             return;
         }
@@ -232,16 +233,20 @@ uint FilterInputForJustOn(int nPad, uint bits)
 int ReadAxisFromDigital(int nPad, int axis)
 {
     uint bits;
+    int direction;
 
-    if (axis == 0) {
-        bits = pControllers[nPad].ctl_bits;
-        return aiDigitalAxis[((bits & 2) != 0 ? 1 : 0) - ((bits & 1) != 0 ? 1 : 0) + 1];
+    if (axis != 0 && axis != 1) {
+        return 0;
     }
-    if (axis == 1) {
-        bits = pControllers[nPad].ctl_bits;
-        return aiDigitalAxis[((bits & 8) != 0 ? 1 : 0) - ((bits & 4) != 0 ? 1 : 0) + 1];
+    bits = pControllers[nPad].ctl_bits;
+    direction = 0;
+    if ((bits & (axis == 0 ? PADDIR_LEFT : PADDIR_UP)) != 0) {
+        direction--;
     }
-    return 0;
+    if ((bits & (axis == 0 ? PADDIR_RIGHT : PADDIR_DOWN)) != 0) {
+        direction++;
+    }
+    return aiDigitalAxis[direction + 1];
 }
 
 /* 0x40F680
@@ -326,11 +331,9 @@ void RemapInputBits(uint bits, byte *map, byte *out)
 void StartInputPlayback(int nPad, byte *data, void **opcodeFuncs)
 {
     InputRecording *rec;
-    Controller *controllers;
 
-    controllers = pControllers;
-    pControllers[nPad].ctl_recording.ir_pos = data;
-    rec = &controllers[nPad].ctl_recording;
+    rec = &pControllers[nPad].ctl_recording;
+    rec->ir_pos = data;
     rec->ir_opcodeFuncs = opcodeFuncs;
     rec->ir_ticks = 0;
     rec->ir_active = 1;
@@ -354,49 +357,48 @@ int GXINP_GetControlPad(int nPad, int bWait, uint *pBits)
     uint uPad;
 
     uPad = WIN_PollKeyboardAndJoystick(0);
-    /* From PlayStation pad bits to 3DO pad bits */
     uPadBits = 0;
-    if ((uPad & 0x1000) != 0) {
-        uPadBits = 0x40000000;
+    if ((uPad & PSP_UP) != 0) {
+        uPadBits = PAD3DO_UP;
     }
-    if ((uPad & 0x4000) != 0) {
-        uPadBits |= 0x80000000;
+    if ((uPad & PSP_DOWN) != 0) {
+        uPadBits |= PAD3DO_DOWN;
     }
-    if ((uPad & 0x8000) != 0) {
-        uPadBits |= 0x10000000;
+    if ((uPad & PSP_LEFT) != 0) {
+        uPadBits |= PAD3DO_LEFT;
     }
-    if ((uPad & 0x2000) != 0) {
-        uPadBits |= 0x20000000;
+    if ((uPad & PSP_RIGHT) != 0) {
+        uPadBits |= PAD3DO_RIGHT;
     }
-    if ((uPad & 0x80) != 0) {
-        uPadBits |= 0x8000000;
+    if ((uPad & PSP_SQUARE) != 0) {
+        uPadBits |= PAD3DO_A;
     }
-    if ((uPad & 0x40) != 0) {
-        uPadBits |= 0x4000000;
+    if ((uPad & PSP_CROSS) != 0) {
+        uPadBits |= PAD3DO_B;
     }
-    if ((uPad & 0x10) != 0) {
-        uPadBits |= 0x100000;
+    if ((uPad & PSP_TRIANGLE) != 0) {
+        uPadBits |= PAD3DO_TRIANGLE;
     }
-    if ((uPad & 0x20) != 0) {
-        uPadBits |= 0x2000000;
+    if ((uPad & PSP_CIRCLE) != 0) {
+        uPadBits |= PAD3DO_C;
     }
-    if ((uPad & 0x800) != 0) {
-        uPadBits |= 0x1000000;
+    if ((uPad & PSP_START) != 0) {
+        uPadBits |= PAD3DO_START;
     }
-    if ((uPad & 0x100) != 0) {
-        uPadBits |= 0x800000;
+    if ((uPad & PSP_SELECT) != 0) {
+        uPadBits |= PAD3DO_X;
     }
-    if ((uPad & 8) != 0) {
-        uPadBits |= 0x400000;
+    if ((uPad & PSP_R1) != 0) {
+        uPadBits |= PAD3DO_RIGHT_SHIFT;
     }
-    if ((uPad & 4) != 0) {
-        uPadBits |= 0x200000;
+    if ((uPad & PSP_L1) != 0) {
+        uPadBits |= PAD3DO_LEFT_SHIFT;
     }
-    if ((uPad & 2) != 0) {
-        uPadBits |= 0x80000;
+    if ((uPad & PSP_R2) != 0) {
+        uPadBits |= PAD3DO_R2;
     }
-    if ((uPad & 1) != 0) {
-        uPadBits |= 0x40000;
+    if ((uPad & PSP_L2) != 0) {
+        uPadBits |= PAD3DO_L2;
     }
     uPadBitsSeen |= uPadBits;
     if (nPad < 2) {

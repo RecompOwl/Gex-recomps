@@ -8,14 +8,11 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                        short interpDy)
 {
     CD_IMAGEPART *part;
-    DrawCacheSlot *slot;
-    DrawTexInfo *texInfo;
+    PartTextures textures;
+    DrawTexInfo tex;
     SPRT *sprt;
-    SPRT *sprtB;
     DR_MODE *mode;
-    DR_MODE *modeB;
     POLY_FT4 *poly;
-    POLY_FT4 *polyB;
     uint rgb;
     ushort clut;
     ushort tpage;
@@ -24,54 +21,33 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
     short top;
     short bottom;
     byte depth;
-    byte isStatic;
+    byte transparent;
     byte u;
     byte v;
     byte w;
     byte h;
 
-    isStatic = image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE;
     depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
-    if (isStatic) {
-        texInfo = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-    }
-    else if (image->cdu_parts[1].cdp_dataOffset == 0) {
-        slot = DRAW_CacheImage(image);
-    }
-    else {
-        slot = DRAW_CacheImageMulti(image);
-    }
+    textures = DRAW_FindTextures(image);
     if (depth != TEX_16BIT) {
         clut = DRAW_CacheClut(plut);
     }
     rgb = DRAW_PixcToRGB(pixc);
+    transparent = (pixc & PIXC_TRANSPARENT) != 0 ? PRIM_TRANSPARENT : 0;
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-        /* Place of the part in VRAM */
-        if (isStatic) {
-            tpage = texInfo->dti_tpage;
-            u = texInfo->dti_u;
-            v = texInfo->dti_v;
-            texInfo++;
-        }
-        else {
-            tpage = slot->dcs_tpage;
-            u = slot->dcs_u;
-            v = slot->dcs_v;
-            slot = slot->dcs_prev;
-        }
-        if ((pixc & PIXC_HALF_AND_HALF) == 0) {
-            tpage |= TPAGE_ADD;
-        }
+        tex = DRAW_NextTexture(&textures, pixc);
+        tpage = tex.dti_tpage;
+        u = tex.dti_u;
+        v = tex.dti_v;
         w = part->cdp_width;
         h = part->cdp_height;
         if ((flipFlags & (OB_FLIPX | OB_FLIPY)) == 0) {
             /* SPRT; the copy for list B is moved by the interpolation delta */
-            sprt = DRAW_AllocPrim(10);
-            sprtB = sprt + 1;
-            sprt->r0 = (uchar)rgb;
-            sprt->g0 = (uchar)(rgb >> 8);
-            sprt->b0 = (uchar)(rgb >> 16);
-            sprt->code = (pixc & PIXC_TRANSPARENT) == 0 ? PRIM_SPRT : PRIM_SPRT | PRIM_TRANSPARENT;
+            sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
+            sprt->r0 = RGB24_R(rgb);
+            sprt->g0 = RGB24_G(rgb);
+            sprt->b0 = RGB24_B(rgb);
+            sprt->code = PRIM_SPRT | transparent;
             sprt->clut = clut;
             sprt->x0 = part->cdp_x + x;
             sprt->y0 = part->cdp_y + y;
@@ -79,19 +55,18 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
             sprt->h = h;
             sprt->u0 = u;
             sprt->v0 = v;
-            *sprtB = *sprt;
-            sprtB->x0 -= interpDx;
-            sprtB->y0 -= interpDy;
+            sprt[1] = sprt[0];
+            sprt[1].x0 -= interpDx;
+            sprt[1].y0 -= interpDy;
             if (tpage != u16LastTPage) {
                 /* Other texture page: a DR_MODE comes first */
                 u16LastTPage = tpage;
-                mode = DRAW_AllocPrim(6);
-                modeB = mode + 1;
+                mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
                 SetDrawMode(mode, 0, 1, tpage);
-                *modeB = *mode;
-                DRAW_LinkPrims(&mode->tag, &modeB->tag);
+                mode[1] = mode[0];
+                DRAW_LinkPrims(&mode[0].tag, &mode[1].tag);
             }
-            DRAW_LinkPrims(&sprt->tag, &sprtB->tag);
+            DRAW_LinkPrims(&sprt[0].tag, &sprt[1].tag);
             continue;
         }
         /* Flipped: POLY_FT4 with mirrored corners. The texture starts one texel earlier on a mirrored side; if that is
@@ -109,7 +84,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
         else {
             top = y + part->cdp_y;
             bottom = top + h;
-            if (v + h == 256) {
+            if (v + h == TPAGE_HEIGHT) {
                 h--;
             }
         }
@@ -120,9 +95,9 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                 u--;
             }
             else if (depth == TEX_8BIT) {
-                /* 8 bit: last column of the texture page before this one */
+                /* Last column of the texture page before this one */
                 tpage--;
-                u = 127;
+                u = TPAGE_STEP * 2 - 1;
             }
             else {
                 w--;
@@ -135,65 +110,60 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                 w--;
             }
         }
-        poly = DRAW_AllocPrim(20);
-        polyB = poly + 1;
-        poly->r0 = (uchar)rgb;
-        poly->g0 = (uchar)(rgb >> 8);
-        poly->b0 = (uchar)(rgb >> 16);
-        poly->code = (pixc & PIXC_TRANSPARENT) == 0 ? PRIM_POLY_FT4 : PRIM_POLY_FT4 | PRIM_TRANSPARENT;
+        poly = DRAW_AllocPrim(2 * PRIM_WORDS(POLY_FT4));
+        poly->r0 = RGB24_R(rgb);
+        poly->g0 = RGB24_G(rgb);
+        poly->b0 = RGB24_B(rgb);
+        poly->code = PRIM_POLY_FT4 | transparent;
         poly->clut = clut;
         poly->tpage = tpage;
-        poly->x0 = left;
-        poly->y0 = top;
-        poly->u0 = u;
-        poly->v0 = v;
-        poly->x1 = right;
-        poly->y1 = top;
-        poly->u1 = u + w;
-        poly->v1 = v;
-        poly->x2 = left;
-        poly->y2 = bottom;
-        poly->u2 = u;
-        poly->v2 = v + h;
-        poly->x3 = right;
-        poly->y3 = bottom;
-        poly->u3 = u + w;
-        poly->v3 = v + h;
-        *polyB = *poly;
-        polyB->x0 -= interpDx;
-        polyB->x1 -= interpDx;
-        polyB->x2 -= interpDx;
-        polyB->x3 -= interpDx;
-        polyB->y0 -= interpDy;
-        polyB->y1 -= interpDy;
-        polyB->y2 -= interpDy;
-        polyB->y3 -= interpDy;
-        DRAW_LinkPrims(&poly->tag, &polyB->tag);
+        DRAW_SetPolyRect(poly, left, top, right, bottom);
+        DRAW_SetPolyTexture(poly, u, v, u + w, v + h);
+        DRAW_CopyPoly(poly, -interpDx, -interpDy);
+        DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
         u16LastTPage = tpage;
     }
 }
 
 /* 0x43E2C0
-   Primitive colour (0xBBGGRR) for a pixc: brightness from aPixcBrightness[(pixc >> 8) & 0x1f] times the fade
-   colour; pixc & 0x8000 = translucent (full or half fade colour) */
+   Primitive colour (0xBBGGRR) for a pixc: its brightness times the fade colour, or the fade colour alone */
 uint DRAW_PixcToRGB(uint pixc)
 {
-    uint rgb;
+    uint grey;
+    int brightness;
 
-    if ((pixc & 0x8000) == 0) {
-        /* = aPixcBrightness[(pixc >> 8) & 0x1f] */
-        rgb = aPixcBrightness[(pixc & 0x1f00) >> 8];
-        if (uFadeRgb != 0x808080) {
-            rgb &= 0xff;
-            rgb = (((u8FadeG * rgb) & 0x7f80) >> 7) * 256 + FIXED(((u8FadeB * rgb) & 0x7f80) >> 7) +
-                  (((u8FadeR * rgb) & 0x7f80) >> 7);
+    if ((pixc & PIXC_FADE) == 0) {
+        grey = aPixcBrightness[PIXC_BRIGHTNESS(pixc)];
+        if (uFadeRgb == RGB24_NORMAL) {
+            return grey;
         }
-        return rgb;
+        brightness = RGB24_R(grey);
+        return MAKE_RGB24((uchar)(u8FadeR * brightness / PRIM_COLOUR_NORMAL),
+                          (uchar)(u8FadeG * brightness / PRIM_COLOUR_NORMAL),
+                          (uchar)(u8FadeB * brightness / PRIM_COLOUR_NORMAL));
     }
-    if (((byte)pixc & 0xc0) == 0xc0) {
+    if ((pixc & PIXC_FADE_FULL) == PIXC_FADE_FULL) {
         return uFadeRgb;
     }
+    /* Half of each part */
     return (uFadeRgb & 0xfefefe) >> 1;
+}
+
+/* Places of the palette slots: columns x0 to x1, one pixel row for each palette */
+static void DRAW_InitClutSlots(DrawCacheSlot *slot, int x0, int x1, int nColours)
+{
+    int x;
+    int y;
+
+    for (x = x0; x < x1; x += nColours) {
+        for (y = CLUT_CACHE_Y; y < VRAM_HEIGHT; y++) {
+            slot->dcs_x = x;
+            slot->dcs_y = y;
+            slot->dcs_owner = NULL;
+            slot->dcs_tpage = GetClut(x, y);
+            slot++;
+        }
+    }
 }
 
 /* 0x43E350
@@ -201,51 +171,44 @@ uint DRAW_PixcToRGB(uint pixc)
    [OFFICIAL_STRING] function prints its own name in the PC build */
 void DRAW_CacheInit(void)
 {
-    int x;
     DrawCacheSlot *slot;
+    int x;
     int y;
-    DrawCacheSlot *clutSlot;
 
     DEBUG_Printf("DRAW_CacheInit()\n");
     slot = aImageCacheSlots;
-    /* Texture cache: x 320..1023 (16-word columns), y 0..479 (32 rows) */
-    for (x = 320; x < 1024; x += 16) {
-        for (y = 0; y < 480; y += 32) {
-            slot->dcs_x = (short)x;
-            slot->dcs_y = (short)y;
+    for (x = TEXTURE_CACHE_X; x < VRAM_WIDTH; x += TEXTURE_SLOT_WIDTH) {
+        for (y = 0; y < CLUT_CACHE_Y; y += TEXTURE_SLOT_HEIGHT) {
+            slot->dcs_x = x;
+            slot->dcs_y = y;
             slot->dcs_owner = NULL;
             slot->dcs_v = (uchar)y;
             slot->dcs_prev = slot;
             slot++;
         }
     }
-    slot = aClut16Slots;
-    /* 16-colour CLUT slots: x 320..511, rows 480..511 */
-    for (x = 320; x < 512; x += 16) {
-        clutSlot = slot;
-        for (y = 480; y < 512; y++) {
-            clutSlot->dcs_x = (short)x;
-            clutSlot->dcs_y = (short)y;
-            clutSlot->dcs_owner = NULL;
-            slot = clutSlot + 1;
-            clutSlot->dcs_tpage = GetClut(x, y);
-            clutSlot = slot;
-        }
-    }
-    slot = aClut256Slots;
-    /* 256-colour CLUT slots: x 512, 768, rows 480..511 */
-    for (x = 0x200; x < 1024; x += 0x100) {
-        clutSlot = slot;
-        for (y = 480; y < 512; y++) {
-            clutSlot->dcs_x = (short)x;
-            clutSlot->dcs_y = (short)y;
-            clutSlot->dcs_owner = NULL;
-            slot = clutSlot + 1;
-            clutSlot->dcs_tpage = GetClut(x, y);
-            clutSlot = slot;
-        }
-    }
+    DRAW_InitClutSlots(aClut16Slots, CLUT_16_X, CLUT_256_X, 16);
+    DRAW_InitClutSlots(aClut256Slots, CLUT_256_X, VRAM_WIDTH, 256);
     DRAW_CacheClear(1);
+}
+
+/* Puts all slots into the list, in their order, and forgets their palettes */
+static void DRAW_ClearClutSlots(DrawCacheSlot *list, DrawCacheSlot *slots, int nSlots)
+{
+    int i;
+
+    for (i = 0; i < nSlots; i++) {
+        slots[i].dcs_next = &slots[i + 1];
+        slots[i].dcs_prev = &slots[i - 1];
+        if (slots[i].dcs_owner != NULL) {
+            *slots[i].dcs_owner = NOT_CACHED;
+            slots[i].dcs_owner = NULL;
+        }
+    }
+    slots[0].dcs_prev = list;
+    slots[nSlots - 1].dcs_next = list;
+    list->dcs_next = &slots[0];
+    list->dcs_prev = &slots[nSlots - 1];
 }
 
 /* 0x43E430
@@ -258,56 +221,31 @@ void DRAW_CacheClear(int bResetAll)
 
     DEBUG_Printf("DRAW_CacheClear()\n");
     lstDrawCacheSlots.dcs_prev = &lstDrawCacheSlots;
-    for (i = 0; i < 660; i++) {
+    for (i = 0; i < NUM_TEXTURE_SLOTS; i++) {
+        slot = &aImageCacheSlots[i];
         /* dcs_prev 0: taken by the font, never returned. dcs_next 0: taken by a level texture */
-        if (aImageCacheSlots[i].dcs_prev != NULL && (bResetAll != 0 || aImageCacheSlots[i].dcs_next != NULL)) {
-            lstDrawCacheSlots.dcs_prev->dcs_next = &aImageCacheSlots[i];
-            aImageCacheSlots[i].dcs_prev = lstDrawCacheSlots.dcs_prev;
-            if (aImageCacheSlots[i].dcs_owner != NULL) {
-                *aImageCacheSlots[i].dcs_owner = -1;
-                aImageCacheSlots[i].dcs_owner = NULL;
+        if (slot->dcs_prev != NULL && (bResetAll != 0 || slot->dcs_next != NULL)) {
+            lstDrawCacheSlots.dcs_prev->dcs_next = slot;
+            slot->dcs_prev = lstDrawCacheSlots.dcs_prev;
+            if (slot->dcs_owner != NULL) {
+                *slot->dcs_owner = NOT_CACHED;
+                slot->dcs_owner = NULL;
             }
-            lstDrawCacheSlots.dcs_prev = &aImageCacheSlots[i];
+            lstDrawCacheSlots.dcs_prev = slot;
         }
     }
-    /* All 16-colour, then all 256-colour palette slots */
     lstDrawCacheSlots.dcs_prev->dcs_next = &lstDrawCacheSlots;
-    slot = aClut16Slots;
-    do {
-        lstClut16Slots.dcs_prev = slot;
-        slot = lstClut16Slots.dcs_prev + 1;
-        lstClut16Slots.dcs_prev->dcs_next = slot;
-        lstClut16Slots.dcs_prev->dcs_prev = lstClut16Slots.dcs_prev - 1;
-        if (lstClut16Slots.dcs_prev->dcs_owner != NULL) {
-            *lstClut16Slots.dcs_prev->dcs_owner = -1;
-            lstClut16Slots.dcs_prev->dcs_owner = NULL;
-        }
-    } while (slot < aClut16Slots + 0x180);
-    lstClut16Slots.dcs_prev->dcs_next = &lstClut16Slots;
-    aClut16Slots[0].dcs_prev = &lstClut16Slots;
-    lstClut16Slots.dcs_next = aClut16Slots;
-    slot = aClut256Slots;
-    do {
-        lstClut256Slots.dcs_prev = slot;
-        slot = lstClut256Slots.dcs_prev + 1;
-        lstClut256Slots.dcs_prev->dcs_next = slot;
-        lstClut256Slots.dcs_prev->dcs_prev = lstClut256Slots.dcs_prev - 1;
-        if (lstClut256Slots.dcs_prev->dcs_owner != NULL) {
-            *lstClut256Slots.dcs_prev->dcs_owner = -1;
-            lstClut256Slots.dcs_prev->dcs_owner = NULL;
-        }
-    } while (slot < aClut256Slots + 0x40);
-    lstClut256Slots.dcs_prev->dcs_next = &lstClut256Slots;
-    aClut256Slots[0].dcs_prev = &lstClut256Slots;
-    lstClut256Slots.dcs_next = aClut256Slots;
-    pCelListTailA = aCelListA;
-    /* Level textures start again at x 320 */
-    u16StaticVramX = 320;
+    DRAW_ClearClutSlots(&lstClut16Slots, aClut16Slots, NUM_CLUT_16_SLOTS);
+    DRAW_ClearClutSlots(&lstClut256Slots, aClut256Slots, NUM_CLUT_256_SLOTS);
+    /* Level textures start again on the left */
+    u16StaticVramX = TEXTURE_CACHE_X;
     u16StaticVramY = 0;
+    /* Both drawing lists are empty. Their heads have no primitive: length 0 */
     bCelListBuffer = 0;
-    aCelListA[0] &= 0xffffff;
+    pCelListTailA = aCelListA;
+    aCelListA[0] &= PRIM_LIST_END;
     pCelListTailB = aCelListB;
-    aCelListB[0] &= 0xffffff;
+    aCelListB[0] &= PRIM_LIST_END;
     u16LastTPage = 0;
 }
 
@@ -321,6 +259,12 @@ static int DRAW_PixelBytes(int w, int h, int depth)
         return w * h * 2;
     }
     return w * h / 2;
+}
+
+/* Rows of a picture are stored in multiples of 8 pixels */
+static int DRAW_StoredWidth(CD_IMAGEPART *part)
+{
+    return (part->cdp_width + 7) & 0xf8;
 }
 
 /* Takes a slot out of its LRU list */
@@ -357,9 +301,8 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
         __debugbreak();
         return NULL;
     }
-    /* 660 slots; -1 = not in the cache */
     slotNo = image->cdu_image.cdi_cacheSlot;
-    if (slotNo < -1 || slotNo >= 660) {
+    if (slotNo < NOT_CACHED || slotNo >= NUM_TEXTURE_SLOTS) {
         DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
         __debugbreak();
         return NULL;
@@ -374,7 +317,7 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
         if ((image->cdu_image.cdi_flags & IMG_PACKED) != 0) {
             /* Packed: unpack into the primitive buffer. The pixels start behind the 0 entry of the part list, and
                cdp_dataOffset counts from the start of the image */
-            size = DRAW_PixelBytes((image->cdu_parts[0].cdp_width + 7) & 0xf8, image->cdu_parts[0].cdp_height, depth);
+            size = DRAW_PixelBytes(DRAW_StoredWidth(&image->cdu_parts[0]), image->cdu_parts[0].cdp_height, depth);
             pixels = DRAW_AllocPrim(size / 4);
             DRAW_UnpackImage(pixels, (int *)&image->cdu_parts[2], size);
             base = (byte *)pixels - ((byte *)&image->cdu_parts[2] - (byte *)image);
@@ -382,7 +325,7 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
         /* Take the least recently used slot from its old image */
         slot = lstDrawCacheSlots.dcs_prev;
         if (slot->dcs_owner != NULL) {
-            *slot->dcs_owner = -1;
+            *slot->dcs_owner = NOT_CACHED;
         }
         DRAW_UnlinkSlot(slot);
         slot->dcs_owner = &image->cdu_image.cdi_cacheSlot;
@@ -411,7 +354,10 @@ void DRAW_UnpackImage(uint *dst, int *src, int size)
     end = (uint *)((byte *)dst + size);
     DEBUG_Printf("Unpacking %d bytes, control at %x, data at %x\n", size, control, data);
     while (dst < end) {
-        count = (*control & 0x7f) != 0 ? *control & 0x7f : 128;
+        count = *control & 0x7f;
+        if (count == 0) {
+            count = 128;
+        }
         if ((*control & 0x80) == 0) {
             for (i = 0; i < count; i++) {
                 dst[i] = data[i];
@@ -449,7 +395,7 @@ void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, byte *data, i
     RectT *rect;
     int width;
 
-    upload = DRAW_AllocPrim(4);
+    upload = DRAW_AllocPrim(PRIM_WORDS(VramUpload));
     *pVramUploadTail = upload;
     pVramUploadTail = &upload->vu_next;
     upload->vu_src = data + (short)part->cdp_dataOffset;
@@ -458,35 +404,32 @@ void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, byte *data, i
     rect->y = slot->dcs_y;
     /* Smaller than the slot: leave one free row, below also a free column */
     rect->height = part->cdp_height;
-    if (part->cdp_height < 32) {
+    if (part->cdp_height < TEXTURE_SLOT_HEIGHT) {
         rect->y++;
     }
     slot->dcs_v = (uchar)rect->y;
-    /* The width counts in 16 bit pixels */
-    width = (part->cdp_width + 7) & 0xf8;
+    /* The width in VRAM counts in 16 bit pixels */
+    width = DRAW_StoredWidth(part);
     if (depth == TEX_8BIT) {
         rect->width = width / 2;
-        if (width < 32) {
+        if (width < TEXTURE_SLOT_WIDTH * 2) {
             rect->x++;
         }
-        slot->dcs_u = (rect->x & 0x3f) * 2;
     }
     else if (depth == TEX_16BIT) {
         rect->width = width;
-        if (width < 14) {
+        if (width < TEXTURE_SLOT_WIDTH - 2) {
             rect->x += 2;
         }
-        slot->dcs_u = rect->x & 0x3f;
     }
     else {
         rect->width = width / 4;
-        if (width < 64) {
+        if (width < TEXTURE_SLOT_WIDTH * 4) {
             rect->x++;
         }
-        slot->dcs_u = (uchar)(rect->x * 4);
     }
-    /* Texture page: x / 64, y / 256, colour depth */
-    slot->dcs_tpage = ((slot->dcs_x >> 6) & 0xf) | ((slot->dcs_y >> 4) & 0x10) | (depth << 7);
+    slot->dcs_u = DRAW_TexelColumn(rect->x, depth);
+    slot->dcs_tpage = TPAGE(slot->dcs_x, slot->dcs_y, depth);
 }
 
 /* 0x43E920
@@ -511,7 +454,7 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
         return NULL;
     }
     slotNo = image->cdu_image.cdi_cacheSlot;
-    if (slotNo < -1 || slotNo >= 660) {
+    if (slotNo < NOT_CACHED || slotNo >= NUM_TEXTURE_SLOTS) {
         DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
         __debugbreak();
         return NULL;
@@ -541,7 +484,7 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
             slot = slot->dcs_prev;
             if (slot->dcs_owner != NULL) {
-                *slot->dcs_owner = -1;
+                *slot->dcs_owner = NOT_CACHED;
                 slot->dcs_owner = NULL;
             }
             DRAW_QueueSlotUpload(slot, part, base, depth);
@@ -575,17 +518,16 @@ void DRAW_ClearOverlappingSlots(RectT *rect, int bForever)
 
     for (slot = lstDrawCacheSlots.dcs_next; slot != &lstDrawCacheSlots; slot = next) {
         next = slot->dcs_next;
-        if (slot->dcs_y < rect->y + rect->height && rect->y < slot->dcs_y + 32 && slot->dcs_x < rect->x + rect->width &&
-            rect->x < slot->dcs_x + 16) {
+        if (slot->dcs_y < rect->y + rect->height && rect->y < slot->dcs_y + TEXTURE_SLOT_HEIGHT &&
+            slot->dcs_x < rect->x + rect->width && rect->x < slot->dcs_x + TEXTURE_SLOT_WIDTH) {
             /* Taken out of the list, so the cache does not use it again until it is cleared */
-            slot->dcs_prev->dcs_next = slot->dcs_next;
-            slot->dcs_next->dcs_prev = slot->dcs_prev;
+            DRAW_UnlinkSlot(slot);
             if (bForever != 0) {
                 /* For ever: with dcs_prev = NULL, DRAW_CacheClear does not bring it back */
                 slot->dcs_prev = NULL;
             }
             if (slot->dcs_owner != NULL) {
-                *slot->dcs_owner = -1;
+                *slot->dcs_owner = NOT_CACHED;
                 slot->dcs_owner = NULL;
             }
             slot->dcs_next = NULL;
@@ -595,24 +537,24 @@ void DRAW_ClearOverlappingSlots(RectT *rect, int bForever)
 }
 
 /* 0x43EC20
-   Allocates a static VRAM rectangle for level textures (columns from x 320 down to y 480) and reserves the
-   cache slots it covers */
+   Allocates a static VRAM rectangle for level textures, column by column, and reserves the cache slots it
+   covers */
 void DRAW_AllocStaticVram(RectT *rect)
 {
     int alignedX;
 
-    /* A texture must not cross y 256 (texture page) */
-    if (u16StaticVramY <= 256 && u16StaticVramY + rect->height > 256) {
-        u16StaticVramY = 256;
+    /* A texture must not cross the lower edge of a texture page */
+    if (u16StaticVramY <= TPAGE_HEIGHT && u16StaticVramY + rect->height > TPAGE_HEIGHT) {
+        u16StaticVramY = TPAGE_HEIGHT;
     }
     /* Column full: next column */
-    if (u16StaticVramY + rect->height > 480) {
+    if (u16StaticVramY + rect->height > CLUT_CACHE_Y) {
         u16StaticVramX += u16StaticVramColW;
         u16StaticVramY = 0;
         u16StaticVramColW = 0;
     }
-    /* It must not cross a texture page (64 words) sideways either */
-    alignedX = (u16StaticVramX + rect->width - 1) & ~0x3f;
+    /* It must not cross the start of a texture page sideways either */
+    alignedX = (u16StaticVramX + rect->width - 1) & ~(TPAGE_STEP - 1);
     if (u16StaticVramX < alignedX) {
         u16StaticVramX = alignedX;
         u16StaticVramY = 0;
@@ -639,22 +581,22 @@ ushort DRAW_CacheClut(ushort *plut)
     int nSlots;
     bool b16Colours;
 
-    /* In front of the colours: number of colours (0 = 16), number of the slot (-1 = not in the cache) */
-    b16Colours = (plut[-2] & 0xff) == 0;
+    /* In front of the colours: number of colours, number of the slot */
+    b16Colours = (byte)plut[-2] == PLUT_IS_16;
     pSlotNo = (short *)&plut[-1];
     if (b16Colours) {
         list = &lstClut16Slots;
         slots = aClut16Slots;
-        nSlots = 384;
+        nSlots = NUM_CLUT_16_SLOTS;
         msg = "ERROR: invalid clut cache slot number %d\n";
     }
     else {
         list = &lstClut256Slots;
         slots = aClut256Slots;
-        nSlots = 64;
+        nSlots = NUM_CLUT_256_SLOTS;
         msg = "ERROR: invalid 8bpp clut cache slot number %d\n";
     }
-    if (*pSlotNo < -1 || *pSlotNo >= nSlots) {
+    if (*pSlotNo < NOT_CACHED || *pSlotNo >= nSlots) {
         DEBUG_PrintToDebugger(msg, *pSlotNo);
         /* Stops in the debugger, else the program ends */
         __debugbreak();
@@ -669,11 +611,11 @@ ushort DRAW_CacheClut(ushort *plut)
         slot = list->dcs_prev;
         DRAW_UnlinkSlot(slot);
         if (slot->dcs_owner != NULL) {
-            *slot->dcs_owner = -1;
+            *slot->dcs_owner = NOT_CACHED;
         }
         slot->dcs_owner = pSlotNo;
         *pSlotNo = (short)(slot - slots);
-        upload = DRAW_AllocPrim(4);
+        upload = DRAW_AllocPrim(PRIM_WORDS(VramUpload));
         *pVramUploadTail = upload;
         pVramUploadTail = &upload->vu_next;
         upload->vu_rect.x = slot->dcs_x;
@@ -691,16 +633,13 @@ ushort DRAW_CacheClut(ushort *plut)
 void DRAW_UncacheClut(ushort *plut)
 {
     DrawCacheSlot *slots;
+    short *pSlotNo;
 
-    if ((short)plut[-1] >= 0) {
-        if ((char)plut[-2] == 0) {
-            slots = aClut16Slots;
-        }
-        else {
-            slots = aClut256Slots;
-        }
-        slots[(short)plut[-1]].dcs_owner = NULL;
-        plut[-1] = 0xffff;
+    pSlotNo = (short *)&plut[-1];
+    if (*pSlotNo >= 0) {
+        slots = (byte)plut[-2] == PLUT_IS_16 ? aClut16Slots : aClut256Slots;
+        slots[*pSlotNo].dcs_owner = NULL;
+        *pSlotNo = NOT_CACHED;
     }
 }
 
@@ -713,6 +652,6 @@ void DRAW_UncacheImage(CD_UIMAGE *image)
     slotNo = image->cdu_image.cdi_cacheSlot;
     if (slotNo >= 0) {
         aImageCacheSlots[slotNo].dcs_owner = NULL;
-        image->cdu_image.cdi_cacheSlot = -1;
+        image->cdu_image.cdi_cacheSlot = NOT_CACHED;
     }
 }

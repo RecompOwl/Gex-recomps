@@ -394,7 +394,7 @@ void RemoteClid(Remote *obj, CollideInfo *clid)
     GXLoadObject *objLoadData;
 
     /* Remote = level << 8 | kind */
-    PlayerAddHeldRemote((((obj->rem_style << 16) | obj->rem_level) << 8) | obj->rem_kind);
+    PlayerAddHeldRemote(MAKE_REMOTE(obj->rem_style, obj->rem_level, obj->rem_kind));
     iScriptVar1 = 1;
     GOB_MakeSoundDefault((GXObject *)obj, SFX_REMOTE_TAKEN);
     for (nSparks = 0; nSparks < 20; nSparks++) {

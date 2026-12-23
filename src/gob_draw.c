@@ -6,6 +6,14 @@ typedef struct CelPoint {
     short y;
 } CelPoint;
 
+/* What the polygons of an image have in common */
+typedef struct CelStyle {
+    PartTextures textures;
+    uint pixc;
+    uint rgb;
+    ushort clut;
+} CelStyle;
+
 /* Inlined in the original: half of the way since the last frame in pixels, for the second draw list. 0 if the object was
    not shown in the last frame or moved more than 100 pixels */
 static __inline void GOB_GetHalfStep(GXObject *obj, short *dx, short *dy)
@@ -51,19 +59,80 @@ static __inline CelPoint GOB_PointInQuad(const CelPoint *quad, int x, int y, int
     return GOB_PointBetween(topPoint, bottomPoint, y, height);
 }
 
+/* Inlined in the original: colour, texture and palette of an image. The settings of the object win over those of the
+   image */
+static __inline CelStyle GOB_GetCelStyle(GXObject *obj, GXObImage *img)
+{
+    CelStyle style;
+
+    style.pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
+    style.rgb = DRAW_PixcToRGB(style.pixc);
+    style.textures = DRAW_FindTextures(img->gximg_image);
+    style.clut = 0;
+    if ((img->gximg_image->cdu_image.cdi_flags & IMG_DEPTH_MASK) != TEX_16BIT) {
+        style.clut = DRAW_CacheClut(obj->gob_plut != NULL ? obj->gob_plut : img->gximg_plut);
+    }
+    return style;
+}
+
+/* Inlined in the original: polygon for the next part of an image, still without its place on the screen */
+static __inline POLY_FT4 *GOB_NewPartPoly(CelStyle *style, CD_IMAGEPART *part)
+{
+    POLY_FT4 *poly;
+    DrawTexInfo tex;
+
+    poly = DRAW_AllocPrim(2 * PRIM_WORDS(POLY_FT4));
+    poly->r0 = RGB24_R(style->rgb);
+    poly->g0 = RGB24_G(style->rgb);
+    poly->b0 = RGB24_B(style->rgb);
+    poly->code = (style->pixc & PIXC_TRANSPARENT) != 0 ? PRIM_POLY_FT4 | PRIM_TRANSPARENT : PRIM_POLY_FT4;
+    poly->clut = style->clut;
+    tex = DRAW_NextTexture(&style->textures, style->pixc);
+    poly->tpage = tex.dti_tpage;
+    u16LastTPage = tex.dti_tpage;
+    DRAW_SetPolyTexture(poly, tex.dti_u, tex.dti_v, tex.dti_u + part->cdp_width - 1, tex.dti_v + part->cdp_height - 1);
+    return poly;
+}
+
+/* Inlined in the original: the corners of one part of a width x height image that is stretched over a quad */
+static __inline void GOB_SetPartCorners(POLY_FT4 *poly, const CelPoint *quad, CD_IMAGEPART *part, int width, int height)
+{
+    CelPoint point;
+    int left;
+    int right;
+    int top;
+    int bottom;
+
+    left = part->cdp_x;
+    right = left + part->cdp_width;
+    top = part->cdp_y;
+    bottom = top + part->cdp_height;
+    point = GOB_PointInQuad(quad, left, top, width, height);
+    poly->x0 = point.x;
+    poly->y0 = point.y;
+    point = GOB_PointInQuad(quad, right, top, width, height);
+    poly->x1 = point.x;
+    poly->y1 = point.y;
+    point = GOB_PointInQuad(quad, left, bottom, width, height);
+    poly->x2 = point.x;
+    poly->y2 = point.y;
+    point = GOB_PointInQuad(quad, right, bottom, width, height);
+    poly->x3 = point.x;
+    poly->y3 = point.y;
+}
+
 /* 0x441130
-   Primitive buffer = aPrimBuffer (0x46dc40..0x47edb0, ring: allocation wraps to the start) */
+   Primitive buffer = aPrimBuffer (ring: allocation wraps to the start) */
 void DRAW_InitPrimBuffer(void)
 {
-    pPrimBufEnd = aPrimBuffer + 17500;
+    pPrimBufEnd = aPrimBuffer + _countof(aPrimBuffer);
     pPrimBufStart = aPrimBuffer;
     pPrimBufCursor = aPrimBuffer;
 }
 
 /* 0x441150
    Draws an object scaled (gob_xScale/yScale) and rotated (gob_angle) as POLY_FT4 quads; angle 0 falls back to
-   GOB_DisplayObjectScaled. Pre-cull: x -256..575, y -256..495 (screen + 256 px), then a 320x240 bounding box
-   test. Widescreen: hard-coded 320x240 screen.
+   GOB_DisplayObjectScaled.
    [OFFICIAL_ALPHA] PlatformDraw calls it where alpha PlatformDraw calls GOB_DisplayObjectScaleAndRotate; big
    renderer, 35 callers (alpha 30)
    3DO alpha (gex_alpha) address: 0x17B94
@@ -75,50 +144,28 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     GXObImage *img;
     CD_UIMAGE *image;
     CD_IMAGEPART *part;
-    DrawCacheSlot *slot;
-    DrawTexInfo *tex;
+    CelStyle style;
     POLY_FT4 *poly;
-    ushort *objPlut;
-    IntPoint corners[4];
     CelPoint quad[4];
-    CelPoint point;
-    int angle;
-    int xScale;
-    int yScale;
+    int cornerX;
+    int cornerY;
     int objX;
     int objY;
-    int offX;
-    int offY;
     int left;
-    int right;
     int top;
-    int bottom;
     int width;
     int height;
-    int partRight;
-    int partBottom;
-    int swap;
+    int corner;
     int i;
-    uint flags;
-    uint flip;
-    uint pixc;
-    uint rgbCode;
+    E_OB flip;
     short minX;
     short maxX;
     short minY;
     short maxY;
     short interpDx;
     short interpDy;
-    ushort tpage;
-    ushort clut;
-    byte depth;
-    uchar u;
-    uchar v;
 
-    angle = obj->gob_angle;
-    xScale = obj->gob_xScale;
-    yScale = obj->gob_yScale;
-    if (angle == 0) {
+    if (obj->gob_angle == 0) {
         GOB_DisplayObjectScaled(obj);
         return;
     }
@@ -128,11 +175,11 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     }
     objX = obj->gob_xpos - iCameraXFloored;
     objY = obj->gob_ypos - iCameraYFloored;
-    /* Pre-cull: 256 px around the 320x240 screen */
-    if (objX < -0xffffff || objX >= GEX_POS(576) || objY < -0xffffff || objY >= GEX_POS(496)) {
+    /* More than 256 pixels outside the screen */
+    if (objX <= GEX_POS(-256) || objX >= GEX_POS(SCREEN_WIDTH + 256) || objY <= GEX_POS(-256) ||
+        objY >= GEX_POS(SCREEN_HEIGHT + 256)) {
         return;
     }
-    objPlut = obj->gob_plut;
     GOB_GetHalfStep(obj, &interpDx, &interpDy);
     if (frame->gxfrm_images == NULL) {
         return;
@@ -142,145 +189,57 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         if (image->cdu_parts[0].cdp_dataOffset == 0) {
             continue;
         }
-        /* Rectangle of the image on the screen; 0x80000000/0x40000000 = image mirrored, 0x20000000/0x10000000 = object
-           mirrored */
+        /* Rectangle of the image, relative to the position of the object */
         width = image->cdu_image.cdi_width;
         height = image->cdu_image.cdi_height;
-        flags = (obj->gob_flags >> 2) | img->gximg_flags;
-        offX = (flags & 0x80000000) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
-        offY = (flags & 0x40000000) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
-        offX += GEX_POS_WHOLE(img->gximg_offset);
-        offY += GEX_POS(img->gximg_offset);
-        left = (flags & 0x20000000) == 0 ? objX + offX : objX - offX;
-        top = (flags & 0x10000000) == 0 ? objY + offY : objY - offY;
-        flip = flags ^ (flags << 2);
-        if ((flip & 0x80000000) != 0) {
+        flip = GOB_GetImagePos(obj->gob_flags, img, 0, 0, &left, &top);
+        if ((flip & OB_FLIPX) != 0) {
             left -= width;
         }
-        if ((flip & 0x40000000) != 0) {
+        if ((flip & OB_FLIPY) != 0) {
             top -= height;
         }
-        right = left + width;
-        bottom = top + height;
-        /* Corners relative to the position of the object: top left, top right, bottom left, bottom right */
-        corners[0].x = left - objX;
-        corners[0].y = top - objY;
-        corners[1].x = right - objX;
-        corners[1].y = top - objY;
-        corners[2].x = left - objX;
-        corners[2].y = bottom - objY;
-        corners[3].x = right - objX;
-        corners[3].y = bottom - objY;
-        /* Mirrored images: exchange left and right (1), top and bottom (2) */
-        swap = ((flip & 0x80000000) != 0 ? 1 : 0) | ((flip & 0x40000000) != 0 ? 2 : 0);
+        /* Corners of the rectangle: top left, top right, bottom left, bottom right */
         for (i = 0; i < 4; i++) {
-            UTL_RotatePoint(&corners[i].x, &corners[i].y, angle);
+            cornerX = (i & 1) == 0 ? left : left + width;
+            cornerY = (i & 2) == 0 ? top : top + height;
+            UTL_RotatePoint(&cornerX, &cornerY, obj->gob_angle);
             /* Scale after turning */
-            if (xScale != FIXED(1)) {
-                corners[i].x = UTL_FixedMul(corners[i].x, xScale);
+            if (obj->gob_xScale != FIXED(1)) {
+                cornerX = UTL_FixedMul(cornerX, obj->gob_xScale);
             }
-            if (yScale != FIXED(1)) {
-                corners[i].y = UTL_FixedMul(corners[i].y, yScale);
+            if (obj->gob_yScale != FIXED(1)) {
+                cornerY = UTL_FixedMul(cornerY, obj->gob_yScale);
             }
-            quad[i ^ swap].x = (short)GEX_POS_PIXEL(corners[i].x + objX);
-            quad[i ^ swap].y = (short)GEX_POS_PIXEL(corners[i].y + objY);
+            /* Corners of the picture: left and right, top and bottom are exchanged when it is mirrored */
+            corner = i;
+            if ((flip & OB_FLIPX) != 0) {
+                corner ^= 1;
+            }
+            if ((flip & OB_FLIPY) != 0) {
+                corner ^= 2;
+            }
+            quad[corner].x = (short)GEX_POS_PIXEL(cornerX + objX);
+            quad[corner].y = (short)GEX_POS_PIXEL(cornerY + objY);
         }
-        /* Bounding box of the quad against the 320x240 screen */
+        /* Is it on the screen? */
         minX = maxX = quad[0].x;
         minY = maxY = quad[0].y;
         for (i = 1; i < 4; i++) {
-            if (quad[i].x < minX) {
-                minX = quad[i].x;
-            }
-            if (quad[i].x > maxX) {
-                maxX = quad[i].x;
-            }
-            if (quad[i].y < minY) {
-                minY = quad[i].y;
-            }
-            if (quad[i].y > maxY) {
-                maxY = quad[i].y;
-            }
+            minX = min(minX, quad[i].x);
+            maxX = max(maxX, quad[i].x);
+            minY = min(minY, quad[i].y);
+            maxY = max(maxY, quad[i].y);
         }
-        if (minX >= 320 || maxX < 0 || minY >= 240 || maxY < 0) {
+        if (minX >= SCREEN_WIDTH || maxX < 0 || minY >= SCREEN_HEIGHT || maxY < 0) {
             continue;
         }
-        /* On the screen: load texture and palette */
-        depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
-        width = image->cdu_image.cdi_width >> 16;
-        height = image->cdu_image.cdi_height >> 16;
-        pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
-        rgbCode = DRAW_PixcToRGB(pixc);
-        if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
-            tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-        }
-        else if (image->cdu_parts[1].cdp_dataOffset == 0) {
-            slot = DRAW_CacheImage(image);
-        }
-        else {
-            slot = DRAW_CacheImageMulti(image);
-        }
-        if (depth != TEX_16BIT) {
-            clut = DRAW_CacheClut(objPlut != NULL ? objPlut : img->gximg_plut);
-        }
-        rgbCode |= (pixc & PIXC_TRANSPARENT) == 0 ? 0x2c000000 : 0x2e000000;
         /* Large images have several parts: each gets its share of the quad */
+        style = GOB_GetCelStyle(obj, img);
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-            poly = DRAW_AllocPrim(20);
-            poly->r0 = (uchar)rgbCode;
-            poly->g0 = (uchar)(rgbCode >> 8);
-            poly->b0 = (uchar)(rgbCode >> 16);
-            poly->code = (uchar)(rgbCode >> 24);
-            poly->clut = clut;
-            partRight = part->cdp_x + part->cdp_width;
-            partBottom = part->cdp_y + part->cdp_height;
-            point = GOB_PointInQuad(quad, part->cdp_x, part->cdp_y, width, height);
-            poly->x0 = point.x;
-            poly->y0 = point.y;
-            point = GOB_PointInQuad(quad, partRight, part->cdp_y, width, height);
-            poly->x1 = point.x;
-            poly->y1 = point.y;
-            point = GOB_PointInQuad(quad, part->cdp_x, partBottom, width, height);
-            poly->x2 = point.x;
-            poly->y2 = point.y;
-            point = GOB_PointInQuad(quad, partRight, partBottom, width, height);
-            poly->x3 = point.x;
-            poly->y3 = point.y;
-            if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
-                tpage = slot->dcs_tpage;
-                u = slot->dcs_u;
-                v = slot->dcs_v;
-                slot = slot->dcs_prev;
-            }
-            else {
-                tpage = tex->dti_tpage;
-                u = tex->dti_u;
-                v = tex->dti_v;
-                tex++;
-            }
-            if ((pixc & PIXC_HALF_AND_HALF) == 0) {
-                tpage |= TPAGE_ADD;
-            }
-            poly->tpage = tpage;
-            u16LastTPage = tpage;
-            poly->u0 = u;
-            poly->v0 = v;
-            poly->u1 = u + part->cdp_width - 1;
-            poly->v1 = v;
-            poly->u2 = u;
-            poly->v2 = v + part->cdp_height - 1;
-            poly->u3 = u + part->cdp_width - 1;
-            poly->v3 = v + part->cdp_height - 1;
-            /* Second copy for the interpolated half frame */
-            poly[1] = poly[0];
-            poly[1].x0 -= interpDx;
-            poly[1].x1 -= interpDx;
-            poly[1].x2 -= interpDx;
-            poly[1].x3 -= interpDx;
-            poly[1].y0 -= interpDy;
-            poly[1].y1 -= interpDy;
-            poly[1].y2 -= interpDy;
-            poly[1].y3 -= interpDy;
+            poly = GOB_NewPartPoly(&style, part);
+            GOB_SetPartCorners(poly, quad, part, GEX_POS_PIXEL(width), GEX_POS_PIXEL(height));
+            DRAW_CopyPoly(poly, -interpDx, -interpDy);
             DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
         }
     }
@@ -292,15 +251,13 @@ int UTL_FixedMul(int a, int b)
 {
     int absA;
     int absB;
-    int r;
+    int product;
 
     absA = abs(a);
     absB = abs(b);
-    r = absB * (absA >> 16) + (absB >> 16) * (absA & 0xffff) + ((int)((absB & 0xffffU) * (absA & 0xffffU)) >> 16);
-    if ((b > 0) != (a > 0)) {
-        r = -r;
-    }
-    return r;
+    product = absB * FIXED_INT(absA) + FIXED_INT(absB) * FIXED_FRACTION(absA) +
+              FIXED_INT((int)((uint)FIXED_FRACTION(absB) * FIXED_FRACTION(absA)));
+    return (b > 0) != (a > 0) ? -product : product;
 }
 
 /* 0x442E50
@@ -329,16 +286,10 @@ void GOB_DisplayObjectScaled(GXObject *obj)
     GXObImage *img;
     CD_UIMAGE *image;
     CD_IMAGEPART *part;
-    DrawCacheSlot *slot;
-    DrawTexInfo *tex;
+    CelStyle style;
     POLY_FT4 *poly;
-    ushort *objPlut;
-    int xScale;
-    int yScale;
     int objX;
     int objY;
-    int offX;
-    int offY;
     int left;
     int right;
     int top;
@@ -346,21 +297,11 @@ void GOB_DisplayObjectScaled(GXObject *obj)
     int width;
     int height;
     int old;
-    uint flags;
-    uint flip;
-    uint pixc;
-    uint rgbCode;
+    E_OB flip;
     short interpDx;
     short interpDy;
-    ushort tpage;
-    ushort clut;
-    byte depth;
-    uchar u;
-    uchar v;
 
-    xScale = obj->gob_xScale;
-    yScale = obj->gob_yScale;
-    if (xScale == FIXED(1) && yScale == FIXED(1)) {
+    if (obj->gob_xScale == FIXED(1) && obj->gob_yScale == FIXED(1)) {
         GOB_DisplayObject(obj);
         return;
     }
@@ -370,7 +311,6 @@ void GOB_DisplayObjectScaled(GXObject *obj)
     }
     objX = obj->gob_xpos - iCameraXFloored;
     objY = obj->gob_ypos - iCameraYFloored;
-    objPlut = obj->gob_plut;
     GOB_GetHalfStep(obj, &interpDx, &interpDy);
     if (frame->gxfrm_images == NULL) {
         return;
@@ -380,119 +320,53 @@ void GOB_DisplayObjectScaled(GXObject *obj)
         if (image->cdu_parts[0].cdp_dataOffset == 0) {
             continue;
         }
-        /* Rectangle of the image on the screen; 0x80000000/0x40000000 = image mirrored, 0x20000000/0x10000000 = object
-           mirrored */
-        width = image->cdu_image.cdi_width;
-        height = image->cdu_image.cdi_height;
-        flags = (obj->gob_flags >> 2) | img->gximg_flags;
-        offX = (flags & 0x80000000) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
-        offY = (flags & 0x40000000) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
-        offX += GEX_POS_WHOLE(img->gximg_offset);
-        offY += GEX_POS(img->gximg_offset);
-        left = (flags & 0x20000000) == 0 ? objX + offX : objX - offX;
-        top = (flags & 0x10000000) == 0 ? objY + offY : objY - offY;
-        flip = flags ^ (flags << 2);
-        if ((flip & 0x80000000) != 0) {
-            left -= width;
+        /* Rectangle of the image on the screen */
+        flip = GOB_GetImagePos(obj->gob_flags, img, objX, objY, &left, &top);
+        if ((flip & OB_FLIPX) != 0) {
+            left -= image->cdu_image.cdi_width;
         }
-        if ((flip & 0x40000000) != 0) {
-            top -= height;
+        if ((flip & OB_FLIPY) != 0) {
+            top -= image->cdu_image.cdi_height;
         }
-        right = left + width;
-        bottom = top + height;
+        right = left + image->cdu_image.cdi_width;
+        bottom = top + image->cdu_image.cdi_height;
         /* Scale around the position of the object */
-        if (xScale != FIXED(1)) {
-            left = objX + UTL_FixedMul(left - objX, xScale);
-            right = objX + UTL_FixedMul(right - objX, xScale);
+        if (obj->gob_xScale != FIXED(1)) {
+            left = objX + UTL_FixedMul(left - objX, obj->gob_xScale);
+            right = objX + UTL_FixedMul(right - objX, obj->gob_xScale);
         }
-        if (yScale != FIXED(1)) {
-            top = objY + UTL_FixedMul(top - objY, yScale);
-            bottom = objY + UTL_FixedMul(bottom - objY, yScale);
+        if (obj->gob_yScale != FIXED(1)) {
+            top = objY + UTL_FixedMul(top - objY, obj->gob_yScale);
+            bottom = objY + UTL_FixedMul(bottom - objY, obj->gob_yScale);
         }
-        left >>= 16;
-        right >>= 16;
-        top >>= 16;
-        bottom >>= 16;
-        /* 320 x 240 screen, fixed */
-        if (left >= 320 || right < 0 || top >= 240 || bottom < 0) {
+        left = GEX_POS_PIXEL(left);
+        right = GEX_POS_PIXEL(right);
+        top = GEX_POS_PIXEL(top);
+        bottom = GEX_POS_PIXEL(bottom);
+        if (left >= SCREEN_WIDTH || right < 0 || top >= SCREEN_HEIGHT || bottom < 0) {
             continue;
         }
-        /* On the screen: load texture and palette */
-        depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
-        width = image->cdu_image.cdi_width >> 16;
-        height = image->cdu_image.cdi_height >> 16;
-        pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
-        rgbCode = DRAW_PixcToRGB(pixc);
-        if ((flip & 0x80000000) != 0) {
+        style = GOB_GetCelStyle(obj, img);
+        if ((flip & OB_FLIPX) != 0) {
             old = left;
             left = right;
             right = old;
         }
-        if ((flip & 0x40000000) != 0) {
+        if ((flip & OB_FLIPY) != 0) {
             old = top;
             top = bottom;
             bottom = old;
         }
-        if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
-            tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-        }
-        else if (image->cdu_parts[1].cdp_dataOffset == 0) {
-            slot = DRAW_CacheImage(image);
-        }
-        else {
-            slot = DRAW_CacheImageMulti(image);
-        }
-        if (depth != TEX_16BIT) {
-            clut = DRAW_CacheClut(objPlut != NULL ? objPlut : img->gximg_plut);
-        }
-        rgbCode |= (pixc & PIXC_TRANSPARENT) == 0 ? 0x2c000000 : 0x2e000000;
         /* Large images have several parts */
+        width = GEX_POS_PIXEL(image->cdu_image.cdi_width);
+        height = GEX_POS_PIXEL(image->cdu_image.cdi_height);
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-            poly = DRAW_AllocPrim(20);
-            poly->r0 = (uchar)rgbCode;
-            poly->g0 = (uchar)(rgbCode >> 8);
-            poly->b0 = (uchar)(rgbCode >> 16);
-            poly->code = (uchar)(rgbCode >> 24);
-            poly->clut = clut;
-            poly->x0 = poly->x2 = left + part->cdp_x * (right - left) / width;
-            poly->x1 = poly->x3 = left + (part->cdp_x + part->cdp_width) * (right - left) / width;
-            poly->y0 = poly->y1 = top + part->cdp_y * (bottom - top) / height;
-            poly->y2 = poly->y3 = top + (part->cdp_y + part->cdp_height) * (bottom - top) / height;
-            if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
-                tpage = slot->dcs_tpage;
-                u = slot->dcs_u;
-                v = slot->dcs_v;
-                slot = slot->dcs_prev;
-            }
-            else {
-                tpage = tex->dti_tpage;
-                u = tex->dti_u;
-                v = tex->dti_v;
-                tex++;
-            }
-            if ((pixc & PIXC_HALF_AND_HALF) == 0) {
-                tpage |= TPAGE_ADD;
-            }
-            poly->tpage = tpage;
-            u16LastTPage = tpage;
-            poly->u0 = u;
-            poly->v0 = v;
-            poly->u1 = u + part->cdp_width - 1;
-            poly->v1 = v;
-            poly->u2 = u;
-            poly->v2 = v + part->cdp_height - 1;
-            poly->u3 = u + part->cdp_width - 1;
-            poly->v3 = v + part->cdp_height - 1;
-            /* Second copy for the interpolated half frame */
-            poly[1] = poly[0];
-            poly[1].x0 -= interpDx;
-            poly[1].x1 -= interpDx;
-            poly[1].x2 -= interpDx;
-            poly[1].x3 -= interpDx;
-            poly[1].y0 -= interpDy;
-            poly[1].y1 -= interpDy;
-            poly[1].y2 -= interpDy;
-            poly[1].y3 -= interpDy;
+            poly = GOB_NewPartPoly(&style, part);
+            DRAW_SetPolyRect(poly, left + part->cdp_x * (right - left) / width,
+                             top + part->cdp_y * (bottom - top) / height,
+                             left + (part->cdp_x + part->cdp_width) * (right - left) / width,
+                             top + (part->cdp_y + part->cdp_height) * (bottom - top) / height);
+            DRAW_CopyPoly(poly, -interpDx, -interpDy);
             DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
         }
     }
@@ -509,33 +383,15 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     GXObImage *img;
     CD_UIMAGE *image;
     CD_IMAGEPART *part;
-    DrawCacheSlot *slot;
-    DrawTexInfo *tex;
+    CelStyle style;
     POLY_FT4 *poly;
-    ushort *plut;
     CelPoint quad[4];
-    CelPoint point;
-    int width;
-    int height;
-    int partRight;
-    int partBottom;
-    uint pixc;
-    uint rgbCode;
-    ushort tpage;
-    ushort clut;
-    byte depth;
-    uchar u;
-    uchar v;
 
     if (obj->gob_currentFrameIndex < 0) {
         return;
     }
     frame = GOB_GetCurrentFrame(obj);
-    if (frame == NULL) {
-        return;
-    }
-    plut = obj->gob_plut;
-    if (frame->gxfrm_images == NULL) {
+    if (frame == NULL || frame->gxfrm_images == NULL) {
         return;
     }
     img = frame->gxfrm_images[imageIndex];
@@ -543,26 +399,7 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     if (image->cdu_parts[0].cdp_dataOffset == 0) {
         return;
     }
-    width = image->cdu_image.cdi_width >> 16;
-    height = image->cdu_image.cdi_height >> 16;
-    depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
-    /* The object's blend setting wins over the image's */
-    pixc = obj->gob_pixc != 0 ? obj->gob_pixc : img->gximg_pixc;
-    rgbCode = DRAW_PixcToRGB(pixc);
-    /* 0x40: already in VRAM, otherwise load it into the cache */
-    if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
-        tex = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
-    }
-    else if (image->cdu_parts[1].cdp_dataOffset == 0) {
-        slot = DRAW_CacheImage(image);
-    }
-    else {
-        slot = DRAW_CacheImageMulti(image);
-    }
-    /* Everything but 16-bit needs a palette */
-    if (depth != TEX_16BIT) {
-        clut = DRAW_CacheClut(plut != NULL ? plut : img->gximg_plut);
-    }
+    style = GOB_GetCelStyle(obj, img);
     /* Corners in whole pixels: top left, top right, bottom left, bottom right */
     quad[0].x = (short)GEX_POS_PIXEL(x0);
     quad[0].y = (short)GEX_POS_PIXEL(y0);
@@ -572,56 +409,12 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     quad[2].y = (short)GEX_POS_PIXEL(y3);
     quad[3].x = (short)GEX_POS_PIXEL(x2);
     quad[3].y = (short)GEX_POS_PIXEL(y2);
-    rgbCode |= (pixc & PIXC_TRANSPARENT) == 0 ? 0x2c000000 : 0x2e000000;
     /* One textured quad per image part */
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-        poly = DRAW_AllocPrim(20);
-        poly->r0 = (uchar)rgbCode;
-        poly->g0 = (uchar)(rgbCode >> 8);
-        poly->b0 = (uchar)(rgbCode >> 16);
-        poly->code = (uchar)(rgbCode >> 24);
-        poly->clut = clut;
-        partRight = part->cdp_x + part->cdp_width;
-        partBottom = part->cdp_y + part->cdp_height;
-        point = GOB_PointInQuad(quad, part->cdp_x, part->cdp_y, width, height);
-        poly->x0 = point.x;
-        poly->y0 = point.y;
-        point = GOB_PointInQuad(quad, partRight, part->cdp_y, width, height);
-        poly->x1 = point.x;
-        poly->y1 = point.y;
-        point = GOB_PointInQuad(quad, part->cdp_x, partBottom, width, height);
-        poly->x2 = point.x;
-        poly->y2 = point.y;
-        point = GOB_PointInQuad(quad, partRight, partBottom, width, height);
-        poly->x3 = point.x;
-        poly->y3 = point.y;
-        if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
-            tpage = slot->dcs_tpage;
-            u = slot->dcs_u;
-            v = slot->dcs_v;
-            slot = slot->dcs_prev;
-        }
-        else {
-            tpage = tex->dti_tpage;
-            u = tex->dti_u;
-            v = tex->dti_v;
-            tex++;
-        }
-        if ((pixc & PIXC_HALF_AND_HALF) == 0) {
-            /* 0x20 = half transparent */
-            tpage |= TPAGE_ADD;
-        }
-        poly->tpage = tpage;
-        u16LastTPage = tpage;
-        poly->u0 = u;
-        poly->v0 = v;
-        poly->u1 = u + part->cdp_width - 1;
-        poly->v1 = v;
-        poly->u2 = u;
-        poly->v2 = v + part->cdp_height - 1;
-        poly->u3 = u + part->cdp_width - 1;
-        poly->v3 = v + part->cdp_height - 1;
-        /* Second copy for draw list B */
+        poly = GOB_NewPartPoly(&style, part);
+        GOB_SetPartCorners(poly, quad, part, GEX_POS_PIXEL(image->cdu_image.cdi_width),
+                           GEX_POS_PIXEL(image->cdu_image.cdi_height));
+        /* The picture in between is the same */
         poly[1] = poly[0];
         DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
     }
@@ -634,36 +427,21 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
    3DO retail (LaunchMe) address: 0x1E088 */
 void RezzifyPLUT(ushort *plut)
 {
-    ushort first0;
-    ushort first1;
-    ushort first2;
-    ushort first3;
+    ushort *group;
+    ushort first;
 
-    first3 = auStaticPlut[12];
-    first2 = auStaticPlut[8];
-    first1 = auStaticPlut[4];
-    first0 = auStaticPlut[0];
     if (uTimer != uStaticPlutTime) {
         uStaticPlutTime = uTimer;
-        auStaticPlut[0] = auStaticPlut[1];
-        auStaticPlut[1] = auStaticPlut[2];
-        auStaticPlut[2] = auStaticPlut[3];
-        auStaticPlut[3] = first0;
-        auStaticPlut[4] = auStaticPlut[5];
-        auStaticPlut[5] = auStaticPlut[6];
-        auStaticPlut[6] = auStaticPlut[7];
-        auStaticPlut[7] = first1;
-        auStaticPlut[8] = auStaticPlut[9];
-        auStaticPlut[9] = auStaticPlut[10];
-        auStaticPlut[10] = auStaticPlut[11];
-        auStaticPlut[11] = first2;
-        auStaticPlut[12] = auStaticPlut[13];
-        auStaticPlut[13] = auStaticPlut[14];
-        auStaticPlut[14] = auStaticPlut[15];
-        auStaticPlut[15] = first3;
+        for (group = auStaticPlut; group < auStaticPlut + _countof(auStaticPlut); group += 4) {
+            first = group[0];
+            group[0] = group[1];
+            group[1] = group[2];
+            group[2] = group[3];
+            group[3] = first;
+        }
     }
     memcpy(plut + 1, auStaticPlut, 14 * sizeof(ushort));
-    plut[-1] = 0xffff;
+    plut[-1] = (ushort)NOT_CACHED;
 }
 
 /* 0x444530
@@ -674,24 +452,26 @@ void GOB_RezzifyObject(GXObject *obj)
 {
     GXObFrame *frame;
     GXObImage **ppImage;
-    GXObImage *img;
 
-    if (obj->gob_currentFrameIndex >= 0 && (frame = GOB_GetCurrentFrame(obj)) != NULL) {
+    if (obj->gob_currentFrameIndex < 0) {
+        return;
+    }
+    frame = GOB_GetCurrentFrame(obj);
+    if (frame == NULL) {
+        return;
+    }
+    if (obj->gob_plut != NULL) {
         /* One palette for the whole object */
-        if (obj->gob_plut != NULL) {
-            RezzifyPLUT(obj->gob_plut);
-            return;
-        }
-        ppImage = frame->gxfrm_images;
-        if (ppImage != NULL) {
-            while (*ppImage != NULL) {
-                img = *ppImage;
-                ppImage++;
-                if (img->gximg_image->cdu_image.cdi_width > 0) {
-                    /* Else the palette of each part */
-                    RezzifyPLUT(img->gximg_plut);
-                }
-            }
+        RezzifyPLUT(obj->gob_plut);
+        return;
+    }
+    if (frame->gxfrm_images == NULL) {
+        return;
+    }
+    /* Else the palette of each image */
+    for (ppImage = frame->gxfrm_images; *ppImage != NULL; ppImage++) {
+        if ((*ppImage)->gximg_image->cdu_image.cdi_width > 0) {
+            RezzifyPLUT((*ppImage)->gximg_plut);
         }
     }
 }
@@ -705,7 +485,7 @@ void GOB_DisplayObject(GXObject *obj)
     GXObFrame *frame;
     GXObImage **ppImage;
     GXObImage *img;
-    CD_UIMAGE *image;
+    CD_IMAGE *info;
     ushort *objPlut;
     uint objPixc;
     int objX;
@@ -714,11 +494,7 @@ void GOB_DisplayObject(GXObject *obj)
     int y;
     int left;
     int top;
-    int width;
-    int height;
-    E_OB imgFlags;
-    E_OB gobFlags;
-    E_OB flipFlags;
+    E_OB flip;
     short interpDx;
     short interpDy;
 
@@ -732,30 +508,21 @@ void GOB_DisplayObject(GXObject *obj)
     objY = obj->gob_ypos - iCameraYFloored;
     GOB_GetHalfStep(obj, &interpDx, &interpDy);
     for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
-        image = img->gximg_image;
-        if (image->cdu_parts[0].cdp_dataOffset == 0) {
+        if (img->gximg_image->cdu_parts[0].cdp_dataOffset == 0) {
             continue;
         }
-        width = image->cdu_image.cdi_width;
-        height = image->cdu_image.cdi_height;
-        gobFlags = obj->gob_flags;
-        imgFlags = img->gximg_flags;
-        flipFlags = gobFlags ^ imgFlags;
-        x = (imgFlags & OB_FLIPX) == 0 ? image->cdu_image.cdi_xOffset : width - image->cdu_image.cdi_xOffset;
-        x += GEX_POS_WHOLE(img->gximg_offset);
-        x = (gobFlags & OB_FLIPX) == 0 ? objX + x : objX - x;
-        y = (imgFlags & OB_FLIPY) == 0 ? image->cdu_image.cdi_yOffset : height - image->cdu_image.cdi_yOffset;
-        y += GEX_POS(img->gximg_offset);
-        y = (gobFlags & OB_FLIPY) == 0 ? objY + y : objY - y;
-        left = (flipFlags & OB_FLIPX) == 0 ? x : x - width;
-        top = (flipFlags & OB_FLIPY) == 0 ? y : y - height;
-        /* Cull against the 320x240 screen (hard-coded 0x1400000 / 0xf00000) */
-        if (left + width < 0 || left >= GEX_POS(SCREEN_WIDTH) || top + height < 0 || top >= GEX_POS(SCREEN_HEIGHT)) {
+        info = &img->gximg_image->cdu_image;
+        flip = GOB_GetImagePos(obj->gob_flags, img, objX, objY, &x, &y);
+        left = (flip & OB_FLIPX) == 0 ? x : x - info->cdi_width;
+        top = (flip & OB_FLIPY) == 0 ? y : y - info->cdi_height;
+        /* Only what is on the screen */
+        if (left + info->cdi_width < 0 || left >= GEX_POS(SCREEN_WIDTH) || top + info->cdi_height < 0 ||
+            top >= GEX_POS(SCREEN_HEIGHT)) {
             continue;
         }
-        DRAW_AddImageCels(image, (short)GEX_POS_PIXEL(x), (short)GEX_POS_PIXEL(y),
-                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? objPixc : img->gximg_pixc,
-                          flipFlags, interpDx, interpDy);
+        DRAW_AddImageCels(img->gximg_image, (short)GEX_POS_PIXEL(x), (short)GEX_POS_PIXEL(y),
+                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? objPixc : img->gximg_pixc, flip,
+                          interpDx, interpDy);
     }
 }
 
@@ -768,31 +535,26 @@ void GOB_DisplayObject(GXObject *obj)
 void DrawARect(void *cel, int x, int y, int w, int h, uint rgb555, uint pixc)
 {
     TILE *tile;
-    TILE *tileB;
     DR_MODE *mode;
-    DR_MODE *modeB;
 
     /* TILE primitive with its own drawing mode, both lists */
-    tile = DRAW_AllocPrim(8);
-    tileB = tile + 1;
-    mode = DRAW_AllocPrim(6);
-    modeB = mode + 1;
+    tile = DRAW_AllocPrim(2 * PRIM_WORDS(TILE));
+    mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
     SetDrawMode(mode, 1, 1, 0);
     u16LastTPage = 0;
-    tile->code = 0x60;
+    tile->code = PRIM_TILE;
     tile->x0 = (short)GEX_POS_PIXEL(x);
     tile->y0 = (short)GEX_POS_PIXEL(y);
     tile->w = (short)GEX_POS_PIXEL(w);
     tile->h = (short)GEX_POS_PIXEL(h);
-    tile->r0 = (rgb555 >> 7) & 0xf8;
-    tile->g0 = (rgb555 >> 2) & 0xf8;
-    tile->b0 = (uchar)(rgb555 << 3);
+    tile->r0 = RECT_COLOUR_R(rgb555);
+    tile->g0 = RECT_COLOUR_G(rgb555);
+    tile->b0 = RECT_COLOUR_B(rgb555);
     if ((pixc & PIXC_TRANSPARENT) != 0) {
-        /* Half transparent */
-        tile->code |= 2;
+        tile->code |= PRIM_TRANSPARENT;
     }
-    *modeB = *mode;
-    *tileB = *tile;
-    DRAW_LinkPrims(&mode->tag, &modeB->tag);
-    DRAW_LinkPrims(&tile->tag, &tileB->tag);
+    mode[1] = mode[0];
+    tile[1] = tile[0];
+    DRAW_LinkPrims(&mode[0].tag, &mode[1].tag);
+    DRAW_LinkPrims(&tile[0].tag, &tile[1].tag);
 }

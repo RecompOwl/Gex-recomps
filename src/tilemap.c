@@ -16,34 +16,35 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     int row;
     int col;
 
-    marginX = min(camX, abs(i16CamHalfDX) * 0x20000);
-    marginY = min(camY, abs(i16CamHalfDY) * 0x20000);
+    /* The picture in between shows the place of the camera before: the whole movement more on each side */
+    marginX = min(camX, GEX_POS(abs(i16CamHalfDX) * 2));
+    marginY = min(camY, GEX_POS(abs(i16CamHalfDY) * 2));
     pTileLoTailA = &u32TileLoListA;
     pTileHiTailA = &u32TileHiListA;
-    u32TileLoListA = 0xffffff;
-    u32TileHiListA = 0xffffff;
+    u32TileLoListA = PRIM_LIST_END;
+    u32TileHiListA = PRIM_LIST_END;
     pTileLoTailB = &u32TileLoListB;
     pTileHiTailB = &u32TileHiListB;
-    u32TileLoListB = 0xffffff;
-    u32TileHiListB = 0xffffff;
+    u32TileLoListB = PRIM_LIST_END;
+    u32TileHiListB = PRIM_LIST_END;
     firstCol = GEX_POS_SCREEN_INDEX(camX - marginX);
     firstRow = GEX_POS_SCREEN_INDEX(camY - marginY);
     nCols = min(map->rmp_screensAcross - firstCol, 3);
-    nRows = map->rmp_screensDown - GEX_POS_SCREEN_INDEX(camY) == 1 ? 1 : 2;
+    nRows = GEX_POS_SCREEN_INDEX(camY) == map->rmp_screensDown - 1 ? 1 : 2;
     /* Position of the first screen in the picture */
-    x = -(camX & 0xff0000);
-    y = -(camY & 0xff0000);
+    x = -GEX_POS_WHOLE_IN_SCREEN(camX);
+    y = -GEX_POS_WHOLE_IN_SCREEN(camY);
     if (marginX + x > 0) {
-        x -= GEX_POS(256);
+        x -= MAP_SCREEN_SIZE;
     }
     if (marginY + y > 0) {
-        y -= GEX_POS(256);
+        y -= MAP_SCREEN_SIZE;
     }
     for (row = 0; row < nRows; row++) {
         for (col = 0; col < nCols; col++) {
             screen = map->rmp_screens[(firstRow + row) * map->rmp_screensAcross + firstCol + col];
             if (screen != NULL) {
-                RM_DrawScreen(screen, tiles, x + col * 0x1000000, y + row * 0x1000000);
+                RM_DrawScreen(screen, tiles, x + col * MAP_SCREEN_SIZE, y + row * MAP_SCREEN_SIZE);
             }
         }
     }
@@ -59,8 +60,8 @@ static void RM_LinkPrims(uint **ppTailA, uint **ppTailB, uint *tagA, uint *tagB)
 }
 
 /* 0x43FCE0
-   Draws one 256x256 map screen (8x8 blocks of 32 px, two tile layers per block) culled to the 320x240 view;
-   high-priority tiles (0x2000) go to the hi lists, flipped tiles (0x4000/0x8000) become POLY_FT4 */
+   Draws one map screen (8x8 blocks of 32 px, two tiles per block) as far as it is visible. TILE_IN_FRONT tiles go
+   to the hi lists, flipped tiles become POLY_FT4 */
 void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
 {
     M1Block *block;
@@ -69,76 +70,74 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
     CD_IMAGEPART *part;
     DrawTexInfo *texInfo;
     SPRT *sprt;
-    SPRT *sprtB;
     DR_MODE *mode;
-    DR_MODE *modeB;
     POLY_FT4 *poly;
-    POLY_FT4 *polyB;
     uint **ppTailA;
     uint **ppTailB;
     ushort *pLastTPage;
     ushort aLastTPage[2]; /* of the low and the high list */
-    ushort blockRef;
-    ushort tileRef;
+    ushort blockID;
+    ushort tileID;
     ushort clut;
-    short sx;
-    short sy;
+    short blockX;
+    short blockY;
     short left;
     short right;
     short top;
     short bottom;
     byte w;
     byte h;
+    byte transparent;
     int marginX;
     int marginY;
     int firstCol;
     int firstRow;
     int endCol;
     int endRow;
+    int overRight;
+    int overBottom;
     int row;
     int col;
     int layer;
-    bool bHalfTransparent;
 
-    aLastTPage[0] = 0xffff;
-    aLastTPage[1] = 0xffff;
-    marginX = abs(i16CamHalfDX) * 0x20000;
-    marginY = abs(i16CamHalfDY) * 0x20000;
-    /* Screen visible? 320x240 view, hard-coded */
+    aLastTPage[0] = TPAGE_NONE;
+    aLastTPage[1] = TPAGE_NONE;
+    marginX = GEX_POS(abs(i16CamHalfDX) * 2);
+    marginY = GEX_POS(abs(i16CamHalfDY) * 2);
     if (x >= marginX + GEX_POS(SCREEN_WIDTH) || y >= marginY + GEX_POS(SCREEN_HEIGHT)) {
         return;
     }
     /* Only the blocks inside the view */
     firstCol = 0;
     firstRow = 0;
-    endCol = 8;
-    endRow = 8;
+    endCol = SCREEN_TILES;
+    endRow = SCREEN_TILES;
     if (x < -marginX) {
-        firstCol = -GEX_POS_TILE(marginX + x + GEX_POS(31));
+        firstCol = -GEX_POS_TILE(marginX + x + GEX_POS(TILE_PIXELS - 1));
     }
-    if (x >= marginX + GEX_POS(64)) {
-        endCol -= GEX_POS_TILE(x - marginX - GEX_POS(64));
+    overRight = x + MAP_SCREEN_SIZE - marginX - GEX_POS(SCREEN_WIDTH);
+    if (overRight >= 0) {
+        endCol -= GEX_POS_TILE(overRight);
     }
     if (y < -marginY) {
-        firstRow = -GEX_POS_TILE(marginY + y + GEX_POS(31));
+        firstRow = -GEX_POS_TILE(marginY + y + GEX_POS(TILE_PIXELS - 1));
     }
-    if (y >= marginY - GEX_POS(16)) {
-        endRow -= GEX_POS_TILE(y - marginY + GEX_POS(16));
+    overBottom = y + MAP_SCREEN_SIZE - marginY - GEX_POS(SCREEN_HEIGHT);
+    if (overBottom >= 0) {
+        endRow -= GEX_POS_TILE(overBottom);
     }
     for (row = firstRow; row < endRow; row++) {
         for (col = firstCol; col < endCol; col++) {
-            /* Block number: bits 5-15 = block list, bits 0-4 = entry */
-            blockRef = screen->rms_Rows[row].rmr_plots[col];
-            if (blockRef == 0) {
+            blockID = screen->rms_Rows[row].rmr_plots[col];
+            if (blockID == 0) {
                 continue;
             }
-            block = &pDrawBlockList[blockRef >> 5][blockRef & 0x1f];
-            sx = (short)GEX_POS_PIXEL(x + col * 0x200000);
-            sy = (short)GEX_POS_PIXEL(y + row * 0x200000);
+            block = BLOCK_AT(pDrawBlockList, blockID);
+            blockX = (short)GEX_POS_PIXEL(x + col * TILE_SIZE);
+            blockY = (short)GEX_POS_PIXEL(y + row * TILE_SIZE);
             for (layer = 0; layer < 2; layer++) {
-                /* Tile number in the low 12 bits, 0x2000 = high list, 0x4000 = flipped in x, 0x8000 = in y */
-                tileRef = layer == 0 ? block->blk_tileID : block->blk_tile2ID;
-                tile = &tiles[tileRef & 0xfff];
+                tileID = layer == 0 ? block->blk_tileID : block->blk_tile2ID;
+                tile = &tiles[TILE_NUMBER(tileID)];
                 image = tile->mt_image;
                 if (image == NULL || image->cdu_parts[0].cdp_dataOffset == 0 || image->cdu_image.cdi_xOffset < 0) {
                     continue;
@@ -147,8 +146,8 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 w = part->cdp_width;
                 h = part->cdp_height;
                 texInfo = &pTileTexInfo[image->cdu_image.cdi_cacheSlot];
-                bHalfTransparent = (tile->mt_pixc & PIXC_TRANSPARENT) != 0;
-                if ((tileRef & 0x2000) == 0) {
+                transparent = (tile->mt_pixc & PIXC_TRANSPARENT) != 0 ? PRIM_TRANSPARENT : 0;
+                if ((tileID & TILE_IN_FRONT) == 0) {
                     ppTailA = &pTileLoTailA;
                     ppTailB = &pTileLoTailB;
                     pLastTPage = &aLastTPage[0];
@@ -162,87 +161,63 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                     clut = DRAW_CacheClut(tile->mt_plut);
                 }
                 /* The copy for list B is moved by half of the camera movement */
-                if ((tileRef & 0xc000) == 0) {
-                    sprt = DRAW_AllocPrim(10);
-                    sprtB = sprt + 1;
+                if ((tileID & (ID_FLIP_X | ID_FLIP_Y)) == 0) {
+                    sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
                     sprt->r0 = u8FadeR;
                     sprt->g0 = u8FadeG;
                     sprt->b0 = u8FadeB;
-                    sprt->code = bHalfTransparent ? PRIM_SPRT | PRIM_TRANSPARENT : PRIM_SPRT;
-                    sprt->x0 = sx + part->cdp_x;
-                    sprt->y0 = sy + part->cdp_y;
+                    sprt->code = PRIM_SPRT | transparent;
+                    sprt->x0 = blockX + part->cdp_x;
+                    sprt->y0 = blockY + part->cdp_y;
                     sprt->w = w;
                     sprt->h = h;
                     sprt->u0 = texInfo->dti_u;
                     sprt->v0 = texInfo->dti_v;
                     sprt->clut = clut;
-                    *sprtB = *sprt;
-                    sprtB->x0 += i16CamHalfDX;
-                    sprtB->y0 += i16CamHalfDY;
+                    sprt[1] = sprt[0];
+                    sprt[1].x0 += i16CamHalfDX;
+                    sprt[1].y0 += i16CamHalfDY;
                     if (*pLastTPage != texInfo->dti_tpage) {
                         /* Other texture page: a DR_MODE comes first */
                         *pLastTPage = texInfo->dti_tpage;
-                        mode = DRAW_AllocPrim(6);
-                        modeB = mode + 1;
+                        mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
                         SetDrawMode(mode, 0, 1, texInfo->dti_tpage);
-                        *modeB = *mode;
-                        RM_LinkPrims(ppTailA, ppTailB, &mode->tag, &modeB->tag);
+                        mode[1] = mode[0];
+                        RM_LinkPrims(ppTailA, ppTailB, &mode[0].tag, &mode[1].tag);
                     }
-                    RM_LinkPrims(ppTailA, ppTailB, &sprt->tag, &sprtB->tag);
+                    RM_LinkPrims(ppTailA, ppTailB, &sprt[0].tag, &sprt[1].tag);
                     continue;
                 }
                 /* Flipped: POLY_FT4 with mirrored corners */
-                if ((tileRef & 0x4000) != 0) {
-                    left = sx + 32 - part->cdp_x;
+                if ((tileID & ID_FLIP_X) != 0) {
+                    left = blockX + TILE_PIXELS - part->cdp_x;
                     right = left - w;
                 }
                 else {
-                    left = sx + part->cdp_x;
+                    left = blockX + part->cdp_x;
                     right = left + w;
                 }
-                if ((tileRef & 0x8000) != 0) {
-                    top = sy + 32 - part->cdp_y;
+                if ((tileID & ID_FLIP_Y) != 0) {
+                    top = blockY + TILE_PIXELS - part->cdp_y;
                     bottom = top - h;
                 }
                 else {
-                    top = sy + part->cdp_y;
+                    top = blockY + part->cdp_y;
                     bottom = top + h;
                 }
-                poly = DRAW_AllocPrim(20);
-                polyB = poly + 1;
+                poly = DRAW_AllocPrim(2 * PRIM_WORDS(POLY_FT4));
                 poly->r0 = u8FadeR;
                 poly->g0 = u8FadeG;
                 poly->b0 = u8FadeB;
-                poly->code = bHalfTransparent ? PRIM_POLY_FT4 | PRIM_TRANSPARENT : PRIM_POLY_FT4;
+                poly->code = PRIM_POLY_FT4 | transparent;
                 poly->tpage = texInfo->dti_tpage;
                 *pLastTPage = texInfo->dti_tpage;
                 poly->clut = clut;
-                poly->x0 = left;
-                poly->y0 = top;
-                poly->u0 = texInfo->dti_u;
-                poly->v0 = texInfo->dti_v;
-                poly->x1 = right;
-                poly->y1 = top;
-                poly->u1 = texInfo->dti_u + w - 1;
-                poly->v1 = texInfo->dti_v;
-                poly->x2 = left;
-                poly->y2 = bottom;
-                poly->u2 = texInfo->dti_u;
-                poly->v2 = texInfo->dti_v + h - 1;
-                poly->x3 = right;
-                poly->y3 = bottom;
-                poly->u3 = texInfo->dti_u + w - 1;
-                poly->v3 = texInfo->dti_v + h - 1;
-                *polyB = *poly;
-                polyB->x0 += i16CamHalfDX;
-                polyB->x1 += i16CamHalfDX;
-                polyB->x2 += i16CamHalfDX;
-                polyB->x3 += i16CamHalfDX;
-                polyB->y0 += i16CamHalfDY;
-                polyB->y1 += i16CamHalfDY;
-                polyB->y2 += i16CamHalfDY;
-                polyB->y3 += i16CamHalfDY;
-                RM_LinkPrims(ppTailA, ppTailB, &poly->tag, &polyB->tag);
+                DRAW_SetPolyRect(poly, left, top, right, bottom);
+                DRAW_SetPolyTexture(poly, texInfo->dti_u, texInfo->dti_v, texInfo->dti_u + w - 1,
+                                    texInfo->dti_v + h - 1);
+                DRAW_CopyPoly(poly, i16CamHalfDX, i16CamHalfDY);
+                RM_LinkPrims(ppTailA, ppTailB, &poly[0].tag, &poly[1].tag);
             }
         }
     }
@@ -253,16 +228,14 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
 M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
 {
     RM_Screen *screen;
-    ushort blockRef;
+    ushort blockID;
 
-    /* Screens of 256 x 256 pixels, 8 x 8 blocks each */
     screen = map->rmp_screens[GEX_POS_SCREEN_INDEX(y) * map->rmp_screensAcross + GEX_POS_SCREEN_INDEX(x)];
     if (screen == NULL) {
         return blocks[0];
     }
-    /* Block number: bits 5-15 = block list, bits 0-4 = entry */
-    blockRef = screen->rms_Rows[GEX_POS_SCREEN_ROW_INDEX(y)].rmr_plots[GEX_POS_SCREEN_ROW_INDEX(x)];
-    return &blocks[blockRef >> 5][blockRef & 0x1f];
+    blockID = screen->rms_Rows[GEX_POS_SCREEN_ROW_INDEX(y)].rmr_plots[GEX_POS_SCREEN_ROW_INDEX(x)];
+    return BLOCK_AT(blocks, blockID);
 }
 
 /* 0x4404B0
@@ -285,16 +258,16 @@ ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
    3DO retail (LaunchMe) address: 0x14C34 */
 void RM_LinkLoPriCels(void)
 {
-    if (u32TileLoListA != 0xffffff) {
+    if (u32TileLoListA != PRIM_LIST_END) {
         /* Hangs the tiles drawn behind objects into the drawing list */
         *pCelListTailA = u32TileLoListA;
         pCelListTailA = pTileLoTailA;
     }
-    if (u32TileLoListB != 0xffffff) {
+    if (u32TileLoListB != PRIM_LIST_END) {
         *pCelListTailB = u32TileLoListB;
         pCelListTailB = pTileLoTailB;
     }
-    u16LastTPage = 0xffff;
+    u16LastTPage = TPAGE_NONE;
 }
 
 /* 0x440560
@@ -304,16 +277,16 @@ void RM_LinkLoPriCels(void)
    3DO retail (LaunchMe) address: 0x14D54 */
 void RM_LinkHiPriCels(void)
 {
-    if (u32TileHiListA != 0xffffff) {
+    if (u32TileHiListA != PRIM_LIST_END) {
         /* Hangs the tiles drawn in front of objects into the drawing list */
         *pCelListTailA = u32TileHiListA;
         pCelListTailA = pTileHiTailA;
     }
-    if (u32TileHiListB != 0xffffff) {
+    if (u32TileHiListB != PRIM_LIST_END) {
         *pCelListTailB = u32TileHiListB;
         pCelListTailB = pTileHiTailB;
     }
-    u16LastTPage = 0xffff;
+    u16LastTPage = TPAGE_NONE;
 }
 
 /* 0x4405B0
@@ -389,19 +362,9 @@ void RM_ExtraResolve(CD_UIMAGE *image)
     info = &pTileTexInfo[nTileTexInfo];
     nTileTexInfo++;
     depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
-    /* Texture page: x / 64, y / 256, colour depth */
-    info->dti_tpage = ((info->dti_x >> 6) & 0xf) | ((info->dti_y >> 4) & 0x10) | (depth << 7);
+    info->dti_tpage = TPAGE(info->dti_x, info->dti_y, depth);
     info->dti_v = (uchar)info->dti_y;
-    /* u in texels: 8-bit, 16-bit or 4-bit image */
-    if (depth == TEX_8BIT) {
-        info->dti_u = (info->dti_x & 0x3f) * 2;
-    }
-    else if (depth == TEX_16BIT) {
-        info->dti_u = info->dti_x & 0x3f;
-    }
-    else {
-        info->dti_u = (uchar)(info->dti_x * 4);
-    }
+    info->dti_u = DRAW_TexelColumn(info->dti_x, depth);
 }
 
 /* 0x440830

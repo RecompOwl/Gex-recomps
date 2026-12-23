@@ -45,7 +45,7 @@ int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
     /* Round to a quarter turn */
     /* Frame box, mirrored when flipped */
     pLeft = &fi->fi_left;
-    angle = (fi->fi_angle + 0x200000U) & 0xc00000;
+    angle = GEX_ANGLE_ROUND_90(fi->fi_angle);
     fi->fi_angle = angle;
     if (fi->fi_xflip == 0) {
         *pLeft = frame->gxfrm_left;
@@ -77,7 +77,7 @@ int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
             *pBottom = *pRight;
             *pRight = -edge;
         }
-        else if (angle == 0x800000) {
+        else if (angle == GEX_ANGLE(180)) {
             edge = *pTop;
             *pTop = -*pBottom;
             *pBottom = -edge;
@@ -85,7 +85,7 @@ int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
             *pLeft = -*pRight;
             *pRight = -edge;
         }
-        else if (angle == 0xc00000) {
+        else if (angle == GEX_ANGLE(270)) {
             edge = *pTop;
             *pTop = -*pRight;
             *pRight = *pBottom;
@@ -129,7 +129,7 @@ int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
     }
     fi->fi_xflip = obj->gob_flags >> 31;
     fi->fi_yflip = (obj->gob_flags & OB_FLIPY) >> 30;
-    fi->fi_angle = (obj->gob_angle + GEX_ANGLE(45)) & 0xc00000;
+    fi->fi_angle = GEX_ANGLE_ROUND_90(obj->gob_angle);
     return CLD_ComputeAngleEdgesWithFrame(fi);
 }
 
@@ -447,13 +447,13 @@ static void CLD_TurnHitArea(FrameInfo *fi, GXHitArea *area, int *left, int *top,
         *right = -y1;
         *bottom = x2;
         break;
-    case 0x800000:
+    case GEX_ANGLE(180):
         *left = -x2;
         *top = -y2;
         *right = -x1;
         *bottom = -y1;
         break;
-    case 0xc00000:
+    case GEX_ANGLE(270):
         *left = y1;
         *top = -x2;
         *right = y2;
@@ -567,7 +567,7 @@ int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
         return CLD_CheckCollisionFunkyAngle(obj, other);
     }
     /* Turned by 90, 180 or 270 degrees */
-    if (((obj->gob_angle + GEX_ANGLE(45)) & 0xc00000) != 0 || ((other->gob_angle + GEX_ANGLE(45)) & 0xc00000) != 0) {
+    if (GEX_ANGLE_ROUND_90(obj->gob_angle) != 0 || GEX_ANGLE_ROUND_90(other->gob_angle) != 0) {
         return CLD_CheckCollisionAngle(obj, other);
     }
     nCldNormalChecks++;
@@ -730,7 +730,7 @@ void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, checkClidFu
         obj->gob_ClidPriority = cldPrio;
         obj->gob_pCheckClidFunc = (ObjectPairFunc *)checkClidFunc;
         obj->gob_pclo = collisionObj;
-        obj->gob_flags = (obj->gob_flags & ~OB_CLDTYPE_MASK) | (cldType << 8);
+        obj->gob_flags = (obj->gob_flags & ~OB_CLDTYPE_MASK) | OB_CLDTYPE(cldType);
         LST_AddNode(&lstPendingClo, (NodeType *)collisionObj);
     }
 }

@@ -13,7 +13,7 @@ static bool PAL_StepColour(int *colour, int step, int target, uchar *colour8)
     if (bBelow ? *colour > target : *colour < target) {
         *colour = target;
     }
-    *colour8 = (uchar)(*colour >> 16);
+    *colour8 = (uchar)FIXED_INT(*colour);
     return true;
 }
 
@@ -33,20 +33,20 @@ void PAL_StepFade(void)
         /* Nothing left to do */
         bFading = 0;
     }
-    uFadeRgb = (u8FadeB << 16) | (u8FadeG << 8) | u8FadeR;
+    uFadeRgb = MAKE_RGB24(u8FadeR, u8FadeG, u8FadeB);
 }
 
 /* 0x43F450
-   Screen colour back to neutral 0x808080 (no fade) */
+   Screen colour back to normal (no fade) */
 void PAL_ResetFade(void)
 {
-    uFadeRgb = 0x808080;
-    u8FadeB = 128;
-    u8FadeG = 128;
-    u8FadeR = 128;
-    iFadeB = 0x800000;
-    iFadeG = 0x800000;
-    iFadeR = 0x800000;
+    uFadeRgb = RGB24_NORMAL;
+    u8FadeB = PRIM_COLOUR_NORMAL;
+    u8FadeG = PRIM_COLOUR_NORMAL;
+    u8FadeR = PRIM_COLOUR_NORMAL;
+    iFadeB = FIXED(PRIM_COLOUR_NORMAL);
+    iFadeG = FIXED(PRIM_COLOUR_NORMAL);
+    iFadeR = FIXED(PRIM_COLOUR_NORMAL);
 }
 
 /* 0x43F490
@@ -54,23 +54,17 @@ void PAL_ResetFade(void)
 int PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int minB, int maxB)
 {
     bFading = 1;
-    if (maxR < minR) {
-        maxR = minR;
-    }
-    if (maxG < minG) {
-        maxG = minG;
-    }
-    if (maxB < minB) {
-        maxB = minB;
-    }
-    iFadeTargetR = (minR + maxR + 1) * 0x8000;
-    iFadeTargetG = (minG + maxG + 1) * 0x8000;
-    iFadeTargetB = (minB + maxB + 1) * 0x8000;
+    maxR = max(maxR, minR);
+    maxG = max(maxG, minG);
+    maxB = max(maxB, minB);
+    iFadeTargetR = (minR + maxR + 1) * FIXED(0.5);
+    iFadeTargetG = (minG + maxG + 1) * FIXED(0.5);
+    iFadeTargetB = (minB + maxB + 1) * FIXED(0.5);
     if (fadeInTime == 0) {
-        u8FadeR = (uchar)((uint)iFadeTargetR >> 16);
-        u8FadeG = (uchar)((uint)iFadeTargetG >> 16);
-        u8FadeB = (uchar)((uint)iFadeTargetB >> 16);
-        uFadeRgb = (u8FadeB << 16) | (u8FadeG << 8) | u8FadeR;
+        u8FadeR = (uchar)FIXED_INT(iFadeTargetR);
+        u8FadeG = (uchar)FIXED_INT(iFadeTargetG);
+        u8FadeB = (uchar)FIXED_INT(iFadeTargetB);
+        uFadeRgb = MAKE_RGB24(u8FadeR, u8FadeG, u8FadeB);
         return uFadeRgb;
     }
     iFadeStepR = (iFadeTargetR - iFadeR) / fadeInTime;
@@ -104,10 +98,10 @@ void PAL_WaitForFade(void)
     }
     /* The game stands still: the last frame is drawn again, darker or brighter */
     while (bFading != 0) {
-        for (prim = pDrawnCelList; (prim->tag & 0xffffff) != 0xffffff;) {
+        for (prim = pDrawnCelList; (prim->tag & PRIM_LIST_END) != PRIM_LIST_END;) {
             prim = (P_TAG *)prim->tag;
-            /* 0xe1 = DR_MODE, it has no colour */
-            if (prim->code != 0 && prim->code != 0xe1) {
+            /* A DR_MODE has no colour */
+            if (prim->code != 0 && prim->code != PRIM_DR_MODE) {
                 prim->r0 = PAL_ScaleColour(prim->r0, lastR, u8FadeR);
                 prim->g0 = PAL_ScaleColour(prim->g0, lastG, u8FadeG);
                 prim->b0 = PAL_ScaleColour(prim->b0, lastB, u8FadeB);

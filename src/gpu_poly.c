@@ -95,7 +95,7 @@ static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFun
             return;
         }
         while (edgeA.rows != 0 && edgeB.rows != 0) {
-            if (y >> 16 >= clipRect.cr_y0 && y >> 16 < clipRect.cr_y1) {
+            if (FIXED_INT(y) >= clipRect.cr_y0 && FIXED_INT(y) < clipRect.cr_y1) {
                 /* Always draw from left to right */
                 if (edgeB.x < edgeA.x) {
                     drawSpan(edgeB.x, edgeA.x, edgeB.u, edgeB.v, edgeA.u, edgeA.v, y, bSemi);
@@ -104,7 +104,7 @@ static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFun
                     drawSpan(edgeA.x, edgeB.x, edgeA.u, edgeA.v, edgeB.u, edgeB.v, y, bSemi);
                 }
             }
-            y += 0x10000;
+            y += FIXED(1);
             GPU_StepEdge(&edgeA);
             GPU_StepEdge(&edgeB);
         }
@@ -227,10 +227,10 @@ static void GPU_DrawUprightQuad(POLY_FT4 *prim, int bSemi, int nColours, TexelFu
     }
     v = FIXED(iDrawV) + clipV * vStep;
     for (y = 0; y < nDrawH; y++) {
-        dst = pVram + (iDrawY + y * yStep) * 1024 + iDrawX;
+        dst = pVram + (iDrawY + y * yStep) * VRAM_WIDTH + iDrawX;
         u = FIXED(iDrawU) + clipU * uStep;
         for (x = 0; x < nDrawW; x++) {
-            pixel = getTexel(u >> 16, v >> 16);
+            pixel = getTexel(FIXED_INT(u), FIXED_INT(v));
             if (pixel != 0) {
                 *dst = bSemi ? GPU_Blend(pixel, *dst) : pixel;
             }
@@ -266,9 +266,9 @@ static void GPU_DrawTexSpan(int xFrom, int xTo, int u, int v, int uTo, int vTo, 
     int x1;
     int n;
 
-    x0 = xFrom >> 16;
-    x1 = xTo >> 16;
-    width = (xTo - xFrom) >> 16;
+    x0 = FIXED_INT(xFrom);
+    x1 = FIXED_INT(xTo);
+    width = FIXED_INT(xTo - xFrom);
     if (x1 <= clipRect.cr_x0 || x0 >= clipRect.cr_x1 || width == 0) {
         return;
     }
@@ -285,10 +285,10 @@ static void GPU_DrawTexSpan(int xFrom, int xTo, int u, int v, int uTo, int vTo, 
         /* Cut off on the right */
         width -= x1 - clipRect.cr_x1 + 1;
     }
-    dst = pVram + (y >> 16) * 1024 + x0;
+    dst = pVram + FIXED_INT(y) * VRAM_WIDTH + x0;
     /* Both ends are drawn */
     for (n = 0; n <= width; n++) {
-        pixel = getTexel(u >> 16, v >> 16);
+        pixel = getTexel(FIXED_INT(u), FIXED_INT(v));
         if (pixel != 0) {
             dst[n] = bSemi ? GPU_Blend(pixel, dst[n]) : pixel;
         }

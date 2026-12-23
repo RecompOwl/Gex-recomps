@@ -405,14 +405,14 @@ static int PlatformFindSide(Platform *plat, GXObject *obj, CollideInfo *info)
     oldObj.fi_ypos = obj->gob_yold;
     oldObj.fi_xflip = obj->gob_oldFlags >> 31;
     oldObj.fi_yflip = (obj->gob_oldFlags & OB_FLIPY) >> 30;
-    oldObj.fi_angle = (obj->gob_angle + GEX_ANGLE(45)) & 0xc00000;
+    oldObj.fi_angle = GEX_ANGLE_ROUND_90(obj->gob_angle);
     CLD_ComputeAngleEdgesWithFrame(&oldObj);
     oldPlat.fi_frame = GOB_GetOldFrame((GXObject *)plat);
     oldPlat.fi_xpos = plat->gob_xold;
     oldPlat.fi_ypos = plat->gob_yold;
     oldPlat.fi_xflip = plat->gob_oldFlags >> 31;
     oldPlat.fi_yflip = (plat->gob_oldFlags & OB_FLIPY) >> 30;
-    oldPlat.fi_angle = (plat->gob_angle + GEX_ANGLE(45)) & 0xc00000;
+    oldPlat.fi_angle = GEX_ANGLE_ROUND_90(plat->gob_angle);
     CLD_ComputeAngleEdgesWithFrame(&oldPlat);
     left = max(info->cld_g.fi_left, info->cld_o.fi_left);
     right = min(info->cld_g.fi_right, info->cld_o.fi_right);

@@ -371,7 +371,7 @@ int TILE_PushRight(GXObject *obj, M1Block *block)
 
     /* Contour: solid below the surface only */
     xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if ((block->blk_contourID & 0xfff) == 0) {
+    if (!HAS_SURFACE(block->blk_contourID)) {
         /* Pushed left and right in one frame: crushed */
         obj->gob_xpos += GEX_POS(32) - xInTile;
         obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + GEX_POS(32);
@@ -401,7 +401,7 @@ int TILE_PushLeft(GXObject *obj, M1Block *block)
 
     /* Contour: solid below the surface only */
     xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if ((block->blk_contourID & 0xfff) == 0) {
+    if (!HAS_SURFACE(block->blk_contourID)) {
         /* Pushed left and right in one frame: crushed */
         obj->gob_xpos -= xInTile + 1;
         obj->gob_leftEdge = GEX_POS_TILE_START(obj->gob_checkXpos) - 1;
@@ -444,7 +444,7 @@ int TILE_PushUp(GXObject *obj, M1Block *block)
 
     /* Contour: onto its surface */
     yInTile = GEX_POS_IN_TILE(obj->gob_checkYpos);
-    if ((block->blk_contourID & 0xfff) == 0) {
+    if (!HAS_SURFACE(block->blk_contourID)) {
         /* Pushed up and down in one frame: crushed */
         obj->gob_ypos -= yInTile + 1;
         obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos) - 1;
@@ -483,7 +483,7 @@ int TILE_PushPlayerRight(GXObject *obj, M1Block *block)
         return TILE_PushRight(obj, block);
     }
     xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if ((block->blk_contourID & 0xfff) == 0) {
+    if (!HAS_SURFACE(block->blk_contourID)) {
         iWallHitPoints++;
         if (iWallHitY < 0) {
             iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos);
@@ -522,7 +522,7 @@ int TILE_PushPlayerLeft(GXObject *obj, M1Block *block)
         return TILE_PushLeft(obj, block);
     }
     xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if ((block->blk_contourID & 0xfff) == 0) {
+    if (!HAS_SURFACE(block->blk_contourID)) {
         iWallHitPoints++;
         if (iWallHitY < 0) {
             iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos);
@@ -577,7 +577,7 @@ int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
     }
     /* Contour: onto its surface */
     yInTile = GEX_POS_IN_TILE(obj->gob_checkYpos);
-    if ((block->blk_contourID & 0xfff) == 0) {
+    if (!HAS_SURFACE(block->blk_contourID)) {
         /* Pushed up and down in one frame: crushed */
         obj->gob_ypos -= yInTile + 1;
         obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos);

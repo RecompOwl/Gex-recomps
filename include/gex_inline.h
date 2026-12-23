@@ -73,6 +73,112 @@ static __inline void GOB_ResetPlatformHit(GXObject *obj)
     obj->gob_platHitType = -1;
 }
 
+/* The colours, places and texture corners of polygons */
+static __inline void DRAW_SetPolyRect(POLY_FT4 *poly, int left, int top, int right, int bottom)
+{
+    poly->x0 = poly->x2 = left;
+    poly->x1 = poly->x3 = right;
+    poly->y0 = poly->y1 = top;
+    poly->y2 = poly->y3 = bottom;
+}
+
+static __inline void DRAW_SetPolyTexture(POLY_FT4 *poly, int left, int top, int right, int bottom)
+{
+    poly->u0 = poly->u2 = left;
+    poly->u1 = poly->u3 = right;
+    poly->v0 = poly->v1 = top;
+    poly->v2 = poly->v3 = bottom;
+}
+
+/* poly[1] = copy of poly[0] for the picture in between, moved by dx, dy */
+static __inline void DRAW_CopyPoly(POLY_FT4 *poly, short dx, short dy)
+{
+    poly[1] = poly[0];
+    poly[1].x0 += dx;
+    poly[1].x1 += dx;
+    poly[1].x2 += dx;
+    poly[1].x3 += dx;
+    poly[1].y0 += dy;
+    poly[1].y1 += dy;
+    poly[1].y2 += dy;
+    poly[1].y3 += dy;
+}
+
+/* Where the parts of an image are in VRAM: the textures of the level are in a table, all others in the cache */
+typedef struct PartTextures {
+    DrawTexInfo *table;
+    DrawCacheSlot *slot;
+} PartTextures;
+
+static __inline PartTextures DRAW_FindTextures(CD_UIMAGE *image)
+{
+    PartTextures textures;
+
+    textures.table = NULL;
+    textures.slot = NULL;
+    if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
+        textures.table = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
+    }
+    else if (image->cdu_parts[1].cdp_dataOffset == 0) {
+        textures.slot = DRAW_CacheImage(image);
+    }
+    else {
+        textures.slot = DRAW_CacheImageMulti(image);
+    }
+    return textures;
+}
+
+/* The next part: its texture page and the corner in it */
+static __inline DrawTexInfo DRAW_NextTexture(PartTextures *textures, uint pixc)
+{
+    DrawTexInfo info;
+
+    if (textures->table != NULL) {
+        info = *textures->table++;
+    }
+    else {
+        info.dti_tpage = textures->slot->dcs_tpage;
+        info.dti_u = textures->slot->dcs_u;
+        info.dti_v = textures->slot->dcs_v;
+        textures->slot = textures->slot->dcs_prev;
+    }
+    if ((pixc & PIXC_HALF_AND_HALF) == 0) {
+        info.dti_tpage |= TPAGE_ADD;
+    }
+    return info;
+}
+
+/* Column of the texel in its texture page. x counts 16 bit pixels */
+static __inline uchar DRAW_TexelColumn(int x, int depth)
+{
+    x &= TPAGE_STEP - 1;
+    switch (depth) {
+    case TEX_16BIT:
+        return x;
+    case TEX_8BIT:
+        return x * 2;
+    default:
+        return x * 4;
+    }
+}
+
+/* Where the image starts on the screen (16.16). The image can be mirrored in its frame, and the
+   object with all its images. The result has OB_FLIPX / OB_FLIPY when both together mirror the image: then *x / *y is its
+   right / lower edge */
+static __inline E_OB GOB_GetImagePos(E_OB objFlags, GXObImage *img, int objX, int objY, int *x, int *y)
+{
+    CD_IMAGE *info;
+
+    info = &img->gximg_image->cdu_image;
+    *x = (img->gximg_flags & OB_FLIPX) == 0 ? info->cdi_xOffset : info->cdi_width - info->cdi_xOffset;
+    *y = (img->gximg_flags & OB_FLIPY) == 0 ? info->cdi_yOffset : info->cdi_height - info->cdi_yOffset;
+    *x += GEX_POS(img->gximg_xOffset);
+    *y += GEX_POS(img->gximg_yOffset);
+    *x = (objFlags & OB_FLIPX) == 0 ? objX + *x : objX - *x;
+    *y = (objFlags & OB_FLIPY) == 0 ? objY + *y : objY - *y;
+    return objFlags ^ img->gximg_flags;
+}
+
 /* Direction of Gex on a wall: bits 0-2 = gob_angle in steps of 45 degrees, bit 3 = flipped */
 static __inline uint PlayerGetOrientation(GXPlayer *player)
 {
@@ -108,24 +214,32 @@ static __inline ushort GPU_GetTexel4bpp(int u, int v)
     byte pair;
 
     /* Even u: lower half of the byte, odd u: upper half */
-    pair = ((byte *)pTexPage)[v * 2048 + (u >> 1)];
+    pair = ((byte *)pTexPage)[v * VRAM_WIDTH * 2 + u / 2];
     return pDrawClut[(u & 1) == 0 ? pair & 0xf : pair >> 4];
 }
 
 static __inline ushort GPU_GetTexel8bpp(int u, int v)
 {
-    return pDrawClut[((byte *)pTexPage)[v * 2048 + u]];
+    return pDrawClut[((byte *)pTexPage)[v * VRAM_WIDTH * 2 + u]];
 }
 
 static __inline ushort GPU_GetTexel16bpp(int u, int v)
 {
-    return pTexPage[v * 1024 + u];
+    return pTexPage[v * VRAM_WIDTH + u];
 }
 
-/* Half-transparent drawing: with bit 15 set half and half with the background, otherwise opaque */
+/* The colour with another brightness of its parts. aColorModTable has a row of 32 entries for each brightness, the
+   parameters are the starts of the rows */
+static __inline ushort GPU_TintColour(ushort colour, int rowR, int rowG, int rowB)
+{
+    return MAKE_RGB555(aColorModTable[rowR + RGB555_R(colour)], aColorModTable[rowG + RGB555_G(colour)],
+                       aColorModTable[rowB + RGB555_B(colour)]);
+}
+
+/* Half-transparent drawing: RGB555_TRANSPARENT colours half and half with the background, others opaque */
 static __inline ushort GPU_Blend(ushort pixel, ushort background)
 {
-    if ((pixel & 0x8000) != 0) {
+    if ((pixel & RGB555_TRANSPARENT) != 0) {
         return RGB555_HALF(pixel) + RGB555_HALF(background);
     }
     return pixel;

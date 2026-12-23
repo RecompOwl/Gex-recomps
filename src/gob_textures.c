@@ -1,16 +1,13 @@
 #include "gex.h"
 
 /* 0x440CB0
-   Draws the current frame of one parallax object at (x, y) (screen 16.16), culled to 320x240.
-   Widescreen: hard-coded 320x240 screen. */
+   Draws the current frame of one parallax object at (x, y) (screen 16.16) if it is on the screen */
 void PAR_DrawParaObject(ParaObject *obj, int x, int y)
 {
     GXObFrame *frame;
     GXObImage *img;
-    CD_UIMAGE *image;
-    uint flipFlags;
-    int width;
-    int height;
+    CD_IMAGE *info;
+    E_OB flip;
     int imgX;
     int imgY;
     int left;
@@ -25,35 +22,18 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
         frame = obj->gdo_objectLoadData->gxlob_anims[obj->gdo_currentFrameGroup][0];
         obj->gdo_currentFrameNdx = 0;
     }
-    x &= 0xffff0000;
-    y &= 0xffff0000;
     for (i = 0; (img = frame->gxfrm_images[i]) != NULL; i++) {
-        image = img->gximg_image;
-        if (image->cdu_parts[0].cdp_dataOffset == 0) {
+        if (img->gximg_image->cdu_parts[0].cdp_dataOffset == 0) {
             continue;
         }
-        width = image->cdu_image.cdi_width;
-        height = image->cdu_image.cdi_height;
-        /* Place of the picture: gximg_offset = x << 16 | y. 0x80000000 = x flip, 0x40000000 = y flip */
-        imgX = image->cdu_image.cdi_xOffset;
-        if ((img->gximg_flags & 0x80000000) != 0) {
-            imgX = width - imgX;
-        }
-        imgX += GEX_POS_WHOLE(img->gximg_offset);
-        imgX = (obj->gdo_flags & 0x80000000) != 0 ? x - imgX : x + imgX;
-        imgY = image->cdu_image.cdi_yOffset;
-        if ((img->gximg_flags & 0x40000000) != 0) {
-            imgY = height - imgY;
-        }
-        imgY += GEX_POS(img->gximg_offset);
-        imgY = (obj->gdo_flags & 0x40000000) != 0 ? y - imgY : y + imgY;
-        /* Skip pictures outside the 320 x 240 screen. A flipped one extends to the left / upwards */
-        flipFlags = obj->gdo_flags ^ img->gximg_flags;
-        left = (flipFlags & 0x80000000) != 0 ? imgX - width : imgX;
-        top = (flipFlags & 0x40000000) != 0 ? imgY - height : imgY;
-        if (left + width >= 0 && left < GEX_POS(SCREEN_WIDTH) && top + height >= 0 && top < GEX_POS(SCREEN_HEIGHT)) {
-            DRAW_AddImageCels(image, (short)GEX_POS_PIXEL(imgX), (short)GEX_POS_PIXEL(imgY), img->gximg_plut,
-                              img->gximg_pixc, flipFlags, i16ParInterpDx, i16ParInterpDy);
+        info = &img->gximg_image->cdu_image;
+        flip = GOB_GetImagePos(obj->gdo_flags, img, GEX_POS_WHOLE(x), GEX_POS_WHOLE(y), &imgX, &imgY);
+        left = (flip & OB_FLIPX) == 0 ? imgX : imgX - info->cdi_width;
+        top = (flip & OB_FLIPY) == 0 ? imgY : imgY - info->cdi_height;
+        if (left + info->cdi_width >= 0 && left < GEX_POS(SCREEN_WIDTH) && top + info->cdi_height >= 0 &&
+            top < GEX_POS(SCREEN_HEIGHT)) {
+            DRAW_AddImageCels(img->gximg_image, (short)GEX_POS_PIXEL(imgX), (short)GEX_POS_PIXEL(imgY), img->gximg_plut,
+                              img->gximg_pixc, flip, i16ParInterpDx, i16ParInterpDy);
         }
     }
 }
@@ -141,19 +121,9 @@ void GOB_ExtraResolve(CD_UIMAGE *image)
         /* Crashes here for levels 23-26, 38, 40 and 45: no part 3, so no table */
         info = &pObjTexInfo[nObjTexInfo];
         DEBUG_Printf("At position %d,%d\n", (ushort)info->dti_x, (ushort)info->dti_y);
-        /* Texture page: x / 64, y / 256, colour depth */
-        info->dti_tpage = ((info->dti_x >> 6) & 0xf) | ((info->dti_y >> 4) & 0x10) | (depth << 7);
+        info->dti_tpage = TPAGE(info->dti_x, info->dti_y, depth);
         info->dti_v = (uchar)info->dti_y;
-        /* u in texels: 8-bit, 16-bit or 4-bit image */
-        if (depth == TEX_8BIT) {
-            info->dti_u = (info->dti_x & 0x3f) * 2;
-        }
-        else if (depth == TEX_16BIT) {
-            info->dti_u = info->dti_x & 0x3f;
-        }
-        else {
-            info->dti_u = (uchar)(info->dti_x * 4);
-        }
+        info->dti_u = DRAW_TexelColumn(info->dti_x, depth);
         nObjTexInfo++;
     }
 }
