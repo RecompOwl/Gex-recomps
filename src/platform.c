@@ -610,6 +610,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     int endColumn;
     GXObFrame *platFrame;
     CollideInfo info;
+    GXObFrame *oldFrame;
     int oldTop;
     FrameInfo oldPlat;
     FrameInfo oldObj;
@@ -845,7 +846,35 @@ LAB_00435150:
         surfaceY = (clid->cld_g).fi_top;
 LAB_00435420:
         /* Height of the top in the last frame */
-        GOB_GetOldFrame((GXObject *)plat);
+        oldFrame = GOB_GetOldFrame((GXObject *)plat);
+        if (oldFrame == NULL) {
+            oldTop = surfaceY - 0x100000;
+        }
+        else if ((oldFrame->gxfrm_left & 2U) == 0) {
+            oldTop = (clid->cld_g).fi_top;
+        }
+        else {
+            contour = oldFrame->gxfrm_contour;
+            if ((plat->gob_oldFlags & OB_FLIPX) == 0) {
+                column = (obj->gob_xold - plat->gob_xold) - contour->gxcon_xoffset;
+            }
+            else {
+                column = (plat->gob_xold - obj->gob_xold) - contour->gxcon_xoffset;
+            }
+            column = column >> 0x10;
+            if (column < 0) {
+                column = 0;
+            }
+            else if (contour->gxcon_width <= (uint)column) {
+                column = contour->gxcon_width - 1;
+            }
+            if (contour->gxcon_data[column] == 0) {
+                oldTop = surfaceY - 0x180000;
+            }
+            else {
+                oldTop = (contour->gxcon_data[column] - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_yold;
+            }
+        }
         if (2 < iDebugLevel) {
             msg = "---\nplatforms are already colliding";
             if (obj->gob_platform != (GXObject *)plat) {
@@ -858,7 +887,7 @@ LAB_00435420:
             printf("otherOb->gob_yVel = %ld\n",obj->gob_yVel >> 0x10);
         }
         /* Land: already on it, or it came from above (2 px tolerance) and is not rising */
-        if ((((obj->gob_platform == (GXObject *)plat) && (-1 < obj->gob_yVel)) || ((surfaceY <= obj->gob_ypos && ((obj->gob_yold <= oldPlat.fi_top + 0x20000 && (-1 < obj->gob_yVel)))))) && ((info.cld_g.fi_ypos != 0 || (((byte)(obj->gob_flags >> 8) & 0xf) != 2)))) {
+        if ((((obj->gob_platform == (GXObject *)plat) && (-1 < obj->gob_yVel)) || ((surfaceY <= obj->gob_ypos && ((obj->gob_yold <= oldTop + 0x20000 && (-1 < obj->gob_yVel)))))) && ((isPlayer != 0 || (((byte)(obj->gob_flags >> 8) & 0xf) != 2)))) {
             obj->gob_platform = (GXObject *)plat;
             plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;
             obj->gob_platHitType = 0;

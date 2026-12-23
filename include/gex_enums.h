@@ -202,7 +202,7 @@ typedef enum E_LEVEL {
     LV_FORCE_RELOAD = 1000
 } E_LEVEL;
 
-typedef enum E_MAPTV {
+enum E_MAPTV_values {
     MTV_CORNER = 0x100,
     MTV_ONLY_WHEN_OPEN = 0x200,
     MTV_HIDDEN = 0x400,
@@ -210,7 +210,8 @@ typedef enum E_MAPTV {
     MTV_REZ_DOME = 0x20000000,
     MTV_NO_PICTURE = 0x40000000,
     MTV_MARKED = 0x80000000
-} E_MAPTV;
+};
+typedef unsigned int E_MAPTV; /* flags use bit 31: must be unsigned */
 
 typedef enum E_MBF {
     MBF_READY = 1,
@@ -240,7 +241,7 @@ typedef enum E_MIKIND {
     MIK_LARGE_TEXT = 6
 } E_MIKIND;
 
-typedef enum E_OB {
+enum E_OB_values {
     OB_LAYER_MASK = 15,
     OB_CLDPRIO_MASK = 240,
     OB_CLD_PLAYER = 512,
@@ -277,7 +278,8 @@ typedef enum E_OB {
     OB_EVENT_PCALL = 0x20000000,
     OB_FLIPY = 0x40000000,
     OB_FLIPX = 0x80000000
-} E_OB;
+};
+typedef unsigned int E_OB; /* flags use bit 31: must be unsigned */
 
 typedef enum E_OB2 {
     OB2_HARMLESS = 0x4,
@@ -576,7 +578,7 @@ typedef enum E_PARTICLE {
     PTF_40 = 0x40
 } E_PARTICLE;
 
-typedef enum E_PLAT {
+enum E_PLAT_values {
     PLAT_STOP_AT_END = 0x1,
     PLAT_FALL_AT_END = 0x2,
     PLAT_SWING = 0x4,
@@ -593,7 +595,8 @@ typedef enum E_PLAT {
     PLAT_SOLID_ON_FACE = 0x8000,
     PLAT_PUSH_ASIDE = 0x10000,
     PLAT_STARTED = 0x80000000
-} E_PLAT;
+};
+typedef unsigned int E_PLAT; /* flags use bit 31: must be unsigned */
 
 typedef enum E_POWERUP {
     PU_NONE = -1,
@@ -843,7 +846,7 @@ typedef enum E_SFUNC {
     SF_CheckContour = 77
 } E_SFUNC;
 
-typedef enum E_TILE {
+enum E_TILE_values {
     TIL_WATER = 0x1,
     TIL_SLIDE_UP_L = 0x2,
     TIL_SLIDE_UP_R = 0x4,
@@ -862,7 +865,8 @@ typedef enum E_TILE {
     TIL_NO_CORNER = 0x20000000,
     TIL_CLIMB = 0x40000000,
     TIL_SOLID = 0x80000000
-} E_TILE;
+};
+typedef unsigned int E_TILE; /* flags use bit 31: must be unsigned */
 
 typedef enum PlayerState {
     PS_None = -1,
