@@ -23,6 +23,28 @@ static __inline int UTL_Cos(int angle)
     return UTL_Sin(angle + 0x40);
 }
 
+/* Room for nWords in the primitive buffer. When it is full it starts again at the beginning */
+static __inline void *DRAW_AllocPrim(int nWords)
+{
+    uint *prim;
+
+    if (pPrimBufCursor + nWords > pPrimBufEnd) {
+        pPrimBufCursor = pPrimBufStart;
+    }
+    prim = pPrimBufCursor;
+    pPrimBufCursor += nWords;
+    return prim;
+}
+
+/* Appends a primitive to the two drawing lists: A = picture of this tick, B = the picture in between */
+static __inline void DRAW_LinkPrims(uint *tagA, uint *tagB)
+{
+    *pCelListTailA = (uint)tagA;
+    pCelListTailA = tagA;
+    *pCelListTailB = (uint)tagB;
+    pCelListTailB = tagB;
+}
+
 /* Start of a doit function: keeps position, flags and frame of the last tick and forgets the tile edges */
 static __inline void GOB_SaveOldState(GXObject *obj)
 {

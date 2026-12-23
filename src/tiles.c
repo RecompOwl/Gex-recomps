@@ -197,6 +197,50 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
     return 0;
 }
 
+typedef enum TileSide {
+    TILESIDE_LEFT,
+    TILESIDE_RIGHT,
+    TILESIDE_UP,
+    TILESIDE_DOWN
+} TileSide;
+
+/* Calls the handler of the tile at (x, y) for this side of the object. Returns the block if the object was pushed out of
+   the tile, else NULL */
+static M1Block *TILES_HitTileAt(GXObject *obj, int x, int y, TileSide side)
+{
+    M1Block *block;
+    TileData *tile;
+    TileHitFunc *handler;
+
+    block = TILES_GetBlockAddress(pLevData->lvl_map, pLevData->lvl_blocks, x, y);
+    if (block == NULL) {
+        return NULL;
+    }
+    obj->gob_checkXpos = x;
+    obj->gob_checkYpos = y;
+    if (block->blk_attributeID >= 126) {
+        return NULL;
+    }
+    tile = &aTileAttributes[block->blk_attributeID];
+    switch (side) {
+    case TILESIDE_LEFT:
+        handler = tile->til_leftFunc;
+        break;
+    case TILESIDE_RIGHT:
+        handler = tile->til_rightFunc;
+        break;
+    case TILESIDE_UP:
+        handler = tile->til_upFunc;
+        break;
+    default:
+        handler = tile->til_downFunc;
+    }
+    if (handler == NULL || (*handler)(obj, block) == 0) {
+        return NULL;
+    }
+    return block;
+}
+
 /* 0x42D060
    Pushes obj out of tiles in x: calls the handler of each tile it touches, then pfnHit
    [OFFICIAL_ALPHA] name verified against alpha 0x12138 (also a retail tracer name)
@@ -204,19 +248,11 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
    3DO retail (LaunchMe) address: 0x15FC0 */
 int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 {
-    int yLast;
-    M1Block *block;
-    int bPushed2;
-    int result;
-    TileHitFunc *handler;
-    int bPushed;
-    bool movingLeft;
     FrameInfo fi;
-    int checkX;
-    int checkX2;
+    M1Block *block;
     int y;
-    int y2;
-    ushort attr;
+    int yLast;
+    bool movingLeft;
 
     iWallProbePoints = 0;
     bWallFirstProbeMissed = 0;
@@ -225,99 +261,60 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
         return 0;
     }
-    /* Side of the last movement */
     movingLeft = obj->gob_xpos - obj->gob_xold < 0;
     /* Probes every 32 px, from 8 px below the top to 8 px above the bottom */
     yLast = fi.fi_bottom - 0x80000;
+    /* 1. Front edge */
     y = fi.fi_top + 0x80000;
-    do {
-        /* 1. Front edge */
+    while (true) {
         iWallProbePoints++;
         CLD_ComputeAngleEdges(obj, &fi);
         if (movingLeft) {
-            checkX = fi.fi_left;
+            block = TILES_HitTileAt(obj, fi.fi_left, y, TILESIDE_LEFT);
         }
         else {
-            checkX = fi.fi_right;
+            block = TILES_HitTileAt(obj, fi.fi_right, y, TILESIDE_RIGHT);
         }
-        block = TILES_GetBlockAddress(pLevData->lvl_map, pLevData->lvl_blocks, checkX, y);
-        if (block != NULL) {
-            obj->gob_checkXpos = checkX;
-            obj->gob_checkYpos = y;
-            attr = block->blk_attributeID;
-            if (attr < 126) {
-                if (movingLeft) {
-                    handler = aTileAttributes[attr].til_leftFunc;
-                }
-                else {
-                    handler = aTileAttributes[attr].til_rightFunc;
-                }
-                if (handler != NULL && (bPushed2 = (*handler)(obj, block)) != 0 && pfnHit != NULL) {
-                    bTileHitInFront = 1;
-                    /* The callback returns 0 to stop */
-                    result = (*pfnHit)(obj, block);
-                    if (result == 0) {
-                    LAB_0042d1b1:
-                        /* 2. Back edge */
-                        y2 = fi.fi_top + 0x80000;
-                        while (true) {
-                            CLD_ComputeAngleEdges(obj, &fi);
-                            if (movingLeft) {
-                                checkX2 = fi.fi_right;
-                            }
-                            else {
-                                checkX2 = fi.fi_left;
-                            }
-                            block = TILES_GetBlockAddress(pLevData->lvl_map, pLevData->lvl_blocks, checkX2, y2);
-                            if (block != NULL) {
-                                obj->gob_checkXpos = checkX2;
-                                obj->gob_checkYpos = y2;
-                                attr = block->blk_attributeID;
-                                if (attr < 126) {
-                                    if (movingLeft) {
-                                        handler = aTileAttributes[attr].til_rightFunc;
-                                    }
-                                    else {
-                                        handler = aTileAttributes[attr].til_leftFunc;
-                                    }
-                                    if (handler != NULL && (bPushed = (*handler)(obj, block)) != 0 && pfnHit != NULL) {
-                                        (*pfnHit)(obj, block);
-                                    }
-                                }
-                            }
-                            if (yLast == y2) {
-                                break;
-                            }
-                            y2 += 0x200000;
-                            if (yLast < y2) {
-                                y2 = yLast;
-                            }
-                        }
-                        /* 3. Screen edges in autoscroll levels */
-                        bTileHitInFront = 0;
-                        CLD_ComputeAngleEdges(obj, &fi);
-                        if (movingLeft) {
-                            fi.fi_right = fi.fi_left;
-                        }
-                        obj->gob_checkXpos = fi.fi_right;
-                        TILES_CheckHorizForcedScroll(obj, pfnHit);
-                        return 0;
-                    }
-                }
+        if (block != NULL && pfnHit != NULL) {
+            bTileHitInFront = 1;
+            /* The callback returns 0 to stop */
+            if ((*pfnHit)(obj, block) == 0) {
+                break;
             }
         }
         /* For the crawl code: the wall starts below the first probe */
         if (iWallProbePoints == 1 && iWallHitPoints == 0) {
             bWallFirstProbeMissed = 1;
         }
-        if (yLast == y) {
-            goto LAB_0042d1b1;
+        if (y == yLast) {
+            break;
         }
-        y += 0x200000;
-        if (yLast < y) {
-            y = yLast;
+        y = min(y + 0x200000, yLast);
+    }
+    /* 2. Back edge */
+    y = fi.fi_top + 0x80000;
+    while (true) {
+        CLD_ComputeAngleEdges(obj, &fi);
+        if (movingLeft) {
+            block = TILES_HitTileAt(obj, fi.fi_right, y, TILESIDE_RIGHT);
         }
-    } while (true);
+        else {
+            block = TILES_HitTileAt(obj, fi.fi_left, y, TILESIDE_LEFT);
+        }
+        if (block != NULL && pfnHit != NULL) {
+            (*pfnHit)(obj, block);
+        }
+        if (y == yLast) {
+            break;
+        }
+        y = min(y + 0x200000, yLast);
+    }
+    /* 3. Screen edges in autoscroll levels */
+    bTileHitInFront = 0;
+    CLD_ComputeAngleEdges(obj, &fi);
+    obj->gob_checkXpos = movingLeft ? fi.fi_left : fi.fi_right;
+    TILES_CheckHorizForcedScroll(obj, pfnHit);
+    return 0;
 }
 
 /* 0x42D2C0
@@ -327,114 +324,47 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
    3DO retail (LaunchMe) address: 0x16450 */
 int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 {
-    int xLast;
-    M1Block *block;
-    int bPushed2;
-    int result;
-    TileHitFunc *handler;
-    int bPushed;
-    int result2;
-    bool movingUp;
     FrameInfo fi;
+    M1Block *block;
     int x;
-    int x2;
-    int checkY;
-    int checkY2;
-    ushort attr;
+    int xLast;
+    int pass;
+    bool movingUp;
 
     iWallProbePoints = 0;
     if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
         return 0;
     }
-    /* Side of the last movement */
     movingUp = obj->gob_ypos - obj->gob_yold < 0;
     /* Probes every 32 px, 8 px inside the box */
     xLast = fi.fi_right - 0x80000;
-    x = fi.fi_left + 0x80000;
-LAB_0042d31c:
-    /* 1. Back edge (opposite order of TILES_CheckXTileClid) */
-    iWallProbePoints++;
-    CLD_ComputeAngleEdges(obj, &fi);
-    if (movingUp) {
-        checkY = fi.fi_bottom;
-    }
-    else {
-        checkY = fi.fi_top;
-    }
-    block = TILES_GetBlockAddress(pLevData->lvl_map, pLevData->lvl_blocks, x, checkY);
-    if (block != NULL) {
-        obj->gob_checkXpos = x;
-        obj->gob_checkYpos = checkY;
-        attr = block->blk_attributeID;
-        if (attr < 126) {
-            if (movingUp) {
-                handler = aTileAttributes[attr].til_downFunc;
+    /* 1. Back edge, 2. front edge (opposite order of TILES_CheckXTileClid) */
+    for (pass = 1; pass <= 2; pass++) {
+        x = fi.fi_left + 0x80000;
+        while (true) {
+            iWallProbePoints++;
+            CLD_ComputeAngleEdges(obj, &fi);
+            if (movingUp == (pass == 2)) {
+                block = TILES_HitTileAt(obj, x, fi.fi_top, TILESIDE_UP);
             }
             else {
-                handler = aTileAttributes[attr].til_upFunc;
+                block = TILES_HitTileAt(obj, x, fi.fi_bottom, TILESIDE_DOWN);
             }
-            if (handler != NULL && (bPushed2 = (*handler)(obj, block)) != 0 && pfnHit != NULL &&
-                (result = (*pfnHit)(obj, block)) == 0) {
-                goto LAB_0042d3d9;
+            /* The callback returns 0 to stop */
+            if (block != NULL && pfnHit != NULL && (*pfnHit)(obj, block) == 0) {
+                break;
             }
+            if (x == xLast) {
+                break;
+            }
+            x = min(x + 0x200000, xLast);
         }
     }
-    if (xLast == x) {
-        /* nothing */
-    }
-    else {
-        x += 0x200000;
-        if (xLast < x) {
-            x = xLast;
-        }
-        goto LAB_0042d31c;
-    }
-LAB_0042d3d9:
-    /* 2. Front edge */
-    x2 = fi.fi_left + 0x80000;
-    do {
-        iWallProbePoints++;
-        CLD_ComputeAngleEdges(obj, &fi);
-        if (movingUp) {
-            checkY2 = fi.fi_top;
-        }
-        else {
-            checkY2 = fi.fi_bottom;
-        }
-        block = TILES_GetBlockAddress(pLevData->lvl_map, pLevData->lvl_blocks, x2, checkY2);
-        if (block != NULL) {
-            obj->gob_checkXpos = x2;
-            obj->gob_checkYpos = checkY2;
-            attr = block->blk_attributeID;
-            if (attr < 126) {
-                if (movingUp) {
-                    handler = aTileAttributes[attr].til_upFunc;
-                }
-                else {
-                    handler = aTileAttributes[attr].til_downFunc;
-                }
-                if (handler != NULL && (bPushed = (*handler)(obj, block)) != 0 && pfnHit != NULL &&
-                    (result2 = (*pfnHit)(obj, block)) == 0) {
-                LAB_0042d4a0:
-                    CLD_ComputeAngleEdges(obj, &fi);
-                    if (movingUp) {
-                        fi.fi_bottom = fi.fi_top;
-                    }
-                    obj->gob_checkYpos = fi.fi_bottom;
-                    /* 3. Screen edges in autoscroll levels */
-                    TILES_CheckVertForcedScroll(obj, pfnHit);
-                    return 0;
-                }
-            }
-        }
-        if (xLast == x2) {
-            goto LAB_0042d4a0;
-        }
-        x2 += 0x200000;
-        if (xLast < x2) {
-            x2 = xLast;
-        }
-    } while (true);
+    /* 3. Screen edges in autoscroll levels */
+    CLD_ComputeAngleEdges(obj, &fi);
+    obj->gob_checkYpos = movingUp ? fi.fi_top : fi.fi_bottom;
+    TILES_CheckVertForcedScroll(obj, pfnHit);
+    return 0;
 }
 
 /* 0x42D4E0

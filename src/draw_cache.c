@@ -1,18 +1,5 @@
 #include "gex.h"
 
-/* Takes n words from the primitive buffer; when it is full it starts again at the beginning */
-static uint *DRAW_AllocPrim(int nWords)
-{
-    uint *prim;
-
-    if (pPrimBufCursor + nWords > pPrimBufEnd) {
-        pPrimBufCursor = pPrimBufStart;
-    }
-    prim = pPrimBufCursor;
-    pPrimBufCursor += nWords;
-    return prim;
-}
-
 /* 0x43DC70
    Adds one image as primitives to both cel lists: one SPRT per part (POLY_FT4 when flipped), texture from the
    cache or the static table; list B copy is offset by (interpDx, interpDy); DR_MODE emitted when the tpage
@@ -79,7 +66,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
         h = part->cdp_height;
         if ((flipFlags & (OB_FLIPX | OB_FLIPY)) == 0) {
             /* SPRT; the copy for list B is moved by the interpolation delta */
-            sprt = (SPRT *)DRAW_AllocPrim(10);
+            sprt = DRAW_AllocPrim(10);
             sprtB = sprt + 1;
             sprt->r0 = (uchar)rgb;
             sprt->g0 = (uchar)(rgb >> 8);
@@ -95,24 +82,16 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
             *sprtB = *sprt;
             sprtB->x0 -= interpDx;
             sprtB->y0 -= interpDy;
-            if (tpage == u16LastTPage) {
-                *pCelListTailA = (uint)sprt;
-                *pCelListTailB = (uint)sprtB;
-            }
-            else {
+            if (tpage != u16LastTPage) {
                 /* Other texture page: a DR_MODE comes first */
                 u16LastTPage = tpage;
-                mode = (DR_MODE *)DRAW_AllocPrim(6);
+                mode = DRAW_AllocPrim(6);
                 modeB = mode + 1;
                 SetDrawMode(mode, 0, 1, tpage);
                 *modeB = *mode;
-                mode->tag = (uint)sprt;
-                modeB->tag = (uint)sprtB;
-                *pCelListTailA = (uint)mode;
-                *pCelListTailB = (uint)modeB;
+                DRAW_LinkPrims(&mode->tag, &modeB->tag);
             }
-            pCelListTailA = &sprt->tag;
-            pCelListTailB = &sprtB->tag;
+            DRAW_LinkPrims(&sprt->tag, &sprtB->tag);
             continue;
         }
         /* Flipped: POLY_FT4 with mirrored corners. The texture starts one texel earlier on a mirrored side; if that is
@@ -156,7 +135,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
                 w--;
             }
         }
-        poly = (POLY_FT4 *)DRAW_AllocPrim(20);
+        poly = DRAW_AllocPrim(20);
         polyB = poly + 1;
         poly->r0 = (uchar)rgb;
         poly->g0 = (uchar)(rgb >> 8);
@@ -189,10 +168,7 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
         polyB->y1 -= interpDy;
         polyB->y2 -= interpDy;
         polyB->y3 -= interpDy;
-        *pCelListTailA = (uint)poly;
-        *pCelListTailB = (uint)polyB;
-        pCelListTailA = &poly->tag;
-        pCelListTailB = &polyB->tag;
+        DRAW_LinkPrims(&poly->tag, &polyB->tag);
         u16LastTPage = tpage;
     }
 }
@@ -335,89 +311,85 @@ void DRAW_CacheClear(int bResetAll)
     u16LastTPage = 0;
 }
 
+/* Bytes of w x h pixels. depth 0 = 4 bits, 1 = 8 bits, 2 = 16 bits per pixel */
+static int DRAW_PixelBytes(int w, int h, int depth)
+{
+    if (depth == 1) {
+        return w * h;
+    }
+    if (depth == 2) {
+        return w * h * 2;
+    }
+    return w * h / 2;
+}
+
+/* Takes a slot out of its LRU list */
+static void DRAW_UnlinkSlot(DrawCacheSlot *slot)
+{
+    slot->dcs_prev->dcs_next = slot->dcs_next;
+    slot->dcs_next->dcs_prev = slot->dcs_prev;
+}
+
+/* Puts a slot at the front of an LRU list: most recently used */
+static void DRAW_LinkSlotFirst(DrawCacheSlot *list, DrawCacheSlot *slot)
+{
+    slot->dcs_next = list->dcs_next;
+    slot->dcs_prev = list;
+    slot->dcs_next->dcs_prev = slot;
+    list->dcs_next = slot;
+}
+
 /* 0x43E580
    Puts a one-slot image into the texture cache (LRU): reuses its slot or evicts the oldest, unpacks RLE data
    into the prim buffer and queues the VRAM upload; returns its slot */
 DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
 {
     DrawCacheSlot *slot;
-    uint *dst;
+    byte *base;
+    void *pixels;
     int size;
-    byte flagsOrWidth;
-    uint depth;
-    CD_UIMAGE *pixelBase;
-    short **pOwner;
-    DrawCacheSlot **pPrev;
     int slotNo;
+    int depth;
 
     if (image->cdu_parts[0].cdp_dataOffset == 0) {
         DEBUG_PrintToDebugger("ERROR: empty image %x\n", image);
-        /* Breakpoint (int 3): stops in the debugger, else the program ends */
+        /* Stops in the debugger, else the program ends */
         __debugbreak();
-        return 0;
+        return NULL;
     }
-    slotNo = image->cdu_image.cdi_cacheSlot;
     /* 660 slots; -1 = not in the cache */
-    if (slotNo < -1 || slotNo > 659) {
-        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
-        /* Breakpoint (int 3): stops in the debugger, else the program ends */
-        __debugbreak();
-        return 0;
-    }
     slotNo = image->cdu_image.cdi_cacheSlot;
-    if (slotNo < 0) {
-        flagsOrWidth = image->cdu_image.cdi_flags;
-        depth = flagsOrWidth & 3;
-        if ((flagsOrWidth & 4) == 0) {
-            /* Not packed: use the pixels as they are */
-            pixelBase = image;
-        }
-        else {
-            flagsOrWidth = (image->cdu_parts[0].cdp_width + 7) & 0xf8;
-            if (depth == 1) {
-                size = (uint)image->cdu_parts[0].cdp_height * (uint)flagsOrWidth;
-            }
-            else if (depth == 2) {
-                size = (uint)image->cdu_parts[0].cdp_height * (uint)flagsOrWidth * 2;
-            }
-            else {
-                size = (int)((uint)image->cdu_parts[0].cdp_height * (uint)flagsOrWidth) >> 1;
-            }
-            pPrimBufCursor = (uint *)((int)pPrimBufCursor + size);
-            if (pPrimBufEnd < pPrimBufCursor) {
-                pPrimBufCursor = (uint *)((int)pPrimBufStart + size);
-                dst = pPrimBufStart;
-            }
-            else {
-                dst = (uint *)((int)pPrimBufCursor - size);
-            }
-            /* Packed: unpack into the primitive buffer */
-            DRAW_UnpackImage(dst, &image[1].cdu_image.cdi_xOffset, size);
-            pixelBase = (CD_UIMAGE *)(dst - 9);
+    if (slotNo < -1 || slotNo >= 660) {
+        DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
+        __debugbreak();
+        return NULL;
+    }
+    if (slotNo >= 0) {
+        slot = &aImageCacheSlots[slotNo];
+        DRAW_UnlinkSlot(slot);
+    }
+    else {
+        depth = image->cdu_image.cdi_flags & 3;
+        base = (byte *)image;
+        if ((image->cdu_image.cdi_flags & 4) != 0) {
+            /* Packed: unpack into the primitive buffer. The pixels start behind the 0 entry of the part list, and
+               cdp_dataOffset counts from the start of the image */
+            size = DRAW_PixelBytes((image->cdu_parts[0].cdp_width + 7) & 0xf8, image->cdu_parts[0].cdp_height, depth);
+            pixels = DRAW_AllocPrim(size / 4);
+            DRAW_UnpackImage(pixels, (int *)&image->cdu_parts[2], size);
+            base = (byte *)pixels - ((byte *)&image->cdu_parts[2] - (byte *)image);
         }
         /* Take the least recently used slot from its old image */
         slot = lstDrawCacheSlots.dcs_prev;
-        pOwner = &lstDrawCacheSlots.dcs_prev->dcs_owner;
-        if (lstDrawCacheSlots.dcs_prev->dcs_owner != NULL) {
-            *lstDrawCacheSlots.dcs_prev->dcs_owner = -1;
+        if (slot->dcs_owner != NULL) {
+            *slot->dcs_owner = -1;
         }
-        pPrev = &lstDrawCacheSlots.dcs_prev->dcs_prev;
-        lstDrawCacheSlots.dcs_prev = lstDrawCacheSlots.dcs_prev->dcs_prev;
-        (*pPrev)->dcs_next = &lstDrawCacheSlots;
-        *pOwner = &image->cdu_image.cdi_cacheSlot;
+        DRAW_UnlinkSlot(slot);
+        slot->dcs_owner = &image->cdu_image.cdi_cacheSlot;
         image->cdu_image.cdi_cacheSlot = (short)(slot - aImageCacheSlots);
-        DRAW_QueueSlotUpload(slot, image->cdu_parts, (int)pixelBase, depth);
+        DRAW_QueueSlotUpload(slot, image->cdu_parts, base, depth);
     }
-    else {
-        slot = aImageCacheSlots + slotNo;
-        aImageCacheSlots[slotNo].dcs_prev->dcs_next = aImageCacheSlots[slotNo].dcs_next;
-        slot->dcs_next->dcs_prev = aImageCacheSlots[slotNo].dcs_prev;
-    }
-    /* Move to the front: most recently used */
-    slot->dcs_next = lstDrawCacheSlots.dcs_next;
-    slot->dcs_prev = &lstDrawCacheSlots;
-    slot->dcs_next->dcs_prev = slot;
-    lstDrawCacheSlots.dcs_next = slot;
+    DRAW_LinkSlotFirst(&lstDrawCacheSlots, slot);
     return slot;
 }
 
@@ -480,68 +452,50 @@ void DRAW_UnpackImage(uint *dst, int *src, int size)
 
 /* 0x43E800
    Queues a VramUpload of one image part into a cache slot and sets the slot tpage/u/v for the depth */
-void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, int data, int depth)
+void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, byte *data, int depth)
 {
     VramUpload *upload;
-    byte width;
-    short *pY;
     RectT *rect;
-    byte value;
-    uint xy;
-    short y;
+    int width;
 
-    /* Buffer full: start again at the beginning */
-    if (pPrimBufEnd < pPrimBufCursor + 4) {
-        upload = (VramUpload *)pPrimBufStart;
-        pPrimBufCursor = pPrimBufStart + 4;
-    }
-    else {
-        upload = (VramUpload *)pPrimBufCursor;
-        pPrimBufCursor += 4;
-    }
+    upload = DRAW_AllocPrim(4);
     *pVramUploadTail = upload;
-    upload = *pVramUploadTail;
-    rect = &upload->vu_rect;
-    width = (part->cdp_width + 7) & 0xf8;
-    y = slot->dcs_y;
     pVramUploadTail = &upload->vu_next;
+    upload->vu_src = data + (short)part->cdp_dataOffset;
+    rect = &upload->vu_rect;
     rect->x = slot->dcs_x;
-    rect->y = y;
-    value = part->cdp_height;
+    rect->y = slot->dcs_y;
     /* Smaller than the slot: leave one free row, below also a free column */
-    upload->vu_rect.height = (ushort)value;
-    if (value < 32) {
-        pY = &upload->vu_rect.y;
-        (*pY)++;
+    rect->height = part->cdp_height;
+    if (part->cdp_height < 32) {
+        rect->y++;
     }
-    slot->dcs_v = (uchar)upload->vu_rect.y;
+    slot->dcs_v = (uchar)rect->y;
+    /* The width counts in 16 bit pixels */
+    width = (part->cdp_width + 7) & 0xf8;
     if (depth == 1) {
-        upload->vu_rect.width = (ushort)(width >> 1);
+        rect->width = width / 2;
         if (width < 32) {
             rect->x++;
         }
-        value = ((byte)rect->x & 0x3f) * 2;
+        slot->dcs_u = (rect->x & 0x3f) * 2;
     }
     else if (depth == 2) {
-        upload->vu_rect.width = (ushort)width;
+        rect->width = width;
         if (width < 14) {
             rect->x += 2;
         }
-        value = (byte)rect->x & 0x3f;
+        slot->dcs_u = rect->x & 0x3f;
     }
     else {
-        upload->vu_rect.width = (ushort)(width >> 2);
+        rect->width = width / 4;
         if (width < 64) {
             rect->x++;
         }
-        value = (char)rect->x << 2;
+        slot->dcs_u = (uchar)(rect->x * 4);
     }
-    slot->dcs_u = value;
-    WORD_AT(xy, 0) = slot->dcs_x;
-    WORD_AT(xy, 2) = slot->dcs_y;
     /* Texture page: x / 64, y / 256, colour depth */
-    slot->dcs_tpage = (((ushort)WORD_AT(xy, 2) >> 4) & 0x10) | ((ushort)(xy >> 6) & 0xf) | ((short)depth << 7);
-    upload->vu_src = (void *)((short)part->cdp_dataOffset + data);
+    slot->dcs_tpage = ((slot->dcs_x >> 6) & 0xf) | ((slot->dcs_y >> 4) & 0x10) | (depth << 7);
 }
 
 /* 0x43E920
@@ -550,99 +504,75 @@ void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, int data, int
 DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image)
 {
     CD_IMAGEPART *part;
-    uint depth;
-    DrawCacheSlot *slot;
-    short *pSlotNo;
-    CD_IMAGEPART *p;
-    int size;
-    ushort maxOffset;
-    uint width;
-    uint *dst;
-    DrawCacheSlot *result;
-    ushort dataOffset;
     DrawCacheSlot *firstSlot;
+    DrawCacheSlot *slot;
+    byte *base;
+    void *pixels;
+    int maxOffset;
+    int size;
     int slotNo;
+    int depth;
 
-    part = image->cdu_parts;
-    depth = image->cdu_image.cdi_flags & 3;
-    if (part->cdp_dataOffset == 0) {
+    if (image->cdu_parts[0].cdp_dataOffset == 0) {
         DEBUG_PrintToDebugger("ERROR: empty image %x\n", image);
-        /* Breakpoint (int 3): stops in the debugger, else the program ends */
+        /* Stops in the debugger, else the program ends */
         __debugbreak();
-        return 0;
+        return NULL;
     }
-    pSlotNo = &image->cdu_image.cdi_cacheSlot;
-    slotNo = *pSlotNo;
-    if (slotNo < -1 || slotNo > 659) {
+    slotNo = image->cdu_image.cdi_cacheSlot;
+    if (slotNo < -1 || slotNo >= 660) {
         DEBUG_PrintToDebugger("ERROR: invalid cache slot number %d\n", slotNo);
-        /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
-        return 0;
+        return NULL;
     }
-    slotNo = *pSlotNo;
     if (slotNo < 0) {
+        depth = image->cdu_image.cdi_flags & 3;
+        base = (byte *)image;
         if ((image->cdu_image.cdi_flags & 4) != 0) {
-            size = 0;
             /* Unpacked size: parts with the same offset count once */
+            size = 0;
             maxOffset = 0;
-            p = part;
-            for (dataOffset = part->cdp_dataOffset; dataOffset != 0; dataOffset = p->cdp_dataOffset) {
-                if ((short)maxOffset < (short)p->cdp_dataOffset) {
-                    width = (p->cdp_width + 7) & 0xfffffff8;
-                    if (depth == 1) {
-                        size += p->cdp_height * width;
-                    }
-                    else if (depth == 2) {
-                        size += p->cdp_height * width * 2;
-                    }
-                    else {
-                        size += (int)(p->cdp_height * width) >> 1;
-                    }
-                    maxOffset = p->cdp_dataOffset;
+            for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
+                if ((short)part->cdp_dataOffset > maxOffset) {
+                    size += DRAW_PixelBytes((part->cdp_width + 7) & ~7, part->cdp_height, depth);
+                    maxOffset = (short)part->cdp_dataOffset;
                 }
-                p++;
             }
-            pPrimBufCursor = (uint *)((int)pPrimBufCursor + size);
-            if (pPrimBufEnd < pPrimBufCursor) {
-                pPrimBufCursor = (uint *)((int)pPrimBufStart + size);
-                dst = pPrimBufStart;
-            }
-            else {
-                dst = (uint *)((int)pPrimBufCursor - size);
-            }
-            DRAW_UnpackImage(dst, (int *)(p + 1), size);
-            image = (CD_UIMAGE *)((int)dst - (int)(p + 1) + (int)image);
+            /* Behind the 0 entry of the part list: the packed pixels */
+            part++;
+            pixels = DRAW_AllocPrim(size / 4);
+            DRAW_UnpackImage(pixels, (int *)part, size);
+            base = (byte *)pixels - ((byte *)part - (byte *)image);
         }
+        /* Take the least recently used slots from their old images, one for each part */
         firstSlot = lstDrawCacheSlots.dcs_prev;
         slot = &lstDrawCacheSlots;
-        result = lstDrawCacheSlots.dcs_prev;
-        for (; part->cdp_dataOffset != 0; part++) {
+        for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
             slot = slot->dcs_prev;
             if (slot->dcs_owner != NULL) {
                 *slot->dcs_owner = -1;
                 slot->dcs_owner = NULL;
             }
-            DRAW_QueueSlotUpload(slot, part, (int)image, depth);
+            DRAW_QueueSlotUpload(slot, part, base, depth);
         }
-        firstSlot->dcs_owner = pSlotNo;
-        *pSlotNo = (short)(firstSlot - aImageCacheSlots);
-        lstDrawCacheSlots.dcs_prev = slot->dcs_prev;
-        slot->dcs_prev->dcs_next = &lstDrawCacheSlots;
+        firstSlot->dcs_owner = &image->cdu_image.cdi_cacheSlot;
+        image->cdu_image.cdi_cacheSlot = (short)(firstSlot - aImageCacheSlots);
     }
     else {
-        result = aImageCacheSlots + slotNo;
-        slot = aImageCacheSlots[slotNo].dcs_next;
-        for (; part->cdp_dataOffset != 0; part++) {
+        firstSlot = &aImageCacheSlots[slotNo];
+        slot = firstSlot->dcs_next;
+        for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
             slot = slot->dcs_prev;
         }
-        slot->dcs_prev->dcs_next = aImageCacheSlots[slotNo].dcs_next;
-        result->dcs_next->dcs_prev = slot->dcs_prev;
     }
-    result->dcs_next = lstDrawCacheSlots.dcs_next;
-    lstDrawCacheSlots.dcs_next->dcs_prev = result;
+    /* Move the whole chain, slot (last part) to firstSlot, to the front: most recently used */
+    slot->dcs_prev->dcs_next = firstSlot->dcs_next;
+    firstSlot->dcs_next->dcs_prev = slot->dcs_prev;
+    firstSlot->dcs_next = lstDrawCacheSlots.dcs_next;
+    lstDrawCacheSlots.dcs_next->dcs_prev = firstSlot;
     lstDrawCacheSlots.dcs_next = slot;
     slot->dcs_prev = &lstDrawCacheSlots;
-    return result;
+    return firstSlot;
 }
 
 /* 0x43EB50
@@ -727,75 +657,60 @@ void DRAW_AllocStaticVram(RectT *rect)
    number is stored at plut[-1]; returns the CLUT id */
 ushort DRAW_CacheClut(ushort *plut)
 {
-    VramUpload *upload;
-    DrawCacheSlot *slot;
+    DrawCacheSlot *list;
     DrawCacheSlot *slots;
-    ushort *pSlotNo;
-    DrawCacheSlot *lru;
+    DrawCacheSlot *slot;
+    VramUpload *upload;
     char *msg;
-    short slotNo;
-    ushort value;
+    short *pSlotNo;
+    int nSlots;
+    bool b16Colours;
 
-    if ((char)plut[-2] == 0) {
-        lru = &lstClut16Slots;
+    /* In front of the colours: number of colours (0 = 16), number of the slot (-1 = not in the cache) */
+    b16Colours = (plut[-2] & 0xff) == 0;
+    pSlotNo = (short *)&plut[-1];
+    if (b16Colours) {
+        list = &lstClut16Slots;
         slots = aClut16Slots;
-        value = plut[-1];
-        if ((short)value > -2 && (short)value < 384) {
-            goto LAB_0043ed6f;
-        }
+        nSlots = 384;
         msg = "ERROR: invalid clut cache slot number %d\n";
     }
     else {
-        lru = &lstClut256Slots;
+        list = &lstClut256Slots;
         slots = aClut256Slots;
-        value = plut[-1];
-        if ((short)value > -2 && (short)value < 64) {
-        LAB_0043ed6f:
-            pSlotNo = plut - 1;
-            if ((short)*pSlotNo < 0) {
-                slot = lru->dcs_prev;
-                lru->dcs_prev = slot->dcs_prev;
-                slot->dcs_prev->dcs_next = lru;
-                if (slot->dcs_owner != NULL) {
-                    *slot->dcs_owner = -1;
-                }
-                slot->dcs_owner = (short *)pSlotNo;
-                *pSlotNo = (ushort)(((int)slot - (int)slots) / 20);
-                if (pPrimBufEnd < pPrimBufCursor + 4) {
-                    upload = (VramUpload *)pPrimBufStart;
-                    pPrimBufCursor = pPrimBufStart + 4;
-                }
-                else {
-                    upload = (VramUpload *)pPrimBufCursor;
-                    pPrimBufCursor += 4;
-                }
-                *pVramUploadTail = upload;
-                upload = *pVramUploadTail;
-                slotNo = slot->dcs_y;
-                pVramUploadTail = &upload->vu_next;
-                upload->vu_rect.x = slot->dcs_x;
-                upload->vu_rect.y = slotNo;
-                upload->vu_rect.width = (char)plut[-2] == 0 ? 0x10010 : 0x100;
-                upload->vu_rect.height = 1;
-                upload->vu_src = plut;
-            }
-            else {
-                slot = slots + (short)*pSlotNo;
-                slot->dcs_prev->dcs_next = slot->dcs_next;
-                slot->dcs_next->dcs_prev = slot->dcs_prev;
-            }
-            slot->dcs_next = lru->dcs_next;
-            slot->dcs_prev = lru;
-            slot->dcs_next->dcs_prev = slot;
-            lru->dcs_next = slot;
-            return slot->dcs_tpage;
-        }
+        nSlots = 64;
         msg = "ERROR: invalid 8bpp clut cache slot number %d\n";
     }
-    DEBUG_PrintToDebugger(msg, (int)(short)value);
-    /* Breakpoint (int 3): stops in the debugger, else the program ends */
-    __debugbreak();
-    return 0;
+    if (*pSlotNo < -1 || *pSlotNo >= nSlots) {
+        DEBUG_PrintToDebugger(msg, *pSlotNo);
+        /* Stops in the debugger, else the program ends */
+        __debugbreak();
+        return 0;
+    }
+    if (*pSlotNo >= 0) {
+        slot = &slots[*pSlotNo];
+        DRAW_UnlinkSlot(slot);
+    }
+    else {
+        /* Take the least recently used slot from its old palette */
+        slot = list->dcs_prev;
+        DRAW_UnlinkSlot(slot);
+        if (slot->dcs_owner != NULL) {
+            *slot->dcs_owner = -1;
+        }
+        slot->dcs_owner = pSlotNo;
+        *pSlotNo = (short)(slot - slots);
+        upload = DRAW_AllocPrim(4);
+        *pVramUploadTail = upload;
+        pVramUploadTail = &upload->vu_next;
+        upload->vu_rect.x = slot->dcs_x;
+        upload->vu_rect.y = slot->dcs_y;
+        upload->vu_rect.width = b16Colours ? 16 : 256;
+        upload->vu_rect.height = 1;
+        upload->vu_src = plut;
+    }
+    DRAW_LinkSlotFirst(list, slot);
+    return slot->dcs_tpage;
 }
 
 /* 0x43EE60

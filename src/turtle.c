@@ -50,17 +50,16 @@ void TurtleScaleForAngleTable(int *dx, int *dy)
    Moves the head along the path of the neck and turns it */
 void TurtleHeadUpdate(GXObject *headObj)
 {
-    E_OB2 flags2;
-    int temp;
+    int baseX;
+    int baseY;
     int alongX;
     int alongY;
-    int mouthX;
-    int mouthY;
-    int baseX;
-    int dy;
     int dx;
+    int dy;
+    int angle;
+    bool bFlipped;
 
-    GOB_SaveOldState((GXObject *)headObj);
+    GOB_SaveOldState(headObj);
     if (OBI_CheckRemoveObject(headObj) != 0) {
         return;
     }
@@ -70,61 +69,35 @@ void TurtleHeadUpdate(GXObject *headObj)
         eKFBossState = KFBossState_RetractNeck;
         iScriptVar1 = 0;
     }
-    if (GOB_GetHotSpot(pTurtle, 0, 0, &baseX, &mouthY) == 0) {
-        /* nothing */
-    }
-    else {
-        temp = iTurtleReachX * iTurtleHeadAttackTimer + (((iTurtleReachX * iTurtleHeadAttackTimer) >> 31) & 7U);
-        alongX = temp >> 3;
-        alongY = iTurtleReachY * iTurtleHeadAttackTimer + (((iTurtleReachY * iTurtleHeadAttackTimer) >> 31) & 7U);
-        mouthX = baseX + pTurtle->gob_xpos;
-        mouthY += pTurtle->gob_ypos;
-        /* Path 4 goes down, so y counts; the others go sideways */
-        baseX = mouthX;
+    if (GOB_GetHotSpot(pTurtle, 0, 0, &baseX, &baseY) != 0) {
+        baseX += pTurtle->gob_xpos;
+        baseY += pTurtle->gob_ypos;
+        alongX = iTurtleReachX * iTurtleHeadAttackTimer / 8;
+        alongY = iTurtleReachY * iTurtleHeadAttackTimer / 8;
+        bFlipped = (pTurtle->gob_flags & OB_FLIPX) != 0;
         if (iTurtleReachY == 0x640000) {
-            headObj->gob_ypos = mouthY + (alongY >> 3);
-            alongY >>= 19;
-            if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-                headObj->gob_xpos = TurtleGetNeckCurve(alongY) * 0x10000 + baseX;
-            }
-            else {
-                headObj->gob_xpos = mouthX + TurtleGetNeckCurve(alongY) * -0x10000;
-            }
+            /* Path 4 goes down, so y counts */
+            headObj->gob_ypos = baseY + alongY;
+            headObj->gob_xpos = baseX + TurtleGetNeckCurve(alongY >> 16) * (bFlipped ? -0x10000 : 0x10000);
         }
         else {
-            headObj->gob_xpos = alongX + mouthX;
-            if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-                headObj->gob_ypos = TurtleGetNeckCurve(temp >> 19) * 0x10000 + mouthY;
+            /* The others go sideways */
+            headObj->gob_xpos = baseX + alongX;
+            headObj->gob_ypos = baseY + TurtleGetNeckCurve((bFlipped ? -alongX : alongX) >> 16) * 0x10000;
+        }
+        if (headObj->gob_xpos != headObj->gob_xold) {
+            /* Turn in the direction of the movement, but look forward on the way back */
+            dx = headObj->gob_xpos - headObj->gob_xold;
+            dy = headObj->gob_ypos - headObj->gob_yold;
+            TurtleScaleForAngleTable(&dx, &dy);
+            angle = UTL_TableAngle(dx, dy);
+            if (bFlipped == (eKFBossState == KFBossState_ExtendNeck)) {
+                angle = UTL_AngleMinus128(angle);
             }
-            else {
-                headObj->gob_ypos = TurtleGetNeckCurve(-alongX >> 16) * 0x10000 + mouthY;
-            }
+            headObj->gob_angle = angle;
         }
-        if (headObj->gob_xold == headObj->gob_xpos) {
-            GOB_ResetPlatformHit((GXObject *)headObj);
-            return;
-        }
-        dx = headObj->gob_xpos - headObj->gob_xold;
-        /* Turn in the direction of the movement, but look forward on the way back */
-        dy = headObj->gob_ypos - headObj->gob_yold;
-        TurtleScaleForAngleTable(&dx, &dy);
-        if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-            if (eKFBossState != KFBossState_ExtendNeck) {
-                goto LAB_0043774b;
-            }
-            temp = UTL_TableAngle(dx, dy);
-        }
-        else if (eKFBossState == KFBossState_ExtendNeck) {
-        LAB_0043774b:
-            temp = UTL_TableAngle(dx, dy);
-            temp = UTL_AngleMinus128(temp);
-        }
-        else {
-            temp = UTL_TableAngle(dx, dy);
-        }
-        headObj->gob_angle = temp;
     }
-    GOB_ResetPlatformHit((GXObject *)headObj);
+    GOB_ResetPlatformHit(headObj);
 }
 
 /* 0x437790

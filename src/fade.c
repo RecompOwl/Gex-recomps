@@ -1,5 +1,22 @@
 #include "gex.h"
 
+/* One colour one step towards its target. Returns whether it has changed */
+static bool PAL_StepColour(int *colour, int step, int target, uchar *colour8)
+{
+    bool bBelow;
+
+    if (*colour == target) {
+        return false;
+    }
+    bBelow = *colour < target;
+    *colour += step;
+    if (bBelow ? *colour > target : *colour < target) {
+        *colour = target;
+    }
+    *colour8 = (uchar)(*colour >> 16);
+    return true;
+}
+
 /* 0x43F310
    One tick of the fade: moves the three colours one step and rebuilds uFadeRgb */
 void PAL_StepFade(void)
@@ -9,71 +26,14 @@ void PAL_StepFade(void)
     if (bFading == 0) {
         return;
     }
-    bChanged = false;
-    /* Each colour goes to its target */
-    if (iFadeR < iFadeTargetR) {
-        iFadeR += iFadeStepR;
-        if (iFadeTargetR < iFadeR) {
-            iFadeR = iFadeTargetR;
-        }
-    LAB_0043f360:
-        bChanged = true;
-        u8FadeR = (uchar)((uint)iFadeR >> 16);
-    }
-    else if (iFadeTargetR < iFadeR) {
-        iFadeR += iFadeStepR;
-        if (iFadeR < iFadeTargetR) {
-            iFadeR = iFadeTargetR;
-            goto LAB_0043f360;
-        }
-        bChanged = true;
-        u8FadeR = (uchar)((uint)iFadeR >> 16);
-    }
-    if (iFadeG < iFadeTargetG) {
-        iFadeG += iFadeStepG;
-        if (iFadeTargetG < iFadeG) {
-            iFadeG = iFadeTargetG;
-        }
-    LAB_0043f3af:
-        bChanged = true;
-        u8FadeG = (uchar)((uint)iFadeG >> 16);
-    }
-    else if (iFadeTargetG < iFadeG) {
-        iFadeG += iFadeStepG;
-        if (iFadeG < iFadeTargetG) {
-            iFadeG = iFadeTargetG;
-            goto LAB_0043f3af;
-        }
-        bChanged = true;
-        u8FadeG = (uchar)((uint)iFadeG >> 16);
-    }
-    if (iFadeB < iFadeTargetB) {
-        iFadeB += iFadeStepB;
-        if (iFadeTargetB < iFadeB) {
-            iFadeB = iFadeTargetB;
-        }
-    }
-    else {
-        if (iFadeB <= iFadeTargetB) {
-            if (!bChanged) {
-                /* Nothing left to do */
-                bFading = 0;
-            }
-            uFadeRgb = (uint)CONCAT21(CONCAT11(u8FadeB, u8FadeG), u8FadeR);
-            return;
-        }
-        iFadeB += iFadeStepB;
-        if (iFadeB < iFadeTargetB) {
-            iFadeB = iFadeTargetB;
-        }
-    }
-    bChanged = true;
-    u8FadeB = (uchar)((uint)iFadeB >> 16);
+    bChanged = PAL_StepColour(&iFadeR, iFadeStepR, iFadeTargetR, &u8FadeR);
+    bChanged |= PAL_StepColour(&iFadeG, iFadeStepG, iFadeTargetG, &u8FadeG);
+    bChanged |= PAL_StepColour(&iFadeB, iFadeStepB, iFadeTargetB, &u8FadeB);
     if (!bChanged) {
         /* Nothing left to do */
         bFading = 0;
     }
-    uFadeRgb = (uint)CONCAT21(CONCAT11(u8FadeB, u8FadeG), u8FadeR);
+    uFadeRgb = (u8FadeB << 16) | (u8FadeG << 8) | u8FadeR;
 }
 
 /* 0x43F450
@@ -110,7 +70,7 @@ int PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int mi
         u8FadeR = (uchar)((uint)iFadeTargetR >> 16);
         u8FadeG = (uchar)((uint)iFadeTargetG >> 16);
         u8FadeB = (uchar)((uint)iFadeTargetB >> 16);
-        uFadeRgb = (uint)u8FadeR + (((iFadeTargetB >> 16) & 0xffU) * 256 + (uint)u8FadeG) * 256;
+        uFadeRgb = (u8FadeB << 16) | (u8FadeG << 8) | u8FadeR;
         return uFadeRgb;
     }
     iFadeStepR = (iFadeTargetR - iFadeR) / fadeInTime;

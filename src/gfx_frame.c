@@ -68,86 +68,48 @@ void GFX_SetNoBackground(void)
    Background of the frame: a plain colour (clear colour) or, after GFX_InitStaticNoise, TV static */
 void GFX_DrawBackground(uint rgb555)
 {
-    ushort clut;
     DrawCacheSlot *slot;
+    SPRT *sprt;
+    DR_MODE *mode;
+    ushort clut;
     int x;
     int y;
-    SPRT *sprite;
-    DR_MODE *mode;
-    DR_MODE *modeB;
-    uint vramXY;
 
-    if (rgb555 == uBackgroundRgb) {
-        if (bStaticNoise != 0) {
-            /* TV static: one 64 x 32 noise picture repeated over 320 x 240 */
-            slot = DRAW_CacheImage(&uiStaticNoise);
-            clut = DRAW_CacheClut(pStaticNoisePlut);
-            if (pPrimBufEnd < pPrimBufCursor + 6) {
-                mode = (DR_MODE *)pPrimBufStart;
-                pPrimBufCursor = pPrimBufStart + 6;
+    if (rgb555 != uBackgroundRgb) {
+        /* Plain colour: only the clear colour of both draw environments */
+        aDrawEnv[0].r0 = aDrawEnv[1].r0 = (rgb555 >> 7) & 0xf8;
+        aDrawEnv[0].g0 = aDrawEnv[1].g0 = (rgb555 >> 2) & 0xf8;
+        aDrawEnv[0].b0 = aDrawEnv[1].b0 = (uchar)(rgb555 << 3);
+        uBackgroundRgb = rgb555;
+        bStaticNoise = 0;
+    }
+    else if (bStaticNoise != 0) {
+        /* TV static: one 64 x 32 noise picture repeated over 320 x 240 */
+        slot = DRAW_CacheImage(&uiStaticNoise);
+        clut = DRAW_CacheClut(pStaticNoisePlut);
+        mode = DRAW_AllocPrim(6);
+        SetDrawMode(mode, 0, 1, ((slot->dcs_x >> 6) & 0xf) | ((slot->dcs_y >> 4) & 0x10) | 0x20);
+        mode[1] = mode[0];
+        DRAW_LinkPrims(&mode[0].tag, &mode[1].tag);
+        for (x = 0; x < 320; x += 64) {
+            for (y = 0; y < 240; y += 32) {
+                sprt = DRAW_AllocPrim(10);
+                sprt->code = 0x64;
+                sprt->x0 = x;
+                sprt->y0 = y;
+                sprt->w = 64;
+                sprt->h = 32;
+                sprt->u0 = (uchar)(slot->dcs_x * 4);
+                sprt->v0 = (uchar)slot->dcs_y;
+                sprt->clut = clut;
+                sprt->r0 = u8FadeR;
+                sprt->g0 = u8FadeG;
+                sprt->b0 = u8FadeB;
+                sprt[1] = sprt[0];
+                DRAW_LinkPrims(&sprt[0].tag, &sprt[1].tag);
             }
-            else {
-                mode = (DR_MODE *)pPrimBufCursor;
-                pPrimBufCursor += 6;
-            }
-            WORD_AT(vramXY, 0) = slot->dcs_x;
-            WORD_AT(vramXY, 2) = slot->dcs_y;
-            SetDrawMode(mode, 0, 1, ((int)((vramXY & 0x3c0) | 0x800) >> 6) | ((vramXY & 0x1000000) >> 20));
-            *pCelListTailA = (uint)mode;
-            modeB = mode + 1;
-            pCelListTailA = &mode->tag;
-            modeB->tag = mode->tag;
-            mode[1].code[0] = mode->code[0];
-            mode[1].code[1] = mode->code[1];
-            *pCelListTailB = (uint)modeB;
-            pCelListTailB = &modeB->tag;
-            for (x = 0; x < 320; x += 64) {
-                for (y = 0; y < 240; y += 32) {
-                    if (pPrimBufEnd < pPrimBufCursor + 10) {
-                        sprite = (SPRT *)pPrimBufStart;
-                        pPrimBufCursor = pPrimBufStart + 10;
-                    }
-                    else {
-                        sprite = (SPRT *)pPrimBufCursor;
-                        pPrimBufCursor += 10;
-                    }
-                    sprite->code = 100;
-                    sprite->x0 = (short)x;
-                    sprite->y0 = (short)y;
-                    sprite->w = 64;
-                    sprite->h = 32;
-                    sprite->u0 = (char)slot->dcs_x << 2;
-                    sprite->v0 = (uchar)slot->dcs_y;
-                    sprite->clut = clut;
-                    sprite->r0 = u8FadeR;
-                    sprite->g0 = u8FadeG;
-                    sprite->b0 = u8FadeB;
-                    *pCelListTailA = (uint)sprite;
-                    pCelListTailA = &sprite->tag;
-                    sprite[1] = *sprite;
-                    pBgCelTailB = &sprite[1].tag;
-                    *pCelListTailB = (uint)(sprite + 1);
-                    pCelListTailB = pBgCelTailB;
-                }
-            }
-            pBgCelTailA = pCelListTailA;
-            return;
-        }
-        if (rgb555 == uBackgroundRgb) {
-            pBgCelTailA = pCelListTailA;
-            pBgCelTailB = pCelListTailB;
-            return;
         }
     }
-    aDrawEnv[1].r0 = (byte)(rgb555 >> 7) & 0xf8;
-    aDrawEnv[1].b0 = (char)rgb555 << 3;
-    aDrawEnv[1].g0 = (byte)(rgb555 >> 2) & 0xf8;
-    aDrawEnv[0].b0 = aDrawEnv[1].b0;
-    aDrawEnv[0].g0 = aDrawEnv[1].g0;
-    aDrawEnv[0].r0 = aDrawEnv[1].r0;
-    uBackgroundRgb = rgb555;
-    /* Plain colour: only the clear colour of both draw environments */
-    bStaticNoise = 0;
     pBgCelTailA = pCelListTailA;
     pBgCelTailB = pCelListTailB;
 }

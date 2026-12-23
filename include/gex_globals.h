@@ -829,12 +829,12 @@ extern int iSunSnakeDistance; /* 0x464524: way from hole to hole, 16.16 px */
 extern SunSnakeTrail aSunSnakeTrail[8]; /* 0x464528 */
 extern int iSunSnakeAngle; /* 0x4645A8 */
 extern int nSunSnakeEndTicks; /* 0x4645AC */
-extern int aaSunSnakeStages[24]; /* 0x4645B0 */
+extern int aaSunSnakeStages[8][3]; /* 0x4645B0 */
 extern SunSnake *apSunSnakeParts[8]; /* 0x464610 */
 extern IntPoint aSunSnakeVisibleHoles[5]; /* 0x464630 */
 extern int iSunSnakeSpeed; /* 0x464658 */
 extern int iSunSnakeAccl; /* 0x46465C */
-extern int aSunSnakeHeights[32]; /* 0x464660 */
+extern int aaSunSnakeHeights[8][4]; /* 0x464660 */
 extern int iSunSnakeState; /* 0x4646F0: 0 choose holes, 1 dive, 2 wait, 3 first dive, 4-7 end of the fight */
 extern int iSunSnakeStartX; /* 0x4646F4 */
 extern int iSunSnakeTravelled; /* 0x4646F8 */
@@ -1271,7 +1271,7 @@ extern int iVoiceSituationOverride; /* 0x4A2AD8 */
 extern uint *pPrimBufEnd; /* 0x4A2ADC */
 extern uint *pPrimBufStart; /* 0x4A2AE0 */
 extern uint *pPrimBufCursor; /* 0x4A2AE4 */
-extern void **pDrawBlockList; /* 0x4A2AE8 */
+extern M1Block **pDrawBlockList; /* 0x4A2AE8 */
 extern int iTxtDrawY; /* 0x4A2AEC */
 extern int iTxtDrawX; /* 0x4A2AF0 */
 extern FONTType *pLoadedFontType; /* 0x4A2AF4 */

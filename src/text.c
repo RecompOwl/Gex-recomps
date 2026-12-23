@@ -48,109 +48,62 @@ void TXT_UnloadFont(FONTType *font)
    3DO retail (LaunchMe) address: 0x6E884 */
 void TXT_DrawPrint(char *str)
 {
-    ushort clut;
-    int signDx;
-    uint ch;
-    SPRT *sprt;
-    SPRT *sprtB;
-    int deltaY;
-    int deltaX;
-    DR_MODE *mode;
-    DR_MODE *modeB;
     FontGlyph *glyph;
-    short halfDx;
-    short halfDy;
+    DR_MODE *mode;
+    SPRT *sprt;
+    ushort clut;
+    byte ch;
+    int halfDx;
+    int halfDy;
 
-    /* Room for two DR_MODEs (list A and B); wrap at the buffer end */
-    if (pPrimBufEnd < pPrimBufCursor + 6) {
-        mode = (DR_MODE *)pPrimBufStart;
-        pPrimBufCursor = pPrimBufStart + 6;
-    }
-    else {
-        mode = (DR_MODE *)pPrimBufCursor;
-        pPrimBufCursor += 6;
-    }
     /* Select the font palette and texture page */
+    mode = DRAW_AllocPrim(6);
     clut = DRAW_CacheClut(pLoadedFontType->plut);
-    SetDrawMode(mode, 0, 1, (uint)u16FontTPage);
+    SetDrawMode(mode, 0, 1, u16FontTPage);
     u16LastTPage = u16FontTPage;
-    /* Same DR_MODE goes into both cel lists */
-    *pCelListTailA = (uint)mode;
-    modeB = mode + 1;
-    pCelListTailA = &mode->tag;
-    modeB->tag = mode->tag;
-    mode[1].code[0] = mode->code[0];
-    mode[1].code[1] = mode->code[1];
-    *pCelListTailB = (uint)modeB;
+    mode[1] = mode[0];
+    DRAW_LinkPrims(&mode[0].tag, &mode[1].tag);
     /* List B is the in-between frame: shift the text by half of the object and camera movement */
-    if (pGobToDrawPrint == NULL || pGobToDrawPrint->gob_lastShown - uTimer != -1) {
-        halfDy = 0;
-        halfDx = 0;
-    }
-    else {
-        deltaX = pGobToDrawPrint->gob_xpos - pGobToDrawPrint->gob_last_x;
-        if (deltaX < 0) {
-            deltaX += 0x10000;
-        }
-        halfDx = (short)(deltaX >> 17) - i16CamHalfDX;
-        deltaY = pGobToDrawPrint->gob_ypos - pGobToDrawPrint->gob_last_y;
-        if (deltaY < 0) {
-            deltaY += 0x10000;
-        }
-        halfDy = (short)(deltaY >> 17) - i16CamHalfDY;
-        signDx = (int)halfDx >> 31;
+    halfDx = 0;
+    halfDy = 0;
+    if (pGobToDrawPrint != NULL && pGobToDrawPrint->gob_lastShown == uTimer - 1) {
+        halfDx = (short)((short)(((pGobToDrawPrint->gob_xpos - pGobToDrawPrint->gob_last_x) >> 16) / 2) - i16CamHalfDX);
+        halfDy = (short)((short)(((pGobToDrawPrint->gob_ypos - pGobToDrawPrint->gob_last_y) >> 16) / 2) - i16CamHalfDY);
         /* Moved more than 100 px in total: a jump, do not interpolate */
-        if (abs((int)halfDy) - signDx + (halfDx ^ signDx) > 100) {
+        if (abs(halfDx) + abs(halfDy) > 100) {
             halfDx = 0;
             halfDy = 0;
         }
     }
-    pCelListTailB = &modeB->tag;
-    sprt = (SPRT *)pPrimBufCursor;
-    while (*str != '\0') {
-        ch = (uint)*str;
-        str++;
-        /* a-z -> A-Z: the a-z glyphs in the font are never drawn */
-        if ((int)ch > 96 && (int)ch < 123) {
-            ch -= 32;
+    for (; *str != '\0'; str++) {
+        ch = *str;
+        /* The a-z glyphs in the font are never drawn */
+        if (ch >= 'a' && ch <= 'z') {
+            ch -= 'a' - 'A';
         }
-        pPrimBufCursor = &sprt->tag;
-        if (pLoadedFontType->firstChar <= ch && ch <= pLoadedFontType->lastChar) {
-            /* glyph = &data->fnt_glyphs[ch - firstChar] */
-            glyph = (FontGlyph *)((int)pLoadedFontType->data + (ch - pLoadedFontType->firstChar) * 8 + 36);
-            /* Room for two SPRTs (list A and B); wrap at the buffer end */
-            pPrimBufCursor = &sprt[2].tag;
-            if (pPrimBufEnd < pPrimBufCursor) {
-                pPrimBufCursor = pPrimBufStart + 10;
-                sprt = (SPRT *)pPrimBufStart;
-            }
-            /* Code 0x64 ('d') = SPRT, textured rectangle */
-            sprt->code = 100;
-            sprt->x0 = (short)iTxtDrawX;
-            sprt->y0 = (short)iTxtDrawY;
-            sprt->w = glyph->fgl_width;
-            sprt->h = glyph->fgl_height;
-            sprt->r0 = u8FadeR;
-            sprt->g0 = u8FadeG;
-            sprt->b0 = u8FadeB;
-            sprt->u0 = (char)glyph->fgl_u + u8FontU;
-            sprt->v0 = (char)glyph->fgl_v + u8FontV;
-            sprt->clut = clut;
-            *pCelListTailA = (uint)sprt;
-            /* Copy the SPRT (5 words) for list B */
-            sprtB = sprt + 1;
-            pCelListTailA = &sprt->tag;
-            *sprtB = *sprt;
-            sprt[1].x0 -= halfDx;
-            sprt[1].y0 -= halfDy;
-            *pCelListTailB = (uint)sprtB;
-            /* Move the pen; charXAdjust is -1, so letters overlap by 1 px */
-            iTxtDrawX = iTxtDrawX + pLoadedFontType->charXAdjust + (int)glyph->fgl_width;
-            pCelListTailB = &sprtB->tag;
+        if (ch < pLoadedFontType->firstChar || ch > pLoadedFontType->lastChar) {
+            continue;
         }
-        sprt = (SPRT *)pPrimBufCursor;
+        glyph = &pLoadedFontType->data->fnt_glyphs[ch - pLoadedFontType->firstChar];
+        sprt = DRAW_AllocPrim(10);
+        sprt->code = 0x64;
+        sprt->x0 = (short)iTxtDrawX;
+        sprt->y0 = (short)iTxtDrawY;
+        sprt->w = glyph->fgl_width;
+        sprt->h = glyph->fgl_height;
+        sprt->r0 = u8FadeR;
+        sprt->g0 = u8FadeG;
+        sprt->b0 = u8FadeB;
+        sprt->u0 = (uchar)glyph->fgl_u + u8FontU;
+        sprt->v0 = (uchar)glyph->fgl_v + u8FontV;
+        sprt->clut = clut;
+        sprt[1] = sprt[0];
+        sprt[1].x0 -= halfDx;
+        sprt[1].y0 -= halfDy;
+        DRAW_LinkPrims(&sprt[0].tag, &sprt[1].tag);
+        /* Move the pen; charXAdjust is -1, so letters overlap by 1 px */
+        iTxtDrawX += pLoadedFontType->charXAdjust + glyph->fgl_width;
     }
-    pPrimBufCursor = &sprt->tag;
 }
 
 /* 0x43FA70

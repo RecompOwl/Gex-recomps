@@ -109,126 +109,100 @@ void PlatformPathSkip(Platform *plat, int nPoints)
    Moves a platform along its path (ObjPath: list of small steps). plt_speed = steps per tick in 16.16 */
 void PlatformPathMove(Platform *plat)
 {
-    E_PLAT onlyRidden;
-    int way;
-    int newSpeed;
-    int dxFixed;
-    int dyFixed;
-    int nPoints;
     PathPoint *pos;
     PathPoint *first;
-    ObjPath *pathBack;
-    E_PLAT flags;
-    char dxStep;
-    int speedLimit;
-    E_PLAT endFlags;
-    E_PLAT moveFlags;
-    ObjPath *pathStart;
-    char dy;
-    int maxSpeed;
+    int nPoints;
+    int dx;
+    int dy;
+    bool bRidden;
 
-    if (plat->plt_path != NULL) {
-        /* Moves always, or only while Gex stands, hangs or clings on it */
-        flags = plat->plt_flags;
-        onlyRidden = flags & PLAT_MOVE_WHEN_RIDDEN;
-        if (onlyRidden == 0 || (flags & PLAT_STARTED) != 0 ||
-            (onlyRidden != 0 && pPlayer != NULL &&
-             (pPlayer->gob_platform == (GXObject *)plat || pClimbObject == (GXObject *)plat ||
-              pSolidContact1 == (GXObject *)plat || pSolidContact0 == (GXObject *)plat))) {
-            if (onlyRidden != 0 && (flags & PLAT_KEEP_MOVING) != 0) {
-                plat->plt_flags = flags | PLAT_STARTED;
-            }
-            if ((plat->plt_flags & PLAT_SWING) == 0) {
-                /* Speed (plt_speed) += acceleration (plt_accl), at most plt_maxSpeed */
-                newSpeed = plat->plt_accl + plat->plt_speed;
-                speedLimit = plat->plt_maxSpeed;
-                plat->plt_speed = newSpeed;
-                if (speedLimit != 0 && speedLimit < newSpeed) {
-                    plat->plt_speed = speedLimit;
-                }
-                if (plat->plt_speed < 0) {
-                    plat->plt_speed = 0;
-                }
-            }
-            way = plat->plt_fraction + plat->plt_speed;
-            plat->plt_fraction = way;
-            /* Whole path points for this frame; plt_fraction keeps the fraction */
-            nPoints = way >> 16;
-            pos = plat->plt_pos;
-            plat->plt_fraction = way + nPoints * -0x10000;
-            for (; nPoints != 0; nPoints--) {
-                dxStep = (char)((ObjPath *)pos)->pth_lastPointOffset;
-                endFlags = plat->plt_flags;
-                if ((endFlags & PLAT_BACKWARDS) == 0) {
-                    dy = ((char *)&((ObjPath *)pos)->pth_lastPointOffset)[1];
-                    pos = (PathPoint *)&((ObjPath *)pos)->pth_unused2;
-                }
-                else {
-                    dy = ((char *)&((ObjPath *)pos)->pth_lastPointOffset)[1];
-                    pos = ((ObjPath *)((int)pos - 6))->pth_points;
-                }
-                /* End of the path: event, turn round or start over */
-                if (dxStep == -127) {
-                    plat->gob_flags2 |= OB2_EVENT_ENDPATH;
-                    if ((endFlags & PLAT_PINGPONG) != 0) {
-                        plat->plt_flags = endFlags ^ PLAT_BACKWARDS;
-                    }
-                    if ((plat->plt_flags & PLAT_BACKWARDS) == 0) {
-                        pathStart = plat->plt_path;
-                        dxStep = pathStart->pth_points[0].pp_dx;
-                        dy = pathStart->pth_points[0].pp_dy;
-                        first = pathStart->pth_points;
-                        pos = (PathPoint *)(pathStart + 1);
-                    }
-                    else {
-                        pathBack = plat->plt_path;
-                        dy = *(char *)((int)pathBack->pth_points + (pathBack->pth_lastPointOffset - 3));
-                        first = (PathPoint *)((int)&((ObjPath *)(pathBack->pth_points - 2))->pth_lastPointOffset +
-                                              (uint)pathBack->pth_lastPointOffset);
-                        dxStep = first->pp_dx;
-                        pos = first - 1;
-                    }
-                    if ((plat->plt_flags & PLAT_STOP_AT_END) != 0) {
-                        plat->plt_pos = first;
-                        /* Stop here: next state */
-                        plat->gob_newState = plat->gob_state + 1;
-                        return;
-                    }
-                }
-                dxFixed = dxStep * 0x2000000;
-                moveFlags = plat->plt_flags;
-                dyFixed = dy * 0x2000000;
-                if ((moveFlags & PLAT_BACKWARDS) != 0) {
-                    dxFixed = dxStep * -0x2000000;
-                    dyFixed = dy * -0x2000000;
-                }
-                /* Swing: gains speed downwards, loses it upwards, turns at 0 */
-                plat->gob_yAccl = dxFixed;
-                if ((moveFlags & PLAT_SWING) != 0) {
-                    if (dyFixed > 0) {
-                        plat->plt_speed += plat->plt_accl;
-                    }
-                    if (dyFixed < 0) {
-                        plat->plt_speed -= plat->plt_accl;
-                    }
-                    maxSpeed = plat->plt_maxSpeed;
-                    if (maxSpeed != 0 && maxSpeed < plat->plt_speed) {
-                        plat->plt_speed = maxSpeed;
-                    }
-                    if (plat->plt_speed <= 0) {
-                        plat->plt_speed = -plat->plt_speed;
-                        plat->plt_flags = moveFlags ^ PLAT_BACKWARDS;
-                        nPoints++;
-                        pos = (PathPoint *)((int)(((ObjPath *)pos)->pth_points - 3) +
-                                            (((moveFlags ^ PLAT_BACKWARDS) & PLAT_BACKWARDS) == 0 ? 4 : 0));
-                    }
-                }
-                plat->gob_xpos += dxFixed >> 9;
-                plat->gob_ypos += dyFixed >> 9;
-            }
-            plat->plt_pos = pos;
+    if (plat->plt_path == NULL) {
+        return;
+    }
+    /* Moves always, or only while Gex stands, hangs or clings on it */
+    if ((plat->plt_flags & PLAT_MOVE_WHEN_RIDDEN) != 0) {
+        bRidden = pPlayer != NULL && (pPlayer->gob_platform == (GXObject *)plat || pClimbObject == (GXObject *)plat ||
+                                      pSolidContact1 == (GXObject *)plat || pSolidContact0 == (GXObject *)plat);
+        if ((plat->plt_flags & PLAT_STARTED) == 0 && !bRidden) {
+            return;
+        }
+        if ((plat->plt_flags & PLAT_KEEP_MOVING) != 0) {
+            plat->plt_flags |= PLAT_STARTED;
         }
     }
+    if ((plat->plt_flags & PLAT_SWING) == 0) {
+        /* Speed (plt_speed) += acceleration (plt_accl), at most plt_maxSpeed */
+        plat->plt_speed += plat->plt_accl;
+        if (plat->plt_maxSpeed != 0 && plat->plt_speed > plat->plt_maxSpeed) {
+            plat->plt_speed = plat->plt_maxSpeed;
+        }
+        if (plat->plt_speed < 0) {
+            plat->plt_speed = 0;
+        }
+    }
+    /* Whole path points for this frame; plt_fraction keeps the fraction */
+    plat->plt_fraction += plat->plt_speed;
+    nPoints = plat->plt_fraction >> 16;
+    plat->plt_fraction &= 0xffff;
+    pos = plat->plt_pos;
+    for (; nPoints != 0; nPoints--) {
+        dx = pos->pp_dx;
+        dy = pos->pp_dy;
+        pos += (plat->plt_flags & PLAT_BACKWARDS) != 0 ? -1 : 1;
+        if (dx == -127) {
+            /* End of the path: event, turn round or start over */
+            plat->gob_flags2 |= OB2_EVENT_ENDPATH;
+            if ((plat->plt_flags & PLAT_PINGPONG) != 0) {
+                plat->plt_flags ^= PLAT_BACKWARDS;
+            }
+            if ((plat->plt_flags & PLAT_BACKWARDS) == 0) {
+                first = plat->plt_path->pth_points;
+                pos = first + 1;
+            }
+            else {
+                /* The offset of the last point counts from the start of the path */
+                first = (PathPoint *)((byte *)plat->plt_path + plat->plt_path->pth_lastPointOffset);
+                pos = first - 1;
+            }
+            dx = first->pp_dx;
+            dy = first->pp_dy;
+            if ((plat->plt_flags & PLAT_STOP_AT_END) != 0) {
+                /* Stop here: next state */
+                plat->plt_pos = first;
+                plat->gob_newState = plat->gob_state + 1;
+                return;
+            }
+        }
+        if ((plat->plt_flags & PLAT_BACKWARDS) != 0) {
+            dx = -dx;
+            dy = -dy;
+        }
+        /* Steps of -64 to 63 pixels */
+        dx <<= 25;
+        dy <<= 25;
+        plat->gob_yAccl = dx;
+        if ((plat->plt_flags & PLAT_SWING) != 0) {
+            /* Swing: gains speed downwards, loses it upwards, turns at 0 */
+            if (dy > 0) {
+                plat->plt_speed += plat->plt_accl;
+            }
+            if (dy < 0) {
+                plat->plt_speed -= plat->plt_accl;
+            }
+            if (plat->plt_maxSpeed != 0 && plat->plt_speed > plat->plt_maxSpeed) {
+                plat->plt_speed = plat->plt_maxSpeed;
+            }
+            if (plat->plt_speed <= 0) {
+                plat->plt_speed = -plat->plt_speed;
+                plat->plt_flags ^= PLAT_BACKWARDS;
+                nPoints++;
+                pos += (plat->plt_flags & PLAT_BACKWARDS) != 0 ? -1 : 1;
+            }
+        }
+        plat->gob_xpos += dx >> 9;
+        plat->gob_ypos += dy >> 9;
+    }
+    plat->plt_pos = pos;
 }
 
 /* 0x4344A0

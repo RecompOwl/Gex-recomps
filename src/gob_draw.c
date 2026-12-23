@@ -226,12 +226,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
         /* Large images have several parts: each gets its share of the quad */
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-            poly = (POLY_FT4 *)pPrimBufCursor;
-            pPrimBufCursor += 20;
-            if (pPrimBufEnd < pPrimBufCursor) {
-                poly = (POLY_FT4 *)pPrimBufStart;
-                pPrimBufCursor = pPrimBufStart + 20;
-            }
+            poly = DRAW_AllocPrim(20);
             poly->r0 = (uchar)rgbCode;
             poly->g0 = (uchar)(rgbCode >> 8);
             poly->b0 = (uchar)(rgbCode >> 16);
@@ -276,8 +271,6 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
             poly->v2 = v + part->cdp_height - 1;
             poly->u3 = u + part->cdp_width - 1;
             poly->v3 = v + part->cdp_height - 1;
-            *pCelListTailA = (uint)poly;
-            pCelListTailA = &poly->tag;
             /* Second copy for the interpolated half frame */
             poly[1] = poly[0];
             poly[1].x0 -= interpDx;
@@ -288,8 +281,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
             poly[1].y1 -= interpDy;
             poly[1].y2 -= interpDy;
             poly[1].y3 -= interpDy;
-            *pCelListTailB = (uint)&poly[1];
-            pCelListTailB = &poly[1].tag;
+            DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
         }
     }
 }
@@ -456,12 +448,7 @@ void GOB_DisplayObjectScaled(GXObject *obj)
         rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
         /* Large images have several parts */
         for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-            poly = (POLY_FT4 *)pPrimBufCursor;
-            pPrimBufCursor += 20;
-            if (pPrimBufEnd < pPrimBufCursor) {
-                poly = (POLY_FT4 *)pPrimBufStart;
-                pPrimBufCursor = pPrimBufStart + 20;
-            }
+            poly = DRAW_AllocPrim(20);
             poly->r0 = (uchar)rgbCode;
             poly->g0 = (uchar)(rgbCode >> 8);
             poly->b0 = (uchar)(rgbCode >> 16);
@@ -496,8 +483,6 @@ void GOB_DisplayObjectScaled(GXObject *obj)
             poly->v2 = v + part->cdp_height - 1;
             poly->u3 = u + part->cdp_width - 1;
             poly->v3 = v + part->cdp_height - 1;
-            *pCelListTailA = (uint)poly;
-            pCelListTailA = &poly->tag;
             /* Second copy for the interpolated half frame */
             poly[1] = poly[0];
             poly[1].x0 -= interpDx;
@@ -508,8 +493,7 @@ void GOB_DisplayObjectScaled(GXObject *obj)
             poly[1].y1 -= interpDy;
             poly[1].y2 -= interpDy;
             poly[1].y3 -= interpDy;
-            *pCelListTailB = (uint)&poly[1];
-            pCelListTailB = &poly[1].tag;
+            DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
         }
     }
 }
@@ -591,13 +575,7 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     rgbCode |= (pixc & 0x8080) == 0 ? 0x2c000000 : 0x2e000000;
     /* One textured quad per image part */
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-        poly = (POLY_FT4 *)pPrimBufCursor;
-        pPrimBufCursor += 20;
-        /* Buffer full: start again at the beginning */
-        if (pPrimBufEnd < pPrimBufCursor) {
-            poly = (POLY_FT4 *)pPrimBufStart;
-            pPrimBufCursor = pPrimBufStart + 20;
-        }
+        poly = DRAW_AllocPrim(20);
         poly->r0 = (uchar)rgbCode;
         poly->g0 = (uchar)(rgbCode >> 8);
         poly->b0 = (uchar)(rgbCode >> 16);
@@ -643,12 +621,9 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
         poly->v2 = v + part->cdp_height - 1;
         poly->u3 = u + part->cdp_width - 1;
         poly->v3 = v + part->cdp_height - 1;
-        *pCelListTailA = (uint)poly;
-        pCelListTailA = &poly->tag;
         /* Second copy for draw list B */
         poly[1] = poly[0];
-        *pCelListTailB = (uint)&poly[1];
-        pCelListTailB = &poly[1].tag;
+        DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
     }
 }
 
@@ -792,69 +767,31 @@ void GOB_DisplayObject(GXObject *obj)
 void DrawARect(void *cel, int x, int y, int w, int h, uint rgb555, uint pixc)
 {
     TILE *tile;
-    DR_MODE *mode;
     TILE *tileB;
-    uchar copyB;
-    uchar copyCode;
-    uchar copyG;
-    short copyXy;
+    DR_MODE *mode;
     DR_MODE *modeB;
 
-    if (pPrimBufEnd < pPrimBufCursor + 8) {
-        tile = (TILE *)pPrimBufStart;
-        pPrimBufCursor = pPrimBufStart + 8;
-    }
-    else {
-        tile = (TILE *)pPrimBufCursor;
-        pPrimBufCursor += 8;
-    }
-    if (pPrimBufEnd < pPrimBufCursor + 6) {
-        mode = (DR_MODE *)pPrimBufStart;
-        pPrimBufCursor = pPrimBufStart + 6;
-    }
-    else {
-        mode = (DR_MODE *)pPrimBufCursor;
-        pPrimBufCursor += 6;
-    }
     /* TILE primitive with its own drawing mode, both lists */
+    tile = DRAW_AllocPrim(8);
+    tileB = tile + 1;
+    mode = DRAW_AllocPrim(6);
+    modeB = mode + 1;
     SetDrawMode(mode, 1, 1, 0);
     u16LastTPage = 0;
     tile->code = 0x60;
-    tile->x0 = (short)((uint)x >> 16);
-    tile->y0 = (short)((uint)y >> 16);
-    tile->w = (short)((uint)w >> 16);
-    tile->h = (short)((uint)h >> 16);
-    tile->r0 = (byte)(rgb555 >> 7) & 0xf8;
-    tile->g0 = (byte)(rgb555 >> 2) & 0xf8;
-    tile->b0 = (char)rgb555 << 3;
+    tile->x0 = (short)(x >> 16);
+    tile->y0 = (short)(y >> 16);
+    tile->w = (short)(w >> 16);
+    tile->h = (short)(h >> 16);
+    tile->r0 = (rgb555 >> 7) & 0xf8;
+    tile->g0 = (rgb555 >> 2) & 0xf8;
+    tile->b0 = (uchar)(rgb555 << 3);
     if ((pixc & 0x8080) != 0) {
         /* Half transparent */
         tile->code |= 2;
     }
-    /* Copy for the second list */
-    modeB = mode + 1;
-    mode->tag = (uint)tile;
-    *pCelListTailA = (uint)mode;
-    pCelListTailA = &tile->tag;
-    modeB->tag = mode->tag;
-    mode[1].code[0] = mode->code[0];
-    tileB = tile + 1;
-    mode[1].code[1] = mode->code[1];
-    tileB->tag = tile->tag;
-    copyG = tile->g0;
-    copyB = tile->b0;
-    copyCode = tile->code;
-    tile[1].r0 = tile->r0;
-    tile[1].g0 = copyG;
-    tile[1].b0 = copyB;
-    tile[1].code = copyCode;
-    copyXy = tile->y0;
-    tile[1].x0 = tile->x0;
-    tile[1].y0 = copyXy;
-    copyXy = tile->h;
-    tile[1].w = tile->w;
-    tile[1].h = copyXy;
-    modeB->tag = (uint)tileB;
-    *pCelListTailB = (uint)modeB;
-    pCelListTailB = &tileB->tag;
+    *modeB = *mode;
+    *tileB = *tile;
+    DRAW_LinkPrims(&mode->tag, &modeB->tag);
+    DRAW_LinkPrims(&tile->tag, &tileB->tag);
 }

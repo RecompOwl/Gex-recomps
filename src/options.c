@@ -305,98 +305,37 @@ void OptionsSelectItem(OptionsScreen *obj, int id)
 void OptionsAssignButton(int id, char *glyph)
 {
     MenuItem *item;
+    MenuItem *otherItem;
+    char *oldGlyph;
     int slot;
-    int *pItemId;
-    OptionsButton *button;
-    MenuItem *menuItem;
-    byte *a;
     int otherSlot;
-    byte *b;
-    int diff;
-    OptionsButton *pGlyph;
-    bool less;
-    byte c;
-    byte *oldGlyph;
+    int otherId;
 
     item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
-    oldGlyph = (byte *)item->mi_text;
+    oldGlyph = item->mi_text;
     DEBUG_PrintToDebugger("Trying to make index %d (button %s) be button %s\n", id, oldGlyph, glyph);
     DEBUG_PrintToDebugger("Active gob = %x\n", item);
-    a = oldGlyph;
-    b = (byte *)glyph;
-    do {
-        c = *a;
-        less = c < *b;
-        if (c != *b) {
-            slot = 1 - (uint)less - (uint)(less != 0);
-            goto LAB_0040cbd8;
-        }
-        if (c == 0) {
-            break;
-        }
-        c = a[1];
-        less = c < b[1];
-        if (c != b[1]) {
-            slot = 1 - (uint)less - (uint)(less != 0);
-            goto LAB_0040cbd8;
-        }
-        a += 2;
-        b += 2;
-    } while (c != 0);
-    slot = 0;
-LAB_0040cbd8:
-    if (slot != 0) {
+    if (strcmp(oldGlyph, glyph) != 0) {
         item->mi_text = glyph;
-        slot = 0;
-        pItemId = &aOptionsButtons[0].itemId;
-        do {
-            if (*pItemId == id) {
+        for (slot = 0; slot < 8; slot++) {
+            if (aOptionsButtons[slot].itemId == id) {
                 break;
             }
-            pItemId += 3;
-            slot++;
-        } while (pItemId < &aOptionsButtons[8].itemId);
-        otherSlot = 0;
-        button = aOptionsButtons;
-        do {
-            a = (byte *)glyph;
-            pGlyph = button;
-            do {
-                c = pGlyph->glyph[0];
-                less = c < *a;
-                if (c != *a) {
-                    diff = 1 - (uint)less - (uint)(less != 0);
-                    goto LAB_0040cc34;
-                }
-                if (c == 0) {
-                    break;
-                }
-                c = pGlyph->glyph[1];
-                less = c < a[1];
-                if (c != a[1]) {
-                    diff = 1 - (uint)less - (uint)(less != 0);
-                    goto LAB_0040cc34;
-                }
-                pGlyph = (OptionsButton *)(pGlyph->glyph + 2);
-                a += 2;
-            } while (c != 0);
-            diff = 0;
-        LAB_0040cc34:
-            if (diff == 0) {
-                break;
-            }
-            button++;
-            otherSlot++;
-        } while (button < (OptionsButton *)&aOptionsButtons[8].glyph);
-        if (aOptionsButtons[otherSlot].itemId != -1) {
-            menuItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, aOptionsButtons[otherSlot].itemId);
-            /* The action that had this button gets the old one */
-            DEBUG_PrintToDebugger("Found button %s\n", menuItem->mi_text);
-            menuItem->mi_text = (char *)oldGlyph;
         }
-        diff = aOptionsButtons[otherSlot].itemId;
+        for (otherSlot = 0; otherSlot < 8; otherSlot++) {
+            if (strcmp(aOptionsButtons[otherSlot].glyph, glyph) == 0) {
+                break;
+            }
+        }
+        otherId = aOptionsButtons[otherSlot].itemId;
+        if (otherId != -1) {
+            /* The action that had this button gets the old one */
+            otherItem = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, otherId);
+            DEBUG_PrintToDebugger("Found button %s\n", otherItem->mi_text);
+            otherItem->mi_text = oldGlyph;
+        }
         aOptionsButtons[otherSlot].itemId = aOptionsButtons[slot].itemId;
-        aOptionsButtons[slot].itemId = diff;
+        aOptionsButtons[slot].itemId = otherId;
     }
 }
 

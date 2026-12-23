@@ -3427,12 +3427,12 @@ int iSunSnakeDistance; /* 0x464524 */
 SunSnakeTrail aSunSnakeTrail[8]; /* 0x464528 */
 int iSunSnakeAngle; /* 0x4645A8 */
 int nSunSnakeEndTicks; /* 0x4645AC */
-int aaSunSnakeStages[24]; /* 0x4645B0 */
+int aaSunSnakeStages[8][3]; /* 0x4645B0 */
 SunSnake *apSunSnakeParts[8]; /* 0x464610 */
 IntPoint aSunSnakeVisibleHoles[5]; /* 0x464630 */
 int iSunSnakeSpeed; /* 0x464658 */
 int iSunSnakeAccl; /* 0x46465C */
-int aSunSnakeHeights[32]; /* 0x464660 */
+int aaSunSnakeHeights[8][4]; /* 0x464660 */
 int iSunSnakeState; /* 0x4646F0 */
 int iSunSnakeStartX; /* 0x4646F4 */
 int iSunSnakeTravelled; /* 0x4646F8 */
@@ -3869,7 +3869,7 @@ int iVoiceSituationOverride; /* 0x4A2AD8 */
 uint *pPrimBufEnd; /* 0x4A2ADC */
 uint *pPrimBufStart; /* 0x4A2AE0 */
 uint *pPrimBufCursor; /* 0x4A2AE4 */
-void **pDrawBlockList; /* 0x4A2AE8 */
+M1Block **pDrawBlockList; /* 0x4A2AE8 */
 int iTxtDrawY; /* 0x4A2AEC */
 int iTxtDrawX; /* 0x4A2AF0 */
 FONTType *pLoadedFontType; /* 0x4A2AF4 */

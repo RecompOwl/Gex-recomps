@@ -111,36 +111,25 @@ void SunSnakeAddDebris(SunSnake *obj)
    All 8 parts of the snake to one point, clears their history */
 void SunSnakeResetParts(int x, int y)
 {
-    int *pStage;
-    SunSnake **ppPart;
-    int offset;
-    SunSnake *part;
-    SunSnake *samePart;
+    int i;
 
-    ppPart = apSunSnakeParts;
-    offset = 0;
-    for (pStage = aaSunSnakeStages; pStage < aaSunSnakeStages + 24; pStage += 3) {
-        part = *ppPart;
-        *pStage = 0;
-        pStage[1] = 0;
-        pStage[2] = 0;
-        part->snk_stage = 0;
-        (*ppPart)->gob_currentFrameIndex = 0;
-        samePart = *ppPart;
-        /* offset = part number * 16: one entry of aSunSnakeTrail and 4 heights */
-        aSunSnakeTrail[offset].sst_x2 = x;
-        aSunSnakeHeights[offset * 4] = 0;
-        aSunSnakeTrail[offset].sst_y2 = y;
-        aSunSnakeHeights[offset * 4 + 1] = 0;
-        aSunSnakeTrail[offset].sst_x1 = x;
-        aSunSnakeHeights[offset * 4 + 2] = 0;
-        aSunSnakeTrail[offset].sst_y1 = y;
-        samePart->gob_xold = x;
-        (*ppPart)->gob_yold = y;
-        (*ppPart)->gob_xpos = x;
-        (*ppPart)->gob_ypos = y;
-        ppPart++;
-        offset++;
+    for (i = 0; i < 8; i++) {
+        aaSunSnakeStages[i][0] = 0;
+        aaSunSnakeStages[i][1] = 0;
+        aaSunSnakeStages[i][2] = 0;
+        aSunSnakeTrail[i].sst_x1 = x;
+        aSunSnakeTrail[i].sst_y1 = y;
+        aSunSnakeTrail[i].sst_x2 = x;
+        aSunSnakeTrail[i].sst_y2 = y;
+        aaSunSnakeHeights[i][0] = 0;
+        aaSunSnakeHeights[i][1] = 0;
+        aaSunSnakeHeights[i][2] = 0;
+        apSunSnakeParts[i]->snk_stage = 0;
+        apSunSnakeParts[i]->gob_currentFrameIndex = 0;
+        apSunSnakeParts[i]->gob_xold = x;
+        apSunSnakeParts[i]->gob_yold = y;
+        apSunSnakeParts[i]->gob_xpos = x;
+        apSunSnakeParts[i]->gob_ypos = y;
     }
 }
 
@@ -149,58 +138,43 @@ void SunSnakeResetParts(int x, int y)
 void SunSnakeUpdatePart(SunSnake *part)
 {
     uint arc;
-    int height;
-    int x1;
-    SunSnake *samePart;
     int i;
 
     i = part->snk_part;
-    samePart = apSunSnakeParts[i];
-    aaSunSnakeStages[i * 3 + 2] = aaSunSnakeStages[i * 3 + 1];
-    aaSunSnakeStages[i * 3 + 1] = aaSunSnakeStages[i * 3];
-    x1 = aSunSnakeTrail[i].sst_x1;
-    aaSunSnakeStages[i * 3] = samePart->snk_stage;
-    aSunSnakeTrail[i].sst_x2 = x1;
+    /* Keep the last ticks */
+    aaSunSnakeStages[i][2] = aaSunSnakeStages[i][1];
+    aaSunSnakeStages[i][1] = aaSunSnakeStages[i][0];
+    aaSunSnakeStages[i][0] = apSunSnakeParts[i]->snk_stage;
+    aSunSnakeTrail[i].sst_x2 = aSunSnakeTrail[i].sst_x1;
     aSunSnakeTrail[i].sst_y2 = aSunSnakeTrail[i].sst_y1;
     aSunSnakeTrail[i].sst_x1 = part->gob_xold;
     aSunSnakeTrail[i].sst_y1 = part->gob_yold;
     part->gob_xold = part->gob_xpos;
     part->gob_yold = part->gob_ypos;
-    aSunSnakeHeights[i * 4 + 3] = aSunSnakeHeights[i * 4 + 2];
-    aSunSnakeHeights[i * 4 + 2] = aSunSnakeHeights[i * 4 + 1];
-    aSunSnakeHeights[i * 4 + 1] = aSunSnakeHeights[i * 4];
-    /* Head: height is an arc over the jump; in the last fall it rises to 96 pixels */
-    if (i <= 0) {
-        if (iSunSnakeState != 5) {
-            arc = SunSnakeGetArc(0, iSunSnakeDistance, iSunSnakeTravelled);
-            aSunSnakeHeights[i * 4] = (arc & 0xffffff00) * 96;
-            goto LAB_00439741;
-        }
-        height = iSunSnakeTravelled;
-        if (iSunSnakeTravelled > 0x600000) {
-            height = 0x600000;
-        }
-    }
-    else {
-        /* = aSunSnakeHeights of the part before, 3 ticks ago */
-        height = aSunSnakeHeights[i * 4 - 1];
-    }
-    aSunSnakeHeights[i * 4] = height;
-LAB_00439741:
+    aaSunSnakeHeights[i][3] = aaSunSnakeHeights[i][2];
+    aaSunSnakeHeights[i][2] = aaSunSnakeHeights[i][1];
+    aaSunSnakeHeights[i][1] = aaSunSnakeHeights[i][0];
     if (i > 0) {
+        aaSunSnakeHeights[i][0] = aaSunSnakeHeights[i - 1][3];
         if (iSunSnakeState != 5) {
-            /* = x2, y2 and stage 2 of the part before */
             apSunSnakeParts[i]->gob_xpos = aSunSnakeTrail[i - 1].sst_x2;
             apSunSnakeParts[i]->gob_ypos = aSunSnakeTrail[i - 1].sst_y2;
-            part->snk_stage = aaSunSnakeStages[i * 3 - 1];
-            return;
         }
-        if (i > 0) {
-            /* Last fall: closer together, = x1, y1 of the part before */
+        else {
+            /* Last fall: closer together */
             apSunSnakeParts[i]->gob_xpos = aSunSnakeTrail[i - 1].sst_x1;
             apSunSnakeParts[i]->gob_ypos = aSunSnakeTrail[i - 1].sst_y1;
-            part->snk_stage = aaSunSnakeStages[i * 3 - 1];
         }
+        part->snk_stage = aaSunSnakeStages[i - 1][2];
+    }
+    else if (iSunSnakeState != 5) {
+        /* Head: height is an arc over the jump */
+        arc = SunSnakeGetArc(0, iSunSnakeDistance, iSunSnakeTravelled);
+        aaSunSnakeHeights[i][0] = (arc & 0xffffff00) * 96;
+    }
+    else {
+        /* In the last fall it rises to 96 pixels */
+        aaSunSnakeHeights[i][0] = min(iSunSnakeTravelled, 0x600000);
     }
 }
 
@@ -364,24 +338,23 @@ int SunSnakeUpdate(void)
    Shadow of the snake: every part again, moved to the lower right and larger with the height above the wall */
 void SunSnakeShadowDraw(GXObject *obj)
 {
+    SunSnake *part;
     int offset;
-    SunSnake **ppPart;
-    int *pHeight;
     int height;
+    int i;
 
-    ppPart = apSunSnakeParts;
-    for (pHeight = aSunSnakeHeights; pHeight < &aSunSnakeHeights[32]; pHeight += 4) {
-        height = *pHeight;
+    for (i = 0; i < 8; i++) {
+        part = apSunSnakeParts[i];
+        height = aaSunSnakeHeights[i][0];
         /* Larger with more height */
         offset = (height >> 8) * 160;
-        obj->gob_xScale = ((int)((height / 0x60) & 0xffffff01U) >> 1) + 0x10000;
-        obj->gob_xpos = (*ppPart)->gob_xpos + offset;
-        obj->gob_ypos = (*ppPart)->gob_ypos + offset;
-        obj->gob_angle = (*ppPart)->gob_angle;
-        obj->gob_currentFrameGroup = (*ppPart)->gob_currentFrameGroup;
-        obj->gob_currentFrameIndex = (*ppPart)->gob_currentFrameIndex;
+        obj->gob_xScale = ((int)((height / 96) & 0xffffff01) >> 1) + 0x10000;
+        obj->gob_xpos = part->gob_xpos + offset;
+        obj->gob_ypos = part->gob_ypos + offset;
+        obj->gob_angle = part->gob_angle;
+        obj->gob_currentFrameGroup = part->gob_currentFrameGroup;
+        obj->gob_currentFrameIndex = part->gob_currentFrameIndex;
         GOB_DisplayObjectScaleAndRotate(obj);
-        ppPart++;
     }
 }
 

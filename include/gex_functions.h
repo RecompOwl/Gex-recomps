@@ -292,7 +292,7 @@ int GXINP_GetControlPad(int nPad, int bWait, uint *pBits);
 
 /* object_intro.c */
 void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker);
-uint OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed);
+void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed);
 int OBI_CheckRemoveObject(GXObject *obj);
 void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, void *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
 ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, void *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
@@ -1247,7 +1247,7 @@ void DRAW_CacheInit(void);
 void DRAW_CacheClear(int bResetAll);
 DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image);
 void DRAW_UnpackImage(uint *dst, int *src, int size);
-void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, int data, int depth);
+void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, byte *data, int depth);
 DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image);
 void DRAW_ClearOverlappingSlots(RectT *rect, int bForever);
 void DRAW_AllocStaticVram(RectT *rect);
@@ -1282,7 +1282,7 @@ int TXT_PixelLength(char *text);
 
 /* tilemap.c */
 void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY);
-void RM_DrawScreen(ushort *screen, M1Tile *tiles, int x, int y);
+void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y);
 M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y);
 ushort *RM_GetCellAt(RM_Map *map, uint x, uint y);
 void RM_LinkLoPriCels(void);

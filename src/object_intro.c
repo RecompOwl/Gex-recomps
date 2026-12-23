@@ -26,212 +26,142 @@ void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker)
     bIntroduceAllImmediate = 0;
 }
 
+/* x and y of a map object (oin_InitPos: x pixel in the high word, y pixel in the low word) in 16.16 */
+static int OBI_IntroX(ObjectIntro *intro)
+{
+    return (int)(intro->oin_InitPos & 0xffff0000);
+}
+
+static int OBI_IntroY(ObjectIntro *intro)
+{
+    return (int)(intro->oin_InitPos << 16);
+}
+
+/* Entry i of the list in y order (its order is in the high words of oin_IndexByYNType) */
+static ObjectIntro *OBI_IntroByY(ObjectIntro *intros, int i)
+{
+    return &intros[intros[i].oin_IndexByYNType >> 16];
+}
+
 /* 0x40F910
    Every tick: creates the map objects that come into the spawn window around the screen. isRefreshed = look
    through the whole list
    [OFFICIAL_ALPHA] name verified against alpha 0x164cc (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x164CC
    3DO retail (LaunchMe) address: 0x1AF94 */
-uint OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed)
+void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed)
 {
+    ObjectIntro *intros;
+    ObjectIntro *intro;
     int xLeft;
     int xRight;
     int yTop;
     int yBottom;
-    int last;
-    ObjectIntro *intro;
-    uint idx;
     int dirX;
-    uint *pOrder;
-    int j;
     int dirY;
-    int iBottom2;
-    int iTop;
-    int iBottom;
-    int margin;
-    int iTop2;
-    int iFirst;
-    int iRight;
-    int iLeft;
-    ObjectIntro *intros;
-    uint pos;
+    int last;
+    int i;
 
     /* Map objects are sorted by x; the high words of oin_IndexByYNType list them by y */
     intros = oit->oit_rgOinFirst;
-    margin = oit->oit_dpixIntro;
-    xLeft = camX - margin;
-    xRight = oit->oit_cxScreen + camX + margin;
-    yTop = camY - margin;
-    yBottom = oit->oit_cyScreen + camY + margin;
-    dirX = camX - oit->oit_dxScreen;
     last = oit->oit_cntOin - 1;
+    xLeft = camX - oit->oit_dpixIntro;
+    xRight = camX + oit->oit_cxScreen + oit->oit_dpixIntro;
+    yTop = camY - oit->oit_dpixIntro;
+    yBottom = camY + oit->oit_cyScreen + oit->oit_dpixIntro;
+    dirX = camX - oit->oit_dxScreen;
     dirY = camY - oit->oit_dyScreen;
     /* Full scan after a level start or camera jump */
     if (isRefreshed != 0) {
-        pos = intros->oin_InitPos;
-        intro = intros;
-        for (iFirst = 0; (int)(pos & 0xffff0000) < xLeft && iFirst != last; iFirst++) {
-            intro++;
-            pos = intro->oin_InitPos;
+        for (i = 0; OBI_IntroX(&intros[i]) < xLeft && i != last; i++) {
         }
-        if (iFirst <= 0) {
-            oit->oit_iXL = iFirst;
-        }
-        else {
-            oit->oit_iXL = iFirst - 1;
-        }
-        oit->oit_iXR = iFirst;
+        oit->oit_iXL = i > 0 ? i - 1 : i;
+        oit->oit_iXR = i;
         dirX = 1;
-        pOrder = &intros->oin_IndexByYNType;
-        pos = intros[intros->oin_IndexByYNType >> 16].oin_InitPos;
-        for (j = 0; (int)(pos * 0x10000) < yTop && j != last; j++) {
-            pOrder += 4;
-            pos = intros[*pOrder >> 16].oin_InitPos;
+        for (i = 0; OBI_IntroY(OBI_IntroByY(intros, i)) < yTop && i != last; i++) {
         }
-        if (j <= 0) {
-            oit->oit_iYT = j;
-        }
-        else {
-            oit->oit_iYT = j - 1;
-        }
+        oit->oit_iYT = i > 0 ? i - 1 : i;
+        oit->oit_iYB = i;
         dirY = 1;
-        oit->oit_iYB = j;
     }
-    /* Camera moved left: spawn at the left edge */
+    /* Bit 0x8000 of oin_IndexByYNType = already spawned */
     if (dirX < 0) {
-        iLeft = oit->oit_iXL;
-        intro = intros + iLeft;
-        /* oin_InitPos: x pixel in the high word, y pixel in the low word */
-        for (pos = intros[iLeft].oin_InitPos; xLeft <= (int)(pos & 0xffff0000); pos = intro->oin_InitPos) {
-            /* Bit 0x8000 = already spawned */
-            if (yTop <= (int)(pos * 0x10000) && (int)(pos * 0x10000) <= yBottom &&
-                (intro->oin_IndexByYNType & 0x8000) == 0) {
+        /* Camera moved left: spawn at the left edge */
+        for (i = oit->oit_iXL; OBI_IntroX(&intros[i]) >= xLeft; i--) {
+            intro = &intros[i];
+            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom && (intro->oin_IndexByYNType & 0x8000) == 0) {
                 (*oit->oit_pAddFunc)(intro, oit);
             }
-            if (iLeft == 0) {
+            if (i == 0) {
                 break;
             }
-            iLeft--;
-            intro--;
         }
-        j = oit->oit_iXR;
-        oit->oit_iXL = iLeft;
-        for (intro = intros + j; xRight < (int)(intro->oin_InitPos & 0xffff0000); intro--) {
-            if (j == 0) {
-                goto LAB_0040faa8;
-            }
-            j--;
+        oit->oit_iXL = i;
+        for (i = oit->oit_iXR; OBI_IntroX(&intros[i]) > xRight && i != 0; i--) {
         }
-        if (j < last) {
-            j++;
+        if (OBI_IntroX(&intros[i]) <= xRight && i < last) {
+            i++;
         }
-    LAB_0040faa8:
-        oit->oit_iXR = j;
+        oit->oit_iXR = i;
     }
-    else {
+    else if (dirX > 0) {
         /* Camera moved right: spawn at the right edge */
-        if (dirX > 0) {
-            iRight = oit->oit_iXR;
-            intro = intros + iRight;
-            for (pos = intros[iRight].oin_InitPos; (int)(pos & 0xffff0000) <= xRight; pos = intro->oin_InitPos) {
-                if (yTop <= (int)(pos * 0x10000) && (int)(pos * 0x10000) <= yBottom &&
-                    (intro->oin_IndexByYNType & 0x8000) == 0) {
-                    (*oit->oit_pAddFunc)(intro, oit);
-                }
-                if (iRight == last) {
-                    break;
-                }
-                iRight++;
-                intro++;
+        for (i = oit->oit_iXR; OBI_IntroX(&intros[i]) <= xRight; i++) {
+            intro = &intros[i];
+            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom && (intro->oin_IndexByYNType & 0x8000) == 0) {
+                (*oit->oit_pAddFunc)(intro, oit);
             }
-            j = oit->oit_iXL;
-            oit->oit_iXR = iRight;
-            for (intro = intros + j; (int)(intro->oin_InitPos & 0xffff0000) < xLeft; intro++) {
-                if (last == j) {
-                    goto LAB_0040fb45;
-                }
-                j++;
-            }
-            if (j != 0) {
-                j--;
-            }
-        LAB_0040fb45:
-            oit->oit_iXL = j;
-        }
-    }
-    /* Camera moved up: spawn at the top edge */
-    if (dirY < 0) {
-        iTop = oit->oit_iYT;
-        pOrder = &intros[iTop].oin_IndexByYNType;
-        idx = intros[iTop].oin_IndexByYNType >> 16;
-        for (pos = intros[idx].oin_InitPos; yTop <= (int)(pos * 0x10000); pos = intros[idx].oin_InitPos) {
-            if (xLeft <= (int)(pos & 0xffff0000) && (int)(pos & 0xffff0000) <= xRight &&
-                (intros[idx].oin_IndexByYNType & 0x8000) == 0) {
-                (*oit->oit_pAddFunc)(intros + idx, oit);
-            }
-            if (iTop == 0) {
+            if (i == last) {
                 break;
             }
-            pOrder -= 4;
-            idx = *pOrder >> 16;
-            iTop--;
         }
-        iBottom = oit->oit_iYB;
-        oit->oit_iYT = iTop;
-        pOrder = &intros[iBottom].oin_IndexByYNType;
-        while (yBottom < (int)(intros[*pOrder >> 16].oin_InitPos * 0x10000)) {
-            if (iBottom == 0) {
-                goto LAB_0040fbfd;
-            }
-            pOrder -= 4;
-            iBottom--;
+        oit->oit_iXR = i;
+        for (i = oit->oit_iXL; OBI_IntroX(&intros[i]) < xLeft && i != last; i++) {
         }
-        /* Bug in the game: compares the index with itself, should be with last. Never true, so one entry less
-   is kept (harmless) */
-        if (iBottom < iBottom) {
-            iBottom++;
+        if (OBI_IntroX(&intros[i]) >= xLeft && i != 0) {
+            i--;
         }
-    LAB_0040fbfd:
-        oit->oit_iYB = iBottom;
+        oit->oit_iXL = i;
     }
-    else {
-        /* Camera moved down: spawn at the bottom edge */
-        if (dirY > 0) {
-            iBottom2 = oit->oit_iYB;
-            pOrder = &intros[iBottom2].oin_IndexByYNType;
-            idx = intros[iBottom2].oin_IndexByYNType >> 16;
-            for (pos = intros[idx].oin_InitPos; (int)(pos * 0x10000) <= yBottom; pos = intros[idx].oin_InitPos) {
-                if (xLeft <= (int)(pos & 0xffff0000) && (int)(pos & 0xffff0000) <= xRight &&
-                    (intros[idx].oin_IndexByYNType & 0x8000) == 0) {
-                    (*oit->oit_pAddFunc)(intros + idx, oit);
-                }
-                if (iBottom2 == last) {
-                    break;
-                }
-                pOrder += 4;
-                idx = *pOrder >> 16;
-                iBottom2++;
+    if (dirY < 0) {
+        /* Camera moved up: spawn at the top edge */
+        for (i = oit->oit_iYT; OBI_IntroY(OBI_IntroByY(intros, i)) >= yTop; i--) {
+            intro = OBI_IntroByY(intros, i);
+            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight && (intro->oin_IndexByYNType & 0x8000) == 0) {
+                (*oit->oit_pAddFunc)(intro, oit);
             }
-            iTop2 = oit->oit_iYT;
-            oit->oit_iYB = iBottom2;
-            pOrder = &intros[iTop2].oin_IndexByYNType;
-            while ((int)(intros[*pOrder >> 16].oin_InitPos * 0x10000) < yTop) {
-                if (iTop2 == last) {
-                    goto LAB_0040fcbc;
-                }
-                pOrder += 4;
-                iTop2++;
+            if (i == 0) {
+                break;
             }
-            if (iTop2 != 0) {
-                iTop2--;
-            }
-        LAB_0040fcbc:
-            oit->oit_iYT = iTop2;
         }
+        oit->oit_iYT = i;
+        for (i = oit->oit_iYB; OBI_IntroY(OBI_IntroByY(intros, i)) > yBottom && i != 0; i--) {
+        }
+        /* Bug in the game: here it compares the index with itself instead of with last before it adds one, as the other
+           three cases do. Never true, so one entry less is kept (harmless) */
+        oit->oit_iYB = i;
+    }
+    else if (dirY > 0) {
+        /* Camera moved down: spawn at the bottom edge */
+        for (i = oit->oit_iYB; OBI_IntroY(OBI_IntroByY(intros, i)) <= yBottom; i++) {
+            intro = OBI_IntroByY(intros, i);
+            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight && (intro->oin_IndexByYNType & 0x8000) == 0) {
+                (*oit->oit_pAddFunc)(intro, oit);
+            }
+            if (i == last) {
+                break;
+            }
+        }
+        oit->oit_iYB = i;
+        for (i = oit->oit_iYT; OBI_IntroY(OBI_IntroByY(intros, i)) < yTop && i != last; i++) {
+        }
+        if (OBI_IntroY(OBI_IntroByY(intros, i)) >= yTop && i != 0) {
+            i--;
+        }
+        oit->oit_iYT = i;
     }
     oit->oit_dxScreen = camX;
     oit->oit_dyScreen = camY;
-    return camX;
 }
 
 /* 0x40FCE0

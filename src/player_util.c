@@ -277,60 +277,40 @@ void PlayerBubbleInit(GXObject *bubble, int bRemoved)
    Draw func of an air bubble: rises with a wobble, removed when it leaves water (attribute flag 1) */
 void BubbleDraw(Bubble *obj)
 {
-    int newXVel;
-    int newY;
-    int newX;
-    int yAccl;
-    int yVel;
-    int xVel;
-
     if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
         return;
     }
     /* Rise speed goes to iBubbleRiseSpeed */
-    yVel = obj->gob_yVel;
-    if (yVel < iBubbleRiseSpeed) {
-        yAccl = iBubbleYAccl;
-        obj->gob_yVel = yVel + yAccl;
+    if (obj->gob_yVel < iBubbleRiseSpeed) {
+        obj->gob_yVel += iBubbleYAccl;
     }
-    else if (iBubbleRiseSpeed < yVel) {
-        obj->gob_yVel = yVel - iBubbleYAccl;
+    else if (obj->gob_yVel > iBubbleRiseSpeed) {
+        obj->gob_yVel -= iBubbleYAccl;
     }
     if (obj->bub_bSlowedDown == 0) {
         /* First slow down sideways */
-        xVel = obj->gob_xVel;
-        if (xVel >= 0) {
-            if (iBubbleDriftSpeed < xVel) {
-                obj->gob_xVel = xVel - iBubbleXFriction;
-            }
-            else {
-                obj->bub_bSlowedDown = 1;
-            }
-            goto LAB_00420e18;
+        if (obj->gob_xVel >= 0 && obj->gob_xVel > iBubbleDriftSpeed) {
+            obj->gob_xVel -= iBubbleXFriction;
         }
-        if (-xVel == iBubbleDriftSpeed || -iBubbleDriftSpeed < xVel) {
+        else if (obj->gob_xVel < 0 && obj->gob_xVel < -iBubbleDriftSpeed) {
+            obj->gob_xVel += iBubbleXFriction;
+        }
+        else {
             obj->bub_bSlowedDown = 1;
-            goto LAB_00420e18;
         }
-        newXVel = iBubbleXFriction + xVel;
+    }
+    else if (obj->bub_driftTicks > 0) {
+        obj->bub_driftTicks--;
     }
     else {
-        if (obj->bub_driftTicks > 0) {
-            obj->bub_driftTicks--;
-            goto LAB_00420e18;
-        }
         /* Then a new random drift every few ticks */
         obj->bub_driftTicks = nBubbleDriftMin + UTL_ReallyRandom(nBubbleDriftRange);
-        newXVel = ((UTL_ReallyRandom(9) - 4) * 0x10000) >> 2;
+        obj->gob_xVel = ((UTL_ReallyRandom(9) - 4) * 0x10000) >> 2;
     }
-    obj->gob_xVel = newXVel;
-LAB_00420e18:
-    newX = obj->gob_xVel + obj->gob_xpos;
-    obj->gob_xpos = newX;
-    newY = obj->gob_yVel + obj->gob_ypos;
-    obj->gob_ypos = newY;
-    /* Left the water: gone */
-    if ((M1_GetAttributeFlagsAt(newX, newY) & TIL_WATER) == 0) {
+    obj->gob_xpos += obj->gob_xVel;
+    obj->gob_ypos += obj->gob_yVel;
+    if ((M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_WATER) == 0) {
+        /* Left the water: gone */
         GOB_RemoveObject((GXObject *)obj);
         return;
     }
@@ -624,96 +604,62 @@ void PlayerCheckWalls(M1Level *lev, GXPlayer *player)
    xpos += xVel (slowed in water) */
 void PlayerMoveX(GXPlayer *player)
 {
-    int limit;
     int slowdown;
-    int newVel;
-    int accl;
+    bool bFriction;
 
-    accl = player->gob_xAccl;
-    newVel = player->gob_xVel + accl;
-    player->gob_xVel = newVel;
-    if (newVel < 0) {
-        /* No pad input: friction 1/8 pixel per tick */
-        if (accl == 0 && (auPlayerStateFlags[player->gob_state] & PSF_FRICTION) != 0) {
-            player->gob_xVel = newVel + 0x2000;
-            if (newVel + 0x2000 > 0) {
-                player->gob_xVel = 0;
-            }
+    /* No pad input: friction 1/8 pixel per tick */
+    bFriction = player->gob_xAccl == 0 && (auPlayerStateFlags[player->gob_state] & PSF_FRICTION) != 0;
+    player->gob_xVel += player->gob_xAccl;
+    if (player->gob_xVel < 0) {
+        if (bFriction) {
+            player->gob_xVel = min(player->gob_xVel + 0x2000, 0);
         }
-        limit = -player->gob_maxxVel;
-        if (limit <= player->gob_xVel) {
-            goto LAB_00421491;
-        }
+        player->gob_xVel = max(player->gob_xVel, -player->gob_maxxVel);
     }
-    else {
-        if (newVel <= 0) {
-            goto LAB_00421491;
+    else if (player->gob_xVel > 0) {
+        if (bFriction) {
+            player->gob_xVel = max(player->gob_xVel - 0x2000, 0);
         }
-        if (accl == 0 && (auPlayerStateFlags[player->gob_state] & PSF_FRICTION) != 0) {
-            player->gob_xVel = newVel - 0x2000;
-            if (newVel - 0x2000 < 0) {
-                player->gob_xVel = 0;
-            }
-        }
-        limit = player->gob_maxxVel;
-        if (player->gob_xVel <= limit) {
-            goto LAB_00421491;
-        }
+        player->gob_xVel = min(player->gob_xVel, player->gob_maxxVel);
     }
-    player->gob_xVel = limit;
-LAB_00421491:
     PlayerApplyConveyors(player);
     PlayerApplySuctionX(player);
     /* Slower in water */
     slowdown = PlayerGetWaterSlowdown(player);
     if (slowdown == 0) {
         player->gob_xpos += player->gob_xVel;
-        return;
     }
-    player->gob_xpos += player->gob_xVel / slowdown;
+    else {
+        player->gob_xpos += player->gob_xVel / slowdown;
+    }
 }
 
 /* 0x4214D0
    YVel += yAccl clamped to maxyVel, tube pull, then ypos += yVel (slowed in water) */
 void PlayerMoveY(GXPlayer *player)
 {
-    int limit;
     int slowdown;
-    int newVel;
-    int maxVel;
-    int yVel;
 
     /* Gravity, limited to gob_maxyVel */
-    newVel = player->gob_yAccl + player->gob_yVel;
-    maxVel = player->gob_maxyVel;
-    player->gob_yVel = newVel;
-    if (newVel < 0) {
-        limit = -maxVel;
-        if (-newVel == maxVel || limit < newVel) {
-            goto LAB_00421504;
-        }
+    player->gob_yVel += player->gob_yAccl;
+    if (player->gob_yVel < 0) {
+        player->gob_yVel = max(player->gob_yVel, -player->gob_maxyVel);
     }
     else {
-        limit = maxVel;
-        if (newVel <= maxVel) {
-            goto LAB_00421504;
-        }
+        player->gob_yVel = min(player->gob_yVel, player->gob_maxyVel);
     }
-    player->gob_yVel = limit;
-LAB_00421504:
     PlayerApplySuctionY(player);
     slowdown = PlayerGetWaterSlowdown(player);
     if (slowdown == 0) {
         player->gob_ypos += player->gob_yVel;
-        return;
     }
-    yVel = player->gob_yVel;
-    /* In water: up at 1.5 / slowdown, down at 1 / slowdown */
-    if (yVel <= 0) {
-        player->gob_ypos += (0x18000 / slowdown >> 8) * (yVel >> 8);
-        return;
+    else if (player->gob_yVel <= 0) {
+        /* In water: up at 1.5 / slowdown, down at 1 / slowdown */
+        player->gob_ypos += (0x18000 / slowdown >> 8) * (player->gob_yVel >> 8);
     }
-    player->gob_ypos += yVel / slowdown;
+    else {
+        player->gob_ypos += player->gob_yVel / slowdown;
+    }
 }
 
 /* 0x421560
@@ -756,49 +702,38 @@ int PlayerFollowGround(M1Level *lev, GXPlayer *player)
    requests the land sound (0x81) */
 int PlayerCheckLanding(GXPlayer *player)
 {
+    FrameInfo fi;
+    int savedAngle;
+    int feet;
+    int offset;
     int step;
     int landed;
-    int offset;
-    int feetOffset;
-    FrameInfo fi;
 
-    feetOffset = 0;
-    offset = player->gob_angle;
     /* Lowest point of the upright picture */
+    savedAngle = player->gob_angle;
     player->gob_angle = 0;
+    feet = 0;
     if (CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0) {
-        feetOffset = fi.fi_bottom - player->gob_ypos;
+        feet = fi.fi_bottom - player->gob_ypos;
     }
-    /* Go from the feet of the last tick to the feet now in steps of 6 px, so that he cannot fall through thin
-   floors */
-    player->gob_angle = offset;
-    step = -0x60000;
+    player->gob_angle = savedAngle;
+    /* Go from the feet of the last tick to the feet now in steps of 6 px, so that he cannot fall through thin floors */
     offset = player->gob_yold - player->gob_ypos + iPlayerFeetOffset;
-    iPlayerFeetOffset = feetOffset;
-    if (offset < feetOffset) {
-        step = 0x60000;
-    }
+    iPlayerFeetOffset = feet;
+    step = offset < feet ? 0x60000 : -0x60000;
     do {
         offset += step;
-        if (step <= 0) {
-            if (offset < feetOffset) {
-                offset = feetOffset;
-            }
-        }
-        else if (feetOffset < offset) {
-            offset = feetOffset;
+        if (step > 0 ? offset > feet : offset < feet) {
+            offset = feet;
         }
         landed = GOB_CheckLanding((GXObject *)player, offset);
-        if (landed != 0) {
-            /* Falling: put him exactly on the ground */
-            player->gob_ypos += offset;
-            if (player->gob_yVel >= 0) {
-                PlayerFollowGround(pLevData, player);
-            }
-            break;
-        }
-    } while (offset != feetOffset);
+    } while (landed == 0 && offset != feet);
     if (landed != 0) {
+        /* Put him exactly on the ground */
+        player->gob_ypos += offset;
+        if (player->gob_yVel >= 0) {
+            PlayerFollowGround(pLevData, player);
+        }
         iPlayerSoundRequest = 129;
         iBumperChain = 0;
     }
