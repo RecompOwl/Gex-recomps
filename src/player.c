@@ -261,6 +261,74 @@ void PlayerDoit(GXObject *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
+/* Makes the swallowed power-up one of the 4 breaths; an old one goes on the stack */
+static void PlayerStartBreath(int powerUp, int element)
+{
+    PlayerStorePowerUp();
+    iBreathPowerUp = powerUp;
+    iBreathElement = element;
+    bBreathReady = 1;
+    iBreathColour = 0;
+    iBreathSparkPos = 0;
+}
+
+/* Activation sphere: a copy of Gex with another animation (21 = back half, 22 = front half), 24 pixels higher in most
+   states */
+static void PlayerDrawPowerUpSphere(GXObject *playerObj, int group, ushort *plut, uint pixc)
+{
+    GXObject effect;
+    GXObFrame *frame;
+
+    effect = *playerObj;
+    effect.gob_objectLoadData = pPlayerObjectLoadData;
+    effect.gob_currentFrameGroup = group;
+    effect.gob_currentFrameIndex = aPowerUpAnim[iPowerUpAnimStep].pas_frame;
+    effect.gob_xScale = aPowerUpAnim[iPowerUpAnimStep].pas_scale;
+    effect.gob_yScale = effect.gob_xScale;
+    effect.gob_plut = plut;
+    effect.gob_pixc = pixc;
+    if (aiPlayerStateYOffset[playerObj->gob_state] == 0) {
+        effect.gob_ypos -= 0x180000;
+    }
+    frame = GOB_GetFrameNoFallback(&effect);
+    if (frame != NULL && frame->gxfrm_images != NULL) {
+        UTL_AdjustPLUT(frame->gxfrm_images[0]->gximg_plut, plut, aPowerUpSphereColour[iActivatingPowerUp].hsv_hue,
+                       aPowerUpSphereColour[iActivatingPowerUp].hsv_saturation,
+                       aPowerUpSphereColour[iActivatingPowerUp].hsv_value);
+    }
+    GOB_DisplayObjectScaleAndRotate(&effect);
+}
+
+/* Invincibility swirl: animation 36 = half behind Gex, 35 = half in front of him */
+static void PlayerDrawSwirl(GXObject *playerObj, int group)
+{
+    GXObject effect;
+    FrameInfo bounds;
+    uint fit;
+
+    fit = auPlayerStateFlags[playerObj->gob_state] >> 28;
+    effect = *playerObj;
+    effect.gob_objectLoadData = pPlayerObjectLoadData;
+    effect.gob_currentFrameGroup = group;
+    effect.gob_currentFrameIndex = iSwirlFrame;
+    effect.gob_pixc = auInvincibilityPixc[iInvincibilityPhase];
+    effect.gob_plut = NULL;
+    if (CLD_ComputeAngleEdges(playerObj, &bounds) == 0) {
+        effect.gob_xpos -= aSwirlFit[fit].swf_xOffset;
+        effect.gob_ypos -= aSwirlFit[fit].swf_yOffset;
+    }
+    else {
+        effect.gob_xpos = (bounds.fi_right + bounds.fi_left) >> 1;
+        effect.gob_ypos = (bounds.fi_bottom + bounds.fi_top) >> 1;
+    }
+    effect.gob_xScale = (aSwirlFit[fit].swf_xScale >> 8) * (effect.gob_xScale >> 8);
+    effect.gob_yScale = (aSwirlFit[fit].swf_yScale >> 8) * (effect.gob_yScale >> 8);
+    if (fit == 1) {
+        effect.gob_angle = 0;
+    }
+    GOB_DisplayObjectScaleAndRotate(&effect);
+}
+
 /* 0x416320
    Draws Gex with everything around him. Order: activation sphere (back half), invincibility swirl (behind),
    Gex in breath colours, jump sparkles, ghosts of the speed power-up, Gex, invincibility swirl (front),
@@ -271,94 +339,38 @@ void PlayerDoit(GXObject *obj)
    3DO retail (LaunchMe) address: 0x3EA74 */
 void PlayerDisplay(GXObject *playerObj)
 {
-    GXObFrame *backFrame;
-    int bShake;
     GXObFrame *frame;
-    int nMix;
-    int n4;
-    int n8;
-    uint random;
     Particle *sparkle;
-    ushort sparkColour;
-    GXObFrame *frontFrame;
-    int bRecolour;
-    uint colour;
-    int nSparks;
-    ushort *plutDst;
-    uint fitBehind;
-    int i;
-    uint fitFront;
-    int ghost;
+    GXLoadObject *origLoadData;
+    ushort *plut;
+    ushort colour;
+    uint origPixc;
+    uint random;
+    E_OB origFlags;
+    int origX;
+    int origY;
+    int origAngle;
+    int origXScale;
+    int origYScale;
+    int origGroup;
+    int origIndex;
     int startSound;
-    uint *ghostPixc;
-    FrameInfo bounds;
-    GXObject effect;
-    int sparkleY;
-    int newGhost;
-    bool bAtOnce;
-    int savedAngle;
-    int healthSound;
-    int twoCols8;
-    int twoCols4;
-    int hurtSavedIndex;
-    int savedYScale;
-    uint pixc;
-    ushort *plutSrc;
-    ushort *sparkDst;
-    uint *mixSrc;
-    int shiftY;
-    int hurtSavedGroup;
-    int shadowSavedY;
-    int savedY;
-    int hurtSavedAngle;
-    int shadowSavedX;
-    int breathSavedX;
+    int ghost;
+    int bShake;
+    int bRecolour;
+    int i;
     bool bDrawPlain;
-    GXLoadObject *playerLoadData;
-    E_OB savedFlags;
-    int savedGroup;
-    int savedIndex;
-    GXLoadObject *savedLoadData;
-    int savedXScale;
-    uint twoColours;
+    bool bAtOnce;
 
     bDrawPlain = true;
     bAtOnce = false;
-    savedLoadData = playerObj->gob_objectLoadData;
-    if (iFreezeTime == 0) {
-        goto switchD_004166d3_caseD_b1;
-    }
-    if (bPowerUpAnimRunning == 0) {
-        if (nHurtFreezeTimer != 0) {
-            if (nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
-                /* Last 9 ticks of the stop after a hit: draw the hurt pose instead of the current one */
-                hurtSavedAngle = playerObj->gob_angle;
-                hurtSavedGroup = playerObj->gob_currentFrameGroup;
-                hurtSavedIndex = playerObj->gob_currentFrameIndex;
-                if ((auPlayerStateFlags[playerObj->gob_state] & 0xf0000000) == PSF_CAM_DUCK) {
-                    playerObj->gob_angle = 0;
-                }
-                playerObj->gob_currentFrameGroup = aiPlayerStateHurtGroup[playerObj->gob_state];
-                playerObj->gob_currentFrameIndex = 0;
-                playerObj->gob_objectLoadData = pPlayerObjectLoadData;
-                GOB_DisplayObjectScaleAndRotate(playerObj);
-                playerObj->gob_objectLoadData = savedLoadData;
-                playerObj->gob_angle = hurtSavedAngle;
-                playerObj->gob_currentFrameGroup = hurtSavedGroup;
-                playerObj->gob_currentFrameIndex = hurtSavedIndex;
-            }
-            if (nHurtFreezeTimer != 0 && bPowerUpAnimRunning == 0) {
-                goto LAB_004170fb;
-            }
-        }
-    }
-    else {
+    origLoadData = playerObj->gob_objectLoadData;
+    if (iFreezeTime != 0 && bPowerUpAnimRunning != 0) {
         /* Power-up just eaten: sounds, and the kinds that work at once (extra life, health) */
         startSound = 0;
         switch (iActivatingPowerUp) {
         case PU_EXTRA_LIFE:
             if (nLives < 99) {
-                /* 0: extra life */
                 nLives++;
             }
             bAtOnce = true;
@@ -366,36 +378,36 @@ void PlayerDisplay(GXObject *playerObj)
             break;
         case PU_INVINCIBILITY:
             SND_VoicePlay(75);
-        case PU_ICE_BREATH:
-        case PU_FIRE_BREATH:
-        case PU_ELECTRIC_BREATH:
-        case PU_SUPER_JUMP:
-        case 0xb1:
             startSound = 115;
             break;
         case PU_SPEED:
             SND_VoicePlay(93);
             startSound = 115;
             break;
+        case PU_ICE_BREATH:
+        case PU_FIRE_BREATH:
+        case PU_ELECTRIC_BREATH:
+        case PU_SUPER_JUMP:
+        case 0xb1:
+            /* 0xb1 = fourth breath */
+            startSound = 115;
+            break;
         case PU_DRAGONFLY:
             break;
         case PU_EXTRA_PAW:
+            /* One more health container and full health. It also turns on bBouncePowerUp, but only when the animation
+               runs, and this kind skips it */
             if (nPawContainers < 6) {
-                /* 7: one more health container and full health. It also turns on bBouncePowerUp, but only when the
-   animation runs, and this kind skips it */
                 nPawContainers++;
                 iHealthPoints = nPawContainers;
             }
-            healthSound = 145;
             bAtOnce = true;
-            GOB_MakeSound(playerObj, healthSound, 128, 96);
+            GOB_MakeSound(playerObj, 145, 128, 96);
             break;
         case PU_FULL_HEALTH:
-            /* 9: full health */
             iHealthPoints = nPawContainers;
-            healthSound = 147;
             bAtOnce = true;
-            GOB_MakeSound(playerObj, healthSound, 128, 96);
+            GOB_MakeSound(playerObj, 147, 128, 96);
             break;
         default:
             GOB_MakeSound(playerObj, 145, 128, 96);
@@ -430,7 +442,7 @@ void PlayerDisplay(GXObject *playerObj)
         else {
             if ((aPowerUpAnim[iPowerUpAnimStep].pas_scale & 1) != 0) {
                 /* Middle of the animation (largest sphere): switch the power-up on. The dragonfly (kind 3) has no case
-   here: cut, only its picture is left. In the alpha Gex could fly with it (wiki) */
+                   here: cut, only its picture is left. In the alpha Gex could fly with it (wiki) */
                 switch (iActivatingPowerUp) {
                 case PU_INVINCIBILITY:
                     bInvincibilityPowerUp = 1;
@@ -444,21 +456,14 @@ void PlayerDisplay(GXObject *playerObj)
                     nSpeedPowerUpTicks = 600;
                     break;
                 case PU_ICE_BREATH:
-                    /* A new breath: the old one goes on the stack */
-                    PlayerStorePowerUp();
-                    iBreathPowerUp = PU_ICE_BREATH;
-                    iBreathElement = 2;
-                    goto LAB_004165a8;
+                    PlayerStartBreath(PU_ICE_BREATH, 2);
+                    break;
                 case PU_FIRE_BREATH:
-                    PlayerStorePowerUp();
-                    iBreathPowerUp = PU_FIRE_BREATH;
-                    iBreathElement = 0;
-                    goto LAB_004165a8;
+                    PlayerStartBreath(PU_FIRE_BREATH, 0);
+                    break;
                 case PU_ELECTRIC_BREATH:
-                    PlayerStorePowerUp();
-                    iBreathPowerUp = PU_ELECTRIC_BREATH;
-                    iBreathElement = 1;
-                    goto LAB_004165a8;
+                    PlayerStartBreath(PU_ELECTRIC_BREATH, 1);
+                    break;
                 case PU_EXTRA_PAW:
                     bBouncePowerUp = 1;
                     break;
@@ -467,253 +472,174 @@ void PlayerDisplay(GXObject *playerObj)
                     nJumpSparkleTimer = 0;
                     break;
                 case 0xb1:
-                    PlayerStorePowerUp();
-                    iBreathPowerUp = 177;
-                    iBreathElement = 3;
-                LAB_004165a8:
-                    bBreathReady = 1;
-                    iBreathColour = 0;
-                    iBreathSparkPos = 0;
+                    PlayerStartBreath(0xb1, 3);
                 }
             }
-            /* Activation sphere, back half: a copy of Gex with animation 21, 24 pixels higher in most states */
-            effect = *playerObj;
-            effect.gob_objectLoadData = pPlayerObjectLoadData;
-            effect.gob_currentFrameGroup = 21;
-            effect.gob_currentFrameIndex = aPowerUpAnim[iPowerUpAnimStep].pas_frame;
-            effect.gob_xScale = aPowerUpAnim[iPowerUpAnimStep].pas_scale;
-            effect.gob_plut = auSphereBackPlut;
-            effect.gob_pixc = uSphereBackPixc;
-            effect.gob_ypos -= aiPlayerStateYOffset[playerObj->gob_state] == 0 ? 0x180000 : 0;
-            effect.gob_yScale = effect.gob_xScale;
-            backFrame = GOB_GetFrameNoFallback(&effect);
-            if (backFrame != NULL && backFrame->gxfrm_images != NULL) {
-                UTL_AdjustPLUT((*backFrame->gxfrm_images)->gximg_plut, auSphereBackPlut,
-                               aPowerUpSphereColour[iActivatingPowerUp].hsv_hue,
-                               aPowerUpSphereColour[iActivatingPowerUp].hsv_saturation,
-                               aPowerUpSphereColour[iActivatingPowerUp].hsv_value);
-            }
-            GOB_DisplayObjectScaleAndRotate(&effect);
-        }
-    switchD_004166d3_caseD_b1:
-        if (nHurtFreezeTimer != 0 && bPowerUpAnimRunning == 0) {
-            goto LAB_004170fb;
+            PlayerDrawPowerUpSphere(playerObj, 21, auSphereBackPlut, uSphereBackPixc);
         }
     }
-    if (iFreezeTime == 0 && playerObj->gob_flashTime != 0) {
-        playerObj->gob_flashTime--;
-    }
-    /* Blinking after a hit */
-    pixc = auFlashPixc[playerObj->gob_flashTime & 3];
-    playerObj->gob_pixc = pixc;
-    if (bDrawFaceShadow != 0) {
-        /* Dark copy 4 pixels lower = shadow on the background wall */
-        shadowSavedX = playerObj->gob_xpos;
-        shadowSavedY = playerObj->gob_ypos;
-        playerObj->gob_ypos = shadowSavedY + 0x40000;
-        playerObj->gob_pixc = 0x810081;
+    else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
+        /* Last 9 ticks of the stop after a hit: draw the hurt pose instead of the current one */
+        origAngle = playerObj->gob_angle;
+        origGroup = playerObj->gob_currentFrameGroup;
+        origIndex = playerObj->gob_currentFrameIndex;
+        if ((auPlayerStateFlags[playerObj->gob_state] & 0xf0000000) == PSF_CAM_DUCK) {
+            playerObj->gob_angle = 0;
+        }
+        playerObj->gob_currentFrameGroup = aiPlayerStateHurtGroup[playerObj->gob_state];
+        playerObj->gob_currentFrameIndex = 0;
+        playerObj->gob_objectLoadData = pPlayerObjectLoadData;
         GOB_DisplayObjectScaleAndRotate(playerObj);
-        playerObj->gob_xpos = shadowSavedX;
-        playerObj->gob_ypos = shadowSavedY;
-        playerObj->gob_pixc = pixc;
+        playerObj->gob_objectLoadData = origLoadData;
+        playerObj->gob_angle = origAngle;
+        playerObj->gob_currentFrameGroup = origGroup;
+        playerObj->gob_currentFrameIndex = origIndex;
     }
-    if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
-        /* Invincibility swirl, the half behind Gex (animation 36) */
-        iSwirlFrame++;
-        fitBehind = auPlayerStateFlags[playerObj->gob_state] >> 28;
-        if (iSwirlFrame > 2) {
-            iSwirlFrame = 0;
+    if (nHurtFreezeTimer == 0 || bPowerUpAnimRunning != 0) {
+        if (iFreezeTime == 0 && playerObj->gob_flashTime != 0) {
+            playerObj->gob_flashTime--;
         }
-        effect = *playerObj;
-        effect.gob_objectLoadData = pPlayerObjectLoadData;
-        effect.gob_currentFrameGroup = 36;
-        effect.gob_currentFrameIndex = iSwirlFrame;
-        effect.gob_pixc = auInvincibilityPixc[iInvincibilityPhase];
-        effect.gob_plut = NULL;
-        if (CLD_ComputeAngleEdges(playerObj, &bounds) == 0) {
-            effect.gob_xpos -= aSwirlFit[fitBehind].swf_xOffset;
-            effect.gob_ypos -= aSwirlFit[fitBehind].swf_yOffset;
+        /* Blinking after a hit */
+        playerObj->gob_pixc = auFlashPixc[playerObj->gob_flashTime & 3];
+        if (bDrawFaceShadow != 0) {
+            /* Dark copy 4 pixels lower = shadow on the background wall */
+            origX = playerObj->gob_xpos;
+            origY = playerObj->gob_ypos;
+            origPixc = playerObj->gob_pixc;
+            playerObj->gob_ypos += 0x40000;
+            playerObj->gob_pixc = 0x810081;
+            GOB_DisplayObjectScaleAndRotate(playerObj);
+            playerObj->gob_xpos = origX;
+            playerObj->gob_ypos = origY;
+            playerObj->gob_pixc = origPixc;
         }
-        else {
-            effect.gob_xpos = (bounds.fi_right + bounds.fi_left) >> 1;
-            effect.gob_ypos = (bounds.fi_bottom + bounds.fi_top) >> 1;
-        }
-        effect.gob_xScale = (aSwirlFit[fitBehind].swf_xScale >> 8) * (effect.gob_xScale >> 8);
-        effect.gob_yScale = (aSwirlFit[fitBehind].swf_yScale >> 8) * (effect.gob_yScale >> 8);
-        if (fitBehind == 1) {
-            effect.gob_angle = 0;
-        }
-        GOB_DisplayObjectScaleAndRotate(&effect);
-    }
-    playerObj->gob_plut = NULL;
-    if (bInBonusLev == 0 && bBreathReady != 0) {
-        /* From here the compiler keeps saved values of Gex in the unused memory of effect and bounds */
-        breathSavedX = playerObj->gob_xpos;
-        effect.gob_node.nd_next = (NodeType *)playerObj->gob_ypos;
-        bDrawPlain = false;
-        bounds.fi_frame = (GXObFrame *)playerObj->gob_pixc;
-        switch (iBreathElement) {
-        case 0:
-            bShake = 0;
-            bRecolour = 1;
-            break;
-        case 1:
-            bShake = 0;
-            bRecolour = 1;
-            break;
-        case 2:
-            bShake = 0;
-            bRecolour = 1;
-            break;
-        case 3:
-            bShake = 0;
-            bRecolour = 1;
-            break;
-        default:
-            bShake = (int)effect.gob_node.nd_next;
-            bRecolour = (int)effect.gob_node.nd_next;
-        }
-        if ((NodeType *)bShake != NULL) {
-            /* Shaking effect, off for all four breaths */
-            if (aiCircleOffsets[iBreathSparkPos] == -0x80000000) {
-                iBreathSparkPos = 0;
+        if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
+            iSwirlFrame++;
+            if (iSwirlFrame > 2) {
+                iSwirlFrame = 0;
             }
-            playerObj->gob_xpos += aiCircleOffsets[iBreathSparkPos];
-            iBreathSparkPos++;
-            playerObj->gob_ypos += aiCircleOffsets[iBreathSparkPos];
-            iBreathSparkPos++;
+            PlayerDrawSwirl(playerObj, 36);
         }
-        if ((NodeType *)bRecolour == NULL) {
-            playerObj->gob_plut = apBreathColours[iBreathElement] + 2;
-        }
-        else {
-            frame = GOB_GetFrame(playerObj);
-            if (frame != NULL) {
-                switch (iBreathElement) {
-                case 0:
-                case 2:
-                case 3:
-                    /* Fire, ice, fourth breath: mix every colour half and half with the current one */
-                    colour = (uint)apBreathColours[iBreathElement][iBreathColour + 2];
-                    if (colour == 0xffff) {
-                        iBreathColour = 0;
-                        colour = (uint)apBreathColours[iBreathElement][3];
-                    }
-                    else if (colour == 0) {
-                        colour = (uint)apBreathColours[iBreathElement][3];
-                    }
-                    mixSrc = (uint *)(*frame->gxfrm_images)->gximg_plut;
-                    uBreathPlutHeader = mixSrc[-1] | 0xffffff00;
-                    for (nMix = 0; nMix < 128; nMix++) {
-                        twoColours = *mixSrc;
-                        mixSrc++;
-                        *(uint *)&auBreathPlut[nMix * 2] =
-                            ((twoColours & 0x7bde7bde) >> 1) +
-                            ((((colour | (colour << 16)) >> 1) & 0x3def3def) | 0x80008000);
-                    }
-                    auBreathPlut[0] = 0;
-                    break;
-                case 1:
-                    if (playerObj->gob_currentFrameIndex >= 0) {
-                        /* Electric breath: 15 neighbouring palette entries get the bright colour and run
-   through the palette */
-                        sparkColour = apBreathColours[iBreathElement][iBreathColour + 2];
-                        if (sparkColour == 0xffff) {
+        playerObj->gob_plut = NULL;
+        if (bInBonusLev == 0 && bBreathReady != 0) {
+            bDrawPlain = false;
+            origX = playerObj->gob_xpos;
+            origY = playerObj->gob_ypos;
+            origPixc = playerObj->gob_pixc;
+            /* The same for all four breaths: no shaking, changed palette */
+            bShake = 0;
+            bRecolour = 1;
+            if (bShake != 0) {
+                /* Shaking effect, never used */
+                if (aiCircleOffsets[iBreathSparkPos] == 0x80000000) {
+                    iBreathSparkPos = 0;
+                }
+                playerObj->gob_xpos += aiCircleOffsets[iBreathSparkPos];
+                iBreathSparkPos++;
+                playerObj->gob_ypos += aiCircleOffsets[iBreathSparkPos];
+                iBreathSparkPos++;
+            }
+            if (bRecolour == 0) {
+                playerObj->gob_plut = apBreathColours[iBreathElement] + 2;
+            }
+            else {
+                frame = GOB_GetFrame(playerObj);
+                if (frame != NULL) {
+                    if (iBreathElement != 1 || playerObj->gob_currentFrameIndex >= 0) {
+                        /* Colour of this tick; 0xffff = start again */
+                        colour = apBreathColours[iBreathElement][iBreathColour + 2];
+                        if (colour == 0xffff) {
                             iBreathColour = 0;
-                            sparkColour = apBreathColours[iBreathElement][3];
+                            colour = apBreathColours[iBreathElement][3];
                         }
-                        else if (sparkColour == 0) {
-                            sparkColour = apBreathColours[iBreathElement][3];
+                        else if (colour == 0) {
+                            colour = apBreathColours[iBreathElement][3];
                         }
-                        plutDst = auBreathPlut;
-                        plutSrc = (*frame->gxfrm_images)->gximg_plut;
-                        uBreathPlutHeader = *(uint *)(plutSrc - 2) | 0xffffff00;
-                        if ((char)*(uint *)(plutSrc - 2) == 0) {
-                            for (n4 = 0; n4 < 16; n4++) {
-                                twoCols4 = *(int *)plutSrc;
-                                plutSrc += 2;
-                                *(int *)plutDst = twoCols4;
-                                plutDst += 2;
+                        /* A 4-byte header is in front of the palette */
+                        plut = frame->gxfrm_images[0]->gximg_plut;
+                        uBreathPlutHeader = *(uint *)(plut - 2) | 0xffffff00;
+                        if (iBreathElement != 1) {
+                            /* Fire, ice, fourth breath: mix every colour half and half with the current one */
+                            for (i = 0; i < 256; i++) {
+                                auBreathPlut[i] = ((plut[i] >> 1) & 0x3def) + (((colour >> 1) & 0x3def) | 0x8000);
+                            }
+                            auBreathPlut[0] = 0;
+                        }
+                        else if ((uBreathPlutHeader & 0xff) == 0) {
+                            /* Palette with 16 colours */
+                            for (i = 0; i < 32; i++) {
+                                auBreathPlut[i] = plut[i];
                             }
                         }
                         else {
-                            for (n8 = 0; n8 < 128; n8++) {
-                                twoCols8 = *(int *)plutSrc;
-                                plutSrc += 2;
-                                *(int *)plutDst = twoCols8;
-                                plutDst += 2;
+                            /* Electric breath: 15 neighbouring palette entries get the bright colour and run through
+                               the palette */
+                            for (i = 0; i < 256; i++) {
+                                auBreathPlut[i] = plut[i];
                             }
-                            sparkDst = auBreathPlut + iBreathSparkPos * 4 + 1;
-                            for (nSparks = 0; nSparks < 7; nSparks++) {
-                                *(uint *)sparkDst = CONCAT22(sparkColour, sparkColour);
-                                sparkDst += 2;
+                            for (i = 1; i < 16; i++) {
+                                auBreathPlut[iBreathSparkPos * 4 + i] = colour;
                             }
-                            *sparkDst = sparkColour;
-                            iBreathSparkPos = (iBreathSparkPos + 1U) & 0x1f;
+                            iBreathSparkPos = (iBreathSparkPos + 1) & 0x1f;
                         }
                     }
+                    playerObj->gob_plut = auBreathPlut;
                 }
-                playerObj->gob_plut = auBreathPlut;
+                iBreathColour++;
             }
-            iBreathColour++;
+            GOB_DisplayObjectScaleAndRotate(playerObj);
+            playerObj->gob_xpos = origX;
+            playerObj->gob_ypos = origY;
+            playerObj->gob_plut = NULL;
+            playerObj->gob_pixc = origPixc;
         }
-        GOB_DisplayObjectScaleAndRotate(playerObj);
-        playerObj->gob_xpos = breathSavedX;
-        playerObj->gob_ypos = (int)effect.gob_node.nd_next;
-        playerObj->gob_plut = NULL;
-        playerObj->gob_pixc = (uint)bounds.fi_frame;
-    }
-    if (bJumpPowerUp != 0) {
-        /* Jump power-up: a sparkle every 2-3 ticks */
-        nJumpSparkleTimer--;
-        if (nJumpSparkleTimer <= 0) {
-            nJumpSparkleTimer = UTL_ReallyRandom(2) + 2;
-            sparkleY = playerObj->gob_ypos;
-            playerLoadData = pPlayerObjectLoadData;
-            random = UTL_ReallyRandom32();
-            sparkle = (Particle *)GOB_AddObject(
-                OBT_PARTICLE, ((random & 1) == 0 ? 0x40000 : -0x40000) + playerObj->gob_xpos, sparkleY, playerLoadData);
-            if (sparkle != NULL) {
-                sparkle->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                sparkle->gob_maxxVel = 0x7fff0000;
-                sparkle->gob_xVel = ((3 - UTL_ReallyRandom(6)) * 0x10000) >> 1;
-                sparkle->gob_maxyVel = 0x7fff0000;
-                sparkle->gob_yVel = -UTL_ReallyRandom(0x20000);
-                sparkle->gob_yAccl = 0x1000;
-                sparkle->gob_currentFrameGroup = 34;
-                sparkle->prt_ticksPerFrame = 6;
-                sparkle->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                GOB_PutObjectBehindObject((GXObject *)sparkle, playerObj);
+        if (bJumpPowerUp != 0) {
+            /* Jump power-up: a sparkle every 2-3 ticks */
+            nJumpSparkleTimer--;
+            if (nJumpSparkleTimer <= 0) {
+                nJumpSparkleTimer = UTL_ReallyRandom(2) + 2;
+                random = UTL_ReallyRandom32();
+                sparkle = (Particle *)GOB_AddObject(OBT_PARTICLE,
+                                                    playerObj->gob_xpos + ((random & 1) == 0 ? 0x40000 : -0x40000),
+                                                    playerObj->gob_ypos, pPlayerObjectLoadData);
+                if (sparkle != NULL) {
+                    sparkle->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
+                    sparkle->gob_maxxVel = 0x7fff0000;
+                    sparkle->gob_xVel = ((3 - UTL_ReallyRandom(6)) * 0x10000) >> 1;
+                    sparkle->gob_maxyVel = 0x7fff0000;
+                    sparkle->gob_yVel = -UTL_ReallyRandom(0x20000);
+                    sparkle->gob_yAccl = 0x1000;
+                    sparkle->gob_currentFrameGroup = 34;
+                    sparkle->prt_ticksPerFrame = 6;
+                    sparkle->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+                    GOB_PutObjectBehindObject((GXObject *)sparkle, playerObj);
+                }
             }
+            bDrawPlain = true;
         }
-        bDrawPlain = true;
-    }
-    if (bSpeedPowerUp != 0) {
-        if ((uTimer & 7) == 0) {
-            GOB_MakeSoundDefault(playerObj, 116);
-        }
-        /* Speed power-up: draw the last 8 positions, oldest first */
-        ghost = iNextGhost - nGhosts;
-        if (ghost < 0) {
-            ghost += 8;
-        }
-        bounds.fi_frame = (GXObFrame *)playerObj->gob_xpos;
-        effect.gob_node.nd_next = (NodeType *)playerObj->gob_pixc;
-        savedY = playerObj->gob_ypos;
-        savedFlags = playerObj->gob_flags;
-        savedYScale = playerObj->gob_yScale;
-        savedAngle = playerObj->gob_angle;
-        savedXScale = playerObj->gob_xScale;
-        savedIndex = playerObj->gob_currentFrameIndex;
-        savedGroup = playerObj->gob_currentFrameGroup;
-        i = 0;
-        SND_VoicePlay(76);
-        if (nGhosts > 0) {
-            ghostPixc = auGhostPixc;
-            do {
+        if (bSpeedPowerUp != 0) {
+            if ((uTimer & 7) == 0) {
+                GOB_MakeSoundDefault(playerObj, 116);
+            }
+            origX = playerObj->gob_xpos;
+            origY = playerObj->gob_ypos;
+            origFlags = playerObj->gob_flags;
+            origPixc = playerObj->gob_pixc;
+            origAngle = playerObj->gob_angle;
+            origXScale = playerObj->gob_xScale;
+            origYScale = playerObj->gob_yScale;
+            origGroup = playerObj->gob_currentFrameGroup;
+            origIndex = playerObj->gob_currentFrameIndex;
+            SND_VoicePlay(76);
+            /* Speed power-up: draw the last 8 positions, oldest first */
+            ghost = iNextGhost - nGhosts;
+            if (ghost < 0) {
+                ghost += 8;
+            }
+            for (i = 0; i < nGhosts; i++) {
                 playerObj->gob_xpos = aiGhostX[ghost];
                 playerObj->gob_ypos = aiGhostY[ghost];
-                playerObj->gob_pixc = *ghostPixc;
+                playerObj->gob_pixc = auGhostPixc[i];
                 playerObj->gob_angle = aiGhostAngle[ghost];
                 playerObj->gob_objectLoadData = apGhostLoadData[ghost];
                 if (bGhostsKeepPose != 0) {
@@ -725,130 +651,84 @@ void PlayerDisplay(GXObject *playerObj)
                 if (ghost == 8) {
                     ghost = 0;
                 }
-                ghostPixc++;
-                i++;
                 GOB_DisplayObjectScaleAndRotate(playerObj);
-            } while (i < nGhosts);
-        }
-        playerObj->gob_xpos = (int)bounds.fi_frame;
-        playerObj->gob_ypos = savedY;
-        playerObj->gob_flags = savedFlags;
-        playerObj->gob_pixc = (uint)effect.gob_node.nd_next;
-        playerObj->gob_angle = savedAngle;
-        playerObj->gob_xScale = savedXScale;
-        playerObj->gob_yScale = savedYScale;
-        playerObj->gob_currentFrameIndex = savedIndex;
-        playerObj->gob_currentFrameGroup = savedGroup;
-        playerObj->gob_objectLoadData = savedLoadData;
-        newGhost = iNextGhost;
-        /* Save the current position for the ghosts, moved one pixel in a circle */
-        nGhostTimer--;
-        if (nGhostTimer <= 0) {
-            nGhostTimer = nGhostInterval;
-            shiftY = aiCircleOffsets[(uTimer & 0xe) + 1];
-            aiGhostX[iNextGhost] = (int)&bounds.fi_frame->gxfrm_left + aiCircleOffsets[uTimer & 0xe];
-            aiGhostY[newGhost] = shiftY + savedY;
-            aeGhostFlags[newGhost] = savedFlags;
-            aiGhostFrameIndex[newGhost] = savedIndex;
-            aiGhostFrameGroup[newGhost] = savedGroup;
-            iNextGhost++;
-            aiGhostAngle[newGhost] = savedAngle;
-            aiGhostXScale[newGhost] = savedXScale;
-            aiGhostYScale[newGhost] = savedYScale;
-            apGhostLoadData[newGhost] = savedLoadData;
-            if (iNextGhost == 8) {
-                iNextGhost = 0;
             }
-            if (nGhosts < 8) {
-                nGhosts++;
+            playerObj->gob_xpos = origX;
+            playerObj->gob_ypos = origY;
+            playerObj->gob_flags = origFlags;
+            playerObj->gob_pixc = origPixc;
+            playerObj->gob_angle = origAngle;
+            playerObj->gob_xScale = origXScale;
+            playerObj->gob_yScale = origYScale;
+            playerObj->gob_currentFrameGroup = origGroup;
+            playerObj->gob_currentFrameIndex = origIndex;
+            playerObj->gob_objectLoadData = origLoadData;
+            nGhostTimer--;
+            if (nGhostTimer <= 0) {
+                /* Save the current position for the ghosts, moved one pixel in a circle */
+                nGhostTimer = nGhostInterval;
+                aiGhostX[iNextGhost] = origX + aiCircleOffsets[uTimer & 0xe];
+                aiGhostY[iNextGhost] = origY + aiCircleOffsets[(uTimer & 0xe) + 1];
+                aeGhostFlags[iNextGhost] = origFlags;
+                aiGhostFrameIndex[iNextGhost] = origIndex;
+                aiGhostFrameGroup[iNextGhost] = origGroup;
+                aiGhostAngle[iNextGhost] = origAngle;
+                aiGhostXScale[iNextGhost] = origXScale;
+                aiGhostYScale[iNextGhost] = origYScale;
+                apGhostLoadData[iNextGhost] = origLoadData;
+                iNextGhost++;
+                if (iNextGhost == 8) {
+                    iNextGhost = 0;
+                }
+                if (nGhosts < 8) {
+                    nGhosts++;
+                }
             }
-        }
-        /* Time left. In the last 3 seconds one ghost disappears every 10 ticks. Runs on while the game is
-   frozen */
-        nSpeedPowerUpTicks--;
-        if (nSpeedPowerUpTicks < 0) {
-            bSpeedPowerUp = 0;
-        }
-        else if (nSpeedPowerUpTicks < 90) {
-            nGhosts = nSpeedPowerUpTicks / 10;
-            if (nGhosts > 7) {
-                nGhosts = 8;
+            /* Time left. In the last 3 seconds one ghost disappears every 10 ticks. Runs on while the game is frozen */
+            nSpeedPowerUpTicks--;
+            if (nSpeedPowerUpTicks < 0) {
+                bSpeedPowerUp = 0;
+            }
+            else if (nSpeedPowerUpTicks < 90) {
+                nGhosts = nSpeedPowerUpTicks / 10;
+                if (nGhosts > 7) {
+                    nGhosts = 8;
+                }
             }
         }
-    }
-    if (bDrawPlain) {
-        GOB_DisplayObjectScaleAndRotate(playerObj);
-    }
-    if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
-        if ((uTimer & 3) == 0) {
-            GOB_MakeSoundDefault(playerObj, 122);
+        if (bDrawPlain) {
+            GOB_DisplayObjectScaleAndRotate(playerObj);
         }
-        /* Invincibility swirl, the half in front (animation 35) */
-        fitFront = auPlayerStateFlags[playerObj->gob_state] >> 28;
-        effect = *playerObj;
-        effect.gob_objectLoadData = pPlayerObjectLoadData;
-        effect.gob_currentFrameGroup = 35;
-        effect.gob_currentFrameIndex = iSwirlFrame;
-        effect.gob_pixc = auInvincibilityPixc[iInvincibilityPhase];
-        effect.gob_plut = NULL;
-        if (CLD_ComputeAngleEdges(playerObj, &bounds) == 0) {
-            effect.gob_xpos -= aSwirlFit[fitFront].swf_xOffset;
-            effect.gob_ypos -= aSwirlFit[fitFront].swf_yOffset;
-        }
-        else {
-            effect.gob_xpos = (bounds.fi_right + bounds.fi_left) >> 1;
-            effect.gob_ypos = (bounds.fi_bottom + bounds.fi_top) >> 1;
-        }
-        effect.gob_xScale = (aSwirlFit[fitFront].swf_xScale >> 8) * (effect.gob_xScale >> 8);
-        effect.gob_yScale = (aSwirlFit[fitFront].swf_yScale >> 8) * (effect.gob_yScale >> 8);
-        if (fitFront == 1) {
-            effect.gob_angle = 0;
-        }
-        GOB_DisplayObjectScaleAndRotate(&effect);
-        if (iFreezeTime == 0) {
+        if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
+            if ((uTimer & 3) == 0) {
+                GOB_MakeSoundDefault(playerObj, 122);
+            }
+            PlayerDrawSwirl(playerObj, 35);
             /* 66 steps of 8 ticks = 17.6 seconds. Stands still while the game is frozen */
-            nInvincibilityTicks--;
-        }
-        if (nInvincibilityTicks == 0) {
-            nInvincibilityTicks = 8;
-            iInvincibilityPhase++;
-            if (auInvincibilityPixc[iInvincibilityPhase] == 0) {
-                bInvincibilityPowerUp = 0;
+            if (iFreezeTime == 0) {
+                nInvincibilityTicks--;
+            }
+            if (nInvincibilityTicks == 0) {
+                nInvincibilityTicks = 8;
+                iInvincibilityPhase++;
+                if (auInvincibilityPixc[iInvincibilityPhase] == 0) {
+                    bInvincibilityPowerUp = 0;
+                }
             }
         }
     }
-LAB_004170fb:
     if (iFreezeTime != 0) {
-        if (bPowerUpAnimRunning == 0) {
-            if (playerObj->gob_flashTime != 0 && nHurtFreezeTimer > 9) {
-                GOB_DisplayObjectScaleAndRotate(playerObj);
-            }
-        }
-        else {
-            /* Activation sphere, front half (animation 22) */
-            effect = *playerObj;
-            effect.gob_objectLoadData = pPlayerObjectLoadData;
-            effect.gob_currentFrameGroup = 22;
-            effect.gob_currentFrameIndex = aPowerUpAnim[iPowerUpAnimStep].pas_frame;
-            effect.gob_xScale = aPowerUpAnim[iPowerUpAnimStep].pas_scale;
-            effect.gob_plut = auSphereFrontPlut;
-            effect.gob_pixc = uSphereFrontPixc;
-            effect.gob_ypos -= aiPlayerStateYOffset[playerObj->gob_state] == 0 ? 0x180000 : 0;
-            effect.gob_yScale = effect.gob_xScale;
-            frontFrame = GOB_GetFrameNoFallback(&effect);
-            if (frontFrame != NULL && frontFrame->gxfrm_images != NULL) {
-                UTL_AdjustPLUT((*frontFrame->gxfrm_images)->gximg_plut, auSphereFrontPlut,
-                               aPowerUpSphereColour[iActivatingPowerUp].hsv_hue,
-                               aPowerUpSphereColour[iActivatingPowerUp].hsv_saturation,
-                               aPowerUpSphereColour[iActivatingPowerUp].hsv_value);
-            }
-            GOB_DisplayObjectScaleAndRotate(&effect);
+        if (bPowerUpAnimRunning != 0) {
+            PlayerDrawPowerUpSphere(playerObj, 22, auSphereFrontPlut, uSphereFrontPixc);
             /* Next step of the animation */
             nPowerUpAnimTimer--;
             if (nPowerUpAnimTimer <= 0) {
                 nPowerUpAnimTimer = nPowerUpAnimStepTicks;
                 iPowerUpAnimStep++;
             }
+        }
+        else if (playerObj->gob_flashTime != 0 && nHurtFreezeTimer > 9) {
+            GOB_DisplayObjectScaleAndRotate(playerObj);
         }
     }
 }

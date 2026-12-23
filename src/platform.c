@@ -380,256 +380,243 @@ void PlatformCrushPlayer(Platform *plat, GXObject *player)
     PlatformPushAside(plat, player);
 }
 
+/* Column of a contour below position x (16.16) */
+static int PlatformContourColumn(int x, int platX, E_OB platFlags, GXContour *contour)
+{
+    if ((platFlags & OB_FLIPX) == 0) {
+        return (int)(x - platX - contour->gxcon_xoffset) >> 16;
+    }
+    return (int)(platX - x - contour->gxcon_xoffset) >> 16;
+}
+
+/* An object beside the contour of a solid platform: pushes it out sideways. column < 0 = before the first column of the
+   contour */
+static void PlatformPushFromContour(Platform *plat, GXObject *obj, GXObFrame *platFrame, int column)
+{
+    GXContour *contour;
+    GXObFrame *frame;
+    int platSide;
+    int objSide;
+    int feet;
+    int height;
+    bool objIsRight;
+
+    contour = platFrame->gxfrm_contour;
+    frame = GOB_GetFrame(obj);
+    objIsRight = (column < 0) == ((plat->gob_flags & OB_FLIPX) != 0);
+    /* The sides that touch each other */
+    if (objIsRight == ((obj->gob_flags & OB_FLIPX) == 0)) {
+        objSide = frame->gxfrm_left;
+    }
+    else {
+        objSide = frame->gxfrm_right;
+    }
+    if ((obj->gob_flags & OB_FLIPX) != 0) {
+        objSide = -objSide;
+    }
+    objSide += obj->gob_xpos;
+    platSide = column < 0 ? platFrame->gxfrm_left : platFrame->gxfrm_right;
+    if ((plat->gob_flags & OB_FLIPX) != 0) {
+        platSide = -platSide;
+    }
+    platSide += plat->gob_xpos;
+    feet = (obj->gob_flags & OB_FLIPY) == 0 ? frame->gxfrm_bottom : -frame->gxfrm_top;
+    feet += obj->gob_ypos;
+    /* Not if the feet are above the contour (3 pixels tolerance) */
+    height = contour->gxcon_data[PlatformContourColumn(objSide, plat->gob_xpos, plat->gob_flags, contour)];
+    if (height == 0 || feet - 0x30000 <= (int)((height - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_ypos)) {
+        return;
+    }
+    obj->gob_xpos += platSide - objSide + (objIsRight ? 0x10000 : -0x10000);
+}
+
+/* Side of the platform that obj has hit: 0 top, 1 left, 2 right, 3 bottom. Depends on where both were in the last frame
+   and on whether the overlap is wider than high */
+static int PlatformFindSide(Platform *plat, GXObject *obj, CollideInfo *info)
+{
+    FrameInfo oldPlat;
+    FrameInfo oldObj;
+    int left;
+    int right;
+    int top;
+    int bottom;
+    int n;
+
+    oldObj.fi_frame = GOB_GetOldFrame(obj);
+    oldObj.fi_xpos = obj->gob_xold;
+    oldObj.fi_ypos = obj->gob_yold;
+    oldObj.fi_xflip = obj->gob_oldFlags >> 31;
+    oldObj.fi_yflip = (obj->gob_oldFlags & OB_FLIPY) >> 30;
+    oldObj.fi_angle = (obj->gob_angle + 0x200000) & 0xc00000;
+    CLD_ComputeAngleEdgesWithFrame(&oldObj);
+    oldPlat.fi_frame = GOB_GetOldFrame((GXObject *)plat);
+    oldPlat.fi_xpos = plat->gob_xold;
+    oldPlat.fi_ypos = plat->gob_yold;
+    oldPlat.fi_xflip = plat->gob_oldFlags >> 31;
+    oldPlat.fi_yflip = (plat->gob_oldFlags & OB_FLIPY) >> 30;
+    oldPlat.fi_angle = (plat->gob_angle + 0x200000) & 0xc00000;
+    CLD_ComputeAngleEdgesWithFrame(&oldPlat);
+    left = max(info->cld_g.fi_left, info->cld_o.fi_left);
+    right = min(info->cld_g.fi_right, info->cld_o.fi_right);
+    top = max(info->cld_g.fi_top, info->cld_o.fi_top);
+    bottom = min(info->cld_g.fi_bottom, info->cld_o.fi_bottom);
+    n = 0;
+    if (oldObj.fi_right <= oldPlat.fi_left) {
+        n |= 1;
+    }
+    if (oldPlat.fi_right <= oldObj.fi_left) {
+        n |= 2;
+    }
+    if (oldObj.fi_bottom <= oldPlat.fi_top) {
+        n |= 4;
+    }
+    if (oldPlat.fi_bottom <= oldObj.fi_top) {
+        n |= 8;
+    }
+    if (abs(left - right) > abs(top - bottom)) {
+        n |= 0x10;
+    }
+    return aiPlatformSide[n];
+}
+
+/* A contour platform is lower at its ends: takes the height of the first or last column as its top */
+static void PlatformUseContourEnd(FrameInfo *fi, bool last)
+{
+    GXContour *contour;
+    int height;
+
+    if ((fi->fi_frame->gxfrm_left & 2) != 0) {
+        contour = fi->fi_frame->gxfrm_contour;
+        height = contour->gxcon_data[last ? contour->gxcon_width - 1 : 0];
+        if (height != 0) {
+            fi->fi_top = (height - 1) * 0x10000 + contour->gxcon_yoffset + fi->fi_ypos;
+        }
+    }
+}
+
 /* 0x434B10
    Moves Gex or an object out of or along with a platform; flags in plt_flags (E_PLAT) */
 void PlatformCollide(Platform *plat, CollideInfo *clid)
 {
     GXObject *obj;
+    GXObFrame *platFrame;
+    GXObFrame *oldFrame;
+    GXContour *contour;
+    CollideInfo info;
+    char *msg;
     int dxPlat;
     int dyPlat;
-    E_OB platFlipX;
-    int isPlayer;
-    int overlapLeft;
-    GXObFrame *objFrame;
-    char *msg;
-    uint hitKind;
-    int overlapRight;
-    E_OB flipX;
-    int objSideX;
-    uint signY;
-    int negSideX;
-    int platSideX;
-    int side;
-    int column;
-    int endColumn2;
-    int endColumn;
-    GXObFrame *platFrame;
-    CollideInfo info;
-    GXObFrame *oldFrame;
-    int oldTop;
-    FrameInfo oldPlat;
-    FrameInfo oldObj;
-    int overlapTop;
     int surfaceY;
-    int objSideRel;
-    int overlapBottom;
-    int objY;
-    int objX;
-    int objHeadRel;
-    int contourX;
-    GXContour *contour;
-    E_OB objFlags;
-    E_PLAT solidFlags;
+    int oldTop;
+    int column;
+    int side;
+    bool isPlayer;
+    bool inside;
 
-    hitKind = 0;
-    side = -1;
-    if (clid->cld_small != 0) {
-        /* Hit area type 1 of a platform hurts Gex */
-        hitKind = plat->gob_phaClid->gxha_left & 0xffff;
-    }
     dxPlat = plat->gob_xpos - plat->gob_xold;
     dyPlat = plat->gob_ypos - plat->gob_yold;
     obj = plat->gob_pgobClidWith;
-    platFlipX = plat->gob_flags & OB_FLIPX;
     isPlayer = (GXObject *)pPlayer == obj;
-    if (hitKind == 1 && isPlayer != 0) {
+    if (clid->cld_small != 0 && (plat->gob_phaClid->gxha_left & 0xffff) == 1 && isPlayer) {
+        /* Hit area type 1 of a platform hurts Gex */
         PlayerTakeHit();
     }
-    /* Front wall: only remember it, PlayerScanFaceObject does the rest */
-    if ((plat->plt_flags & PLAT_FACE) == 0) {
-        if (clid->cld_type != 0) {
+    if ((plat->plt_flags & PLAT_FACE) != 0) {
+        /* Front wall: only remember it, PlayerScanFaceObject does the rest */
+        if (isPlayer) {
+            if (pSolidContact0 == NULL) {
+                pSolidContact0 = (GXObject *)plat;
+            }
+            else {
+                pSolidContact1 = (GXObject *)plat;
+            }
+        }
+        return;
+    }
+    if (clid->cld_type != 0) {
+        return;
+    }
+    platFrame = GOB_GetFrame((GXObject *)plat);
+    if (platFrame == NULL) {
+        return;
+    }
+    if ((plat->plt_flags & PLAT_SOLID) != 0 ||
+        ((plat->plt_flags & PLAT_SOLID_ON_FACE) != 0 && isPlayer && bPlayerOnFaceWall != 0)) {
+        /* Solid from all sides */
+        if (pClimbObject == (GXObject *)plat || (isPlayer && (plat->plt_flags & PLAT_SOLID_IF_WALKING) != 0 &&
+                                                 abPadHeld.left == 0 && abPadHeld.right == 0)) {
             return;
         }
-        platFrame = GOB_GetFrame((GXObject *)plat);
-        if (platFrame == NULL) {
-            return;
-        }
-        solidFlags = plat->plt_flags;
-        /* Solid from all sides, or only a top to stand on? */
-        if ((solidFlags & PLAT_SOLID) == 0 &&
-            ((solidFlags & PLAT_SOLID_ON_FACE) == 0 || isPlayer == 0 || bPlayerOnFaceWall == 0)) {
-            side = 0;
-        }
-        else if (pClimbObject != (GXObject *)plat && (isPlayer == 0 || (solidFlags & PLAT_SOLID_IF_WALKING) == 0 ||
-                                                      abPadHeld.left != 0 || abPadHeld.right != 0)) {
-            info = *clid;
-            /* Boxes of both objects in the last frame */
-            oldObj.fi_frame = GOB_GetOldFrame(obj);
-            oldObj.fi_xpos = obj->gob_xold;
-            oldObj.fi_ypos = obj->gob_yold;
-            oldObj.fi_xflip = obj->gob_oldFlags >> 31;
-            oldObj.fi_yflip = (obj->gob_oldFlags & OB_FLIPY) >> 30;
-            oldObj.fi_angle = (obj->gob_angle + 0x200000U) & 0xc00000;
-            CLD_ComputeAngleEdgesWithFrame(&oldObj);
-            oldPlat.fi_frame = GOB_GetOldFrame((GXObject *)plat);
-            oldPlat.fi_xpos = plat->gob_xold;
-            oldPlat.fi_ypos = plat->gob_yold;
-            oldPlat.fi_xflip = plat->gob_oldFlags >> 31;
-            oldPlat.fi_yflip = (plat->gob_oldFlags & OB_FLIPY) >> 30;
-            oldPlat.fi_angle = (plat->gob_angle + 0x200000U) & 0xc00000;
-            CLD_ComputeAngleEdgesWithFrame(&oldPlat);
-            /* Size of the overlap */
-            overlapTop = info.cld_g.fi_top;
-            if (info.cld_g.fi_top <= info.cld_o.fi_top) {
-                overlapTop = info.cld_o.fi_top;
-            }
-            overlapBottom = info.cld_g.fi_bottom;
-            if (info.cld_o.fi_bottom <= info.cld_g.fi_bottom) {
-                overlapBottom = info.cld_o.fi_bottom;
-            }
-            signY = (overlapTop - overlapBottom) >> 31;
-            overlapLeft = info.cld_o.fi_left;
-            if (info.cld_o.fi_left <= info.cld_g.fi_left) {
-                overlapLeft = info.cld_g.fi_left;
-            }
-            overlapRight = info.cld_g.fi_right;
-            if (info.cld_o.fi_right <= info.cld_g.fi_right) {
-                overlapRight = info.cld_o.fi_right;
-            }
-            /* Side: where the object was last frame + is the overlap wider than high */
-            side = aiPlatformSide
-                [(abs(overlapLeft - overlapRight) <= (int)(((overlapTop - overlapBottom) ^ signY) - signY) ? 0 : 0x10) |
-                 (oldObj.fi_bottom - oldPlat.fi_top > 0 ? 0 : 4) | (oldPlat.fi_bottom - oldObj.fi_top > 0 ? 0 : 8) |
-                 (uint)(oldObj.fi_right - oldPlat.fi_left <= 0) | (oldPlat.fi_right - oldObj.fi_left > 0 ? 0 : 2)];
-            switch (side) {
-            case 0:
-                side = 0;
-                break;
-            case 1:
-                if ((info.cld_g.fi_frame->gxfrm_left & 2) != 0) {
-                    /* A contour platform is lower at its ends */
-                    contour = info.cld_g.fi_frame->gxfrm_contour;
-                    endColumn2 = 0;
-                    if (info.cld_g.fi_xflip != 0) {
-                        endColumn2 = contour->gxcon_width - 1;
-                    }
-                    if (contour->gxcon_data[endColumn2] != 0) {
-                        info.cld_g.fi_top = (contour->gxcon_data[endColumn2] - 1) * 0x10000 + contour->gxcon_yoffset +
-                                            info.cld_g.fi_ypos;
-                    }
-                }
+        info = *clid;
+        side = PlatformFindSide(plat, obj, &info);
+        if (side == 1 || side == 2) {
+            /* Left or right side */
+            PlatformUseContourEnd(&info.cld_g, (side == 1) == (info.cld_g.fi_xflip != 0));
+            if (info.cld_o.fi_bottom < info.cld_g.fi_top) {
                 /* Feet above the end of the contour: onto the top after all */
-                if (info.cld_o.fi_bottom < info.cld_g.fi_top) {
-                    side = 0;
+                if (side == 1) {
                     obj->gob_platform = (GXObject *)plat;
                     obj->gob_platHitType = 4;
                 }
-                else if (info.cld_o.fi_top < info.cld_g.fi_top || info.cld_g.fi_bottom < info.cld_o.fi_bottom) {
-                    if (isPlayer != 0) {
-                        if (info.cld_g.fi_top <= info.cld_o.fi_bottom && info.cld_o.fi_top < info.cld_g.fi_top) {
-                            PlayerTouchSolidTop();
-                        }
-                        /* Already pushed the other way this frame: crushed */
-                        if (obj->gob_rightEdge != 0) {
-                            PlatformCrushPlayer(plat, obj);
-                        }
-                        iTouchedSolidSide = 1;
-                        pTouchedSolid = (GXObject *)plat;
+                side = 0;
+            }
+            else {
+                inside = info.cld_o.fi_top >= info.cld_g.fi_top && info.cld_o.fi_bottom <= info.cld_g.fi_bottom;
+                if (isPlayer) {
+                    if (info.cld_o.fi_top < info.cld_g.fi_top) {
+                        PlayerTouchSolidTop();
                     }
+                    /* Already pushed the other way this frame: crushed */
+                    if ((side == 1 ? obj->gob_rightEdge : obj->gob_leftEdge) != 0) {
+                        PlatformCrushPlayer(plat, obj);
+                    }
+                }
+                if (side == 1) {
                     /* Push the object out to the left */
                     obj->gob_leftEdge = info.cld_g.fi_left;
                     obj->gob_xpos += info.cld_g.fi_left - info.cld_o.fi_right;
                 }
                 else {
-                    if (isPlayer != 0 && obj->gob_rightEdge != 0) {
-                        PlatformCrushPlayer(plat, obj);
-                    }
-                    obj->gob_leftEdge = info.cld_g.fi_left;
-                    obj->gob_xpos += info.cld_g.fi_left - info.cld_o.fi_right;
-                    if (isPlayer != 0) {
-                        if ((plat->plt_flags & PLAT_CLIMB) != 0) {
-                            PlayerGrabClimbObject((GXObject *)plat, &info, 1);
-                        }
-                        iTouchedSolidSide = 1;
-                        goto LAB_00435150;
-                    }
-                }
-                break;
-            case 2:
-                if ((info.cld_g.fi_frame->gxfrm_left & 2) != 0) {
-                    contour = info.cld_g.fi_frame->gxfrm_contour;
-                    endColumn = 0;
-                    if (info.cld_g.fi_xflip == 0) {
-                        endColumn = contour->gxcon_width - 1;
-                    }
-                    if (contour->gxcon_data[endColumn] != 0) {
-                        info.cld_g.fi_top = (contour->gxcon_data[endColumn] - 1) * 0x10000 + contour->gxcon_yoffset +
-                                            info.cld_g.fi_ypos;
-                    }
-                }
-                if (info.cld_o.fi_bottom < info.cld_g.fi_top) {
-                    side = 0;
-                }
-                else if (info.cld_o.fi_top < info.cld_g.fi_top || info.cld_g.fi_bottom < info.cld_o.fi_bottom) {
-                    if (isPlayer != 0) {
-                        if (info.cld_g.fi_top <= info.cld_o.fi_bottom && info.cld_o.fi_top < info.cld_g.fi_top) {
-                            PlayerTouchSolidTop();
-                        }
-                        if (obj->gob_leftEdge != 0) {
-                            PlatformCrushPlayer(plat, obj);
-                        }
-                        iTouchedSolidSide = 2;
-                        pTouchedSolid = (GXObject *)plat;
-                    }
-                    obj->gob_xpos += info.cld_g.fi_right - info.cld_o.fi_left;
-                    /* Push the object out to the right */
                     obj->gob_rightEdge = info.cld_g.fi_right;
-                }
-                else {
-                    if (isPlayer != 0 && obj->gob_leftEdge != 0) {
-                        PlatformCrushPlayer(plat, obj);
-                    }
                     obj->gob_xpos += info.cld_g.fi_right - info.cld_o.fi_left;
-                    obj->gob_rightEdge = info.cld_g.fi_right;
-                    if (isPlayer != 0) {
-                        if ((plat->plt_flags & PLAT_CLIMB) != 0) {
-                            PlayerGrabClimbObject((GXObject *)plat, &info, 0);
-                        }
-                        iTouchedSolidSide = 2;
-                        goto LAB_00435150;
-                    }
                 }
-                break;
-            case 3:
-                if (isPlayer == 0) {
-                    if ((plat->plt_flags & PLAT_PUSH_ASIDE) != 0) {
-                        PlatformPushAside(plat, obj);
+                if (isPlayer) {
+                    if (inside && (plat->plt_flags & PLAT_CLIMB) != 0) {
+                        PlayerGrabClimbObject((GXObject *)plat, &info, side == 1);
                     }
-                }
-                else if ((plat->plt_flags & PLAT_PUSH_ASIDE) != 0) {
-                    PlatformCrushPlayer(plat, obj);
-                    break;
-                }
-                /* Bottom: push it down */
-                obj->gob_ypos += info.cld_g.fi_bottom - info.cld_o.fi_top;
-                obj->gob_bottomEdge = info.cld_g.fi_bottom;
-                if (isPlayer != 0) {
-                    obj->gob_yVel = 0;
-                    if ((plat->plt_flags & PLAT_CLIMB) != 0) {
-                        PlayerGrabClimbObject((GXObject *)plat, &info, 2);
-                    }
-                    iTouchedSolidSide = 3;
-                LAB_00435150:
+                    iTouchedSolidSide = side;
                     pTouchedSolid = (GXObject *)plat;
                 }
-                break;
-            default:
-                side = 0;
             }
         }
-    }
-    else if (isPlayer != 0) {
-        if (pSolidContact0 == NULL) {
-            pSolidContact0 = (GXObject *)plat;
+        else if (side == 3) {
+            /* Bottom */
+            if ((plat->plt_flags & PLAT_PUSH_ASIDE) != 0) {
+                if (isPlayer) {
+                    PlatformCrushPlayer(plat, obj);
+                    return;
+                }
+                PlatformPushAside(plat, obj);
+            }
+            obj->gob_ypos += info.cld_g.fi_bottom - info.cld_o.fi_top;
+            obj->gob_bottomEdge = info.cld_g.fi_bottom;
+            if (isPlayer) {
+                obj->gob_yVel = 0;
+                if ((plat->plt_flags & PLAT_CLIMB) != 0) {
+                    PlayerGrabClimbObject((GXObject *)plat, &info, 2);
+                }
+                iTouchedSolidSide = 3;
+                pTouchedSolid = (GXObject *)plat;
+            }
         }
         else {
-            pSolidContact1 = (GXObject *)plat;
+            side = 0;
+        }
+        if (side != 0) {
+            return;
         }
     }
-    if (side != 0) {
-        return;
-    }
-    /* Standing on it: move along, but not into walls */
+    /* Top. Standing on it: move along, but not into walls */
     if (obj->gob_platform == (GXObject *)plat) {
         obj->gob_xpos += dxPlat;
         TILES_CheckXTileClid(pLevData, obj, NULL);
@@ -638,170 +625,74 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     }
     if ((platFrame->gxfrm_left & 2) == 0) {
         surfaceY = clid->cld_g.fi_top;
-    LAB_00435420:
-        /* Height of the top in the last frame */
-        oldFrame = GOB_GetOldFrame((GXObject *)plat);
-        if (oldFrame == NULL) {
-            oldTop = surfaceY - 0x100000;
-        }
-        else if ((oldFrame->gxfrm_left & 2) == 0) {
-            oldTop = clid->cld_g.fi_top;
-        }
-        else {
-            contour = oldFrame->gxfrm_contour;
-            if ((plat->gob_oldFlags & OB_FLIPX) == 0) {
-                column = obj->gob_xold - plat->gob_xold - contour->gxcon_xoffset;
-            }
-            else {
-                column = plat->gob_xold - obj->gob_xold - contour->gxcon_xoffset;
-            }
-            column >>= 16;
-            if (column < 0) {
-                column = 0;
-            }
-            else if (contour->gxcon_width <= (uint)column) {
-                column = contour->gxcon_width - 1;
-            }
-            if (contour->gxcon_data[column] == 0) {
-                oldTop = surfaceY - 0x180000;
-            }
-            else {
-                oldTop = (contour->gxcon_data[column] - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_yold;
-            }
-        }
-        if (iDebugLevel > 2) {
-            msg = "---\nplatforms are already colliding";
-            if (obj->gob_platform != (GXObject *)plat) {
-                msg = "---\nNew collision";
-            }
-            printf(szFmtLoadStatus, msg);
-            printf("otherOb->gob_ypos = %ld\n", obj->gob_ypos >> 16);
-            printf("              top = %ld\n", surfaceY >> 16);
-            printf("           topold = %ld\n", surfaceY >> 16);
-            printf("otherOb->gob_yVel = %ld\n", obj->gob_yVel >> 16);
-        }
-        /* Land: already on it, or it came from above (2 px tolerance) and is not rising */
-        if (((obj->gob_platform == (GXObject *)plat && obj->gob_yVel >= 0) ||
-             (surfaceY <= obj->gob_ypos && obj->gob_yold <= oldTop + 0x20000 && obj->gob_yVel >= 0)) &&
-            (isPlayer != 0 || ((byte)(obj->gob_flags >> 8) & 0xf) != 2)) {
-            obj->gob_platform = (GXObject *)plat;
-            plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;
-            obj->gob_platHitType = 0;
-            obj->gob_topEdge = surfaceY;
-            obj->gob_ypos = surfaceY;
-        }
-        return;
-    }
-    contour = platFrame->gxfrm_contour;
-    if (platFlipX == 0) {
-        column = obj->gob_xpos - plat->gob_xpos - contour->gxcon_xoffset;
     }
     else {
-        column = plat->gob_xpos - obj->gob_xpos - contour->gxcon_xoffset;
-    }
-    /* Contour column under the object */
-    column >>= 16;
-    if (column >= 0 && (uint)column < contour->gxcon_width) {
+        /* Height of the contour under the object */
+        contour = platFrame->gxfrm_contour;
+        column = PlatformContourColumn(obj->gob_xpos, plat->gob_xpos, plat->gob_flags, contour);
+        if (column < 0 || (uint)column >= contour->gxcon_width) {
+            if ((plat->plt_flags & PLAT_SOLID) != 0) {
+                PlatformPushFromContour(plat, obj, platFrame, column);
+            }
+            return;
+        }
         if (contour->gxcon_data[column] == 0) {
             DEBUG_Printf("Bad Contour in Object Type #%ld: Non Perfect Green pixel at offset %ld\n", plat->gob_type,
                          column);
             return;
         }
-        objY = obj->gob_ypos;
-        surfaceY = contour->gxcon_yoffset + (uint)contour->gxcon_data[column] * 0x10000 + plat->gob_ypos;
+        surfaceY = contour->gxcon_yoffset + contour->gxcon_data[column] * 0x10000 + plat->gob_ypos;
         /* Within 8 px of the surface */
-        if ((surfaceY <= objY && objY < surfaceY + 0x80000) ||
-            (objY <= surfaceY && surfaceY - 0x80000 < objY && obj->gob_oldContourDist == 0)) {
+        if ((obj->gob_ypos >= surfaceY && obj->gob_ypos < surfaceY + 0x80000) ||
+            (obj->gob_ypos <= surfaceY && obj->gob_ypos > surfaceY - 0x80000 && obj->gob_oldContourDist == 0)) {
             obj->gob_platform = (GXObject *)plat;
         }
-        goto LAB_00435420;
     }
-    if ((plat->plt_flags & PLAT_SOLID) == 0) {
-        return;
+    /* Height of the top in the last frame */
+    oldFrame = GOB_GetOldFrame((GXObject *)plat);
+    if (oldFrame == NULL) {
+        oldTop = surfaceY - 0x100000;
     }
-    /* Beside the contour of a solid platform: push the object out sideways */
-    objFrame = GOB_GetFrame(obj);
-    flipX = plat->gob_flags & OB_FLIPX;
-    if (flipX == 0) {
-        objFlags = obj->gob_flags;
-        if (column >= 0) {
-            if ((objFlags & OB_FLIPX) == 0) {
-                objSideRel = objFrame->gxfrm_left;
-            }
-            else {
-                objSideRel = -objFrame->gxfrm_right;
-            }
-            goto LAB_004352d0;
-        }
+    else if ((oldFrame->gxfrm_left & 2) == 0) {
+        oldTop = clid->cld_g.fi_top;
     }
     else {
+        contour = oldFrame->gxfrm_contour;
+        column = PlatformContourColumn(obj->gob_xold, plat->gob_xold, plat->gob_oldFlags, contour);
         if (column < 0) {
-            if ((obj->gob_flags & OB_FLIPX) == 0) {
-                objSideRel = objFrame->gxfrm_left;
-            }
-            else {
-                objSideRel = -objFrame->gxfrm_right;
-            }
-            goto LAB_004352d0;
+            column = 0;
         }
-        objFlags = obj->gob_flags;
-    }
-    if ((objFlags & OB_FLIPX) == 0) {
-        objSideRel = objFrame->gxfrm_right;
-    }
-    else {
-        objSideRel = -objFrame->gxfrm_left;
-    }
-LAB_004352d0:
-    objX = obj->gob_xpos;
-    objSideX = objSideRel + objX;
-    if ((obj->gob_flags & OB_FLIPY) == 0) {
-        objHeadRel = objFrame->gxfrm_bottom;
-    }
-    else {
-        objHeadRel = -objFrame->gxfrm_top;
-    }
-    if (column < 0) {
-        platSideX = platFrame->gxfrm_left;
-        if (flipX != 0) {
-            platSideX = -platSideX;
+        else if ((uint)column >= contour->gxcon_width) {
+            column = contour->gxcon_width - 1;
+        }
+        if (contour->gxcon_data[column] == 0) {
+            oldTop = surfaceY - 0x180000;
+        }
+        else {
+            oldTop = (contour->gxcon_data[column] - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_yold;
         }
     }
-    else {
-        platSideX = platFrame->gxfrm_right;
-        if (flipX != 0) {
-            negSideX = -platSideX;
-            platSideX = negSideX;
+    if (iDebugLevel > 2) {
+        msg = "---\nplatforms are already colliding";
+        if (obj->gob_platform != (GXObject *)plat) {
+            msg = "---\nNew collision";
         }
+        printf(szFmtLoadStatus, msg);
+        printf("otherOb->gob_ypos = %ld\n", obj->gob_ypos >> 16);
+        printf("              top = %ld\n", surfaceY >> 16);
+        printf("           topold = %ld\n", surfaceY >> 16);
+        printf("otherOb->gob_yVel = %ld\n", obj->gob_yVel >> 16);
     }
-    platSideX += plat->gob_xpos;
-    if (platFlipX == 0) {
-        contourX = objSideX - contour->gxcon_xoffset - plat->gob_xpos;
+    /* Land: already on it, or it came from above (2 px tolerance). Not while rising */
+    if (obj->gob_yVel >= 0 &&
+        (obj->gob_platform == (GXObject *)plat || (obj->gob_ypos >= surfaceY && obj->gob_yold <= oldTop + 0x20000)) &&
+        (isPlayer || (obj->gob_flags & OB_CLDTYPE_MASK) != OB_CLD_PLAYER)) {
+        obj->gob_platform = (GXObject *)plat;
+        plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;
+        obj->gob_platHitType = 0;
+        obj->gob_topEdge = surfaceY;
+        obj->gob_ypos = surfaceY;
     }
-    else {
-        contourX = plat->gob_xpos - contour->gxcon_xoffset - objSideX;
-    }
-    info.cld_small = (int)contour->gxcon_data[contourX >> 16];
-    if (info.cld_small == 0) {
-        return;
-    }
-    if (objHeadRel + obj->gob_ypos - 0x30000 <=
-        (int)((info.cld_small - 1) * 0x10000 + contour->gxcon_yoffset + plat->gob_ypos)) {
-        return;
-    }
-    if (column < 0) {
-        if (flipX == 0) {
-            obj->gob_xpos = platSideX - objSideX + objX - 0x10000;
-            return;
-        }
-        obj->gob_xpos = platSideX - objSideX + objX + 0x10000;
-        return;
-    }
-    if (flipX == 0) {
-        obj->gob_xpos = platSideX - objSideX + objX + 0x10000;
-        return;
-    }
-    obj->gob_xpos = platSideX - objSideX + objX - 0x10000;
 }
 
 /* 0x4355D0

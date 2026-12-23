@@ -1,5 +1,18 @@
 #include "gex.h"
 
+/* Takes n words from the primitive buffer; when it is full it starts again at the beginning */
+static uint *DRAW_AllocPrim(int nWords)
+{
+    uint *prim;
+
+    if (pPrimBufCursor + nWords > pPrimBufEnd) {
+        pPrimBufCursor = pPrimBufStart;
+    }
+    prim = pPrimBufCursor;
+    pPrimBufCursor += nWords;
+    return prim;
+}
+
 /* 0x43DC70
    Adds one image as primitives to both cel lists: one SPRT per part (POLY_FT4 when flipped), texture from the
    cache or the static table; list B copy is offset by (interpDx, interpDy); DR_MODE emitted when the tpage
@@ -7,260 +20,180 @@
 void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pixc, uint flipFlags, short interpDx,
                        short interpDy)
 {
-    ushort tpage;
-    uint value;
-    uint local_EAX_329;
-    byte isStatic;
-    byte depth;
     CD_IMAGEPART *part;
-    SPRT *sprt;
-    DR_MODE *mode;
-    POLY_FT4 *poly;
-    byte w;
-    byte h;
-    byte v;
-    ushort clut;
-    byte u;
     DrawCacheSlot *slot;
     DrawTexInfo *texInfo;
-    uint rgbCode;
+    SPRT *sprt;
     SPRT *sprtB;
-    POLY_FT4 *polyB;
+    DR_MODE *mode;
     DR_MODE *modeB;
-    uchar texV;
+    POLY_FT4 *poly;
+    POLY_FT4 *polyB;
+    uint rgb;
+    ushort clut;
+    ushort tpage;
+    short left;
+    short right;
+    short top;
+    short bottom;
+    byte depth;
+    byte isStatic;
+    byte u;
+    byte v;
+    byte w;
+    byte h;
 
-    isStatic = image->cdu_image.cdi_flags;
-    part = image->cdu_parts;
-    depth = isStatic & 3;
-    isStatic &= 0x40;
-    if (isStatic == 0) {
-        if ((short)image[1].cdu_image.cdi_width == 0) {
-            slot = DRAW_CacheImage(image);
-        }
-        else {
-            slot = DRAW_CacheImageMulti(image);
-        }
+    isStatic = image->cdu_image.cdi_flags & 0x40;
+    depth = image->cdu_image.cdi_flags & 3;
+    if (isStatic) {
+        texInfo = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
+    }
+    else if (image->cdu_parts[1].cdp_dataOffset == 0) {
+        slot = DRAW_CacheImage(image);
     }
     else {
-        texInfo = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
+        slot = DRAW_CacheImageMulti(image);
     }
     if (depth != 2) {
         clut = DRAW_CacheClut(plut);
     }
-    value = DRAW_PixcToRGB(pixc);
-    if ((flipFlags & 0xc0000000) == 0) {
-        if (part->cdp_dataOffset != 0) {
-            for (; part->cdp_dataOffset != 0; part++) {
-                /* SPRT per part; second copy (list B) offset by the interpolation delta */
-                if (pPrimBufEnd < pPrimBufCursor + 10) {
-                    sprt = (SPRT *)pPrimBufStart;
-                    pPrimBufCursor = pPrimBufStart + 10;
-                }
-                else {
-                    sprt = (SPRT *)pPrimBufCursor;
-                    pPrimBufCursor += 10;
-                }
-                sprtB = sprt + 1;
-                BYTE_AT(rgbCode, 0) = (byte)value;
-                BYTE_AT(rgbCode, 1) = (byte)(value >> 8);
-                BYTE_AT(rgbCode, 2) = (byte)(value >> 16);
-                sprt->r0 = (byte)rgbCode;
-                sprt->g0 = BYTE_AT(rgbCode, 1);
-                sprt->b0 = BYTE_AT(rgbCode, 2);
-                sprt->code = (pixc & 0x8080) == 0 ? 356 : 102;
-                sprt->clut = clut;
-                sprt->x0 = part->cdp_x + x;
-                sprt->y0 = part->cdp_y + y;
-                sprt->w = (ushort)part->cdp_width;
-                sprt->h = (ushort)part->cdp_height;
-                if (isStatic == 0) {
-                    texV = slot->dcs_v;
-                    sprt->u0 = slot->dcs_u;
-                    sprt->v0 = texV;
-                    if ((pixc & 1) == 0) {
-                        local_EAX_329 = slot->dcs_tpage | 0x20;
-                    }
-                    else {
-                        local_EAX_329 = (uint)slot->dcs_tpage;
-                    }
-                    slot = slot->dcs_prev;
-                }
-                else {
-                    texV = texInfo->dti_v;
-                    sprt->u0 = texInfo->dti_u;
-                    sprt->v0 = texV;
-                    local_EAX_329 = (uint)texInfo->dti_tpage;
-                    if ((pixc & 1) == 0) {
-                        local_EAX_329 = texInfo->dti_tpage | 0x20;
-                    }
-                    texInfo++;
-                }
-                *sprtB = *sprt;
-                sprt[1].x0 -= interpDx;
-                sprt[1].y0 -= interpDy;
-                if ((ushort)local_EAX_329 == u16LastTPage) {
-                    *pCelListTailA = (uint)sprt;
-                    pCelListTailA = &sprt->tag;
-                    *pCelListTailB = (uint)sprtB;
-                }
-                else {
-                    if (pPrimBufEnd < pPrimBufCursor + 6) {
-                        mode = (DR_MODE *)pPrimBufStart;
-                        pPrimBufCursor = pPrimBufStart + 6;
-                    }
-                    else {
-                        mode = (DR_MODE *)pPrimBufCursor;
-                        pPrimBufCursor += 6;
-                    }
-                    u16LastTPage = (ushort)local_EAX_329;
-                    SetDrawMode(mode, 0, 1, local_EAX_329);
-                    mode->tag = (uint)sprt;
-                    *pCelListTailA = (uint)mode;
-                    modeB = mode + 1;
-                    pCelListTailA = &sprt->tag;
-                    modeB->tag = mode->tag;
-                    mode[1].code[0] = mode->code[0];
-                    mode[1].code[1] = mode->code[1];
-                    modeB->tag = (uint)sprtB;
-                    *pCelListTailB = (uint)modeB;
-                }
-                pCelListTailB = &sprtB->tag;
+    rgb = DRAW_PixcToRGB(pixc);
+    for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
+        /* Place of the part in VRAM */
+        if (isStatic) {
+            tpage = texInfo->dti_tpage;
+            u = texInfo->dti_u;
+            v = texInfo->dti_v;
+            texInfo++;
+        }
+        else {
+            tpage = slot->dcs_tpage;
+            u = slot->dcs_u;
+            v = slot->dcs_v;
+            slot = slot->dcs_prev;
+        }
+        if ((pixc & 1) == 0) {
+            tpage |= 0x20;
+        }
+        w = part->cdp_width;
+        h = part->cdp_height;
+        if ((flipFlags & (OB_FLIPX | OB_FLIPY)) == 0) {
+            /* SPRT; the copy for list B is moved by the interpolation delta */
+            sprt = (SPRT *)DRAW_AllocPrim(10);
+            sprtB = sprt + 1;
+            sprt->r0 = (uchar)rgb;
+            sprt->g0 = (uchar)(rgb >> 8);
+            sprt->b0 = (uchar)(rgb >> 16);
+            sprt->code = (pixc & 0x8080) == 0 ? 0x64 : 0x66;
+            sprt->clut = clut;
+            sprt->x0 = part->cdp_x + x;
+            sprt->y0 = part->cdp_y + y;
+            sprt->w = w;
+            sprt->h = h;
+            sprt->u0 = u;
+            sprt->v0 = v;
+            *sprtB = *sprt;
+            sprtB->x0 -= interpDx;
+            sprtB->y0 -= interpDy;
+            if (tpage == u16LastTPage) {
+                *pCelListTailA = (uint)sprt;
+                *pCelListTailB = (uint)sprtB;
+            }
+            else {
+                /* Other texture page: a DR_MODE comes first */
+                u16LastTPage = tpage;
+                mode = (DR_MODE *)DRAW_AllocPrim(6);
+                modeB = mode + 1;
+                SetDrawMode(mode, 0, 1, tpage);
+                *modeB = *mode;
+                mode->tag = (uint)sprt;
+                modeB->tag = (uint)sprtB;
+                *pCelListTailA = (uint)mode;
+                *pCelListTailB = (uint)modeB;
+            }
+            pCelListTailA = &sprt->tag;
+            pCelListTailB = &sprtB->tag;
+            continue;
+        }
+        /* Flipped: POLY_FT4 with mirrored corners. The texture starts one texel earlier on a mirrored side; if that is
+           not possible, the picture is one texel smaller */
+        if ((flipFlags & OB_FLIPY) != 0) {
+            top = y - part->cdp_y;
+            bottom = top - h;
+            if (v == 0) {
+                h--;
+            }
+            else {
+                v--;
             }
         }
-    }
-    else {
-        /* Flipped: POLY_FT4 per part with mirrored corners */
-        for (; part->cdp_dataOffset != 0; part++) {
-            if (pPrimBufEnd < pPrimBufCursor + 20) {
-                poly = (POLY_FT4 *)pPrimBufStart;
-                pPrimBufCursor = pPrimBufStart + 20;
+        else {
+            top = y + part->cdp_y;
+            bottom = top + h;
+            if (v + h == 256) {
+                h--;
             }
-            else {
-                poly = (POLY_FT4 *)pPrimBufCursor;
-                pPrimBufCursor += 20;
-            }
-            w = part->cdp_width;
-            h = part->cdp_height;
-            BYTE_AT(rgbCode, 0) = (byte)value;
-            BYTE_AT(rgbCode, 1) = (byte)(value >> 8);
-            BYTE_AT(rgbCode, 2) = (byte)(value >> 16);
-            poly->r0 = (byte)rgbCode;
-            poly->g0 = BYTE_AT(rgbCode, 1);
-            poly->b0 = BYTE_AT(rgbCode, 2);
-            poly->code = (pixc & 0x8080) == 0 ? 300 : 46;
-            poly->clut = clut;
-            if (isStatic == 0) {
-                if ((pixc & 1) == 0) {
-                    poly->tpage = slot->dcs_tpage | 0x20;
-                }
-                else {
-                    poly->tpage = slot->dcs_tpage;
-                }
-                u = slot->dcs_u;
-                v = slot->dcs_v;
-                slot = slot->dcs_prev;
-            }
-            else {
-                if ((pixc & 1) == 0) {
-                    tpage = texInfo->dti_tpage | 0x20;
-                }
-                else {
-                    tpage = texInfo->dti_tpage;
-                }
-                poly->tpage = tpage;
-                v = texInfo->dti_v;
-                u = texInfo->dti_u;
-                texInfo++;
-            }
-            if ((flipFlags & 0x80000000) == 0) {
-                poly->x0 = part->cdp_x + x;
-                poly->y0 = y - part->cdp_y;
-                poly->x1 = part->cdp_x + (ushort)w + x;
-                poly->y1 = y - part->cdp_y;
-                poly->x2 = part->cdp_x + x;
-                poly->y2 = y - part->cdp_y - (ushort)h;
-                poly->x3 = part->cdp_x + (ushort)w + x;
-                poly->y3 = y - part->cdp_y - (ushort)h;
-                if (v == 0) {
-                    h--;
-                }
-                else {
-                    v--;
-                }
-                if ((uint)u + (uint)w == 256) {
-                LAB_0043e207:
-                    w--;
-                }
-            }
-            else {
-                if ((flipFlags & 0x40000000) == 0) {
-                    poly->x0 = x - part->cdp_x;
-                    poly->y0 = part->cdp_y + y;
-                    poly->x1 = x - part->cdp_x - (ushort)w;
-                    poly->y1 = part->cdp_y + y;
-                    poly->x2 = x - part->cdp_x;
-                    poly->y2 = part->cdp_y + (ushort)h + y;
-                    poly->x3 = x - part->cdp_x - (ushort)w;
-                    poly->y3 = part->cdp_y + (ushort)h + y;
-                    if ((uint)v + (uint)h == 256) {
-                        h--;
-                    }
-                }
-                else {
-                    poly->x0 = x - part->cdp_x;
-                    poly->y0 = y - part->cdp_y;
-                    poly->x1 = x - part->cdp_x - (ushort)w;
-                    poly->y1 = y - part->cdp_y;
-                    poly->x2 = x - part->cdp_x;
-                    poly->y2 = y - part->cdp_y - (ushort)h;
-                    poly->x3 = x - part->cdp_x - (ushort)w;
-                    poly->y3 = y - part->cdp_y - (ushort)h;
-                    if (v == 0) {
-                        h--;
-                    }
-                    else {
-                        v--;
-                    }
-                }
-                if (u == 0) {
-                    if (depth != 1) {
-                        goto LAB_0043e207;
-                    }
-                    poly->tpage--;
-                    u = 127;
-                }
-                else {
-                    u--;
-                }
-            }
-            poly->u0 = u;
-            poly->v0 = v;
-            poly->u1 = w + u;
-            poly->v1 = v;
-            poly->u2 = u;
-            polyB = poly + 1;
-            poly->v2 = h + v;
-            poly->u3 = w + u;
-            poly->v3 = h + v;
-            *pCelListTailA = (uint)poly;
-            pCelListTailA = &poly->tag;
-            *polyB = *poly;
-            if (interpDx != 0) {
-                poly[1].x0 -= interpDx;
-                poly[1].x1 -= interpDx;
-                poly[1].x2 -= interpDx;
-                poly[1].x3 -= interpDx;
-            }
-            if (interpDy != 0) {
-                poly[1].y0 -= interpDy;
-                poly[1].y1 -= interpDy;
-                poly[1].y2 -= interpDy;
-                poly[1].y3 -= interpDy;
-            }
-            *pCelListTailB = (uint)polyB;
-            u16LastTPage = poly[1].tpage;
-            pCelListTailB = &polyB->tag;
         }
+        if ((flipFlags & OB_FLIPX) != 0) {
+            left = x - part->cdp_x;
+            right = left - w;
+            if (u != 0) {
+                u--;
+            }
+            else if (depth == 1) {
+                /* 8 bit: last column of the texture page before this one */
+                tpage--;
+                u = 127;
+            }
+            else {
+                w--;
+            }
+        }
+        else {
+            left = x + part->cdp_x;
+            right = left + w;
+            if (u + w == 256) {
+                w--;
+            }
+        }
+        poly = (POLY_FT4 *)DRAW_AllocPrim(20);
+        polyB = poly + 1;
+        poly->r0 = (uchar)rgb;
+        poly->g0 = (uchar)(rgb >> 8);
+        poly->b0 = (uchar)(rgb >> 16);
+        poly->code = (pixc & 0x8080) == 0 ? 0x2c : 0x2e;
+        poly->clut = clut;
+        poly->tpage = tpage;
+        poly->x0 = left;
+        poly->y0 = top;
+        poly->u0 = u;
+        poly->v0 = v;
+        poly->x1 = right;
+        poly->y1 = top;
+        poly->u1 = u + w;
+        poly->v1 = v;
+        poly->x2 = left;
+        poly->y2 = bottom;
+        poly->u2 = u;
+        poly->v2 = v + h;
+        poly->x3 = right;
+        poly->y3 = bottom;
+        poly->u3 = u + w;
+        poly->v3 = v + h;
+        *polyB = *poly;
+        polyB->x0 -= interpDx;
+        polyB->x1 -= interpDx;
+        polyB->x2 -= interpDx;
+        polyB->x3 -= interpDx;
+        polyB->y0 -= interpDy;
+        polyB->y1 -= interpDy;
+        polyB->y2 -= interpDy;
+        polyB->y3 -= interpDy;
+        *pCelListTailA = (uint)poly;
+        *pCelListTailB = (uint)polyB;
+        pCelListTailA = &poly->tag;
+        pCelListTailB = &polyB->tag;
+        u16LastTPage = tpage;
     }
 }
 

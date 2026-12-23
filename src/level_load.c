@@ -264,151 +264,115 @@ int M1_LevelLoadStep(M1Level *lev)
    animations, object graphics */
 void M1_RelocateLevel(M1Level *lev)
 {
-    M1Tile *tile;
+    void **blk;
     RM_Map *map;
     RM_Screen *screen;
-    void *ptr;
-    void **ppList;
     int *introList;
-    ObjectIntro_Wired *table;
-    M1Contour **ppContour;
-    M1Contour *contour;
-    uint *local_EAX_360;
-    M1Block **ppBlocks;
-    M1BlockAnim *blockAnim;
-    M1Block *blocks;
-    uint *pNext;
-    M1TileAnim *tileAnim;
-    CD_UIMAGE *image;
-    uint *pEntry;
-    int n;
-    RM_Screen **ppScreen;
     ObjectIntro *intro;
-    M1TileAnim **ppTileAnim;
-    int value;
+    ObjectIntro_Wired *wired;
+    uint *blockTable;
+    void **tilesets;
+    uint *tileset;
+    uint *entry;
+    M1Tile *tile;
+    M1TileAnim *tileAnim;
+    GXObjecTableEntry *object;
+    GXObjectInitData *init;
+    int tileNo;
     int i;
+    int n;
 
     for (i = 0; i < 700; i++) {
         aLevelTiles[i].mt_image = NULL;
     }
     memset(apTileAnims, 0, sizeof(apTileAnims));
+    blk = lev->lvl_mapBlk;
     /* Map header */
-    map = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)lev->lvl_map->rmp_sounds);
-    ppScreen = map->rmp_screens;
+    map = BLOC_ResolvePtr(blk, (uint)lev->lvl_map->rmp_sounds);
     lev->lvl_map = map;
-    for (n = map->rmp_screensAcross * map->rmp_screensDown; n != 0; n--) {
-        if (*ppScreen != NULL) {
-            screen = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)*ppScreen);
-            *ppScreen = screen;
-            screen->rms_InitList = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)screen->rms_InitList);
+    for (i = 0; i < map->rmp_screensAcross * map->rmp_screensDown; i++) {
+        if (map->rmp_screens[i] != NULL) {
+            screen = BLOC_ResolvePtr(blk, (uint)map->rmp_screens[i]);
+            map->rmp_screens[i] = screen;
+            screen->rms_InitList = BLOC_ResolvePtr(blk, (uint)screen->rms_InitList);
         }
-        ppScreen++;
     }
     /* Object lists and the start values of each object (bit 31 = the value is a pointer) */
-    ppList = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)lev->lvl_map->rmp_objIntroLists);
-    lev->lvl_map->rmp_objIntroLists = ppList;
-    for (; *ppList != NULL; ppList++) {
-        introList = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)*ppList);
+    map->rmp_objIntroLists = BLOC_ResolvePtr(blk, (uint)map->rmp_objIntroLists);
+    for (i = 0; map->rmp_objIntroLists[i] != NULL; i++) {
+        introList = BLOC_ResolvePtr(blk, (uint)map->rmp_objIntroLists[i]);
+        map->rmp_objIntroLists[i] = introList;
         /* A list = number of objects, then the entries */
         intro = (ObjectIntro *)(introList + 1);
-        *ppList = introList;
-        for (n = *introList; n != 0; n--) {
-            table = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)intro->oin_pWired);
-            intro->oin_pWired = table;
-            for (; table->type != 0; table++) {
-                if ((table->type & 0x80000000) != 0) {
-                    table->data = (uint)BLOC_ResolvePtr(lev->lvl_mapBlk, table->data);
+        for (n = 0; n < introList[0]; n++) {
+            wired = BLOC_ResolvePtr(blk, (uint)intro[n].oin_pWired);
+            intro[n].oin_pWired = wired;
+            for (; wired->type != 0; wired++) {
+                if ((wired->type & 0x80000000) != 0) {
+                    wired->data = (uint)BLOC_ResolvePtr(blk, wired->data);
                 }
             }
-            intro++;
         }
     }
     /* Contours (collision shapes), from index 1 */
-    ppContour = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)lev->lvl_map->rmp_contours);
-    lev->lvl_contours = ppContour;
-    ppContour++;
-    for (; *ppContour != NULL; ppContour++) {
-        contour = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)*ppContour);
-        *ppContour = contour;
+    lev->lvl_contours = BLOC_ResolvePtr(blk, (uint)map->rmp_contours);
+    for (i = 1; lev->lvl_contours[i] != NULL; i++) {
+        lev->lvl_contours[i] = BLOC_ResolvePtr(blk, (uint)lev->lvl_contours[i]);
     }
     /* Block table and block animations */
-    local_EAX_360 = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)lev->lvl_map->rmp_blockTable);
-    ppBlocks = BLOC_ResolvePtr(lev->lvl_mapBlk, *local_EAX_360);
-    lev->lvl_blocks = ppBlocks;
-    blockAnim = BLOC_ResolvePtr(lev->lvl_mapBlk, local_EAX_360[1]);
-    lev->lvl_blockAnims = blockAnim;
-    ppBlocks = lev->lvl_blocks;
-    for (blocks = *lev->lvl_blocks; blocks != NULL; blocks = *ppBlocks) {
-        blocks = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)*ppBlocks);
-        *ppBlocks = blocks;
-        ppBlocks++;
+    blockTable = BLOC_ResolvePtr(blk, (uint)map->rmp_blockTable);
+    lev->lvl_blocks = BLOC_ResolvePtr(blk, blockTable[0]);
+    lev->lvl_blockAnims = BLOC_ResolvePtr(blk, blockTable[1]);
+    for (i = 0; lev->lvl_blocks[i] != NULL; i++) {
+        lev->lvl_blocks[i] = BLOC_ResolvePtr(blk, (uint)lev->lvl_blocks[i]);
     }
-    blockAnim = lev->lvl_blockAnims;
-    for (blocks = lev->lvl_blockAnims->ban_blocks; blocks != NULL; blocks = blockAnim->ban_blocks) {
-        blocks = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)blockAnim->ban_blocks);
-        blockAnim->ban_blocks = blocks;
-        blockAnim++;
+    for (i = 0; lev->lvl_blockAnims[i].ban_blocks != NULL; i++) {
+        lev->lvl_blockAnims[i].ban_blocks = BLOC_ResolvePtr(blk, (uint)lev->lvl_blockAnims[i].ban_blocks);
     }
     /* Tilesets: fill aLevelTiles (max 700) and the tile animations */
-    local_EAX_360 = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)lev->lvl_map->rmp_tilesetList);
-    if (*local_EAX_360 != 0) {
-        ppTileAnim = apTileAnims;
-        for (; *local_EAX_360 != 0; local_EAX_360++) {
-            pNext = BLOC_ResolvePtr(lev->lvl_mapBlk, *local_EAX_360);
-            pEntry = pNext + 1;
-            tileAnim = BLOC_ResolvePtr(lev->lvl_mapBlk, *pNext);
-            *ppTileAnim = tileAnim;
-            for (value = *pEntry; value > 0; value = *pEntry) {
-                value = *pEntry;
-                if (value >= 700) {
-                    DEBUG_Printf("Tile out of range!! (%ld), max tiles = %ld\n", value, 700);
-                    /* WARNING: Subroutine does not return */
-                    exit(10);
-                }
-                if (aLevelTiles[value].mt_image != NULL) {
-                    DEBUG_Printf("-----gTiles[%ld] already filled!\n", value);
-                }
-                image = BLOC_ResolvePtr(lev->lvl_mapBlk, pEntry[1]);
-                aLevelTiles[*pEntry].mt_image = image;
-                ptr = BLOC_ResolvePtr(lev->lvl_mapBlk, pEntry[2]);
-                /* The palette starts behind a 4 byte header */
-                aLevelTiles[*pEntry].mt_plut = (ushort *)((int)ptr + 4);
-                aLevelTiles[*pEntry].mt_pixc = pEntry[3];
-                RM_ExtraResolve(aLevelTiles[*pEntry].mt_image);
-                pEntry += 4;
+    tilesets = BLOC_ResolvePtr(blk, (uint)map->rmp_tilesetList);
+    for (i = 0; tilesets[i] != NULL; i++) {
+        /* A tileset = pointer to its animations, then number, image, palette and pixel mode of each tile */
+        tileset = BLOC_ResolvePtr(blk, (uint)tilesets[i]);
+        apTileAnims[i] = BLOC_ResolvePtr(blk, tileset[0]);
+        for (entry = tileset + 1; (int)entry[0] > 0; entry += 4) {
+            tileNo = entry[0];
+            if (tileNo >= 700) {
+                DEBUG_Printf("Tile out of range!! (%ld), max tiles = %ld\n", tileNo, 700);
+                exit(10);
             }
-            for (tileAnim = *ppTileAnim; tileAnim->tan_tiles != NULL; tileAnim++) {
-                tile = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)tileAnim->tan_tiles);
-                tileAnim->tan_tiles = tile;
-                for (; tile->mt_image != NULL; tile++) {
-                    image = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)tile->mt_image);
-                    tile->mt_image = image;
-                    ptr = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)tile->mt_plut);
-                    /* The palette starts behind a 4 byte header */
-                    tile->mt_plut = (ushort *)((int)ptr + 4);
-                }
+            if (aLevelTiles[tileNo].mt_image != NULL) {
+                DEBUG_Printf("-----gTiles[%ld] already filled!\n", tileNo);
             }
-            ppTileAnim++;
+            aLevelTiles[tileNo].mt_image = BLOC_ResolvePtr(blk, entry[1]);
+            /* The palette starts behind a 4 byte header */
+            aLevelTiles[tileNo].mt_plut = (ushort *)BLOC_ResolvePtr(blk, entry[2]) + 2;
+            aLevelTiles[tileNo].mt_pixc = entry[3];
+            RM_ExtraResolve(aLevelTiles[tileNo].mt_image);
+        }
+        for (tileAnim = apTileAnims[i]; tileAnim->tan_tiles != NULL; tileAnim++) {
+            tileAnim->tan_tiles = BLOC_ResolvePtr(blk, (uint)tileAnim->tan_tiles);
+            for (tile = tileAnim->tan_tiles; tile->mt_image != NULL; tile++) {
+                tile->mt_image = BLOC_ResolvePtr(blk, (uint)tile->mt_image);
+                tile->mt_plut = (ushort *)BLOC_ResolvePtr(blk, (uint)tile->mt_plut) + 2;
+            }
         }
     }
     /* Graphics and start values per object load id */
-    ppList = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)lev->lvl_map->rmp_objectGroups);
-    lev->lvl_map->rmp_objectGroups = ppList;
-    for (; *ppList != NULL; ppList++) {
-        local_EAX_360 = BLOC_ResolvePtr(lev->lvl_mapBlk, (uint)*ppList);
-        *ppList = local_EAX_360;
-        for (; *local_EAX_360 != 0; local_EAX_360 += 2) {
-            *local_EAX_360 = (uint)GOB_ResolveObjectData(lev->lvl_mapBlk, *local_EAX_360);
-            pEntry = BLOC_ResolvePtr(lev->lvl_mapBlk, local_EAX_360[1]);
-            local_EAX_360[1] = (uint)pEntry;
-            for (; *pEntry != 0; pEntry += 2) {
-                if ((*pEntry & 0x80000000) != 0) {
-                    pEntry[1] = (uint)BLOC_ResolvePtr(lev->lvl_mapBlk, pEntry[1]);
+    map->rmp_objectGroups = BLOC_ResolvePtr(blk, (uint)map->rmp_objectGroups);
+    for (i = 0; map->rmp_objectGroups[i] != NULL; i++) {
+        map->rmp_objectGroups[i] = BLOC_ResolvePtr(blk, (uint)map->rmp_objectGroups[i]);
+        for (object = map->rmp_objectGroups[i]; object->gte_loadData != NULL; object++) {
+            object->gte_loadData = GOB_ResolveObjectData(blk, (uint)object->gte_loadData);
+            object->gte_initData = BLOC_ResolvePtr(blk, (uint)object->gte_initData);
+            for (init = object->gte_initData; init->goid_gobPropertyOffset != 0; init++) {
+                if ((init->goid_gobPropertyOffset & 0x80000000) != 0) {
+                    init->goid_gobPropertyValue = (uint)BLOC_ResolvePtr(blk, init->goid_gobPropertyValue);
                 }
             }
         }
     }
-    paObjectLoadDataTable = *lev->lvl_map->rmp_objectGroups;
+    paObjectLoadDataTable = map->rmp_objectGroups[0];
 }
 
 /* 0x41F6F0

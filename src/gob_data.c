@@ -1,150 +1,92 @@
 #include "gex.h"
 
 /* 0x40EB70
-   Turns the block pointers of one object graphic into addresses: scripts, animations, frames, images */
+   Turns the block pointers of one object graphic into addresses: scripts, animations, frames, images. A block
+   pointer has bit 0 set; what is already an address stays */
 GXLoadObject *GOB_ResolveObjectData(void **blockList, uint objectPtr)
 {
     GXLoadObject *data;
-    GXObFrame ***anims;
-    byte ***scripts;
-    int *numFrames;
-    void *ptr;
+    GXObFrame **frames;
     GXObFrame *frame;
-    GXPath *path;
-    GXContour *contour;
-    GXHitArea *hitAreas;
-    int **tables;
-    GXObImage *image;
-    CD_UIMAGE *pixels;
-    int labelOffset;
-    int scriptOffset;
     GXHotTable *hotspots;
-    uint *pPtr;
-    uint value;
-    int iScript;
-    GXObImage **ppImage;
-    GXObFrame **ppFrame;
-    int animOffset;
-    int tableOffset;
-    int iTable;
-    int iAnim;
-    int script;
+    GXObImage **images;
+    GXObImage *image;
+    byte **labels;
+    int i;
+    int n;
+    int k;
 
     data = BLOC_ResolvePtr(blockList, objectPtr);
     DEBUG_Printf("Glob = %x\n", data);
-    anims = BLOC_ResolvePtr(blockList, (uint)data->gxlob_anims);
-    data->gxlob_anims = anims;
-    scripts = BLOC_ResolvePtr(blockList, (uint)data->gxlob_scripts);
-    data->gxlob_scripts = scripts;
-    DEBUG_Printf("anims & scripts = %x, %x\n", data->gxlob_anims, scripts);
+    data->gxlob_anims = BLOC_ResolvePtr(blockList, (uint)data->gxlob_anims);
+    data->gxlob_scripts = BLOC_ResolvePtr(blockList, (uint)data->gxlob_scripts);
+    DEBUG_Printf("anims & scripts = %x, %x\n", data->gxlob_anims, data->gxlob_scripts);
     /* Frame counts only if the version is not 0 */
     if (data->gxlob_version != 0) {
-        numFrames = BLOC_ResolvePtr(blockList, (uint)data->gxlob_numFrames);
-        data->gxlob_numFrames = numFrames;
-        DEBUG_Printf("numFrames = %x\n", numFrames);
+        data->gxlob_numFrames = BLOC_ResolvePtr(blockList, (uint)data->gxlob_numFrames);
+        DEBUG_Printf("numFrames = %x\n", data->gxlob_numFrames);
     }
-    iScript = 0;
-    if (((uint)*data->gxlob_scripts & 1) != 0) {
-        /* The offsets count in bytes: index * 4 */
-        scriptOffset = 0;
-        do {
-            pPtr = (uint *)((int)data->gxlob_scripts + scriptOffset);
-            *pPtr = (uint)BLOC_ResolvePtr(blockList, *pPtr);
-            DEBUG_Printf("scripts[%d] = %x\n", iScript, *(uint *)((int)data->gxlob_scripts + scriptOffset));
-            /* Each script starts with label offsets (below 0x10000); make them addresses */
-            value = **(uint **)((int)data->gxlob_scripts + scriptOffset);
-            if (value != 0) {
-                labelOffset = 0;
-                do {
-                    if ((value & 0xffff0000) != 0) {
-                        break;
-                    }
-                    /* 16 unused levels have bit 0 set in these offsets (9 instead of 8), so their scripts start
-   one byte late. Clearing the bit here makes their enemies work (tested in levels 4, 5, 14,
-   39) */
-                    script = *(int *)((int)data->gxlob_scripts + scriptOffset);
-                    *(uint *)(labelOffset + script) = value + script;
-                    value = *(uint *)(*(int *)((int)data->gxlob_scripts + scriptOffset) + labelOffset + 4);
-                    labelOffset += 4;
-                } while (value != 0);
+    for (i = 0; ((uint)data->gxlob_scripts[i] & 1) != 0; i++) {
+        labels = BLOC_ResolvePtr(blockList, (uint)data->gxlob_scripts[i]);
+        data->gxlob_scripts[i] = labels;
+        DEBUG_Printf("scripts[%d] = %x\n", i, labels);
+        /* Each script starts with label offsets (below 0x10000); make them addresses. 16 unused levels have bit 0 set
+           in these offsets (9 instead of 8), so their scripts start one byte late. Clearing the bit here makes their
+           enemies work (tested in levels 4, 5, 14, 39) */
+        for (n = 0; labels[n] != NULL && (uint)labels[n] < 0x10000; n++) {
+            labels[n] = (byte *)labels + (uint)labels[n];
+        }
+    }
+    for (i = 0; ((uint)data->gxlob_anims[i] & 1) != 0; i++) {
+        /* Frames of this animation */
+        frames = BLOC_ResolvePtr(blockList, (uint)data->gxlob_anims[i]);
+        data->gxlob_anims[i] = frames;
+        DEBUG_Printf("gxlob_anims[%d] = %x\n", i, frames);
+        for (n = 0; ((uint)frames[n] & 1) != 0; n++) {
+            frame = BLOC_ResolvePtr(blockList, (uint)frames[n]);
+            frames[n] = frame;
+            /* Low bits of gxfrm_left are flags: 1 = has a path, 2 = has a contour */
+            if ((frame->gxfrm_left & 1) != 0 && ((uint)frame->gxfrm_path & 1) != 0) {
+                frame->gxfrm_path = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_path);
             }
-            scriptOffset += 4;
-            iScript++;
-        } while ((*(uint *)((int)data->gxlob_scripts + scriptOffset) & 1) != 0);
-    }
-    iAnim = 0;
-    if (((uint)*data->gxlob_anims & 1) != 0) {
-        animOffset = 0;
-        do {
-            pPtr = (uint *)((int)data->gxlob_anims + animOffset);
-            *pPtr = (uint)BLOC_ResolvePtr(blockList, *pPtr);
-            /* Frames of this animation */
-            ppFrame = *(GXObFrame ***)((int)data->gxlob_anims + animOffset);
-            DEBUG_Printf("gxlob_anims[%d] = %x\n", iAnim, ppFrame);
-            for (; ((uint)*ppFrame & 1) != 0; ppFrame++) {
-                hotspots = NULL;
-                ppImage = NULL;
-                frame = BLOC_ResolvePtr(blockList, (uint)*ppFrame);
-                *ppFrame = frame;
-                /* Low bits of gxfrm_left are flags: 1 = has a path */
-                if ((frame->gxfrm_left & 1) != 0 && ((uint)frame->gxfrm_path & 1) != 0) {
-                    path = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_path);
-                    frame->gxfrm_path = path;
-                }
-                /* 2 = has a contour */
-                if ((frame->gxfrm_left & 2) != 0 && ((uint)frame->gxfrm_contour & 1) != 0) {
-                    contour = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_contour);
-                    frame->gxfrm_contour = contour;
-                }
-                if (((uint)frame->gxfrm_hotspots & 1) != 0) {
-                    hotspots = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_hotspots);
-                    frame->gxfrm_hotspots = hotspots;
-                }
-                if (((uint)frame->gxfrm_hitAreas & 1) != 0) {
-                    hitAreas = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_hitAreas);
-                    frame->gxfrm_hitAreas = hitAreas;
-                }
-                if (((uint)frame->gxfrm_images & 1) != 0) {
-                    ppImage = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_images);
-                    frame->gxfrm_images = ppImage;
-                }
-                /* Hot spot tables; the number stored in the file is the last index */
-                if (hotspots != NULL && ((uint)hotspots->gxhtb_tables & 1) != 0) {
-                    tables = BLOC_ResolvePtr(blockList, (uint)hotspots->gxhtb_tables);
-                    iTable = 0;
-                    hotspots->gxhtb_tables = tables;
-                    if (hotspots->gxhtb_numTables >= 0) {
-                        tableOffset = 0;
-                        do {
-                            pPtr = (uint *)((int)hotspots->gxhtb_tables + tableOffset);
-                            value = *pPtr;
-                            if ((value & 1) != 0) {
-                                *pPtr = (uint)BLOC_ResolvePtr(blockList, value);
-                            }
-                            tableOffset += 4;
-                            iTable++;
-                        } while (iTable <= hotspots->gxhtb_numTables);
+            if ((frame->gxfrm_left & 2) != 0 && ((uint)frame->gxfrm_contour & 1) != 0) {
+                frame->gxfrm_contour = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_contour);
+            }
+            hotspots = NULL;
+            if (((uint)frame->gxfrm_hotspots & 1) != 0) {
+                hotspots = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_hotspots);
+                frame->gxfrm_hotspots = hotspots;
+            }
+            if (((uint)frame->gxfrm_hitAreas & 1) != 0) {
+                frame->gxfrm_hitAreas = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_hitAreas);
+            }
+            images = NULL;
+            if (((uint)frame->gxfrm_images & 1) != 0) {
+                images = BLOC_ResolvePtr(blockList, (uint)frame->gxfrm_images);
+                frame->gxfrm_images = images;
+            }
+            /* Hot spot tables; the number stored in the file is the last index */
+            if (hotspots != NULL && ((uint)hotspots->gxhtb_tables & 1) != 0) {
+                hotspots->gxhtb_tables = BLOC_ResolvePtr(blockList, (uint)hotspots->gxhtb_tables);
+                for (k = 0; k <= hotspots->gxhtb_numTables; k++) {
+                    if (((uint)hotspots->gxhtb_tables[k] & 1) != 0) {
+                        hotspots->gxhtb_tables[k] = BLOC_ResolvePtr(blockList, (uint)hotspots->gxhtb_tables[k]);
                     }
-                }
-                /* Images, palettes (4-byte header skipped) and their VRAM places */
-                for (image = *ppImage; ((uint)image & 1) != 0; image = *ppImage) {
-                    image = BLOC_ResolvePtr(blockList, (uint)*ppImage);
-                    *ppImage = image;
-                    if (((uint)image->gximg_image & 1) != 0) {
-                        pixels = BLOC_ResolvePtr(blockList, (uint)image->gximg_image);
-                        image->gximg_image = pixels;
-                        if (((uint)image->gximg_plut & 1) != 0) {
-                            ptr = BLOC_ResolvePtr(blockList, (uint)image->gximg_plut);
-                            image->gximg_plut = (ushort *)((int)ptr + 4);
-                        }
-                        GOB_ExtraResolve(image->gximg_image);
-                    }
-                    ppImage++;
                 }
             }
-            animOffset += 4;
-            iAnim++;
-        } while ((*(uint *)((int)data->gxlob_anims + animOffset) & 1) != 0);
+            /* Images, palettes (4-byte header skipped) and their VRAM places */
+            for (k = 0; ((uint)images[k] & 1) != 0; k++) {
+                image = BLOC_ResolvePtr(blockList, (uint)images[k]);
+                images[k] = image;
+                if (((uint)image->gximg_image & 1) != 0) {
+                    image->gximg_image = BLOC_ResolvePtr(blockList, (uint)image->gximg_image);
+                    if (((uint)image->gximg_plut & 1) != 0) {
+                        image->gximg_plut = (ushort *)BLOC_ResolvePtr(blockList, (uint)image->gximg_plut) + 2;
+                    }
+                    GOB_ExtraResolve(image->gximg_image);
+                }
+            }
+        }
     }
     return data;
 }
@@ -153,41 +95,25 @@ GXLoadObject *GOB_ResolveObjectData(void **blockList, uint objectPtr)
    Drops all images and palettes of an object graphic from the VRAM caches before its blocks are freed */
 void GOB_UncacheObjectData(GXLoadObject *data)
 {
-    CD_UIMAGE *image;
-    ushort *plut;
-    int imageOffset;
-    int animOffset;
-    int frameOffset;
     GXObFrame *frame;
+    GXObImage *image;
+    int i;
+    int n;
+    int k;
 
-    if (*data->gxlob_anims != NULL) {
-        /* For every animation, frame and image */
-        animOffset = 0;
-        do {
-            if (**(int **)((int)data->gxlob_anims + animOffset) != 0) {
-                frameOffset = 0;
-                do {
-                    frame = *(GXObFrame **)(*(int *)((int)data->gxlob_anims + animOffset) + frameOffset);
-                    if (*frame->gxfrm_images != NULL) {
-                        imageOffset = 0;
-                        do {
-                            /* +8 = gximg_image, +0xc = gximg_plut */
-                            image = *(CD_UIMAGE **)(*(int *)((int)frame->gxfrm_images + imageOffset) + 8);
-                            if (image != NULL) {
-                                DRAW_UncacheImage(image);
-                            }
-                            plut = *(ushort **)(*(int *)((int)frame->gxfrm_images + imageOffset) + 12);
-                            if (plut != NULL) {
-                                DRAW_UncacheClut(plut);
-                            }
-                            imageOffset += 4;
-                        } while (*(int *)((int)frame->gxfrm_images + imageOffset) != 0);
-                    }
-                    frameOffset += 4;
-                } while (*(int *)(*(int *)((int)data->gxlob_anims + animOffset) + frameOffset) != 0);
+    for (i = 0; data->gxlob_anims[i] != NULL; i++) {
+        for (n = 0; data->gxlob_anims[i][n] != NULL; n++) {
+            frame = data->gxlob_anims[i][n];
+            for (k = 0; frame->gxfrm_images[k] != NULL; k++) {
+                image = frame->gxfrm_images[k];
+                if (image->gximg_image != NULL) {
+                    DRAW_UncacheImage(image->gximg_image);
+                }
+                if (image->gximg_plut != NULL) {
+                    DRAW_UncacheClut(image->gximg_plut);
+                }
             }
-            animOffset += 4;
-        } while (*(int *)((int)data->gxlob_anims + animOffset) != 0);
+        }
     }
 }
 
