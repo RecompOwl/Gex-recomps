@@ -1145,38 +1145,18 @@ byte *SCRIPT_CollectAnItem(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0EB9C */
 byte *SCRIPT_ClearController(byte *script, GXObject *obj)
 {
-    uint pad;
-    int offset;
+    byte *held;
+    byte *pressed;
+    int n;
 
-    pad = (uint)*script;
-    /* 0x24 bytes per pad: 12 buttons held, 12 pressed */
-    *(byte *)((int)&abPadHeld + pad * 36) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 1) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 2) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 3) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 4) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 5) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 6) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 7) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 8) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 9) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 0xa) = 0;
-    *(byte *)((int)&abPadHeld + pad * 36 + 0xb) = 0;
-    *(byte *)((int)&abPadPressed + pad * 36) = 0;
-    *(byte *)((int)&abPadPressed + pad * 36 + 1) = 0;
-    *(byte *)((int)&abPadPressed + pad * 36 + 2) = 0;
-    *(byte *)((int)&abPadPressed + pad * 36 + 3) = 0;
-    *(byte *)((int)&abPadPressed + pad * 36 + 4) = 0;
-    *(byte *)((int)&abPadPressed + pad * 36 + 5) = 0;
-    offset = pad * 36;
-    /* (offset = pad * 0x24, as above) */
+    /* 36 bytes per pad. Only 12 of the 15 buttons are cleared */
+    held = (byte *)&abPadHeld + script[0] * 36;
+    pressed = (byte *)&abPadPressed + script[0] * 36;
+    for (n = 0; n < 12; n++) {
+        held[n] = 0;
+        pressed[n] = 0;
+    }
     uPadState = 0;
-    *(byte *)((int)&abPadPressed + offset + 6) = 0;
-    *(byte *)((int)&abPadPressed + offset + 7) = 0;
-    *(byte *)((int)&abPadPressed + offset + 8) = 0;
-    *(byte *)((int)&abPadPressed + offset + 9) = 0;
-    *(byte *)((int)&abPadPressed + offset + 10) = 0;
-    *(byte *)((int)&abPadPressed + offset + 11) = 0;
     return script + 1;
 }
 

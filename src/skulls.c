@@ -151,25 +151,34 @@ void CyanSkullInit(CyanSkull *obj, int bRemoved)
     }
 }
 
+/* Draws skull n (modulo 6) in front of the wheel */
+static void PutSkullInFront(int n)
+{
+    if (apCyanSkulls[n % 6] != NULL && pSkullWheel != NULL) {
+        GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[n % 6], pSkullWheel);
+    }
+}
+
+/* Draws skull n (modulo 6) behind Morphina */
+static void PutSkullBehind(int n)
+{
+    if (apCyanSkulls[n % 6] != NULL && pMorphina != NULL) {
+        GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[n % 6], (GXObject *)pMorphina);
+    }
+}
+
 /* 0x43BC80
    Moves all 6 skulls: rise, circle and tilt, fly outwards, fall. Also sorts them in front of and behind
    Morphina */
 void CyanSkullDoit(CyanSkull *obj)
 {
-    E_OB2 flags2;
-    int step;
-    uint newAngle;
-    int i;
-    int angle;
-    int bOrbit;
-    int newAngle2;
-    GXObject *other;
     CyanSkull *skull;
-    int spin3;
-    int j;
-    int k;
-    int m;
-    int idx;
+    int step;
+    int angle;
+    int oldAngle;
+    int bOrbit;
+    int i;
+    int n;
 
     /* Order 2: up by 2 pixels per tick */
     if (bSkullsRise != 0) {
@@ -182,11 +191,10 @@ void CyanSkullDoit(CyanSkull *obj)
             bSkullsOrbit = 1;
             bSkullsRise = 0;
             bSkullsTilt = 1;
-            /* Loops over all 6 skulls: &iWheelSpinMax = end of apCyanSkulls */
             bSkullsWaitForAim = 0;
             pMorphina->mor_answer = 201;
-            for (j = 0; j < 6; j++) {
-                apCyanSkulls[j]->gob_flashTime = 0;
+            for (n = 0; n < 6; n++) {
+                apCyanSkulls[n]->gob_flashTime = 0;
             }
         }
     }
@@ -195,8 +203,8 @@ void CyanSkullDoit(CyanSkull *obj)
         iSkullFallVel += iSkullFallAccl;
         iSkullOffsetY += iSkullFallVel;
         if (iSkullOffsetY > 0xdc0000) {
-            for (k = 0; k < 6; k++) {
-                apCyanSkulls[k]->gob_currentFrameIndex = 0;
+            for (n = 0; n < 6; n++) {
+                apCyanSkulls[n]->gob_currentFrameIndex = 0;
             }
             iSkullOffsetY = 0xdc0000;
             bSkullsFall = 0;
@@ -225,8 +233,8 @@ void CyanSkullDoit(CyanSkull *obj)
         iSkullRadiusVel += iSkullRadiusAccl;
         iSkullRadius += iSkullRadiusVel;
         if (iSkullRadius > 0xc80000) {
-            for (m = 0; m < 6; m++) {
-                apCyanSkulls[m]->gob_currentFrameIndex = 0;
+            for (n = 0; n < 6; n++) {
+                apCyanSkulls[n]->gob_currentFrameIndex = 0;
             }
             iSkullRadius = 0x180000;
             bSkullsShoot = 0;
@@ -234,158 +242,65 @@ void CyanSkullDoit(CyanSkull *obj)
         }
     }
     bOrbit = bSkullsOrbit;
-    spin3 = iWheelSpin * 3;
     /* 4 of 256 angle steps per tick, more when the wheel is fast */
-    step = 4;
-    if (iWheelSpin < 0) {
-        step = -4;
-    }
+    step = iWheelSpin < 0 ? -4 : 4;
+    step += iWheelSpin * 3 / 2 >> 16;
     for (i = 0; i < 6; i++) {
         skull = apCyanSkulls[i];
         GOB_SaveOldState((GXObject *)skull);
-        skull->skl_oldAngle = skull->skl_angle;
+        oldAngle = skull->skl_angle;
+        skull->skl_oldAngle = oldAngle;
         if (bOrbit != 0) {
-            skull->skl_angle = skull->skl_angle + ((spin3 / 2) >> 16) + step;
+            skull->skl_angle += step;
             if (i == 0 && (uTimer & 0xf) == 0) {
                 SND_PlaySound2D(275, 192);
             }
         }
-        newAngle = skull->skl_angle & 0xff;
-        skull->skl_angle = newAngle;
-        angle = skull->skl_oldAngle;
+        skull->skl_angle &= 0xff;
+        angle = skull->skl_angle;
         /* A skull passes one of the 2 sides: new drawing order for all 6 */
-        if (angle <= 200 || newAngle > 49) {
-            if (angle < 50 && newAngle > 200) {
-                if ((GXObject *)apCyanSkulls[(i + 2) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 2) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 1) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 1) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 3) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 3) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 5) % 6] != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 5) % 6], (GXObject *)pMorphina);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 4) % 6] != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 4) % 6], (GXObject *)pMorphina);
-                }
-                other = (GXObject *)apCyanSkulls[i % 6];
-                if (other != NULL) {
-                    if ((GXObject *)pMorphina != NULL) {
-                        GOB_PutObjectBehindObject(other, (GXObject *)pMorphina);
-                    }
-                }
-                goto LAB_0043c390;
-            }
-            if (angle >= 0x80) {
-            LAB_0043c289:
-                if (newAngle >= 0x80) {
-                    goto LAB_0043c390;
-                }
-                if ((GXObject *)apCyanSkulls[(i + 5) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 5) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 4) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 4) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[i % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[i % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 2) % 6] != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 2) % 6], (GXObject *)pMorphina);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 1) % 6] != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 1) % 6], (GXObject *)pMorphina);
-                }
-                other = (GXObject *)apCyanSkulls[(i + 3) % 6];
-                if (other == NULL) {
-                    goto LAB_0043c390;
-                }
-                if ((GXObject *)pMorphina != NULL) {
-                    GOB_PutObjectBehindObject(other, (GXObject *)pMorphina);
-                }
-                goto LAB_0043c390;
-            }
-            if (newAngle >= 0x80) {
-                if ((GXObject *)apCyanSkulls[(i + 4) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 4) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 3) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 3) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 5) % 6] != NULL && pSkullWheel != NULL) {
-                    GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 5) % 6], pSkullWheel);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 1) % 6] != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 1) % 6], (GXObject *)pMorphina);
-                }
-                if ((GXObject *)apCyanSkulls[(i + 2) % 6] != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 2) % 6], (GXObject *)pMorphina);
-                }
-                other = (GXObject *)apCyanSkulls[i % 6];
-                if (other == NULL) {
-                    goto LAB_0043c390;
-                }
-                if ((GXObject *)pMorphina != NULL) {
-                    GOB_PutObjectBehindObject(other, (GXObject *)pMorphina);
-                }
-                goto LAB_0043c390;
-            }
-            if (angle >= 0x80) {
-                goto LAB_0043c289;
-            }
+        if (oldAngle > 200 && angle < 50) {
+            PutSkullInFront(i + 1);
+            PutSkullInFront(i + 2);
+            PutSkullInFront(i);
+            PutSkullBehind(i + 4);
+            PutSkullBehind(i + 3);
+            PutSkullBehind(i + 5);
         }
-        else {
-            if ((GXObject *)apCyanSkulls[(i + 1) % 6] != NULL && pSkullWheel != NULL) {
-                GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 1) % 6], pSkullWheel);
-            }
-            if ((GXObject *)apCyanSkulls[(i + 2) % 6] != NULL && pSkullWheel != NULL) {
-                GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[(i + 2) % 6], pSkullWheel);
-            }
-            if ((GXObject *)apCyanSkulls[i % 6] != NULL && pSkullWheel != NULL) {
-                GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[i % 6], pSkullWheel);
-            }
-            if ((GXObject *)apCyanSkulls[(i + 4) % 6] != NULL && pMorphina != NULL) {
-                GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 4) % 6], (GXObject *)pMorphina);
-            }
-            if ((GXObject *)apCyanSkulls[(i + 3) % 6] != NULL && pMorphina != NULL) {
-                GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[(i + 3) % 6], (GXObject *)pMorphina);
-            }
-            other = (GXObject *)apCyanSkulls[(i + 5) % 6];
-            if (other != NULL) {
-                if ((GXObject *)pMorphina != NULL) {
-                    GOB_PutObjectBehindObject(other, (GXObject *)pMorphina);
-                }
-            }
+        else if (oldAngle < 50 && angle > 200) {
+            PutSkullInFront(i + 2);
+            PutSkullInFront(i + 1);
+            PutSkullInFront(i + 3);
+            PutSkullBehind(i + 5);
+            PutSkullBehind(i + 4);
+            PutSkullBehind(i);
         }
-    LAB_0043c390:
-        /* A skull is right in front (angle 64): turn all so that it is exact, then shoot */
-        if (bSkullsWaitForAim != 0) {
-            angle = skull->skl_angle;
-            if (angle < 64) {
-                if (skull->skl_oldAngle < 64 || skull->skl_oldAngle >= 100) {
-                    GOB_ResetPlatformHit((GXObject *)skull);
-                    continue;
-                }
-            }
-            else if (angle >= 100 || skull->skl_oldAngle >= 64) {
-                if (angle >= 64) {
-                    GOB_ResetPlatformHit((GXObject *)skull);
-                    continue;
-                }
-                if (skull->skl_oldAngle < 64 || skull->skl_oldAngle >= 100) {
-                    GOB_ResetPlatformHit((GXObject *)skull);
-                    continue;
-                }
-            }
+        else if (oldAngle < 128 && angle >= 128) {
+            PutSkullInFront(i + 4);
+            PutSkullInFront(i + 3);
+            PutSkullInFront(i + 5);
+            PutSkullBehind(i + 1);
+            PutSkullBehind(i + 2);
+            PutSkullBehind(i);
+        }
+        else if (oldAngle >= 128 && angle < 128) {
+            PutSkullInFront(i + 5);
+            PutSkullInFront(i + 4);
+            PutSkullInFront(i);
+            PutSkullBehind(i + 2);
+            PutSkullBehind(i + 1);
+            PutSkullBehind(i + 3);
+        }
+        /* A skull passes the front (angle 64): turn all so that it is exact, then shoot */
+        angle = skull->skl_angle;
+        oldAngle = skull->skl_oldAngle;
+        if (bSkullsWaitForAim != 0 &&
+            ((angle < 64 && oldAngle >= 64 && oldAngle < 100) || (angle >= 64 && angle < 100 && oldAngle < 64))) {
             bSkullsWaitForAim = 0;
-            for (idx = 0; idx < 6; idx++) {
-                apCyanSkulls[idx]->skl_angle -= angle - 64;
-                newAngle2 = ((GXObject *)apCyanSkulls[idx])->gob_work1;
-                if (newAngle2 >= 0 && newAngle2 < 0x80) {
-                    GOB_SetObjectDisplayPriority((GXObject *)apCyanSkulls[idx], 8);
+            for (n = 0; n < 6; n++) {
+                apCyanSkulls[n]->skl_angle -= angle - 64;
+                if (apCyanSkulls[n]->skl_angle >= 0 && apCyanSkulls[n]->skl_angle < 128) {
+                    GOB_SetObjectDisplayPriority((GXObject *)apCyanSkulls[n], 8);
                 }
             }
             bSkullTiltGrows = 0;

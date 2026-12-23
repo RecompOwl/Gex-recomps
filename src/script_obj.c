@@ -56,12 +56,10 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
 {
     E_SEVENT event;
     E_OB ownClidType;
+    E_OB otherClidType;
     uint ownArea;
     uint otherArea;
-    byte **pScript;
-    uint otherClidType;
     int n;
-    int nLeft;
 
     if (clid->cld_small == 0) {
         return;
@@ -71,84 +69,59 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
     }
     ownArea = obj->gob_phaClid->gxha_left & 0xffff;
     otherArea = obj->gob_phaClidWith->gxha_left & 0xffff;
-    otherClidType = (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) >> 8;
+    ownClidType = obj->gob_flags & OB_CLDTYPE_MASK;
+    otherClidType = obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK;
     if (ownArea == 5) {
         return;
     }
-    if (obj->gob_pgobClidWith->gob_type == OBT_PLAYER && (obj->gob_flags2 & OB2_HARMLESS) == 0 && otherClidType == 2) {
-        if (bInvincibilityPowerUp == 0) {
-            if (otherArea == ownArea || ownArea == 1 || ownArea == 7 || otherArea == 2 || otherArea == 6 ||
-                (otherArea == 0 && ownArea == 8) || (otherArea == 8 && ownArea == 0)) {
-                /* Event 13 HITGX: Gex is hurt by this object */
-                if (iDebugLevel > 1) {
-                    DEBUG_Printf("Damage To GEX\n");
-                }
-                PlayerTakeHit();
-                for (n = 0; n < 12; n++) {
-                    if (obj->gob_events[n].goe_eventType == SEV_HITGX) {
-                        SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, 13);
-                    }
-                }
-                return;
-            }
-            goto LAB_0043379c;
+    if (obj->gob_pgobClidWith->gob_type == OBT_PLAYER && (obj->gob_flags2 & OB2_HARMLESS) == 0 &&
+        otherClidType == OB_CLD_PLAYER && bInvincibilityPowerUp == 0 &&
+        (otherArea == ownArea || ownArea == 1 || ownArea == 7 || otherArea == 2 || otherArea == 6 ||
+         (otherArea == 0 && ownArea == 8) || (otherArea == 8 && ownArea == 0))) {
+        /* Event 13 HITGX: Gex is hurt by this object */
+        if (iDebugLevel > 1) {
+            DEBUG_Printf("Damage To GEX\n");
         }
-    LAB_004337a5:
-        if (otherClidType != 2) {
-            goto LAB_004337aa;
-        }
-        if (otherArea != 3) {
-            goto LAB_0043385a;
-        }
-    }
-    else {
-    LAB_0043379c:
-        if (bInvincibilityPowerUp != 0) {
-            goto LAB_004337a5;
-        }
-    LAB_004337aa:
-        if ((ownArea == 2 || ownArea == 6 || otherArea == 1 || otherArea == 7) && otherClidType == 2) {
-            if (otherArea != 3) {
-                goto LAB_0043385a;
-            }
-        }
-    }
-    if (otherClidType != 5) {
-        ownClidType = obj->gob_flags & OB_CLDTYPE_MASK;
-        if (ownClidType == OB_CLD_OBJECT_PLAT && otherClidType == 3) {
-            for (n = 0; n < 12; n++) {
-                /* Event 16 HITPLAT: a platform touches an object of class 3 */
-                if (obj->gob_events[n].goe_eventType == SEV_HITPLAT) {
-                    SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, 16);
-                }
-            }
-            return;
-        }
-        if (ownClidType != OB_CLD_BREATH) {
-            return;
-        }
+        PlayerTakeHit();
         for (n = 0; n < 12; n++) {
-            /* Event 19 HITMONSTER: own breath or shot hits something */
-            if (obj->gob_events[n].goe_eventType == SEV_HITMONSTER) {
-                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, 19);
+            if (obj->gob_events[n].goe_eventType == SEV_HITGX) {
+                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, SEV_HITGX);
             }
         }
         return;
     }
-LAB_0043385a:
-    pScript = &obj->gob_events[0].goe_eventScript;
-    /* Hit by the tail, a stomp or something Gex spat (class 5): event 1 GXHIT, and 18 WHACKED for the tail or
-   an invincible Gex */
-    pScriptClidArg = clid;
-    for (nLeft = 0; nLeft < 12; nLeft++) {
-        event = ((GXObjectEvent *)(pScript - 1))->goe_eventType;
-        if (event == SEV_GXHIT ||
-            (((otherClidType == 2 && otherArea == 1) || bInvincibilityPowerUp != 0) && event == SEV_WHACKED)) {
-            SCRIPT_RunForObject(obj, &ClidScriptCtx, *pScript, event);
+    if (otherClidType == OB_CLD_BREATH ||
+        (otherClidType == OB_CLD_PLAYER && otherArea != 3 &&
+         (bInvincibilityPowerUp != 0 || ownArea == 2 || ownArea == 6 || otherArea == 1 || otherArea == 7))) {
+        /* Hit by the tail, a stomp or something Gex spat: event 1 GXHIT, and 18 WHACKED for the tail or an
+           invincible Gex */
+        pScriptClidArg = clid;
+        for (n = 0; n < 12; n++) {
+            event = obj->gob_events[n].goe_eventType;
+            if (event == SEV_GXHIT || (event == SEV_WHACKED && ((otherClidType == OB_CLD_PLAYER && otherArea == 1) ||
+                                                                bInvincibilityPowerUp != 0))) {
+                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, event);
+            }
         }
-        pScript += 2;
+        pScriptClidArg = NULL;
+        return;
     }
-    pScriptClidArg = NULL;
+    if (ownClidType == OB_CLD_OBJECT_PLAT && otherClidType == OB_CLD_PLATFORM) {
+        /* Event 16 HITPLAT: two platforms touch */
+        for (n = 0; n < 12; n++) {
+            if (obj->gob_events[n].goe_eventType == SEV_HITPLAT) {
+                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, SEV_HITPLAT);
+            }
+        }
+    }
+    else if (ownClidType == OB_CLD_BREATH) {
+        /* Event 19 HITMONSTER: own breath or shot hits something */
+        for (n = 0; n < 12; n++) {
+            if (obj->gob_events[n].goe_eventType == SEV_HITMONSTER) {
+                SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[n].goe_eventScript, SEV_HITMONSTER);
+            }
+        }
+    }
 }
 
 /* 0x4338D0

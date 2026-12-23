@@ -1751,18 +1751,14 @@ void InitPlayerFaceTurn(GXPlayer *player)
 void PlayerFaceStick(GXPlayer *player)
 {
     int speed;
-    int bCoveredY;
-    int newFrameTime;
+    int diagonalSpeed;
     int frameRate;
-    int dy;
-    int dx;
-    int frameTime;
     int frameStep;
-    int angle;
-    int idleTime;
+    int dx;
+    int dy;
     int xOld;
     int yOld;
-    bool moving;
+    bool turn;
 
     PlayerFollowFacePlatform(player);
     if (PlayerOnFaceWall(player) == 0) {
@@ -1781,174 +1777,130 @@ void PlayerFaceStick(GXPlayer *player)
         InitPlayerFaceSpin(player);
         return;
     }
-    /* Forward = facing; up/down at angle 0x400000 etc. turn instead */
-    moving = false;
+    speed = abPadHeld.run == 0 ? 0x50000 : 0x70000;
+    diagonalSpeed = speed * 2 / 3;
+    frameRate = abPadHeld.run == 0 ? 0xb000 : 0xd000;
+    /* Forward = facing, also diagonally; backward without turning; sideways alone turns */
     dx = 0;
     dy = 0;
     frameStep = 0;
-    frameTime = 0;
-    speed = abPadHeld.run == 0 ? 0x50000 : 0x70000;
-    angle = player->gob_angle;
-    frameRate = abPadHeld.run == 0 ? 0xb000 : 0xd000;
-    if (angle <= 0x400000) {
-        if (angle == 0x400000) {
-            if (abPadHeld.right == 0) {
-                if (abPadHeld.up != 0 || abPadHeld.down != 0) {
-                    goto LAB_00426b38;
-                }
-                moving = true;
-                if (abPadHeld.left != 0) {
-                    frameStep = -1;
-                    dx = -speed;
-                    frameTime = frameRate;
-                }
+    turn = false;
+    switch (player->gob_angle) {
+    case 0:
+        /* Up */
+        if (abPadHeld.up != 0) {
+            frameStep = 1;
+            if (abPadHeld.left != 0) {
+                dx = -diagonalSpeed;
+                dy = -diagonalSpeed;
+            }
+            else if (abPadHeld.right != 0) {
+                dx = diagonalSpeed;
+                dy = -diagonalSpeed;
             }
             else {
-                moving = true;
-                frameStep = 1;
-                if (abPadHeld.up == 0) {
-                    if (abPadHeld.down == 0) {
-                        dx = speed;
-                        frameTime = frameRate;
-                    }
-                    else {
-                        dy = speed * 2 / 3;
-                        dx = dy;
-                        frameTime = frameRate;
-                    }
-                }
-                else {
-                    dx = speed * 2 / 3;
-                    dy = speed * 2 / -3;
-                    frameTime = frameRate;
-                }
-            }
-        }
-        else if (angle == 0) {
-            if (abPadHeld.up == 0) {
-                if (abPadHeld.left != 0 || abPadHeld.right != 0) {
-                    goto LAB_00426b38;
-                }
-                moving = true;
-                if (abPadHeld.down != 0) {
-                    frameStep = -1;
-                    dy = speed;
-                    frameTime = frameRate;
-                }
-            }
-            else {
-                moving = true;
-                frameStep = 1;
-                if (abPadHeld.left == 0) {
-                    if (abPadHeld.right == 0) {
-                        dy = -speed;
-                        frameTime = frameRate;
-                    }
-                    else {
-                        dx = speed * 2 / 3;
-                        dy = speed * 2 / -3;
-                        frameTime = frameRate;
-                    }
-                }
-                else {
-                    dy = speed * 2 / -3;
-                    dx = dy;
-                    frameTime = frameRate;
-                }
-            }
-        }
-        else {
-        LAB_00426b38:
-            InitPlayerFaceTurn(player);
-        }
-    }
-    else if (angle == 0x800000) {
-        if (abPadHeld.down == 0) {
-            if (abPadHeld.left != 0 || abPadHeld.right != 0) {
-                goto LAB_00426b38;
-            }
-            moving = true;
-            if (abPadHeld.up != 0) {
-                frameStep = -1;
                 dy = -speed;
-                frameTime = frameRate;
             }
         }
-        else {
-            moving = true;
+        else if (abPadHeld.left != 0 || abPadHeld.right != 0) {
+            turn = true;
+        }
+        else if (abPadHeld.down != 0) {
+            frameStep = -1;
+            dy = speed;
+        }
+        break;
+    case 0x400000:
+        /* Right */
+        if (abPadHeld.right != 0) {
             frameStep = 1;
-            if (abPadHeld.left == 0) {
-                if (abPadHeld.right == 0) {
-                    dy = speed;
-                    frameTime = frameRate;
-                }
-                else {
-                    dy = speed * 2 / 3;
-                    dx = dy;
-                    frameTime = frameRate;
-                }
+            if (abPadHeld.up != 0) {
+                dx = diagonalSpeed;
+                dy = -diagonalSpeed;
+            }
+            else if (abPadHeld.down != 0) {
+                dx = diagonalSpeed;
+                dy = diagonalSpeed;
             }
             else {
-                dx = speed * 2 / -3;
-                dy = speed * 2 / 3;
-                frameTime = frameRate;
-            }
-        }
-    }
-    else {
-        if (angle != 0xc00000) {
-            goto LAB_00426b38;
-        }
-        if (abPadHeld.left == 0) {
-            if (abPadHeld.up != 0 || abPadHeld.down != 0) {
-                goto LAB_00426b38;
-            }
-            moving = true;
-            if (abPadHeld.right != 0) {
-                frameStep = -1;
                 dx = speed;
-                frameTime = frameRate;
             }
         }
-        else {
-            moving = true;
+        else if (abPadHeld.up != 0 || abPadHeld.down != 0) {
+            turn = true;
+        }
+        else if (abPadHeld.left != 0) {
+            frameStep = -1;
+            dx = -speed;
+        }
+        break;
+    case 0x800000:
+        /* Down */
+        if (abPadHeld.down != 0) {
             frameStep = 1;
-            if (abPadHeld.up == 0) {
-                if (abPadHeld.down == 0) {
-                    dx = -speed;
-                    frameTime = frameRate;
-                }
-                else {
-                    dx = speed * 2 / -3;
-                    dy = speed * 2 / 3;
-                    frameTime = frameRate;
-                }
+            if (abPadHeld.left != 0) {
+                dx = -diagonalSpeed;
+                dy = diagonalSpeed;
+            }
+            else if (abPadHeld.right != 0) {
+                dx = diagonalSpeed;
+                dy = diagonalSpeed;
             }
             else {
-                dy = speed * 2 / -3;
-                dx = dy;
-                frameTime = frameRate;
+                dy = speed;
             }
         }
+        else if (abPadHeld.left != 0 || abPadHeld.right != 0) {
+            turn = true;
+        }
+        else if (abPadHeld.up != 0) {
+            frameStep = -1;
+            dy = -speed;
+        }
+        break;
+    case 0xc00000:
+        /* Left */
+        if (abPadHeld.left != 0) {
+            frameStep = 1;
+            if (abPadHeld.up != 0) {
+                dx = -diagonalSpeed;
+                dy = -diagonalSpeed;
+            }
+            else if (abPadHeld.down != 0) {
+                dx = -diagonalSpeed;
+                dy = diagonalSpeed;
+            }
+            else {
+                dx = -speed;
+            }
+        }
+        else if (abPadHeld.up != 0 || abPadHeld.down != 0) {
+            turn = true;
+        }
+        else if (abPadHeld.right != 0) {
+            frameStep = -1;
+            dx = speed;
+        }
+        break;
+    default:
+        turn = true;
     }
-    if (!moving) {
+    if (turn) {
+        InitPlayerFaceTurn(player);
         return;
     }
-    /* Not moving: idle animation (group 0x48) */
     if (dx == 0 && dy == 0) {
+        /* Not moving: idle animation */
         if (player->gob_currentFrameGroup != 72) {
             player->gob_currentFrameGroup = 72;
             player->gob_currentFrameIndex = 0;
             player->gob_work0 = 0;
         }
-        idleTime = player->gob_work0;
-        player->gob_work0 = idleTime + 0x4000;
-        if (player->gob_work0 <= 0x10000) {
-            bDrawFaceShadow = 1;
-            return;
+        player->gob_work0 += 0x4000;
+        if (player->gob_work0 > 0x10000) {
+            player->gob_work0 -= 0x10000;
+            player->gob_currentFrameIndex++;
         }
-        player->gob_work0 = idleTime - 0xc000;
-        player->gob_currentFrameIndex++;
         bDrawFaceShadow = 1;
         return;
     }
@@ -1960,40 +1912,22 @@ void PlayerFaceStick(GXPlayer *player)
         player->gob_work0 = 0;
     }
     /* Move, but undo each axis that would leave the wall */
-    if (dx <= 0) {
-        if (dx < 0) {
-            player->gob_xpos = dx + xOld;
-            if (PlayerFaceLeftCovered(player) == 0) {
-                player->gob_xpos = xOld;
-            }
-        }
-    }
-    else {
-        player->gob_xpos = dx + xOld;
-        if (PlayerFaceRightCovered(player) == 0) {
+    if (dx != 0) {
+        player->gob_xpos += dx;
+        if ((dx > 0 ? PlayerFaceRightCovered(player) : PlayerFaceLeftCovered(player)) == 0) {
             player->gob_xpos = xOld;
         }
     }
-    if (dy <= 0) {
-        if (dy >= 0) {
-            goto LAB_00426c36;
+    if (dy != 0) {
+        player->gob_ypos += dy;
+        if ((dy > 0 ? PlayerFaceBottomCovered(player) : PlayerFaceTopCovered(player)) == 0) {
+            player->gob_ypos = yOld;
         }
-        player->gob_ypos += dy;
-        bCoveredY = PlayerFaceTopCovered(player);
     }
-    else {
-        player->gob_ypos += dy;
-        bCoveredY = PlayerFaceBottomCovered(player);
-    }
-    if (bCoveredY == 0) {
-        player->gob_ypos = yOld;
-    }
-LAB_00426c36:
     if (player->gob_xpos != xOld || player->gob_ypos != yOld) {
-        newFrameTime = frameTime + player->gob_work0;
-        player->gob_work0 = newFrameTime;
-        if (newFrameTime > 0x10000) {
-            player->gob_work0 = newFrameTime - 0x10000;
+        player->gob_work0 += frameRate;
+        if (player->gob_work0 > 0x10000) {
+            player->gob_work0 -= 0x10000;
             player->gob_currentFrameIndex += frameStep;
             if (player->gob_currentFrameIndex < 0) {
                 player->gob_currentFrameIndex = 7;
@@ -2098,8 +2032,7 @@ void PlayerRunSkidding(GXPlayer *player)
             EFECT_AddPuff(player->gob_xpos, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                           player->gob_flags & OB_LAYER_MASK);
             xVel = player->gob_xVel;
-            if (abs(xVel) < 0x10000 ||
-                (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
+            if (abs(xVel) < 0x10000 || (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
                 InitPlayerRunSkidStop(player);
             }
         }
@@ -2277,8 +2210,7 @@ LAB_00427249:
                       player->gob_flags & OB_LAYER_MASK);
         xVel = player->gob_xVel;
         /* Slower than 1 px per tick, or already moving the new way: finished */
-        if (abs(xVel) < 0x10000 ||
-            (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
+        if (abs(xVel) < 0x10000 || (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
             InitPlayerRunTurnStop(player);
         }
     }
