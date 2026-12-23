@@ -2247,10 +2247,10 @@ uint auLaserPixc[8] = {0x1f80, 0x1380, 0x1b80, 0x1f80, 0x9bc0, 0x98c0, 0x97c0, 0
 int nMapWarpTicks = 20; /* 0x45AE78 */
 int iMapJumpY; /* 0x45AECC */
 int iMapWarpScale = 0x4000; /* 0x45AED0 */
-M1Block blkOffMapLeft = {0, 0, 0, 1}; /* 0x45AFC8 */
-M1Block blkOffMapRight = {0, 0, 0, 1}; /* 0x45AFD8 */
+M1Block blkOffMapLeft = {0, 0, 0, TA_SOLID}; /* 0x45AFC8 */
+M1Block blkOffMapRight = {0, 0, 0, TA_SOLID}; /* 0x45AFD8 */
 M1Block blkOffMapAbove; /* 0x45AFE8 */
-M1Block blkOffMapBelow = {0, 0, 0, 4}; /* 0x45AFF8 */
+M1Block blkOffMapBelow = {0, 0, 0, TA_DEADLY}; /* 0x45AFF8 */
 BumperBounce aBumperVertBounce[4] = {
     {0, 0xb0000, 5},
     {0, 0xc0000, 7},

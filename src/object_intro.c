@@ -1,7 +1,7 @@
 #include "gex.h"
 
 /* 0x40F8C0
-   Level start: creates the objects that must exist at once (flag 0x4000)
+   Level start: creates the objects that must exist at once
    [OFFICIAL_ALPHA] name verified against alpha 0x16428 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x16428
    3DO retail (LaunchMe) address: 0x1AEF0 */
@@ -12,30 +12,36 @@ void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker)
 
     bIntroduceAllImmediate = 1;
     for (i = 0; i < objIntroTracker->oit_cntOin; i++) {
-        /* Bit 0x4000: must exist from the start (Gex, start doors) */
         intro = &objIntroTracker->oit_rgOinFirst[i];
-        if ((intro->oin_IndexByYNType & 0x4000) != 0) {
+        if ((intro->oin_IndexByYNType & OIN_AT_START) != 0) {
             objIntroTracker->oit_pAddFunc(intro, objIntroTracker);
         }
     }
     bIntroduceAllImmediate = 0;
 }
 
-/* x and y of a map object (oin_InitPos: x pixel in the high word, y pixel in the low word) in 16.16 */
 static int OBI_IntroX(ObjectIntro *intro)
 {
-    return (int)GEX_POS_WHOLE(intro->oin_InitPos);
+    return OIN_X(intro->oin_InitPos);
 }
 
 static int OBI_IntroY(ObjectIntro *intro)
 {
-    return (int)GEX_POS(intro->oin_InitPos);
+    return OIN_Y(intro->oin_InitPos);
 }
 
-/* Entry i of the list in y order (its order is in the high words of oin_IndexByYNType) */
+/* Creates the object unless it exists already */
+static void OBI_Spawn(ObjectIntroTracker *oit, ObjectIntro *intro)
+{
+    if ((intro->oin_IndexByYNType & OIN_SPAWNED) == 0) {
+        oit->oit_pAddFunc(intro, oit);
+    }
+}
+
+/* Entry i of the list in y order */
 static ObjectIntro *OBI_IntroByY(ObjectIntro *intros, int i)
 {
-    return &intros[intros[i].oin_IndexByYNType >> 16];
+    return &intros[OIN_INDEX_BY_Y(intros[i].oin_IndexByYNType)];
 }
 
 /* 0x40F910
@@ -57,7 +63,7 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
     int last;
     int i;
 
-    /* Map objects are sorted by x; the high words of oin_IndexByYNType list them by y */
+    /* Map objects are sorted by x; OIN_INDEX_BY_Y lists them by y */
     intros = oit->oit_rgOinFirst;
     last = oit->oit_cntOin - 1;
     xLeft = camX - oit->oit_dpixIntro;
@@ -79,13 +85,13 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         oit->oit_iYB = i;
         dirY = 1;
     }
-    /* Bit 0x8000 of oin_IndexByYNType = already spawned */
+
     if (dirX < 0) {
         /* Camera moved left: spawn at the left edge */
         for (i = oit->oit_iXL; OBI_IntroX(&intros[i]) >= xLeft; i--) {
             intro = &intros[i];
-            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                oit->oit_pAddFunc(intro, oit);
+            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom) {
+                OBI_Spawn(oit, intro);
             }
             if (i == 0) {
                 break;
@@ -103,8 +109,8 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         /* Camera moved right: spawn at the right edge */
         for (i = oit->oit_iXR; OBI_IntroX(&intros[i]) <= xRight; i++) {
             intro = &intros[i];
-            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                oit->oit_pAddFunc(intro, oit);
+            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom) {
+                OBI_Spawn(oit, intro);
             }
             if (i == last) {
                 break;
@@ -122,8 +128,8 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         /* Camera moved up: spawn at the top edge */
         for (i = oit->oit_iYT; OBI_IntroY(OBI_IntroByY(intros, i)) >= yTop; i--) {
             intro = OBI_IntroByY(intros, i);
-            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                oit->oit_pAddFunc(intro, oit);
+            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight) {
+                OBI_Spawn(oit, intro);
             }
             if (i == 0) {
                 break;
@@ -140,8 +146,8 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
         /* Camera moved down: spawn at the bottom edge */
         for (i = oit->oit_iYB; OBI_IntroY(OBI_IntroByY(intros, i)) <= yBottom; i++) {
             intro = OBI_IntroByY(intros, i);
-            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight && (intro->oin_IndexByYNType & 0x8000) == 0) {
-                oit->oit_pAddFunc(intro, oit);
+            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight) {
+                OBI_Spawn(oit, intro);
             }
             if (i == last) {
                 break;
@@ -160,7 +166,7 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
 }
 
 /* 0x40FCE0
-   Removes the object when it is more than gob_removeDist outside the 320x240 screen; 1 = removed
+   Removes the object when it is more than gob_removeDist outside the screen; 1 = removed
    [OFFICIAL_ALPHA] name verified against alpha 0x16b24 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x16B24
    3DO retail (LaunchMe) address: 0x1B5EC */
@@ -173,8 +179,8 @@ int OBI_CheckRemoveObject(GXObject *obj)
         return 1;
     }
     /* Farther than gob_removeDist outside the screen: remove; its map entry may spawn again */
-    if (obj->gob_xpos < iCameraX - dist || iCameraX + dist + GEX_POS(SCREEN_WIDTH) < obj->gob_xpos ||
-        obj->gob_ypos < iCameraY - dist || iCameraY + dist + GEX_POS(SCREEN_HEIGHT) < obj->gob_ypos) {
+    if (obj->gob_xpos < iCameraX - dist || obj->gob_xpos > iCameraX + GEX_POS(SCREEN_WIDTH) + dist ||
+        obj->gob_ypos < iCameraY - dist || obj->gob_ypos > iCameraY + GEX_POS(SCREEN_HEIGHT) + dist) {
         GOB_RemoveMapObject(obj);
         return 1;
     }
@@ -214,7 +220,7 @@ ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nO
 {
     ObjectIntroTracker *pOit;
 
-    pOit = RIMP_Malloc(60);
+    pOit = RIMP_Malloc(sizeof(ObjectIntroTracker));
     if (pOit == NULL) {
         return NULL;
     }

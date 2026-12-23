@@ -68,6 +68,8 @@
 #define GEX_ANGLE_FLOOR_45(steps) ((steps) & 0xe0)
 #define GEX_ANGLE_FLOOR_90(angle) ((angle) & 0xc00000)
 #define GEX_ANGLE_ROUND_90(angle) GEX_ANGLE_FLOOR_90((angle) + GEX_ANGLE(45))
+/* What is left over a multiple of 90 degrees */
+#define GEX_ANGLE_IN_QUARTER(angle) ((angle) & 0x3f0000)
 /* Number of the eighth of a turn: 0 = 0 degrees, 1 = 45 degrees ... */
 #define GEX_ANGLE_EIGHTH(angle) ((angle) >> 21)
 

@@ -1087,10 +1087,10 @@ struct FrameInfo {
 };
 
 struct CollideInfo {
-    int cld_small;
-    int cld_type;
-    FrameInfo cld_g;
-    FrameInfo cld_o;
+    int cld_small; /* 1 = hit areas touch, 0 = only the frame boxes touch */
+    int cld_type; /* 1 = odd angle or scaled: cld_g and cld_o are not filled */
+    FrameInfo cld_g; /* the object whose collision function is called */
+    FrameInfo cld_o; /* the other object */
 };
 
 struct CollideObject {
@@ -2786,6 +2786,7 @@ struct ObjPath {
     PathPoint pth_points[1];
 };
 
+/* An object of the map. For the packed fields see OIN_* */
 struct ObjectIntro {
     uint oin_InitPos;
     uint oin_IndexByYNType;

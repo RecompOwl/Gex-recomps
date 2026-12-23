@@ -79,7 +79,7 @@ void RezBossThrowRemote(RezBoss *rez)
             }
             remote->gob_scripts[0] = *src;
             remote->gob_flags = rez->gob_flags;
-            remote->gob_removeDist = GEX_POS(12288);
+            remote->gob_removeDist = REMOVE_DIST_NEVER;
             remote->gob_flags2 |= OB2_SCALED_DRAW;
         }
     }
@@ -107,7 +107,7 @@ void RezBossDropBomb(RezBoss *rez, int x, int y)
         bomb->gob_currentFrameIndex = 0;
         bomb->gob_doitFunc = RezBombDoit;
         bomb->gob_scripts[0] = aBossScripts[32];
-        bomb->gob_removeDist = GEX_POS(12288);
+        bomb->gob_removeDist = REMOVE_DIST_NEVER;
     }
 }
 
@@ -138,7 +138,7 @@ void RezBossShoot(RezBoss *rez)
                 src = aBossScripts + 28;
             }
             bolt->gob_scripts[0] = *src;
-            bolt->gob_removeDist = GEX_POS(12288);
+            bolt->gob_removeDist = REMOVE_DIST_NEVER;
         }
     }
 }

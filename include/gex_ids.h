@@ -231,10 +231,13 @@ typedef enum E_HITAREA {
 /* Tile kinds: blk_attributeID, index into aTileAttributes. The code checks only these by number */
 typedef enum E_TILEATTR {
     TA_EMPTY = 0,
+    TA_SOLID = 1,
+    TA_DEADLY = 4,
     TA_CONVEYOR_LEFT = 0x2d,
     TA_CONVEYOR_RIGHT = 0x2e,
     /* Centres of the four kinds of breakable blocks (3 x 3 tiles) */
-    TA_BREAKABLE_CENTRE = 0x48,
+    TA_BREAKABLE = 0x40, /* the 8 tiles around the centre, up to 0x47 */
+    TA_BREAKABLE_CENTRE = 0x48, /* 4 kinds, up to 0x4b */
     TA_CONVEYOR_UP = 0x4e,
     TA_CONVEYOR_DOWN = 0x4f,
     TA_WATER = 0x50,
@@ -259,7 +262,8 @@ typedef enum E_TILEATTR {
     TA_TUBE_WALL_LEFT = 0x74,
     TA_TUBE_WALL_RIGHT = 0x75,
     TA_TUBE_WALL_UP = 0x76,
-    TA_TUBE_WALL_DOWN = 0x77
+    TA_TUBE_WALL_DOWN = 0x77,
+    TA_BREAKABLE_LOW = 0x78 /* like the first 3 of TA_BREAKABLE, but only the lower half can be hit */
 } E_TILEATTR;
 
 #endif

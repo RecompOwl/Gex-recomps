@@ -317,6 +317,8 @@ typedef unsigned int E_OB; /* flags use bit 31: must be unsigned */
 /* And back: number to flags */
 #define OB_CLDTYPE(type) ((type) << 8)
 #define CLD_TYPE_OFF 0
+#define NUM_CLD_TYPES 12
+#define MAX_COLLIDE_OBJECTS 100 /* for a whole level */
 /* Collision priority as a number */
 #define CLD_PRIORITY(flags) (((flags) & OB_CLDPRIO_MASK) >> 4)
 
@@ -1170,7 +1172,8 @@ typedef enum E_TUBEDIR {
     TUBE_LEFT = 0,
     TUBE_RIGHT = 1,
     TUBE_UP = 2,
-    TUBE_DOWN = 3
+    TUBE_DOWN = 3,
+    NUM_TUBE_DIRS = 4
 } E_TUBEDIR;
 
 /* iBreathElement: index of the breath tables */
@@ -1300,7 +1303,65 @@ typedef enum E_PADDIR {
     PADDIR_DOWN = 8
 } E_PADDIR;
 
+/* Kinds of SharedDataObj */
+typedef enum E_SHAREDDATA {
+    SDK_BREAKABLE = 1,
+    SDK_SPLASH = 2,
+    SDK_SAND = 3,
+    SDK_MESSAGE_BOX = 4
+} E_SHAREDDATA;
+
+/* Direction into which a bumper throws Gex */
+typedef enum E_BUMPSIDE {
+    BUMP_RIGHT = 0,
+    BUMP_LEFT = 1,
+    BUMP_DOWN = 2,
+    BUMP_UP = 3
+} E_BUMPSIDE;
+
+/* Steps of the light of a bumper */
+typedef enum E_BUMPSTEP {
+    BFS_FIRST = 0,
+    BFS_BLINK = 1,
+    BFS_LAST = 2
+} E_BUMPSTEP;
+
+/* iBonusState */
+typedef enum E_BONUSSTATE {
+    BNS_NONE = 0,
+    BNS_INTRO = 1,
+    BNS_RUNNING = 2,
+    BNS_TIME_UP = 3,
+    BNS_WON = 4
+} E_BONUSSTATE;
+
+/* Flags of a suction tube */
+#define STF_PUSH 1 /* blows Gex away instead of pulling him in */
+#define STF_INVISIBLE 2
+
+/* Packed fields of ObjectIntro (entries of the object map). oin_InitPos: x and y in pixels */
+#define OIN_X(initPos) ((int)GEX_POS_WHOLE(initPos))
+#define OIN_Y(initPos) ((int)GEX_POS(initPos))
+/* oin_IndexByYNType: object type, flags and the entry that comes at this place in the order by y */
+#define OIN_TYPE(indexNType) ((indexNType) & 0x3fff)
+#define OIN_AT_START 0x4000 /* must exist from the start of the level (Gex, start doors) */
+#define OIN_SPAWNED 0x8000 /* exists now */
+#define OIN_INDEX_BY_Y(indexNType) ((indexNType) >> 16)
+/* oin_FlagsNLoadID: number of the graphics (from 1, 0 = none), layer (from 0), OB_FLIPX and OB_FLIPY */
+#define OIN_LOAD_ID(flags) ((flags) & 0xffff)
+#define OIN_LAYER(flags) (((flags) >> 24) & 0xf)
+
+/* type of ObjectIntro_Wired: a field of the object that gets data as start value, or an object to create */
+#define GOB_FIELD_NUMBER(type) ((type) & 0xffff) /* index in gob_field */
+#define WIRED_CREATE_OBJECT 0x10000000
+/* data with WIRED_CREATE_OBJECT: entry in one of the object maps */
+#define WIRED_LIST(data) ((uint)(data) >> 16)
+#define WIRED_ENTRY(data) ((data) & 0xffff)
+
 /* Limits */
+#define MAX_OBJECTS 100
+#define REMOVE_DIST_NEVER GEX_POS(12288) /* gob_removeDist: so far away that the object stays */
+#define NUM_BREAKABLE_KINDS 4
 #define MAX_LIVES 99
 #define MAX_PAW_CONTAINERS 6
 /* PS_Stand: Gex starts an idle animation after this many steps of the standing animation */

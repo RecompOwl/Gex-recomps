@@ -1,5 +1,12 @@
 #include "gex.h"
 
+/* Frames of PerspBlock */
+#define PBF_BACK 1
+#define PBF_FRONT 2
+#define MAX_RAIN_DROPS _countof(abRainDropActive)
+#define NUM_THUNDERS 4
+#define NUM_TUBE_FRAMES 29
+
 /* 0x43A840
    Flatulator (type 387): in animation 13 the drawing is not interpolated */
 void FlatulatorDraw(GXObject *obj)
@@ -11,36 +18,35 @@ void FlatulatorDraw(GXObject *obj)
     ScriptObjDraw(obj);
 }
 
+/* Adds one of the two faces. No free object: the pointer stays as it is */
+static GXObject *PerspBlockAddFace(PerspBlock *obj, GXObject *old, int frameNo, int layer)
+{
+    GXObject *face;
+
+    face = GOB_AddObject(OBT_SCENERY, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+    if (face == NULL) {
+        return old;
+    }
+    face->gob_currentFrameIndex = frameNo;
+    face->gob_doitFunc = NULL;
+    face->gob_drawFunc = GOB_DisplayObject;
+    GOB_SetObjectDisplayPriority(face, layer);
+    return face;
+}
+
 /* 0x43A870
-   Object type 371 init: fake 3D block; adds a back face (priority 2) and a front face (priority 6) */
+   Object type 371 init: fake 3D block; adds a back face and a front face */
 void PerspBlockInit(PerspBlock *obj)
 {
-    GXObject *back;
-    GXObject *front;
-
-    back = GOB_AddObject(OBT_SCENERY, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-    if (back != NULL) {
-        obj->pbk_back = back;
-        back->gob_currentFrameIndex = 1;
-        back->gob_doitFunc = NULL;
-        back->gob_drawFunc = GOB_DisplayObject;
-        GOB_SetObjectDisplayPriority(back, 2);
-    }
-    front = GOB_AddObject(OBT_SCENERY, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-    if (front != NULL) {
-        obj->pbk_front = front;
-        front->gob_currentFrameIndex = 2;
-        front->gob_doitFunc = NULL;
-        front->gob_drawFunc = GOB_DisplayObject;
-        GOB_SetObjectDisplayPriority(front, 6);
-    }
-    GOB_SetObjectDisplayPriority((GXObject *)obj, 3);
+    obj->pbk_back = PerspBlockAddFace(obj, obj->pbk_back, PBF_BACK, LAYER_PLAYER - 2);
+    obj->pbk_front = PerspBlockAddFace(obj, obj->pbk_front, PBF_FRONT, LAYER_PLAYER + 2);
+    GOB_SetObjectDisplayPriority((GXObject *)obj, LAYER_PLAYER - 1);
     obj->pbk_platFlags = 0x10080;
 }
 
 /* 0x43A910
    Object type 371 doit: places the back and front faces offset from the block by its distance from the screen
-   centre (160, 120): back by -d/2, front by +d (perspective). Widescreen: hard-coded 320x240 screen. */
+   centre: back by -d/2, front by +d (perspective) */
 void PerspBlockDoit(PerspBlock *obj)
 {
     GXObject *back;
@@ -52,15 +58,15 @@ void PerspBlockDoit(PerspBlock *obj)
     front = obj->pbk_front;
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        dx = obj->gob_xpos - iCameraX - GEX_POS(160);
-        dy = obj->gob_ypos - iCameraY - GEX_POS(120);
+        dx = obj->gob_xpos - iCameraX - GEX_POS(SCREEN_WIDTH / 2);
+        dy = obj->gob_ypos - iCameraY - GEX_POS(SCREEN_HEIGHT / 2);
         if (back != NULL) {
-            /* Back edge: half as far from the middle of the screen */
+            /* Half as far from the middle of the screen */
             back->gob_xpos = obj->gob_xpos - (dx >> 1);
             back->gob_ypos = obj->gob_ypos - (dy >> 1);
         }
         if (front != NULL) {
-            /* Front edge: twice as far */
+            /* Twice as far */
             front->gob_xpos = obj->gob_xpos + dx;
             front->gob_ypos = obj->gob_ypos + dy;
         }
@@ -76,54 +82,52 @@ void PerspBlockDoit(PerspBlock *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
+/* Place of a face on the screen, 0 if there is none */
+static void PerspBlockGetFace(GXObject *face, FrameInfo *fi)
+{
+    if (face == NULL) {
+        memset(fi, 0, sizeof(*fi));
+    }
+    else {
+        CLD_ComputeAngleEdges(face, fi);
+    }
+}
+
 /* 0x43AA40
-   Object type 371 draw: side faces as quads (GOB_DisplayCelToQuad) on the side facing the screen centre (160,
-   120). Widescreen: hard-coded 320x240 screen. */
+   Object type 371 draw: side faces as quads (GOB_DisplayCelToQuad) on the side facing the screen centre */
 void PerspBlockDraw(PerspBlock *obj)
 {
-    int relX;
-    int angleB;
-    int relY;
-    FrameInfo edgesB;
-    FrameInfo edgesA;
-    GXObject *front;
+    FrameInfo back;
+    FrameInfo front;
+    int backX;
+    int backY;
+    int frontX;
+    int frontY;
 
-    relX = obj->gob_xpos - iCameraX;
-    relY = obj->gob_ypos - iCameraY;
-    /* Left of the middle you see the right side, else the left side */
+    PerspBlockGetFace(obj->pbk_back, &back);
+    PerspBlockGetFace(obj->pbk_front, &front);
     /* Above the middle of the screen you see the bottom, below it the top */
-    front = obj->pbk_front;
-    if (obj->pbk_back == NULL) {
-        memset(&edgesA, 0, sizeof(edgesA));
+    if (obj->gob_ypos - iCameraY <= GEX_POS(SCREEN_HEIGHT / 2)) {
+        backY = back.fi_bottom - iCameraY;
+        frontY = front.fi_bottom - iCameraY;
     }
     else {
-        CLD_ComputeAngleEdges(obj->pbk_back, &edgesA);
+        backY = back.fi_top - iCameraY;
+        frontY = front.fi_top - iCameraY;
     }
-    if (front == NULL) {
-        memset(&edgesB, 0, sizeof(edgesB));
-    }
-    else {
-        CLD_ComputeAngleEdges(front, &edgesB);
-    }
-    if (relY - GEX_POS(120) <= 0) {
-        angleB = edgesB.fi_bottom - iCameraY;
-        relY = edgesA.fi_bottom;
+    GOB_DisplayCelToQuad((GXObject *)obj, 0, back.fi_left - iCameraX, backY, back.fi_right - iCameraX, backY,
+                         front.fi_right - iCameraX, frontY, front.fi_left - iCameraX, frontY);
+    /* Left of the middle you see the right side, else the left side */
+    if (obj->gob_xpos - iCameraX <= GEX_POS(SCREEN_WIDTH / 2)) {
+        backX = back.fi_right - iCameraX;
+        frontX = front.fi_right - iCameraX;
     }
     else {
-        angleB = edgesB.fi_top - iCameraY;
-        relY = edgesA.fi_top;
+        backX = back.fi_left - iCameraX;
+        frontX = front.fi_left - iCameraX;
     }
-    GOB_DisplayCelToQuad((GXObject *)obj, 0, edgesA.fi_left - iCameraX, relY - iCameraY, edgesA.fi_right - iCameraX,
-                         relY - iCameraY, edgesB.fi_right - iCameraX, angleB, edgesB.fi_left - iCameraX, angleB);
-    if (relX - GEX_POS(160) <= 0) {
-        GOB_DisplayCelToQuad((GXObject *)obj, 1, edgesA.fi_right - iCameraX, edgesA.fi_top - iCameraY,
-                             edgesB.fi_right - iCameraX, edgesB.fi_top - iCameraY, edgesB.fi_right - iCameraX,
-                             edgesB.fi_bottom - iCameraY, edgesA.fi_right - iCameraX, edgesA.fi_bottom - iCameraY);
-        return;
-    }
-    GOB_DisplayCelToQuad((GXObject *)obj, 1, edgesA.fi_left - iCameraX, edgesA.fi_top - iCameraY,
-                         edgesB.fi_left - iCameraX, edgesB.fi_top - iCameraY, edgesB.fi_left - iCameraX,
-                         edgesB.fi_bottom - iCameraY, edgesA.fi_left - iCameraX, edgesA.fi_bottom - iCameraY);
+    GOB_DisplayCelToQuad((GXObject *)obj, 1, backX, back.fi_top - iCameraY, frontX, front.fi_top - iCameraY, frontX,
+                         front.fi_bottom - iCameraY, backX, back.fi_bottom - iCameraY);
 }
 
 /* 0x43ABC0
@@ -148,29 +152,30 @@ void BonusClockInit(BonusClock *obj, int bRemoved)
 {
     if (bRemoved == 0) {
         iBonusCountdownClock = obj->bcl_seconds;
-        obj->bcl_ticks = 30;
-        obj->gob_removeDist = GEX_POS(12288);
+        obj->bcl_ticks = TICKS_PER_SECOND;
+        obj->gob_removeDist = REMOVE_DIST_NEVER;
         return;
     }
     iBonusCountdownClock = 0;
     nBonusScore = 0;
-    iBonusState = 0;
+    iBonusState = BNS_NONE;
     nBonusGoal = 0;
 }
 
 /* 0x43AC60
-   Bonus stage clock: counts seconds in state 2; at 0 state 3 = lost */
+   Bonus stage clock: counts the seconds down */
 void BonusClockDoit(BonusClock *obj)
 {
-    if (iBonusState == 2) {
-        obj->bcl_ticks--;
-        if (obj->bcl_ticks == 0) {
-            iBonusCountdownClock--;
-            if (iBonusCountdownClock == 0) {
-                iBonusState = 3;
-            }
-            obj->bcl_ticks = 30;
+    if (iBonusState != BNS_RUNNING) {
+        return;
+    }
+    obj->bcl_ticks--;
+    if (obj->bcl_ticks == 0) {
+        iBonusCountdownClock--;
+        if (iBonusCountdownClock == 0) {
+            iBonusState = BNS_TIME_UP;
         }
+        obj->bcl_ticks = TICKS_PER_SECOND;
     }
 }
 
@@ -190,46 +195,44 @@ void BonusClockClid(GXObject *obj, CollideInfo *clid)
    Resets the lightning and thunder times */
 void LightningInit(GXObject *obj, int bRemoved)
 {
+    int i;
+
     nLightningTicks = 0;
     iLightningNext = 0;
-    anThunderTime[0] = 0;
-    anThunderTime[1] = 0;
-    anThunderTime[2] = 0;
-    anThunderTime[3] = 0;
+    for (i = 0; i < NUM_THUNDERS; i++) {
+        anThunderTime[i] = 0;
+    }
 }
 
 /* 0x43AD00
-   Lightning (type 305): lgt_chance of 900 chance per tick of a white flash; the thunder follows 30 ticks later */
+   Lightning (type 305): lgt_chance of 900 chance per tick of a white flash; the thunder follows a second later */
 void LightningDoit(Lightning *obj)
 {
-    int value;
+    bool bStrikes;
 
     nLightningTicks++;
     if (anThunderTime[0] == nLightningTicks || anThunderTime[1] == nLightningTicks ||
         anThunderTime[2] == nLightningTicks || anThunderTime[3] == nLightningTicks) {
         SND_PlaySound2D(SFX_LIGHTNING_2, SFX_2D_FULL_VOLUME);
     }
-    if (bFading == 0) {
-        value = rand();
-        if (obj->lgt_chance < value % 900) {
-            if (bLightningWhite == 0) {
-                return;
-            }
-        }
-        else if (bLightningWhite == 0) {
-            SND_PlaySound2D(SFX_LIGHTNING_1, SFX_2D_FULL_VOLUME);
-            value = iLightningNext + 1;
-            iLightningNext = value;
-            anThunderTime[value - 1] = nLightningTicks + 30;
-            if (value > 3) {
-                iLightningNext = 0;
-            }
-            PAL_StartFade(1, 255, 0, 255, 0, 255, 0);
-            bLightningWhite = 1;
-            return;
-        }
+    if (bFading != 0) {
+        return;
+    }
+    bStrikes = rand() % 900 <= obj->lgt_chance;
+    if (bLightningWhite != 0) {
+        /* Slowly back to normal */
         PAL_StartFade(4, 0, 255, 0, 255, 0, 255);
         bLightningWhite = 0;
+    }
+    else if (bStrikes) {
+        SND_PlaySound2D(SFX_LIGHTNING_1, SFX_2D_FULL_VOLUME);
+        anThunderTime[iLightningNext] = nLightningTicks + TICKS_PER_SECOND;
+        iLightningNext++;
+        if (iLightningNext > NUM_THUNDERS - 1) {
+            iLightningNext = 0;
+        }
+        PAL_StartFade(1, 255, 0, 255, 0, 255, 0);
+        bLightningWhite = 1;
     }
 }
 
@@ -246,7 +249,7 @@ void FlameInit(GXObject *obj, int bRemoved)
 {
     if (bRemoved == 0) {
         if (pFirstFlame == NULL) {
-            obj->gob_removeDist = GEX_POS(12288);
+            obj->gob_removeDist = REMOVE_DIST_NEVER;
             pFirstFlame = obj;
         }
         obj->gob_work1 = 0;
@@ -276,7 +279,7 @@ void RedPulseInit(RedPulse *obj, int bRemove)
 {
     if (bRemove == 0) {
         if (pRedPulseController == NULL) {
-            obj->gob_removeDist = GEX_POS(12288);
+            obj->gob_removeDist = REMOVE_DIST_NEVER;
             pRedPulseController = (GXObject *)obj;
         }
         obj->rpl_bOnScreen = 0;
@@ -297,7 +300,7 @@ static bool RedPulseIsOnScreen(RedPulse *obj)
 
 /* 0x43AF00
    Object type 307 doit: counts instances on screen; the controller pulses the screen red (PAL_StartFade),
-   stronger with more instances visible. Widescreen: hard-coded 320x240 screen. */
+   stronger with more instances visible */
 void RedPulseDoit(RedPulse *obj)
 {
     int strength;
@@ -357,8 +360,8 @@ void RainInit(Rain *obj)
 }
 
 /* 0x43B0C0
-   Type 287 doit: up to 64 drops. New ones start along the top and right screen edges (rand % 560 = 320 + 240)
-   and move down-left; they end outside the screen. Widescreen: hard-coded 320x240 screen */
+   Type 287 doit: up to MAX_RAIN_DROPS drops. New ones start along the top and right screen edges and move down-left;
+   they end outside the screen */
 void RainDoit(void)
 {
     int nSpawn;
@@ -372,20 +375,20 @@ void RainDoit(void)
     if (r <= iRainDensity) {
         nSpawn = (iRainDensity - r) / 8 + 1;
     }
-    for (i = 0; i < 64; i++) {
+    for (i = 0; i < MAX_RAIN_DROPS; i++) {
         if (abRainDropActive[i] != 0) {
             aiRainDropX[i] += aiRainDropVelX[i];
             aiRainDropY[i] += aiRainDropVelY[i];
-            if (aiRainDropX[i] < iCameraX - GEX_POS(10) || aiRainDropY[i] > iCameraY + GEX_POS(250)) {
+            if (aiRainDropX[i] < iCameraX - GEX_POS(10) || aiRainDropY[i] > iCameraY + GEX_POS(SCREEN_HEIGHT + 10)) {
                 abRainDropActive[i] = 0;
             }
         }
         else if (nSpawn != 0) {
             nSpawn--;
-            speed = rand() % 0x80000;
-            edgePos = rand() % 560;
+            speed = rand() % GEX_POS(8);
+            edgePos = rand() % (SCREEN_WIDTH + SCREEN_HEIGHT);
             abRainDropActive[i] = 1;
-            if (edgePos < 320) {
+            if (edgePos < SCREEN_WIDTH) {
                 /* Top edge */
                 aiRainDropX[i] = iCameraX + GEX_POS(edgePos);
                 aiRainDropY[i] = iCameraY;
@@ -393,11 +396,12 @@ void RainDoit(void)
             else {
                 /* Right edge */
                 aiRainDropX[i] = iCameraX + GEX_POS(SCREEN_WIDTH);
-                aiRainDropY[i] = iCameraY + GEX_POS(edgePos - 320);
+                aiRainDropY[i] = iCameraY + GEX_POS(edgePos - SCREEN_WIDTH);
             }
             aiRainDropVelX[i] = GEX_POS(-16) - speed;
             aiRainDropVelY[i] = GEX_POS(16) + speed;
-            aiRainDropFrame[i] = speed >> 17;
+            /* One of 4 pictures, by the speed */
+            aiRainDropFrame[i] = speed / GEX_POS(2);
         }
     }
 }
@@ -408,7 +412,7 @@ void RainDraw(Rain *obj)
 {
     int i;
 
-    for (i = 0; i < 64; i++) {
+    for (i = 0; i < MAX_RAIN_DROPS; i++) {
         obj->gob_xpos = aiRainDropX[i];
         obj->gob_ypos = aiRainDropY[i];
         obj->gob_last_x = aiRainDropX[i] - aiRainDropVelX[i];
@@ -425,11 +429,11 @@ void RainDraw(Rain *obj)
    Suction tube (type 271) */
 void SuctionTubeInit(SuctionTube *obj, int bRemoved)
 {
-    uint bPush;
+    bool bPush;
 
-    bPush = obj->stu_flags & 1;
-    obj->gob_currentFrameGroup = bPush == 0;
-    obj->gob_angle = aiSuctionTubeAngles[(bPush == 0 ? 0 : 4) | obj->stu_direction];
+    bPush = (obj->stu_flags & STF_PUSH) != 0;
+    obj->gob_currentFrameGroup = bPush ? 0 : 1;
+    obj->gob_angle = aiSuctionTubeAngles[(bPush ? NUM_TUBE_DIRS : 0) + obj->stu_direction];
     SND_VoiceAddSituation(VS_SUCTION_TUBE);
 }
 
@@ -448,7 +452,7 @@ void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid)
 
     if (clid->cld_small != 0) {
         bSuction = 1;
-        bSuctionPull = ~obj->stu_flags & 1;
+        bSuctionPull = (obj->stu_flags & STF_PUSH) == 0;
         if (HIT_AREA_TYPE(obj->gob_phaClid) == HA_BODY_NO_BOUNCE) {
             bSuctionNear = 1;
             iTubeEntryDir = obj->stu_direction;
@@ -462,28 +466,23 @@ void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid)
 }
 
 /* 0x43B370
-   Air stream: the direction of the animation shows push (1) or pull; flag 2 = not drawn */
+   Air stream: the direction of the animation shows push or pull */
 void SuctionTubeDraw(SuctionTube *obj)
 {
-    int frame;
-
-    if ((obj->stu_flags & 2) == 0) {
-        if ((obj->stu_flags & 1) == 0) {
-            frame = obj->gob_currentFrameIndex - nTubeFrameStepB;
-            obj->gob_currentFrameIndex = frame;
-            if (frame < 0) {
-                obj->gob_currentFrameIndex = frame + 29;
-            }
-        }
-        else {
-            frame = obj->gob_currentFrameIndex + nTubeFrameStepA;
-            obj->gob_currentFrameIndex = frame;
-            if (frame > 28) {
-                obj->gob_currentFrameIndex = frame - 29;
-                GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-                return;
-            }
-        }
-        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
+    if ((obj->stu_flags & STF_INVISIBLE) != 0) {
+        return;
     }
+    if ((obj->stu_flags & STF_PUSH) == 0) {
+        obj->gob_currentFrameIndex -= nTubeFrameStepB;
+        if (obj->gob_currentFrameIndex < 0) {
+            obj->gob_currentFrameIndex += NUM_TUBE_FRAMES;
+        }
+    }
+    else {
+        obj->gob_currentFrameIndex += nTubeFrameStepA;
+        if (obj->gob_currentFrameIndex >= NUM_TUBE_FRAMES) {
+            obj->gob_currentFrameIndex -= NUM_TUBE_FRAMES;
+        }
+    }
+    GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }

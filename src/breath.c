@@ -922,7 +922,7 @@ void Breath369Init(Breath *obj)
     obj->gob_currentFrameGroup = GXA_FIRE_BREATH;
     random = UTL_ReallyRandom(5);
     obj->brt_nLookBack = 2;
-    obj->gob_removeDist = GEX_POS(12288);
+    obj->gob_removeDist = REMOVE_DIST_NEVER;
     obj->brt_puffTimer = random + 1;
 }
 

@@ -1,447 +1,56 @@
 #include "gex.h"
 
 /* 0x41CA10
-   Makes the pool of 100 collision nodes and empties all lists. Once per level
+   Makes the pool of collision nodes and empties all lists. Once per level
    [OFFICIAL_ALPHA] name verified against alpha 0x188f0 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x188F0
    3DO retail (LaunchMe) address: 0x1E450 */
 void CLD_InitCollides(void)
 {
     CollideObject *clo;
-    int n;
     int i;
 
     LST_Init(&lstInactiveCollisionObjs);
     LST_Init(&lstPendingClo);
-    /* 100 nodes for the whole level */
-    clo = RIMP_Malloc(1200);
-    for (n = 0; n < 100; n++) {
-        LST_AddNode(&lstInactiveCollisionObjs, &clo[n].clo_node);
+    clo = RIMP_Malloc(MAX_COLLIDE_OBJECTS * sizeof(CollideObject));
+    for (i = 0; i < MAX_COLLIDE_OBJECTS; i++) {
+        LST_AddNode(&lstInactiveCollisionObjs, &clo[i].clo_node);
     }
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < NUM_CLD_TYPES; i++) {
         LST_Init(&alstCloByClass[i]);
     }
 }
 
-/* 0x41CA70
-   Box of a frame in the world from fi_frame, fi_angle, flips and position; the angle is rounded to 90 degrees
-   [OFFICIAL_ALPHA] name verified against alpha 0x18a14 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x18A14
-   3DO retail (LaunchMe) address: 0x1E580 */
-int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
+/* Position in the world: the position of a child is relative to its parent */
+static void CLD_GetWorldPos(GXObject *obj, int *x, int *y)
 {
-    int *pRight;
-    int edge;
-    int *pBottom;
-    uint angle;
-    GXObFrame *frame;
-    int *pLeft;
-    int *pTop;
-
-    frame = fi->fi_frame;
-    if (frame == NULL) {
-        return 0;
-    }
-    /* Round to a quarter turn */
-    /* Frame box, mirrored when flipped */
-    pLeft = &fi->fi_left;
-    angle = GEX_ANGLE_ROUND_90(fi->fi_angle);
-    fi->fi_angle = angle;
-    if (fi->fi_xflip == 0) {
-        *pLeft = frame->gxfrm_left;
-        edge = frame->gxfrm_right;
-    }
-    else {
-        *pLeft = -frame->gxfrm_right;
-        edge = -frame->gxfrm_left;
-    }
-    pRight = &fi->fi_right;
-    pTop = &fi->fi_top;
-    *pRight = edge;
-    if (fi->fi_yflip == 0) {
-        *pTop = frame->gxfrm_top;
-        edge = frame->gxfrm_bottom;
-    }
-    else {
-        *pTop = -frame->gxfrm_bottom;
-        edge = -frame->gxfrm_top;
-    }
-    pBottom = &fi->fi_bottom;
-    *pBottom = edge;
-    /* Turn the box */
-    if (angle != 0) {
-        if (angle == 0x400000) {
-            edge = *pTop;
-            *pTop = *pLeft;
-            *pLeft = -*pBottom;
-            *pBottom = *pRight;
-            *pRight = -edge;
-        }
-        else if (angle == GEX_ANGLE(180)) {
-            edge = *pTop;
-            *pTop = -*pBottom;
-            *pBottom = -edge;
-            edge = *pLeft;
-            *pLeft = -*pRight;
-            *pRight = -edge;
-        }
-        else if (angle == GEX_ANGLE(270)) {
-            edge = *pTop;
-            *pTop = -*pRight;
-            *pRight = *pBottom;
-            *pBottom = -*pLeft;
-            *pLeft = edge;
-        }
-    }
-    /* To the world position */
-    *pRight += fi->fi_xpos;
-    *pLeft += fi->fi_xpos;
-    *pTop += fi->fi_ypos;
-    *pBottom += fi->fi_ypos;
-    return 1;
-}
-
-/* 0x41CB80
-   Fills a FrameInfo for the current frame of obj; 0 = no frame or an empty box
-   [OFFICIAL_ALPHA] name verified against alpha 0x18bf8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x18BF8
-   3DO retail (LaunchMe) address: 0x1E774 */
-int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
-{
-    GXObFrame *frame;
     GXObject *parent;
 
-    frame = GOB_GetFrame(obj);
-    fi->fi_frame = frame;
-    if (frame == NULL) {
-        return 0;
-    }
-    /* Empty box: no collision */
-    if (frame->gxfrm_right < frame->gxfrm_left) {
-        return 0;
-    }
-    /* A child position is relative: add all parents */
-    fi->fi_xpos = obj->gob_xpos;
-    fi->fi_ypos = obj->gob_ypos;
+    *x = obj->gob_xpos;
+    *y = obj->gob_ypos;
     for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
-        fi->fi_xpos += parent->gob_xpos;
-        fi->fi_ypos += parent->gob_ypos;
-    }
-    fi->fi_xflip = obj->gob_flags >> 31;
-    fi->fi_yflip = (obj->gob_flags & OB_FLIPY) >> 30;
-    fi->fi_angle = GEX_ANGLE_ROUND_90(obj->gob_angle);
-    return CLD_ComputeAngleEdgesWithFrame(fi);
-}
-
-/* 0x41CC70
-   Rotated/scaled test: makes both sets of 4 corners from the corners in ap_rect
-   [OFFICIAL_ALPHA] name verified against alpha 0x18d84 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x18D84
-   3DO retail (LaunchMe) address: 0x1E8C0 */
-void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale,
-                            int yScale)
-{
-    int sine;
-    int cosine;
-    int x;
-    int y;
-    int i;
-
-    sine = UTL_Sin(GEX_ANGLE_STEP(angle));
-    cosine = UTL_Cos(GEX_ANGLE_STEP(angle));
-    for (i = 0; i < 4; i++) {
-        /* Scaled and rotated, around (xRotated, yRotated) */
-        x = ((pts->ap_rect[i].x >> 8) * xScale) >> 8;
-        y = ((pts->ap_rect[i].y >> 8) * yScale) >> 8;
-        pts->ap_rotated[i].x = ((x * (cosine >> 8)) >> 8) - ((y * (sine >> 8)) >> 8) + xRotated;
-        pts->ap_rotated[i].y = ((y * (cosine >> 8)) >> 8) + ((x * (sine >> 8)) >> 8) + yRotated;
-        /* The other set is only moved. Its size ignores the scale */
-        pts->ap_rect[i].x += xpos;
-        pts->ap_rect[i].y += ypos;
+        *x += parent->gob_xpos;
+        *y += parent->gob_ypos;
     }
 }
 
-/* 0x41D010
-   Corners of one hit area for the rotated/scaled test
-   [OFFICIAL_ALPHA] name verified against alpha 0x19674 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x19674
-   3DO retail (LaunchMe) address: 0x1F1B0 */
-void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRotated, int yRotated, int angle,
-                                       AnglePoints *pts)
+/* A box in object coordinates as fi shows it: flipped, then turned by 90, 180 or 270 degrees */
+static void CLD_TurnBox(FrameInfo *fi, int x1, int y1, int x2, int y2, int *left, int *top, int *right, int *bottom)
 {
-    int left;
+    int swap;
 
-    if ((obj->gob_flags & OB_FLIPX) == 0) {
-        pts->ap_rect[0].x = area->gxha_left;
-        pts->ap_rect[1].x = area->gxha_right;
-        pts->ap_rect[2].x = area->gxha_right;
-        left = area->gxha_left;
+    if (fi->fi_xflip != 0) {
+        swap = x1;
+        x1 = -x2;
+        x2 = -swap;
     }
-    else {
-        pts->ap_rect[0].x = -area->gxha_right;
-        pts->ap_rect[1].x = -area->gxha_left;
-        pts->ap_rect[2].x = -area->gxha_left;
-        left = -area->gxha_right;
+    if (fi->fi_yflip != 0) {
+        swap = y1;
+        y1 = -y2;
+        y2 = -swap;
     }
-    pts->ap_rect[3].x = left;
-    if ((obj->gob_flags & OB_FLIPY) == 0) {
-        pts->ap_rect[0].y = area->gxha_top;
-        pts->ap_rect[1].y = area->gxha_top;
-        pts->ap_rect[2].y = area->gxha_bottom;
-        pts->ap_rect[3].y = area->gxha_bottom;
-    }
-    else {
-        pts->ap_rect[0].y = -area->gxha_bottom;
-        pts->ap_rect[1].y = -area->gxha_bottom;
-        pts->ap_rect[2].y = -area->gxha_top;
-        pts->ap_rect[3].y = -area->gxha_top;
-    }
-    /* BUG (tested): position without the parents (CLD_ComputeAnglePointsWithFrame adds them) */
-    CLD_ApplyAngleToPoints(pts, obj->gob_xpos, obj->gob_ypos, xRotated, yRotated, angle, obj->gob_xScale,
-                           obj->gob_yScale);
-}
-
-/* 0x41D0E0
-   Corners of the frame box for the rotated/scaled test; 0 = no box
-   [OFFICIAL_ALPHA] name verified against alpha 0x19b08 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x19B08
-   3DO retail (LaunchMe) address: 0x1F644 */
-int CLD_ComputeAnglePointsWithFrame(GXObject *obj, int xRotated, int yRotated, int angle, AnglePoints *pts)
-{
-    GXObFrame *frame;
-    int x;
-    int y;
-    GXObject *parent;
-
-    parent = obj->gob_parent;
-    if (obj->gob_currentFrameGroup < 0 || obj->gob_currentFrameIndex < 0) {
-        return 0;
-    }
-    frame = GOB_GetFrame(obj);
-    if (frame == NULL || frame->gxfrm_right < frame->gxfrm_left) {
-        return 0;
-    }
-    pts->ap_frame = frame;
-    if ((obj->gob_flags & OB_FLIPX) == 0) {
-        pts->ap_rect[0].x = frame->gxfrm_left;
-        pts->ap_rect[1].x = frame->gxfrm_right;
-        pts->ap_rect[2].x = frame->gxfrm_right;
-        x = frame->gxfrm_left;
-    }
-    else {
-        pts->ap_rect[0].x = -frame->gxfrm_right;
-        pts->ap_rect[1].x = -frame->gxfrm_left;
-        pts->ap_rect[2].x = -frame->gxfrm_left;
-        x = -frame->gxfrm_right;
-    }
-    pts->ap_rect[3].x = x;
-    if ((obj->gob_flags & OB_FLIPY) == 0) {
-        pts->ap_rect[0].y = frame->gxfrm_top;
-        pts->ap_rect[1].y = frame->gxfrm_top;
-        pts->ap_rect[2].y = frame->gxfrm_bottom;
-        pts->ap_rect[3].y = frame->gxfrm_bottom;
-    }
-    else {
-        pts->ap_rect[0].y = -frame->gxfrm_bottom;
-        pts->ap_rect[1].y = -frame->gxfrm_bottom;
-        pts->ap_rect[2].y = -frame->gxfrm_top;
-        pts->ap_rect[3].y = -frame->gxfrm_top;
-    }
-    if (parent == NULL) {
-        x = obj->gob_xpos;
-        y = obj->gob_ypos;
-    }
-    else {
-        x = 0;
-        y = 0;
-        /* A child position is relative: add all parents */
-        for (; parent->gob_parent != NULL; parent = parent->gob_parent) {
-            x += parent->gob_xpos;
-            y += parent->gob_ypos;
-        }
-        x = parent->gob_xpos + x + obj->gob_xpos;
-        y += obj->gob_ypos + parent->gob_ypos;
-    }
-    CLD_ApplyAngleToPoints(pts, x, y, xRotated, yRotated, angle, obj->gob_xScale, obj->gob_yScale);
-    return 1;
-}
-
-/* 0x41D250
-   1 = a corner of one box is inside the other box
-   [OFFICIAL_ALPHA] name verified against alpha 0x1a058 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1A058
-   3DO retail (LaunchMe) address: 0x1FB74 */
-int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b)
-{
-    IntPoint *corner;
-    int n;
-
-    /* Is a corner of a inside b? */
-    corner = a->ap_rotated;
-    n = 0;
-    while (b->ap_rect[0].x > corner->x || corner->x > b->ap_rect[2].x || b->ap_rect[0].y > corner->y ||
-           corner->y > b->ap_rect[2].y) {
-        corner++;
-        n++;
-        if (n > 3) {
-            /* Is a corner of b inside a? */
-            corner = b->ap_rotated;
-            n = 0;
-            while (a->ap_rect[0].x > corner->x || corner->x > a->ap_rect[2].x || a->ap_rect[0].y > corner->y ||
-                   corner->y > a->ap_rect[2].y) {
-                corner++;
-                n++;
-                if (n > 3) {
-                    /* BUG (tested): boxes that cross like a plus sign have no corner inside each other, result
-                       0 */
-                    return 0;
-                }
-            }
-            return 1;
-        }
-    }
-    return 1;
-}
-
-/* 0x41D310
-   Pair test for scaled objects and odd angles. cld_type is 1 and the boxes in CollideInfo are 0
-   [OFFICIAL_ALPHA] collision-check table PC 0x458cc0[2] == alpha 0x5811c[2]
-   3DO alpha (gex_alpha) address: 0x1A160
-   3DO retail (LaunchMe) address: 0x1FC7C */
-int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
-{
-    GXObject *parent;
-    GXHitArea *area;
-    GXHitArea *otherArea;
-    CollideInfo info;
-    CollideInfo otherInfo;
-    AnglePoints pts;
-    AnglePoints otherPts;
-    int objX;
-    int objY;
-    int otherX;
-    int otherY;
-    int objXRotated;
-    int objYRotated;
-    int otherXRotated;
-    int otherYRotated;
-    int dx;
-    int dy;
-    int sine;
-    int cosine;
-
-    nCldFunkyAngleChecks++;
-    /* World position of both objects */
-    objX = obj->gob_xpos;
-    objY = obj->gob_ypos;
-    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
-        objX += parent->gob_xpos;
-        objY += parent->gob_ypos;
-    }
-    otherX = other->gob_xpos;
-    otherY = other->gob_ypos;
-    for (parent = other->gob_parent; parent != NULL; parent = parent->gob_parent) {
-        otherX += parent->gob_xpos;
-        otherY += parent->gob_ypos;
-    }
-    dx = (objX - otherX) >> 8;
-    dy = (objY - otherY) >> 8;
-    /* obj seen from the unrotated other object */
-    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
-    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
-    objXRotated = otherX + cosine * dx - sine * dy;
-    objYRotated = otherY + sine * dx + cosine * dy;
-    /* The other object seen from the unrotated obj */
-    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
-    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
-    otherXRotated = objX - cosine * dx + sine * dy;
-    otherYRotated = objY - sine * dx - cosine * dy;
-    if (CLD_ComputeAnglePointsWithFrame(obj, objXRotated, objYRotated,
-                                        GEX_ANGLE_WRAP(obj->gob_angle - other->gob_angle), &pts) == 0) {
-        return 0;
-    }
-    if (CLD_ComputeAnglePointsWithFrame(other, otherXRotated, otherYRotated,
-                                        GEX_ANGLE_WRAP(other->gob_angle - obj->gob_angle), &otherPts) == 0) {
-        return 0;
-    }
-    /* Frame boxes first */
-    if (CLD_CheckRotatedRects(&pts, &otherPts) == 0) {
-        return 0;
-    }
-    nCldBoxOverlaps++;
-    /* Every hit area against every hit area */
-    area = pts.ap_frame->gxfrm_hitAreas;
-    if (area != NULL && otherPts.ap_frame->gxfrm_hitAreas != NULL) {
-        for (; area->gxha_left != HIT_AREA_END; area++) {
-            CLD_ComputeAnglePointsWithHitArea(obj, area, objXRotated, objYRotated,
-                                              GEX_ANGLE_WRAP(obj->gob_angle - other->gob_angle), &pts);
-            for (otherArea = otherPts.ap_frame->gxfrm_hitAreas; otherArea->gxha_left != HIT_AREA_END; otherArea++) {
-                CLD_ComputeAnglePointsWithHitArea(other, otherArea, otherXRotated, otherYRotated,
-                                                  GEX_ANGLE_WRAP(other->gob_angle - obj->gob_angle), &otherPts);
-                if (CLD_CheckRotatedRects(&pts, &otherPts) != 0) {
-                    obj->gob_pgobClidWith = other;
-                    obj->gob_phaClid = area;
-                    obj->gob_phaClidWith = otherArea;
-                    other->gob_pgobClidWith = obj;
-                    other->gob_phaClid = otherArea;
-                    other->gob_phaClidWith = area;
-                    /* No FrameInfo for rotated objects: zeros, the callback must compute it */
-                    memset(&info.cld_g, 0, sizeof(info.cld_g));
-                    memset(&info.cld_o, 0, sizeof(info.cld_o));
-                    if (obj->gob_clidFunc != NULL) {
-                        /* cld_small 1: hit areas touch */
-                        info.cld_small = 1;
-                        info.cld_type = 1;
-                        obj->gob_clidFunc(obj, &info);
-                    }
-                    if (other->gob_clidFunc != NULL) {
-                        otherInfo.cld_g = info.cld_o;
-                        otherInfo.cld_o = info.cld_g;
-                        otherInfo.cld_small = 1;
-                        otherInfo.cld_type = 1;
-                        other->gob_clidFunc(other, &otherInfo);
-                    }
-                    return 1;
-                }
-            }
-        }
-    }
-    obj->gob_pgobClidWith = other;
-    obj->gob_phaClid = NULL;
-    obj->gob_phaClidWith = NULL;
-    other->gob_pgobClidWith = obj;
-    other->gob_phaClid = NULL;
-    other->gob_phaClidWith = NULL;
-    if (obj->gob_clidFunc != NULL) {
-        /* cld_small 0: only the frame boxes touch */
-        info.cld_small = 0;
-        info.cld_type = 1;
-        obj->gob_clidFunc(obj, &info);
-    }
-    if (other->gob_clidFunc != NULL) {
-        otherInfo.cld_g = info.cld_o;
-        otherInfo.cld_o = info.cld_g;
-        otherInfo.cld_small = 0;
-        otherInfo.cld_type = 1;
-        other->gob_clidFunc(other, &otherInfo);
-    }
-    return 1;
-}
-
-/* A hit area as its object shows it: flipped, then turned by 90, 180 or 270 degrees. Relative to the object */
-static void CLD_TurnHitArea(FrameInfo *fi, GXHitArea *area, int *left, int *top, int *right, int *bottom)
-{
-    int x1;
-    int y1;
-    int x2;
-    int y2;
-
-    x1 = fi->fi_xflip == 0 ? area->gxha_left : -area->gxha_right;
-    x2 = fi->fi_xflip == 0 ? area->gxha_right : -area->gxha_left;
-    y1 = fi->fi_yflip == 0 ? area->gxha_top : -area->gxha_bottom;
-    y2 = fi->fi_yflip == 0 ? area->gxha_bottom : -area->gxha_top;
     switch (fi->fi_angle) {
-    case 0x400000:
+    case GEX_ANGLE(90):
         *left = -y2;
         *top = x1;
         *right = -y1;
@@ -467,30 +76,278 @@ static void CLD_TurnHitArea(FrameInfo *fi, GXHitArea *area, int *left, int *top,
     }
 }
 
-/* Calls the collision functions of both objects. bSmall 1: hit areas touch, 0: only the frame boxes touch */
-static void CLD_CallClidFuncs(GXObject *obj, GXObject *other, CollideInfo *info, int bSmall)
+/* 0x41CA70
+   Box of a frame in the world from fi_frame, fi_angle, flips and position; the angle is rounded to 90 degrees
+   [OFFICIAL_ALPHA] name verified against alpha 0x18a14 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x18A14
+   3DO retail (LaunchMe) address: 0x1E580 */
+int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
+{
+    GXObFrame *frame;
+
+    frame = fi->fi_frame;
+    if (frame == NULL) {
+        return 0;
+    }
+    fi->fi_angle = GEX_ANGLE_ROUND_90(fi->fi_angle);
+    CLD_TurnBox(fi, frame->gxfrm_left, frame->gxfrm_top, frame->gxfrm_right, frame->gxfrm_bottom, &fi->fi_left,
+                &fi->fi_top, &fi->fi_right, &fi->fi_bottom);
+    fi->fi_left += fi->fi_xpos;
+    fi->fi_top += fi->fi_ypos;
+    fi->fi_right += fi->fi_xpos;
+    fi->fi_bottom += fi->fi_ypos;
+    return 1;
+}
+
+/* 0x41CB80
+   Fills a FrameInfo for the current frame of obj; 0 = no frame or an empty box
+   [OFFICIAL_ALPHA] name verified against alpha 0x18bf8 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x18BF8
+   3DO retail (LaunchMe) address: 0x1E774 */
+int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
+{
+    GXObFrame *frame;
+
+    frame = GOB_GetFrame(obj);
+    fi->fi_frame = frame;
+    if (frame == NULL) {
+        return 0;
+    }
+    /* Empty box: no collision */
+    if (frame->gxfrm_right < frame->gxfrm_left) {
+        return 0;
+    }
+    CLD_GetWorldPos(obj, &fi->fi_xpos, &fi->fi_ypos);
+    fi->fi_xflip = (obj->gob_flags & OB_FLIPX) != 0;
+    fi->fi_yflip = (obj->gob_flags & OB_FLIPY) != 0;
+    fi->fi_angle = GEX_ANGLE_ROUND_90(obj->gob_angle);
+    return CLD_ComputeAngleEdgesWithFrame(fi);
+}
+
+/* 0x41CC70
+   Rotated/scaled test: makes both sets of 4 corners from the corners in ap_rect
+   [OFFICIAL_ALPHA] name verified against alpha 0x18d84 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x18D84
+   3DO retail (LaunchMe) address: 0x1E8C0 */
+void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale,
+                            int yScale)
+{
+    int sine;
+    int cosine;
+    int x;
+    int y;
+    int i;
+
+    sine = UTL_Sin(GEX_ANGLE_STEP(angle));
+    cosine = UTL_Cos(GEX_ANGLE_STEP(angle));
+    for (i = 0; i < 4; i++) {
+        /* Scaled and rotated, around (xRotated, yRotated) */
+        x = FIXED8(FIXED8(pts->ap_rect[i].x) * xScale);
+        y = FIXED8(FIXED8(pts->ap_rect[i].y) * yScale);
+        pts->ap_rotated[i].x = FIXED8(x * FIXED8(cosine)) - FIXED8(y * FIXED8(sine)) + xRotated;
+        pts->ap_rotated[i].y = FIXED8(y * FIXED8(cosine)) + FIXED8(x * FIXED8(sine)) + yRotated;
+        /* The other set is only moved. Its size ignores the scale */
+        pts->ap_rect[i].x += xpos;
+        pts->ap_rect[i].y += ypos;
+    }
+}
+
+/* Corners of a box as the object flips it: upper left, upper right, lower right, lower left */
+static void CLD_SetCorners(IntPoint *corners, E_OB flags, int left, int top, int right, int bottom)
+{
+    if ((flags & OB_FLIPX) == 0) {
+        corners[0].x = corners[3].x = left;
+        corners[1].x = corners[2].x = right;
+    }
+    else {
+        corners[0].x = corners[3].x = -right;
+        corners[1].x = corners[2].x = -left;
+    }
+    if ((flags & OB_FLIPY) == 0) {
+        corners[0].y = corners[1].y = top;
+        corners[2].y = corners[3].y = bottom;
+    }
+    else {
+        corners[0].y = corners[1].y = -bottom;
+        corners[2].y = corners[3].y = -top;
+    }
+}
+
+/* 0x41D010
+   Corners of one hit area for the rotated/scaled test
+   [OFFICIAL_ALPHA] name verified against alpha 0x19674 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x19674
+   3DO retail (LaunchMe) address: 0x1F1B0 */
+void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRotated, int yRotated, int angle,
+                                       AnglePoints *pts)
+{
+    CLD_SetCorners(pts->ap_rect, obj->gob_flags, area->gxha_left, area->gxha_top, area->gxha_right, area->gxha_bottom);
+    /* BUG (tested): position without the parents (CLD_ComputeAnglePointsWithFrame adds them) */
+    CLD_ApplyAngleToPoints(pts, obj->gob_xpos, obj->gob_ypos, xRotated, yRotated, angle, obj->gob_xScale,
+                           obj->gob_yScale);
+}
+
+/* 0x41D0E0
+   Corners of the frame box for the rotated/scaled test; 0 = no box
+   [OFFICIAL_ALPHA] name verified against alpha 0x19b08 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x19B08
+   3DO retail (LaunchMe) address: 0x1F644 */
+int CLD_ComputeAnglePointsWithFrame(GXObject *obj, int xRotated, int yRotated, int angle, AnglePoints *pts)
+{
+    GXObFrame *frame;
+    int x;
+    int y;
+
+    if (obj->gob_currentFrameGroup < 0 || obj->gob_currentFrameIndex < 0) {
+        return 0;
+    }
+    frame = GOB_GetFrame(obj);
+    if (frame == NULL || frame->gxfrm_right < frame->gxfrm_left) {
+        return 0;
+    }
+    pts->ap_frame = frame;
+    CLD_SetCorners(pts->ap_rect, obj->gob_flags, frame->gxfrm_left, frame->gxfrm_top, frame->gxfrm_right,
+                   frame->gxfrm_bottom);
+    CLD_GetWorldPos(obj, &x, &y);
+    CLD_ApplyAngleToPoints(pts, x, y, xRotated, yRotated, angle, obj->gob_xScale, obj->gob_yScale);
+    return 1;
+}
+
+/* Whether a corner of the turned box of a is inside the upright box of b */
+static bool CLD_IsCornerInside(AnglePoints *a, AnglePoints *b)
+{
+    IntPoint *corner;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        corner = &a->ap_rotated[i];
+        if (corner->x >= b->ap_rect[0].x && corner->x <= b->ap_rect[2].x && corner->y >= b->ap_rect[0].y &&
+            corner->y <= b->ap_rect[2].y) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* 0x41D250
+   1 = a corner of one box is inside the other box. BUG (tested): boxes that cross like a plus sign have no corner
+   inside each other, result 0
+   [OFFICIAL_ALPHA] name verified against alpha 0x1a058 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x1A058
+   3DO retail (LaunchMe) address: 0x1FB74 */
+int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b)
+{
+    return CLD_IsCornerInside(a, b) || CLD_IsCornerInside(b, a);
+}
+
+/* Two objects touch: stores it in both and calls their collision functions. Without areas only the frame boxes touch */
+static void CLD_ReportHit(GXObject *obj, GXObject *other, GXHitArea *area, GXHitArea *otherArea, CollideInfo *info,
+                          int bNoBoxes)
 {
     CollideInfo otherInfo;
 
+    obj->gob_pgobClidWith = other;
+    obj->gob_phaClid = area;
+    obj->gob_phaClidWith = otherArea;
+    other->gob_pgobClidWith = obj;
+    other->gob_phaClid = otherArea;
+    other->gob_phaClidWith = area;
     if (obj->gob_clidFunc != NULL) {
-        info->cld_small = bSmall;
-        info->cld_type = 0;
+        info->cld_small = area != NULL;
+        info->cld_type = bNoBoxes;
         obj->gob_clidFunc(obj, info);
     }
     if (other->gob_clidFunc != NULL) {
         /* The other object gets the same data with the sides swapped */
         otherInfo.cld_g = info->cld_o;
         otherInfo.cld_o = info->cld_g;
-        otherInfo.cld_small = bSmall;
-        otherInfo.cld_type = 0;
+        otherInfo.cld_small = area != NULL;
+        otherInfo.cld_type = bNoBoxes;
         other->gob_clidFunc(other, &otherInfo);
     }
+}
+
+/* 0x41D310
+   Pair test for scaled objects and odd angles. cld_type is 1 and the boxes in CollideInfo are 0
+   [OFFICIAL_ALPHA] collision-check table PC 0x458cc0[2] == alpha 0x5811c[2]
+   3DO alpha (gex_alpha) address: 0x1A160
+   3DO retail (LaunchMe) address: 0x1FC7C */
+int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
+{
+    GXHitArea *area;
+    GXHitArea *otherArea;
+    CollideInfo info;
+    AnglePoints pts;
+    AnglePoints otherPts;
+    int objX;
+    int objY;
+    int otherX;
+    int otherY;
+    int objXRotated;
+    int objYRotated;
+    int otherXRotated;
+    int otherYRotated;
+    int angle;
+    int otherAngle;
+    int dx;
+    int dy;
+    int sine;
+    int cosine;
+
+    nCldFunkyAngleChecks++;
+    CLD_GetWorldPos(obj, &objX, &objY);
+    CLD_GetWorldPos(other, &otherX, &otherY);
+    dx = FIXED8(objX - otherX);
+    dy = FIXED8(objY - otherY);
+    /* obj seen from the other object as if that was not rotated */
+    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
+    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
+    objXRotated = otherX + cosine * dx - sine * dy;
+    objYRotated = otherY + sine * dx + cosine * dy;
+    angle = GEX_ANGLE_WRAP(obj->gob_angle - other->gob_angle);
+    /* And the other way round */
+    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
+    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
+    otherXRotated = objX - cosine * dx + sine * dy;
+    otherYRotated = objY - sine * dx - cosine * dy;
+    otherAngle = GEX_ANGLE_WRAP(other->gob_angle - obj->gob_angle);
+    /* Frame boxes first */
+    if (CLD_ComputeAnglePointsWithFrame(obj, objXRotated, objYRotated, angle, &pts) == 0 ||
+        CLD_ComputeAnglePointsWithFrame(other, otherXRotated, otherYRotated, otherAngle, &otherPts) == 0) {
+        return 0;
+    }
+    if (CLD_CheckRotatedRects(&pts, &otherPts) == 0) {
+        return 0;
+    }
+    nCldBoxOverlaps++;
+    /* Every hit area against every hit area */
+    area = pts.ap_frame->gxfrm_hitAreas;
+    if (area != NULL && otherPts.ap_frame->gxfrm_hitAreas != NULL) {
+        for (; area->gxha_left != HIT_AREA_END; area++) {
+            CLD_ComputeAnglePointsWithHitArea(obj, area, objXRotated, objYRotated, angle, &pts);
+            for (otherArea = otherPts.ap_frame->gxfrm_hitAreas; otherArea->gxha_left != HIT_AREA_END; otherArea++) {
+                CLD_ComputeAnglePointsWithHitArea(other, otherArea, otherXRotated, otherYRotated, otherAngle,
+                                                  &otherPts);
+                if (CLD_CheckRotatedRects(&pts, &otherPts) != 0) {
+                    /* No FrameInfo for rotated objects: the callback must compute it. (Not even zeros below) */
+                    memset(&info.cld_g, 0, sizeof(info.cld_g));
+                    memset(&info.cld_o, 0, sizeof(info.cld_o));
+                    CLD_ReportHit(obj, other, area, otherArea, &info, 1);
+                    return 1;
+                }
+            }
+        }
+    }
+    CLD_ReportHit(obj, other, NULL, NULL, &info, 1);
+    return 1;
 }
 
 /* Test of the frame boxes and hit areas for CLD_CheckCollisionNormal and CLD_CheckCollisionAngle */
 static int CLD_CheckFrames(GXObject *obj, GXObject *other)
 {
     CollideInfo info;
+    FrameInfo *fi;
+    FrameInfo *otherFi;
     GXHitArea *area;
     GXHitArea *otherArea;
     int left;
@@ -502,44 +359,36 @@ static int CLD_CheckFrames(GXObject *obj, GXObject *other)
     int otherRight;
     int otherBottom;
 
+    fi = &info.cld_g;
+    otherFi = &info.cld_o;
     /* Frame boxes in the world */
-    if (CLD_ComputeAngleEdges(obj, &info.cld_g) == 0 || CLD_ComputeAngleEdges(other, &info.cld_o) == 0) {
+    if (CLD_ComputeAngleEdges(obj, fi) == 0 || CLD_ComputeAngleEdges(other, otherFi) == 0) {
         return 0;
     }
-    if (info.cld_g.fi_right < info.cld_o.fi_left || info.cld_g.fi_bottom < info.cld_o.fi_top ||
-        info.cld_o.fi_right < info.cld_g.fi_left || info.cld_o.fi_bottom < info.cld_g.fi_top) {
+    if (fi->fi_right < otherFi->fi_left || fi->fi_bottom < otherFi->fi_top || otherFi->fi_right < fi->fi_left ||
+        otherFi->fi_bottom < fi->fi_top) {
         return 0;
     }
     nCldBoxOverlaps++;
-    /* Hit areas (the list ends with left = 0x80000000): the first pair that touches counts */
-    if (info.cld_g.fi_frame->gxfrm_hitAreas != NULL && info.cld_o.fi_frame->gxfrm_hitAreas != NULL) {
-        for (area = info.cld_g.fi_frame->gxfrm_hitAreas; area->gxha_left != 0x80000000; area++) {
-            CLD_TurnHitArea(&info.cld_g, area, &left, &top, &right, &bottom);
-            for (otherArea = info.cld_o.fi_frame->gxfrm_hitAreas; otherArea->gxha_left != 0x80000000; otherArea++) {
-                CLD_TurnHitArea(&info.cld_o, otherArea, &otherLeft, &otherTop, &otherRight, &otherBottom);
-                if (info.cld_o.fi_xpos + otherLeft <= info.cld_g.fi_xpos + right &&
-                    info.cld_o.fi_ypos + otherTop <= info.cld_g.fi_ypos + bottom &&
-                    info.cld_g.fi_xpos + left <= info.cld_o.fi_xpos + otherRight &&
-                    info.cld_g.fi_ypos + top <= info.cld_o.fi_ypos + otherBottom) {
-                    obj->gob_pgobClidWith = other;
-                    obj->gob_phaClid = area;
-                    obj->gob_phaClidWith = otherArea;
-                    other->gob_pgobClidWith = obj;
-                    other->gob_phaClid = otherArea;
-                    other->gob_phaClidWith = area;
-                    CLD_CallClidFuncs(obj, other, &info, 1);
+    /* Hit areas: the first pair that touches counts */
+    if (fi->fi_frame->gxfrm_hitAreas != NULL && otherFi->fi_frame->gxfrm_hitAreas != NULL) {
+        for (area = fi->fi_frame->gxfrm_hitAreas; area->gxha_left != HIT_AREA_END; area++) {
+            CLD_TurnBox(fi, area->gxha_left, area->gxha_top, area->gxha_right, area->gxha_bottom, &left, &top, &right,
+                        &bottom);
+            for (otherArea = otherFi->fi_frame->gxfrm_hitAreas; otherArea->gxha_left != HIT_AREA_END; otherArea++) {
+                CLD_TurnBox(otherFi, otherArea->gxha_left, otherArea->gxha_top, otherArea->gxha_right,
+                            otherArea->gxha_bottom, &otherLeft, &otherTop, &otherRight, &otherBottom);
+                if (otherFi->fi_xpos + otherLeft <= fi->fi_xpos + right &&
+                    otherFi->fi_ypos + otherTop <= fi->fi_ypos + bottom &&
+                    fi->fi_xpos + left <= otherFi->fi_xpos + otherRight &&
+                    fi->fi_ypos + top <= otherFi->fi_ypos + otherBottom) {
+                    CLD_ReportHit(obj, other, area, otherArea, &info, 0);
                     return 1;
                 }
             }
         }
     }
-    obj->gob_pgobClidWith = other;
-    obj->gob_phaClid = NULL;
-    obj->gob_phaClidWith = NULL;
-    other->gob_pgobClidWith = obj;
-    other->gob_phaClid = NULL;
-    other->gob_phaClidWith = NULL;
-    CLD_CallClidFuncs(obj, other, &info, 0);
+    CLD_ReportHit(obj, other, NULL, NULL, &info, 0);
     return 1;
 }
 
@@ -562,8 +411,9 @@ int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other)
 int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
 {
     /* Other angles than 0, 90, 180 and 270 degrees, or scaled */
-    if ((obj->gob_angle & 0x3f0000) != 0 || (other->gob_angle & 0x3f0000) != 0 || obj->gob_xScale != FIXED(1) ||
-        obj->gob_yScale != FIXED(1) || other->gob_xScale != FIXED(1) || other->gob_yScale != FIXED(1)) {
+    if (GEX_ANGLE_IN_QUARTER(obj->gob_angle) != 0 || GEX_ANGLE_IN_QUARTER(other->gob_angle) != 0 ||
+        obj->gob_xScale != FIXED(1) || obj->gob_yScale != FIXED(1) || other->gob_xScale != FIXED(1) ||
+        other->gob_yScale != FIXED(1)) {
         return CLD_CheckCollisionFunkyAngle(obj, other);
     }
     /* Turned by 90, 180 or 270 degrees */
@@ -572,6 +422,14 @@ int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
     }
     nCldNormalChecks++;
     return CLD_CheckFrames(obj, other);
+}
+
+/* A node whose object is removed returns to the pool */
+static void CLD_FreeNode(CollideObject *clo)
+{
+    LST_DetachNode(&clo->clo_node);
+    LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
+    nCollideObjs--;
 }
 
 /* 0x41E5C0
@@ -596,10 +454,7 @@ void CLD_ProcessCollisions(void)
     while ((clo = (CollideObject *)LST_PopNode(&lstPendingClo)) != NULL) {
         obj = clo->clo_pgobThis;
         if (obj == NULL) {
-            /* Owner is already gone: back to the pool */
-            LST_DetachNode(&clo->clo_node);
-            LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
-            nCollideObjs--;
+            CLD_FreeNode(clo);
             continue;
         }
         if ((obj->gob_flags & OB_REMOVED) != 0) {
@@ -610,15 +465,12 @@ void CLD_ProcessCollisions(void)
         LST_AddNode(&alstCloByClass[CLD_TYPE(clo->clo_pgobThis->gob_flags)], &clo->clo_node);
     }
     /* Class by class, every object against the rest */
-    for (cldType = 0; cldType < 12; cldType++) {
+    for (cldType = 0; cldType < NUM_CLD_TYPES; cldType++) {
         for (clo = (CollideObject *)alstCloByClass[cldType].lst_head; clo->clo_node.nd_next != NULL; clo = next) {
             next = (CollideObject *)clo->clo_node.nd_next;
             obj = clo->clo_pgobThis;
             if (obj == NULL) {
-                /* Removed object: this is where its node returns to the pool */
-                LST_DetachNode(&clo->clo_node);
-                LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
-                nCollideObjs--;
+                CLD_FreeNode(clo);
                 continue;
             }
             if ((obj->gob_flags & OB_REMOVED) != 0) {
@@ -666,8 +518,8 @@ void CLD_CollideWithRest(int cldType, CollideObject *clo)
 
     obj = clo->clo_pgobThis;
     otherClo = (CollideObject *)clo->clo_node.nd_next;
-    /* Own class first (from the next node on), then the higher ones up to 11, the last one */
-    for (otherType = cldType; otherType < 12; otherType++) {
+    /* Own class first (from the next node on), then the higher ones */
+    for (otherType = cldType; otherType < NUM_CLD_TYPES; otherType++) {
         if (otherType != cldType) {
             otherClo = (CollideObject *)alstCloByClass[otherType].lst_head;
         }
@@ -713,25 +565,25 @@ void CLD_RemoveObjectCollision(GXObject *obj)
    3DO retail (LaunchMe) address: 0x22164 */
 void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, checkClidFunc *checkClidFunc)
 {
-    CollideObject *collisionObj;
+    CollideObject *clo;
 
     if ((obj->gob_flags & OB_REMOVED) != 0) {
         DEBUG_PrintToDebugger("Error: Trying to add collision to removed object type #%ld\n", obj->gob_type);
         return;
     }
     if (cldType != 0) {
-        collisionObj = (CollideObject *)LST_PopNode(&lstInactiveCollisionObjs);
-        if (collisionObj == NULL) {
+        clo = (CollideObject *)LST_PopNode(&lstInactiveCollisionObjs);
+        if (clo == NULL) {
             DEBUG_Printf(szErrOutOfCollisionObjects);
             return;
         }
         nCollideObjs++;
-        collisionObj->clo_pgobThis = obj;
+        clo->clo_pgobThis = obj;
         obj->gob_ClidPriority = cldPrio;
         obj->gob_pCheckClidFunc = (ObjectPairFunc *)checkClidFunc;
-        obj->gob_pclo = collisionObj;
+        obj->gob_pclo = clo;
         obj->gob_flags = (obj->gob_flags & ~OB_CLDTYPE_MASK) | OB_CLDTYPE(cldType);
-        LST_AddNode(&lstPendingClo, (NodeType *)collisionObj);
+        LST_AddNode(&lstPendingClo, &clo->clo_node);
     }
 }
 
@@ -753,25 +605,18 @@ void CLD_SetObjectCollisionType(GXObject *obj, int cldType)
 void CLD_FreeAllRemovedCldObjectsFromList(ListType *list, int cldType)
 {
     CollideObject *clo;
-    NodeType *nextNode;
-    CollideObject *nextClo;
+    CollideObject *next;
     GXObject *obj;
 
-    clo = (CollideObject *)list->lst_head;
-    for (nextNode = ((CollideObject *)list->lst_head)->clo_node.nd_next; nextNode != NULL;
-         nextNode = nextClo->clo_node.nd_next) {
-        nextClo = (CollideObject *)clo->clo_node.nd_next;
+    for (clo = (CollideObject *)list->lst_head; clo->clo_node.nd_next != NULL; clo = next) {
+        next = (CollideObject *)clo->clo_node.nd_next;
         obj = clo->clo_pgobThis;
-        /* Removed object: node back to the pool */
         if (obj == NULL) {
-            LST_DetachNode(&clo->clo_node);
-            LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
-            nCollideObjs--;
+            CLD_FreeNode(clo);
         }
         else if ((obj->gob_flags & OB_REMOVED) != 0) {
             DEBUG_PrintToDebugger("Error: Object Typ %ld with collide is marked for removal!!!\n", obj->gob_type);
         }
-        clo = nextClo;
     }
     if ((CollideObject *)lstInactiveCollisionObjs.lst_tailPred->nd_next == clo) {
         DEBUG_PrintToDebugger("Error: Processing collisions on free list #%ld\n", cldType);
@@ -786,7 +631,7 @@ void CLD_FreeAllRemovedCollisionObjects(void)
 {
     int cldType;
 
-    for (cldType = 0; cldType < 12; cldType++) {
+    for (cldType = 0; cldType < NUM_CLD_TYPES; cldType++) {
         CLD_FreeAllRemovedCldObjectsFromList(&alstCloByClass[cldType], cldType);
     }
     CLD_FreeAllRemovedCldObjectsFromList(&lstPendingClo, -1);
@@ -801,7 +646,7 @@ void CLD_RemoveAllCollisionObjects(void)
 {
     int i;
 
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < NUM_CLD_TYPES; i++) {
         CLD_RemoveAllCldObjsFromList(&alstCloByClass[i]);
     }
     CLD_RemoveAllCldObjsFromList(&lstPendingClo);

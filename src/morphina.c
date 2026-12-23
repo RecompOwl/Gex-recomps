@@ -9,7 +9,7 @@ void MorphinaInit(Morphina *obj, int bRemoved)
     /* The controller makes Morphina and resets the skulls */
     if (obj->mor_part == 64) {
         if (bRemoved == 0) {
-            obj->gob_removeDist = GEX_POS(12288);
+            obj->gob_removeDist = REMOVE_DIST_NEVER;
             obj->gob_currentFrameGroup = 0;
             obj->gob_currentFrameIndex = 0;
             pMorphina = (Morphina *)GOB_AddObject(OBT_MORPHINA, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
@@ -19,7 +19,7 @@ void MorphinaInit(Morphina *obj, int bRemoved)
                 pMorphina->gob_doitFunc = NULL;
                 obj->gob_drawFunc = NULL;
                 obj->gob_clidFunc = NULL;
-                pMorphina->gob_removeDist = GEX_POS(12288);
+                pMorphina->gob_removeDist = REMOVE_DIST_NEVER;
             }
             if (pSkullWheel != NULL && pMorphina != NULL) {
                 GOB_PutObjectInfrontOfObject(pSkullWheel, (GXObject *)pMorphina);

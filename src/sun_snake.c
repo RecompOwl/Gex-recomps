@@ -370,7 +370,7 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         nSunSnakeTicks = 0;
         obj->gob_drawFunc = NULL;
         obj->gob_clidFunc = NULL;
-        obj->gob_removeDist = GEX_POS(12288);
+        obj->gob_removeDist = REMOVE_DIST_NEVER;
         for (ppPart = apSunSnakeParts; ppPart < apSunSnakeParts + 8; ppPart++) {
             part = (SunSnake *)GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
             if (part != NULL) {
@@ -412,7 +412,7 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
         if (newObj != NULL) {
             GOB_PutObjectBehindObject(newObj, (GXObject *)pPlayer);
-            newObj->gob_removeDist = GEX_POS(12288);
+            newObj->gob_removeDist = REMOVE_DIST_NEVER;
             newObj->gob_doitFunc = NULL;
             newObj->gob_clidFunc = NULL;
             /* The shadow */
@@ -423,7 +423,7 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
         if (newObj != NULL) {
             GOB_SetObjectDisplayPriority(newObj, 9);
-            newObj->gob_removeDist = GEX_POS(12288);
+            newObj->gob_removeDist = REMOVE_DIST_NEVER;
             /* Invisible object that moves the camera */
             newObj->gob_doitFunc = SunSnakeCameraDoit;
             newObj->gob_clidFunc = NULL;

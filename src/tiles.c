@@ -1,11 +1,33 @@
 #include "gex.h"
 
+/* Walls at the left and right edge of the screen in autoscroll levels */
+#define SCROLL_WALL_LEFT GEX_POS(16)
+#define SCROLL_WALL_RIGHT GEX_POS(SCREEN_WIDTH - 16)
+/* The points of an object that are tested against the tiles: from this far inside its box, one per tile */
+#define PROBE_INSET GEX_POS(8)
+
 /* 0x42CC70
    Crushed or touched a deadly tile: PlayerKill if obj is Gex */
 void TILE_KillPlayer(int unused, GXObject *obj)
 {
     if (obj == (GXObject *)pPlayer) {
         PlayerKill();
+    }
+}
+
+/* Pushed from both sides in one tick: crushed */
+static void TILE_CheckCrushed(GXObject *obj, int oppositeEdge)
+{
+    if (oppositeEdge != 0) {
+        TILE_KillPlayer(0, obj);
+    }
+}
+
+/* The object is at an edge of the screen */
+static void TILES_CallHitFunc(GXObject *obj, TileHitFunc *pfnHit)
+{
+    if (pfnHit != NULL) {
+        pfnHit(obj, NULL);
     }
 }
 
@@ -17,34 +39,24 @@ int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
 
-    /* Only in vertical autoscroll levels: the screen edges are walls */
+    /* The left and right edges are walls */
     if (iAutoscrollSpeedX != 0) {
         if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
             return 0;
         }
-        /* Right edge, 304 px */
-        if (fi.fi_right - iCameraX >= GEX_POS(304)) {
+        if (fi.fi_right - iCameraX >= SCROLL_WALL_RIGHT) {
             bTileHitInFront = 1;
-            obj->gob_xpos += GEX_POS(303) - (fi.fi_right - iCameraX);
-            if (pfnHit != NULL) {
-                pfnHit(obj, NULL);
-            }
-            obj->gob_leftEdge = iCameraX + GEX_POS(303);
-            if (obj->gob_rightEdge != 0) {
-                TILE_KillPlayer(0, obj);
-            }
+            obj->gob_xpos += SCROLL_WALL_RIGHT - GEX_POS(1) - (fi.fi_right - iCameraX);
+            TILES_CallHitFunc(obj, pfnHit);
+            obj->gob_leftEdge = iCameraX + SCROLL_WALL_RIGHT - GEX_POS(1);
+            TILE_CheckCrushed(obj, obj->gob_rightEdge);
         }
-        /* Left edge, 16 px */
-        if (fi.fi_left - iCameraX < GEX_POS(16)) {
+        if (fi.fi_left - iCameraX < SCROLL_WALL_LEFT) {
             bTileHitInFront = 1;
-            obj->gob_xpos += GEX_POS(17) - (fi.fi_left - iCameraX);
-            if (pfnHit != NULL) {
-                pfnHit(obj, NULL);
-            }
-            obj->gob_rightEdge = iCameraX + GEX_POS(17);
-            if (obj->gob_leftEdge != 0) {
-                TILE_KillPlayer(0, obj);
-            }
+            obj->gob_xpos += SCROLL_WALL_LEFT + GEX_POS(1) - (fi.fi_left - iCameraX);
+            TILES_CallHitFunc(obj, pfnHit);
+            obj->gob_rightEdge = iCameraX + SCROLL_WALL_LEFT + GEX_POS(1);
+            TILE_CheckCrushed(obj, obj->gob_leftEdge);
         }
     }
     return 0;
@@ -58,33 +70,24 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
 
-    /* Only in horizontal autoscroll levels: the screen edges are walls */
+    /* The upper and lower edges are walls */
     if (iAutoscrollSpeedY != 0) {
         if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
             return 0;
         }
-        /* BUG (tested): should subtract, this pushes the object further down */
         if (fi.fi_bottom - iCameraY >= GEX_POS(SCREEN_HEIGHT)) {
-            obj->gob_ypos = obj->gob_ypos + (fi.fi_bottom - iCameraY) - 0xf00001;
-            if (pfnHit != NULL) {
-                pfnHit(obj, NULL);
-            }
+            /* BUG (tested): should subtract, this pushes the object further down */
+            obj->gob_ypos += fi.fi_bottom - iCameraY - (GEX_POS(SCREEN_HEIGHT) + 1);
+            TILES_CallHitFunc(obj, pfnHit);
             /* BUG (tested): should be iCameraY */
             obj->gob_topEdge = iCameraX + GEX_POS(SCREEN_HEIGHT);
-            if (obj->gob_bottomEdge != 0) {
-                TILE_KillPlayer(0, obj);
-            }
+            TILE_CheckCrushed(obj, obj->gob_bottomEdge);
         }
-        /* Top edge */
         if (fi.fi_top - iCameraY < 0) {
             obj->gob_ypos -= fi.fi_top - iCameraY;
-            if (pfnHit != NULL) {
-                pfnHit(obj, NULL);
-            }
+            TILES_CallHitFunc(obj, pfnHit);
             obj->gob_bottomEdge = iCameraY;
-            if (obj->gob_topEdge != 0) {
-                TILE_KillPlayer(0, obj);
-            }
+            TILE_CheckCrushed(obj, obj->gob_topEdge);
         }
     }
     return 0;
@@ -100,101 +103,16 @@ M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y)
     if (x < 0) {
         return &blkOffMapLeft;
     }
-    if (map->rmp_width <= x) {
+    if (x >= map->rmp_width) {
         return &blkOffMapRight;
     }
     if (y < 0) {
         return &blkOffMapAbove;
     }
-    if (y < map->rmp_height) {
-        return RM_GetBlockAt(map, blocks, x, y);
+    if (y >= map->rmp_height) {
+        return &blkOffMapBelow;
     }
-    return &blkOffMapBelow;
-}
-
-/* 0x42CEC0
-   Like TILES_CheckXTileClid, but with one probe at gob_ypos + yOffset
-   [OFFICIAL_ALPHA] name verified against alpha 0x11ee8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x11EE8
-   3DO retail (LaunchMe) address: 0x15D34 */
-int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset)
-{
-    int y;
-    M1Block *block;
-    TileHitFunc *handler;
-    int bPushed;
-    int edgeX;
-    bool movingLeft;
-    FrameInfo fi;
-    int checkX;
-    ushort attr;
-
-    if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
-        return 0;
-    }
-    /* One probe at the front edge */
-    bTileHitInFront = 0;
-    movingLeft = obj->gob_xpos - obj->gob_xold < 0;
-    if (movingLeft) {
-        checkX = fi.fi_left;
-    }
-    else {
-        checkX = fi.fi_right;
-    }
-    y = yOffset + obj->gob_ypos;
-    block = TILES_GetBlockAddress(pLevData->lvl_map, pLevData->lvl_blocks, checkX, y);
-    if (block != NULL) {
-        obj->gob_checkXpos = checkX;
-        obj->gob_checkYpos = y;
-        attr = block->blk_attributeID;
-        /* Run the push handler of the tile, then the callback */
-        if (attr < 126) {
-            if (movingLeft) {
-                handler = aTileAttributes[attr].til_leftFunc;
-            }
-            else {
-                handler = aTileAttributes[attr].til_rightFunc;
-            }
-            if (handler != NULL && (bPushed = handler(obj, block)) != 0) {
-                bTileHitInFront = 1;
-                if (pfnHit != NULL) {
-                    pfnHit(obj, block);
-                }
-            }
-        }
-    }
-    bTileHitInFront = 0;
-    /* Screen edge as a wall */
-    if (iAutoscrollSpeedX != 0) {
-        if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
-            return 0;
-        }
-        if (movingLeft) {
-            edgeX = fi.fi_left;
-        }
-        else {
-            edgeX = fi.fi_right;
-        }
-        edgeX -= iCameraX;
-        if (movingLeft) {
-            if (edgeX < GEX_POS(16)) {
-                obj->gob_xpos += GEX_POS(17) - edgeX;
-                bTileHitInFront = 1;
-                if (pfnHit != NULL) {
-                    pfnHit(obj, NULL);
-                }
-            }
-        }
-        else if (edgeX >= GEX_POS(304)) {
-            obj->gob_xpos += GEX_POS(303) - edgeX;
-            bTileHitInFront = 1;
-            if (pfnHit != NULL) {
-                pfnHit(obj, NULL);
-                return 0;
-            }
-        }
-    }
-    return 0;
+    return RM_GetBlockAt(map, blocks, x, y);
 }
 
 typedef enum TileSide { TILESIDE_LEFT, TILESIDE_RIGHT, TILESIDE_UP, TILESIDE_DOWN } TileSide;
@@ -213,7 +131,7 @@ static M1Block *TILES_HitTileAt(GXObject *obj, int x, int y, TileSide side)
     }
     obj->gob_checkXpos = x;
     obj->gob_checkYpos = y;
-    if (block->blk_attributeID >= 126) {
+    if (block->blk_attributeID >= NUM_TILE_ATTRIBUTES) {
         return NULL;
     }
     tile = &aTileAttributes[block->blk_attributeID];
@@ -234,6 +152,58 @@ static M1Block *TILES_HitTileAt(GXObject *obj, int x, int y, TileSide side)
         return NULL;
     }
     return block;
+}
+
+/* 0x42CEC0
+   Like TILES_CheckXTileClid, but with one probe at gob_ypos + yOffset
+   [OFFICIAL_ALPHA] name verified against alpha 0x11ee8 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x11EE8
+   3DO retail (LaunchMe) address: 0x15D34 */
+int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset)
+{
+    M1Block *block;
+    int edgeX;
+    bool movingLeft;
+    FrameInfo fi;
+
+    if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
+        return 0;
+    }
+    /* One probe at the front edge */
+    bTileHitInFront = 0;
+    movingLeft = obj->gob_xpos - obj->gob_xold < 0;
+    block = TILES_HitTileAt(obj, movingLeft ? fi.fi_left : fi.fi_right, obj->gob_ypos + yOffset,
+                            movingLeft ? TILESIDE_LEFT : TILESIDE_RIGHT);
+    if (block != NULL) {
+        bTileHitInFront = 1;
+        if (pfnHit != NULL) {
+            pfnHit(obj, block);
+        }
+    }
+    bTileHitInFront = 0;
+    /* Screen edge as a wall */
+    if (iAutoscrollSpeedX != 0) {
+        if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
+            return 0;
+        }
+        if (movingLeft) {
+            edgeX = fi.fi_left - iCameraX;
+            if (edgeX < SCROLL_WALL_LEFT) {
+                obj->gob_xpos += SCROLL_WALL_LEFT + GEX_POS(1) - edgeX;
+                bTileHitInFront = 1;
+                TILES_CallHitFunc(obj, pfnHit);
+            }
+        }
+        else {
+            edgeX = fi.fi_right - iCameraX;
+            if (edgeX >= SCROLL_WALL_RIGHT) {
+                obj->gob_xpos += SCROLL_WALL_RIGHT - GEX_POS(1) - edgeX;
+                bTileHitInFront = 1;
+                TILES_CallHitFunc(obj, pfnHit);
+            }
+        }
+    }
+    return 0;
 }
 
 /* 0x42D060
@@ -257,10 +227,10 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
         return 0;
     }
     movingLeft = obj->gob_xpos - obj->gob_xold < 0;
-    /* Probes every 32 px, from 8 px below the top to 8 px above the bottom */
-    yLast = fi.fi_bottom - GEX_POS(8);
+    /* Points one tile apart from the top to the bottom */
+    yLast = fi.fi_bottom - PROBE_INSET;
     /* 1. Front edge */
-    y = fi.fi_top + GEX_POS(8);
+    y = fi.fi_top + PROBE_INSET;
     while (true) {
         iWallProbePoints++;
         CLD_ComputeAngleEdges(obj, &fi);
@@ -284,10 +254,10 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
         if (y == yLast) {
             break;
         }
-        y = min(y + 0x200000, yLast);
+        y = min(y + TILE_SIZE, yLast);
     }
     /* 2. Back edge */
-    y = fi.fi_top + GEX_POS(8);
+    y = fi.fi_top + PROBE_INSET;
     while (true) {
         CLD_ComputeAngleEdges(obj, &fi);
         if (movingLeft) {
@@ -302,7 +272,7 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
         if (y == yLast) {
             break;
         }
-        y = min(y + 0x200000, yLast);
+        y = min(y + TILE_SIZE, yLast);
     }
     /* 3. Screen edges in autoscroll levels */
     bTileHitInFront = 0;
@@ -331,11 +301,11 @@ int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
         return 0;
     }
     movingUp = obj->gob_ypos - obj->gob_yold < 0;
-    /* Probes every 32 px, 8 px inside the box */
-    xLast = fi.fi_right - GEX_POS(8);
+    /* Points one tile apart from left to right */
+    xLast = fi.fi_right - PROBE_INSET;
     /* 1. Back edge, 2. front edge (opposite order of TILES_CheckXTileClid) */
     for (pass = 1; pass <= 2; pass++) {
-        x = fi.fi_left + GEX_POS(8);
+        x = fi.fi_left + PROBE_INSET;
         while (true) {
             iWallProbePoints++;
             CLD_ComputeAngleEdges(obj, &fi);
@@ -352,7 +322,7 @@ int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
             if (x == xLast) {
                 break;
             }
-            x = min(x + 0x200000, xLast);
+            x = min(x + TILE_SIZE, xLast);
         }
     }
     /* 3. Screen edges in autoscroll levels */
@@ -362,33 +332,30 @@ int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     return 0;
 }
 
+/* Whether the tested point of the object is in the solid part of the tile. surfaceY: the surface inside a tile with a
+   contour (solid below it), else 0 */
+static bool TILE_IsSolidAtProbe(GXObject *obj, M1Block *block, int *surfaceY)
+{
+    *surfaceY = 0;
+    if (!HAS_SURFACE(block->blk_contourID)) {
+        return true;
+    }
+    *surfaceY = M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_IN_TILE(obj->gob_checkXpos));
+    return *surfaceY != 0 && (int)GEX_POS_IN_TILE(obj->gob_checkYpos) >= *surfaceY - GEX_POS(1);
+}
+
 /* 0x42D4E0
    Wall touched with the left edge: pushes the object right; 1 = pushed */
 int TILE_PushRight(GXObject *obj, M1Block *block)
 {
-    int contourY;
-    uint xInTile;
+    int surfaceY;
 
-    /* Contour: solid below the surface only */
-    xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if (!HAS_SURFACE(block->blk_contourID)) {
-        /* Pushed left and right in one frame: crushed */
-        obj->gob_xpos += GEX_POS(32) - xInTile;
-        obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + GEX_POS(32);
-        if (obj->gob_leftEdge != 0) {
-            TILE_KillPlayer(0, obj);
-        }
-        return 1;
-    }
-    contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, xInTile);
-    if (contourY == 0 || (int)GEX_POS_IN_TILE(obj->gob_checkYpos) < contourY - GEX_POS(1)) {
+    if (!TILE_IsSolidAtProbe(obj, block, &surfaceY)) {
         return 0;
     }
-    obj->gob_xpos += GEX_POS(32) - xInTile;
-    obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + GEX_POS(32);
-    if (obj->gob_leftEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + TILE_SIZE;
+    obj->gob_xpos += obj->gob_rightEdge - obj->gob_checkXpos;
+    TILE_CheckCrushed(obj, obj->gob_leftEdge);
     return 1;
 }
 
@@ -396,29 +363,14 @@ int TILE_PushRight(GXObject *obj, M1Block *block)
    Wall touched with the right edge: pushes the object left; 1 = pushed */
 int TILE_PushLeft(GXObject *obj, M1Block *block)
 {
-    int contourY;
-    uint xInTile;
+    int surfaceY;
 
-    /* Contour: solid below the surface only */
-    xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if (!HAS_SURFACE(block->blk_contourID)) {
-        /* Pushed left and right in one frame: crushed */
-        obj->gob_xpos -= xInTile + 1;
-        obj->gob_leftEdge = GEX_POS_TILE_START(obj->gob_checkXpos) - 1;
-        if (obj->gob_rightEdge != 0) {
-            TILE_KillPlayer(0, obj);
-        }
-        return 1;
-    }
-    contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, xInTile);
-    if (contourY == 0 || (int)GEX_POS_IN_TILE(obj->gob_checkYpos) < contourY - GEX_POS(1)) {
+    if (!TILE_IsSolidAtProbe(obj, block, &surfaceY)) {
         return 0;
     }
-    obj->gob_xpos -= xInTile + 1;
     obj->gob_leftEdge = GEX_POS_TILE_START(obj->gob_checkXpos) - 1;
-    if (obj->gob_rightEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    obj->gob_xpos += obj->gob_leftEdge - obj->gob_checkXpos;
+    TILE_CheckCrushed(obj, obj->gob_rightEdge);
     return 1;
 }
 
@@ -426,12 +378,9 @@ int TILE_PushLeft(GXObject *obj, M1Block *block)
    Ceiling touched with the top edge: pushes the object down */
 int TILE_PushDown(GXObject *obj, M1Block *block)
 {
-    obj->gob_bottomEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + GEX_POS(32);
-    /* Pushed up and down in one frame: crushed */
-    obj->gob_ypos += GEX_POS(32) - GEX_POS_IN_TILE(obj->gob_checkYpos);
-    if (obj->gob_topEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    obj->gob_bottomEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + TILE_SIZE;
+    obj->gob_ypos += obj->gob_bottomEdge - obj->gob_checkYpos;
+    TILE_CheckCrushed(obj, obj->gob_topEdge);
     return 1;
 }
 
@@ -439,29 +388,15 @@ int TILE_PushDown(GXObject *obj, M1Block *block)
    Floor touched with the bottom edge: pushes the object up; 1 = pushed */
 int TILE_PushUp(GXObject *obj, M1Block *block)
 {
-    int contourY;
-    int yInTile;
+    int surfaceY;
 
-    /* Contour: onto its surface */
-    yInTile = GEX_POS_IN_TILE(obj->gob_checkYpos);
-    if (!HAS_SURFACE(block->blk_contourID)) {
-        /* Pushed up and down in one frame: crushed */
-        obj->gob_ypos -= yInTile + 1;
-        obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos) - 1;
-        if (obj->gob_bottomEdge != 0) {
-            TILE_KillPlayer(0, obj);
-        }
-        return 1;
-    }
-    contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, GEX_POS_IN_TILE(obj->gob_checkXpos));
-    if (contourY == 0 || yInTile < contourY - GEX_POS(1)) {
+    if (!TILE_IsSolidAtProbe(obj, block, &surfaceY)) {
         return 0;
     }
-    obj->gob_ypos += contourY - yInTile;
-    obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + contourY;
-    if (obj->gob_bottomEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    /* Onto the surface, or just above the tile */
+    obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + (surfaceY != 0 ? surfaceY : -1);
+    obj->gob_ypos += obj->gob_topEdge - obj->gob_checkYpos;
+    TILE_CheckCrushed(obj, obj->gob_bottomEdge);
     return 1;
 }
 
@@ -472,96 +407,63 @@ int TILE_SolidGround(GXObject *obj, M1Block *block)
     return 0;
 }
 
+/* For the wall crawl: counts the points that hit the wall and remembers the top of the first one */
+static void TILE_CountWallHit(GXObject *obj, int surfaceY)
+{
+    iWallHitPoints++;
+    if (iWallHitY < 0) {
+        iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos) + (surfaceY != 0 ? surfaceY - GEX_POS(1) : 0);
+    }
+}
+
 /* 0x42D7C0
-   TILE_PushRight for Gex: stops 1 px earlier and counts iWallHitPoints for the wall crawl */
+   TILE_PushRight for Gex: stops 1/65536 px earlier and counts iWallHitPoints for the wall crawl */
 int TILE_PushPlayerRight(GXObject *obj, M1Block *block)
 {
-    int contourY;
-    uint xInTile;
+    int surfaceY;
 
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushRight(obj, block);
     }
-    xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if (!HAS_SURFACE(block->blk_contourID)) {
-        iWallHitPoints++;
-        if (iWallHitY < 0) {
-            iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos);
-        }
-        obj->gob_xpos += 0x1fffff - xInTile;
-        obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + 0x1fffff;
-        if (obj->gob_leftEdge != 0) {
-            TILE_KillPlayer(0, obj);
-        }
-        return 1;
-    }
-    contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, xInTile);
-    if (contourY == 0 || (int)GEX_POS_IN_TILE(obj->gob_checkYpos) < contourY - GEX_POS(1)) {
+    if (!TILE_IsSolidAtProbe(obj, block, &surfaceY)) {
         return 0;
     }
-    iWallHitPoints++;
-    if (iWallHitY < 0) {
-        iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos) + contourY - GEX_POS(1);
-    }
-    obj->gob_xpos += 0x1fffff - xInTile;
-    obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + 0x1fffff;
-    if (obj->gob_leftEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    TILE_CountWallHit(obj, surfaceY);
+    obj->gob_rightEdge = GEX_POS_TILE_START(obj->gob_checkXpos) + TILE_SIZE - 1;
+    obj->gob_xpos += obj->gob_rightEdge - obj->gob_checkXpos;
+    TILE_CheckCrushed(obj, obj->gob_leftEdge);
     return 1;
 }
 
 /* 0x42D910
-   TILE_PushLeft for Gex: stops 1 px earlier and counts iWallHitPoints for the wall crawl */
+   TILE_PushLeft for Gex: stops 1/65536 px earlier and counts iWallHitPoints for the wall crawl */
 int TILE_PushPlayerLeft(GXObject *obj, M1Block *block)
 {
-    int contourY;
-    uint xInTile;
+    int surfaceY;
 
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushLeft(obj, block);
     }
-    xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    if (!HAS_SURFACE(block->blk_contourID)) {
-        iWallHitPoints++;
-        if (iWallHitY < 0) {
-            iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos);
-        }
-        obj->gob_xpos -= xInTile;
-        obj->gob_leftEdge = GEX_POS_TILE_START(obj->gob_checkXpos);
-        if (obj->gob_rightEdge != 0) {
-            TILE_KillPlayer(0, obj);
-        }
-        return 1;
-    }
-    contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, xInTile);
-    if (contourY == 0 || (int)GEX_POS_IN_TILE(obj->gob_checkYpos) < contourY - GEX_POS(1)) {
+    if (!TILE_IsSolidAtProbe(obj, block, &surfaceY)) {
         return 0;
     }
-    iWallHitPoints++;
-    if (iWallHitY < 0) {
-        iWallHitY = GEX_POS_TILE_START(obj->gob_checkYpos) + contourY - GEX_POS(1);
-    }
-    obj->gob_xpos -= xInTile;
+    TILE_CountWallHit(obj, surfaceY);
     obj->gob_leftEdge = GEX_POS_TILE_START(obj->gob_checkXpos);
-    if (obj->gob_rightEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    obj->gob_xpos += obj->gob_leftEdge - obj->gob_checkXpos;
+    TILE_CheckCrushed(obj, obj->gob_rightEdge);
     return 1;
 }
 
 /* 0x42DA40
-   TILE_PushDown for Gex: 1 px less */
+   TILE_PushDown for Gex: 1/65536 px less */
 int TILE_PushPlayerDown(GXObject *obj, M1Block *block)
 {
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushDown(obj, block);
     }
-    obj->gob_bottomEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + 0x1fffff;
-    obj->gob_ypos += 0x1fffff - GEX_POS_IN_TILE(obj->gob_checkYpos);
-    if (obj->gob_topEdge != 0) {
-        TILE_KillPlayer(0, obj);
-    }
+    obj->gob_bottomEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + TILE_SIZE - 1;
+    obj->gob_ypos += obj->gob_bottomEdge - obj->gob_checkYpos;
+    TILE_CheckCrushed(obj, obj->gob_topEdge);
     return 1;
 }
 
@@ -569,32 +471,21 @@ int TILE_PushPlayerDown(GXObject *obj, M1Block *block)
    TILE_PushUp for Gex */
 int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
 {
-    int contourY;
-    int yInTile;
+    int surfaceY;
 
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushUp(obj, block);
     }
-    /* Contour: onto its surface */
-    yInTile = GEX_POS_IN_TILE(obj->gob_checkYpos);
-    if (!HAS_SURFACE(block->blk_contourID)) {
-        /* Pushed up and down in one frame: crushed */
-        obj->gob_ypos -= yInTile + 1;
-        obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos);
-        if (obj->gob_bottomEdge != 0) {
-            TILE_KillPlayer(0, obj);
-        }
-        return 1;
-    }
-    contourY = M1_GetContourHeight(pLevData, (uint)block->blk_contourID, GEX_POS_IN_TILE(obj->gob_checkXpos));
-    if (contourY == 0 || yInTile < contourY - GEX_POS(1)) {
+    if (!TILE_IsSolidAtProbe(obj, block, &surfaceY)) {
         return 0;
     }
-    obj->gob_ypos += contourY - yInTile;
-    obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + contourY;
-    if (obj->gob_bottomEdge != 0) {
-        TILE_KillPlayer(0, obj);
+    obj->gob_topEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + surfaceY;
+    obj->gob_ypos += obj->gob_topEdge - obj->gob_checkYpos;
+    if (surfaceY == 0) {
+        /* Just above the tile, but gob_topEdge is the tile itself (TILE_PushUp has the same value in both) */
+        obj->gob_ypos--;
     }
+    TILE_CheckCrushed(obj, obj->gob_bottomEdge);
     return 1;
 }
 
@@ -623,54 +514,36 @@ int TILE_SlopeRight(GXObject *obj, M1Block *block)
 }
 
 /* 0x42DBD0
-   45 degree ceilings (attributes 0x16, 0x17): pushes the object down to the slope */
+   45 degree ceilings (TIL_CEIL_SOLID_*): pushes the object down to the slope */
 int TILE_SlopeCeiling(GXObject *obj, M1Block *block)
 {
-    E_TILE slope;
     int surfaceY;
     int yInTile;
-    uint xInTile;
-    uint probeY;
 
-    xInTile = GEX_POS_IN_TILE(obj->gob_checkXpos);
-    probeY = obj->gob_checkYpos;
-    yInTile = GEX_POS_IN_TILE(probeY);
-    slope = aTileAttributes[block->blk_attributeID].til_flags &
-            (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_CEIL_SOLID_TL | TIL_CEIL_SOLID_TR);
-    /* Compares as numbers: slope is one of the two ceiling flags here */
-    if (slope < (TIL_CEIL_SOLID_TL | TIL_WATER)) {
-        if (slope == TIL_CEIL_SOLID_TL) {
-            surfaceY = GEX_POS(31) - xInTile;
-            if (yInTile <= surfaceY) {
-                obj->gob_ypos += surfaceY - yInTile;
-                obj->gob_bottomEdge = GEX_POS_TILE_START(probeY) + surfaceY;
-                if (obj->gob_topEdge != 0) {
-                    TILE_KillPlayer(0, obj);
-                }
-                return 1;
-            }
-        }
-        else {
-            /* Solid above the line y = x */
-            if (slope == TIL_CEIL_SOLID_TR && yInTile <= xInTile) {
-                obj->gob_ypos += xInTile - yInTile;
-                obj->gob_bottomEdge = GEX_POS_TILE_START(probeY) + xInTile;
-                if (obj->gob_topEdge != 0) {
-                    TILE_KillPlayer(0, obj);
-                }
-                return 1;
-            }
-        }
+    switch (aTileAttributes[block->blk_attributeID].til_flags &
+            (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_CEIL_SOLID_TL | TIL_CEIL_SOLID_TR)) {
+    case TIL_CEIL_SOLID_TL:
+        surfaceY = GEX_POS(TILE_PIXELS - 1) - GEX_POS_IN_TILE(obj->gob_checkXpos);
+        break;
+    case TIL_CEIL_SOLID_TR:
+        surfaceY = GEX_POS_IN_TILE(obj->gob_checkXpos);
+        break;
+    case TIL_SLOPE_UP_L:
+    case TIL_SLOPE_UP_R:
+        /* Floor slopes are flat from below */
+        return TILE_PushDown(obj, block);
+    default:
         return 0;
     }
-    /* Floor slopes are flat from below */
-    if (slope == TIL_SLOPE_UP_R) {
-        return TILE_PushDown(obj, block);
+    /* Solid above the slope */
+    yInTile = GEX_POS_IN_TILE(obj->gob_checkYpos);
+    if (yInTile > surfaceY) {
+        return 0;
     }
-    if (slope == TIL_SLOPE_UP_L) {
-        return TILE_PushDown(obj, block);
-    }
-    return 0;
+    obj->gob_ypos += surfaceY - yInTile;
+    obj->gob_bottomEdge = GEX_POS_TILE_START(obj->gob_checkYpos) + surfaceY;
+    TILE_CheckCrushed(obj, obj->gob_topEdge);
+    return 1;
 }
 
 /* 0x42DCE0
@@ -795,39 +668,46 @@ int TILE_HurtGround(GXObject *obj, M1Block *block)
    Attribute 0x3f: only prints 'Remove this tile'. In no level */
 int TILE_ReportRemove(GXObject *obj, M1Block *block)
 {
-    DEBUG_Printf("Remove this tile!! at (%ld, %ld)\n", obj->gob_checkXpos / 0x200000, obj->gob_checkYpos / 0x200000);
+    DEBUG_Printf("Remove this tile!! at (%ld, %ld)\n", GEX_POS_TILE(obj->gob_checkXpos),
+                 GEX_POS_TILE(obj->gob_checkYpos));
     return 0;
+}
+
+/* Lights up a bumper. An older light on this side ends at once: it swaps the tiles back */
+static void TILE_StartBumperFlash(E_BUMPSIDE side, int x, int y)
+{
+    BumperFlash *flash;
+
+    if (apBumperFlash[side] != NULL) {
+        BumperFlashFinish(apBumperFlash[side]);
+    }
+    flash = (BumperFlash *)GOB_AddObject(OBT_BUMPER_FLASH, x, y, NULL);
+    if (flash != NULL) {
+        apBumperFlash[side] = flash;
+        flash->bfl_side = side;
+    }
+}
+
+/* Each bounce in a row is stronger, up to the last one of the tables */
+static void TILE_NextBounce(void)
+{
+    if (iBumperChain != _countof(aBumperVertBounce) - 1) {
+        iBumperChain++;
+    }
 }
 
 /* 0x42DF80
    Floor bumper (attributes 0x61, 0x62; in no level): throws Gex up */
 int TILE_BounceUp(GXObject *obj, M1Block *block)
 {
-    BumperFlash *flash;
-    int nextChain;
-
-    if ((GXObject *)pPlayer != obj) {
+    if (obj != (GXObject *)pPlayer) {
         return TILE_PushPlayerUp(obj, block);
     }
-    if (apBumperFlash[3] != NULL) {
-        /* End the last flash of this side at once: it swaps the tiles back */
-        BumperFlashFinish(apBumperFlash[3]);
-    }
-    /* New flash (type 284) */
-    flash = (BumperFlash *)GOB_AddObject(OBT_BUMPER_FLASH, obj->gob_xpos, obj->gob_checkYpos, NULL);
-    if (flash != NULL) {
-        apBumperFlash[3] = flash;
-        flash->bfl_side = 3;
-    }
+    TILE_StartBumperFlash(BUMP_UP, obj->gob_xpos, obj->gob_checkYpos);
     TILE_PushPlayerUp(obj, block);
     obj->gob_yVel = -aBumperVertBounce[iBumperChain].bb_yVel;
-    /* Each bounce in a row is stronger, up to 4 */
     iBounceRequest = aBumperVertBounce[iBumperChain].bb_request;
-    nextChain = iBumperChain + 1;
-    if (iBumperChain + 1 == 4) {
-        nextChain = iBumperChain;
-    }
-    iBumperChain = nextChain;
+    TILE_NextBounce();
     return 0;
 }
 
@@ -835,32 +715,15 @@ int TILE_BounceUp(GXObject *obj, M1Block *block)
    Ceiling bumper (attributes 0x64, 0x65): throws Gex down */
 int TILE_BounceDown(GXObject *obj, M1Block *block)
 {
-    BumperFlash *flash;
-    int value;
-
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushPlayerDown(obj, block);
     }
-    if (apBumperFlash[2] != NULL) {
-        /* End the last flash of this side at once: it swaps the tiles back */
-        BumperFlashFinish(apBumperFlash[2]);
-    }
-    /* New flash (type 284) */
-    flash = (BumperFlash *)GOB_AddObject(OBT_BUMPER_FLASH, obj->gob_xpos, obj->gob_checkYpos, NULL);
-    if (flash != NULL) {
-        apBumperFlash[2] = flash;
-        flash->bfl_side = 2;
-    }
+    TILE_StartBumperFlash(BUMP_DOWN, obj->gob_xpos, obj->gob_checkYpos);
     TILE_PushPlayerDown(obj, block);
     obj->gob_xVel = aBumperVertBounce[iBumperChain].bb_xVel;
     obj->gob_yVel = aBumperVertBounce[iBumperChain].bb_yVel;
-    /* Each bounce in a row is stronger, up to 4 */
     iBounceRequest = -aBumperVertBounce[iBumperChain].bb_request;
-    value = iBumperChain + 1;
-    if (iBumperChain + 1 == 4) {
-        value = iBumperChain;
-    }
-    iBumperChain = value;
+    TILE_NextBounce();
     return 0;
 }
 
@@ -868,32 +731,15 @@ int TILE_BounceDown(GXObject *obj, M1Block *block)
    Wall bumper: throws Gex right */
 int TILE_BounceRight(GXObject *obj, M1Block *block)
 {
-    BumperFlash *flash;
-    int nextChain;
-
-    if ((GXObject *)pPlayer != obj) {
+    if (obj != (GXObject *)pPlayer) {
         return TILE_PushPlayerRight(obj, block);
     }
-    if (apBumperFlash[0] != NULL) {
-        /* End the last flash of this side at once: it swaps the tiles back */
-        BumperFlashFinish(apBumperFlash[0]);
-    }
-    /* New flash (type 284) */
-    flash = (BumperFlash *)GOB_AddObject(OBT_BUMPER_FLASH, obj->gob_checkXpos, obj->gob_ypos, NULL);
-    if (flash != NULL) {
-        apBumperFlash[0] = flash;
-        flash->bfl_side = 0;
-    }
+    TILE_StartBumperFlash(BUMP_RIGHT, obj->gob_checkXpos, obj->gob_ypos);
     TILE_PushPlayerRight(obj, block);
     obj->gob_xVel = aBumperWallBounce[iBumperChain].bb_xVel;
     obj->gob_yVel = aBumperWallBounce[iBumperChain].bb_yVel;
-    /* Each bounce in a row is stronger, up to 4 */
     iBounceRequest = aBumperWallBounce[iBumperChain].bb_request;
-    nextChain = iBumperChain + 1;
-    if (iBumperChain + 1 == 4) {
-        nextChain = iBumperChain;
-    }
-    iBumperChain = nextChain;
+    TILE_NextBounce();
     return 0;
 }
 
@@ -901,31 +747,14 @@ int TILE_BounceRight(GXObject *obj, M1Block *block)
    Wall bumper: throws Gex left */
 int TILE_BounceLeft(GXObject *obj, M1Block *block)
 {
-    BumperFlash *flash;
-    int nextChain;
-
     if (obj != (GXObject *)pPlayer) {
         return TILE_PushPlayerLeft(obj, block);
     }
-    if (apBumperFlash[1] != NULL) {
-        /* End the last flash of this side at once: it swaps the tiles back */
-        BumperFlashFinish(apBumperFlash[1]);
-    }
-    /* New flash (type 284) */
-    flash = (BumperFlash *)GOB_AddObject(OBT_BUMPER_FLASH, obj->gob_checkXpos, obj->gob_ypos, NULL);
-    if (flash != NULL) {
-        apBumperFlash[1] = flash;
-        flash->bfl_side = 1;
-    }
+    TILE_StartBumperFlash(BUMP_LEFT, obj->gob_checkXpos, obj->gob_ypos);
     TILE_PushPlayerLeft(obj, block);
     obj->gob_xVel = -aBumperWallBounce[iBumperChain].bb_xVel;
     obj->gob_yVel = aBumperWallBounce[iBumperChain].bb_yVel;
-    /* Each bounce in a row is stronger, up to 4 */
     iBounceRequest = aBumperWallBounce[iBumperChain].bb_request;
-    nextChain = iBumperChain + 1;
-    if (iBumperChain + 1 == 4) {
-        nextChain = iBumperChain;
-    }
-    iBumperChain = nextChain;
+    TILE_NextBounce();
     return 0;
 }
