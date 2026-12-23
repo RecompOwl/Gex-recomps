@@ -494,10 +494,10 @@ extern int nRezPartTicks; /* 0x45B13C */
 extern int iBreathLookBack; /* 0x45B150 */
 extern ushort auBurnPalette[91]; /* 0x45B158 */
 extern ushort *apBurnPalettes[2]; /* 0x45B210 */
-extern ushort auShockPlutWhite[16]; /* 0x45B21C */
-extern ushort auShockPlutBlack[16]; /* 0x45B244 */
+extern Plut16 oShockPlutWhite; /* 0x45B218 */
+extern Plut16 oShockPlutBlack; /* 0x45B240 */
 extern IntPoint aIceShardVel[15]; /* 0x45B268 */
-extern ushort auFrozenPlut[32]; /* 0x45B2E4 */
+extern Plut32 oFrozenPlut; /* 0x45B2E0 */
 extern IcePiece aIcePieces[8]; /* 0x45B328 */
 extern CollideInfo *pScriptClidArg; /* 0x45B570 */
 extern char *apszScriptEventNames[27]; /* 0x45B57C */
@@ -519,10 +519,10 @@ extern uint uPowerUpGlowPixcA; /* 0x45B7C4 */
 extern uint uPowerUpGlowPixcB; /* 0x45B7C8 */
 extern int bPopAllPowerUps; /* 0x45B7CC */
 extern int bPowerUpsFollowCamera; /* 0x45B7D0 */
-extern int aiPowerUpColour[10]; /* 0x45B7D8 */
+extern int aiPowerUpColour[12]; /* 0x45B7D8 */
 extern int *apScriptGlobals[89]; /* 0x45B808: Game variables that scripts can read and write (commands LD_GLOBAL and ST_GLOBAL, function GetGlobalArrayValue). The 3DO messages call them GLBL_... */
 extern TileData aTileAttributes[126]; /* 0x45B9A0 */
-extern uint auRezFade[11]; /* 0x45C960: darkening for each step of rezzing in and out; read forwards and backwards */
+extern uint auRezFade[12]; /* 0x45C960: darkening for each step of rezzing in and out; read forwards and backwards */
 extern E_KFBossState eKFBossState; /* 0x45C990 */
 extern int iTurtleHeadAttackTimer; /* 0x45C994 */
 extern int iTurtlePath; /* 0x45C998 */
@@ -561,8 +561,7 @@ extern short u16StaticVramX; /* 0x460040 */
 extern short u16StaticVramY; /* 0x460042 */
 extern uint aPixcBrightness[32]; /* 0x460048 */
 extern short u16StaticVramColW; /* 0x4600C8 */
-extern CD_UIMAGE uiStaticNoise; /* 0x460258: TV static, 64 x 32, 4 bits per pixel; its pixels follow at once */
-extern ushort auStaticNoisePixels[512]; /* 0x460274 */
+extern StaticNoiseImage oStaticNoise; /* 0x460258: TV static, 64 x 32, 4 bits per pixel */
 extern char bStaticNoise; /* 0x460674 */
 extern uint uBackgroundRgb; /* 0x460678 */
 extern char bFramePresented; /* 0x46067C */
@@ -671,15 +670,14 @@ extern int iFaceSpinAngle; /* 0x462E80 */
 extern GXObject *pAttackHitbox0; /* 0x462E84 */
 extern GXObject *pAttackHitbox1; /* 0x462E88 */
 extern int iSwirlFrame; /* 0x462E8C */
-extern uint uBreathPlutHeader; /* 0x462E90 */
-extern ushort auBreathPlut[256]; /* 0x462E94: Copy of the palette of Gex, changed every tick while a breath is ready */
+extern Plut256 oBreathPlut; /* 0x462E90: Copy of the palette of Gex, changed every tick while a breath is ready */
 extern int aiGhostYScale[8]; /* 0x463098 */
 extern int aiGhostXScale[8]; /* 0x4630B8 */
 extern GXObject *pAltHitbox0; /* 0x4630D8 */
 extern GXObject *pAltHitbox1; /* 0x4630DC */
-extern ushort auSphereFrontPlut[256]; /* 0x4630E4 */
+extern Plut256 oSphereFrontPlut; /* 0x4630E0 */
 extern int nPlayerPuffs; /* 0x4632E4 */
-extern ushort auSphereBackPlut[256]; /* 0x4632EC */
+extern Plut256 oSphereBackPlut; /* 0x4632E8 */
 extern int aiGhostAngle[8]; /* 0x4634F0 */
 extern int aiGhostFrameGroup[8]; /* 0x463510 */
 extern int aiGhostY[8]; /* 0x463530 */
@@ -797,11 +795,9 @@ extern int iZoomViewTop; /* 0x463F14 */
 extern int iZoomViewRight; /* 0x463F98 */
 extern int aZoomHistory[16]; /* 0x463FA0 */
 extern int bBreathHitWall; /* 0x463FE0 */
-extern uint uBurnPlutHeader; /* 0x463FE8 */
-extern ushort auBurnPlut[256]; /* 0x463FEC */
+extern Plut256 oBurnPlut; /* 0x463FE8 */
 extern GXAniScript RemovedScriptCtx; /* 0x4641F0: Shared context of the event 26 REMOVED (ScriptObjInit) */
-extern int iPulsePlutHeader; /* 0x464210 */
-extern ushort auPulsePlut[32]; /* 0x464214 */
+extern Plut32 oPulsePlut; /* 0x464210 */
 extern GXAniScript EventScriptCtx; /* 0x464258: Shared context of the event scripts run by SCRIPT_RunObjectScripts. It is never reset: an event script that waits would delay the next event of any object. */
 extern int bScriptTraceEnabled; /* 0x464278 */
 extern GXAniScript ClidScriptCtx; /* 0x464280: Shared context of the collision events (ScriptObjClid) */
@@ -819,8 +815,7 @@ extern int iScriptTemp; /* 0x4642C8: Script machine: second register, only used 
 extern int nRezOutsInARow; /* 0x4642D0 */
 extern uint uLastRezOutTime; /* 0x4642D4 */
 extern uint uRezStaticTime; /* 0x4642D8 */
-extern uint uRezPlutHeader; /* 0x4642E0: Header of auRezPlut: low byte 1 = 256 colours, upper half = palette slot, -1 = not cached */
-extern ushort auRezPlut[256]; /* 0x4642E4: palette of random black and white, new every tick */
+extern Plut256 oRezPlut; /* 0x4642E0: palette of random black and white, new every tick */
 extern GXObject *apTurtleNeck[10]; /* 0x4644E8 */
 extern GXObject *pTurtle; /* 0x464510 */
 extern GXObject *pTurtleHead; /* 0x464518 */
@@ -1125,7 +1120,7 @@ extern int iBumperChain; /* 0x4A23C8 */
 extern BumperFlash *apBumperFlash[4]; /* 0x4A23D0 */
 extern GXLoadObject *apBreakableLoadData[4]; /* 0x4A23E0 */
 extern GXLoadObject *pSandLoadData; /* 0x4A23F0 */
-extern GXLoadObject *apMsgBoxLoadData[3]; /* 0x4A2400 */
+extern GXLoadObject *apMsgBoxLoadData[4]; /* 0x4A2400 */
 extern GXLoadObject *pSplashLoadData; /* 0x4A2410 */
 extern byte abLevelRemotes[144]; /* 0x4A2420 */
 extern byte abBarRemoteFrame[144]; /* 0x4A24B0 */

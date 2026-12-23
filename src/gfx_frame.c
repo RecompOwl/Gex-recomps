@@ -7,11 +7,11 @@ void GFX_InitStaticNoise(void)
     int n;
 
     for (n = 0; n < 512; n++) {
-        auStaticNoisePixels[n] = (ushort)uStaticNoiseSeed;
+        oStaticNoise.pixels[n] = (ushort)uStaticNoiseSeed;
         uStaticNoiseSeed = (int)(uStaticNoiseSeed * 125) % 0x2aaaab;
     }
     bStaticNoise = 1;
-    uiStaticNoise.cdu_image.cdi_cacheSlot = -1;
+    oStaticNoise.image.cdu_image.cdi_cacheSlot = -1;
     pStaticNoisePlut = apStaticPalettes[iStaticPalette] + 2;
 }
 
@@ -85,7 +85,7 @@ void GFX_DrawBackground(uint rgb555)
     }
     else if (bStaticNoise != 0) {
         /* TV static: one 64 x 32 noise picture repeated over 320 x 240 */
-        slot = DRAW_CacheImage(&uiStaticNoise);
+        slot = DRAW_CacheImage(&oStaticNoise.image);
         clut = DRAW_CacheClut(pStaticNoisePlut);
         mode = DRAW_AllocPrim(6);
         SetDrawMode(mode, 0, 1, ((slot->dcs_x >> 6) & 0xf) | ((slot->dcs_y >> 4) & 0x10) | 0x20);

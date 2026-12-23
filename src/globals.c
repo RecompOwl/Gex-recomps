@@ -2299,14 +2299,14 @@ ushort auBurnPalette[91] = {
     0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0xffff
 }; /* 0x45B158 */
 ushort *apBurnPalettes[2] = {auBurnPalette, NULL}; /* 0x45B210 */
-ushort auShockPlutWhite[16] = {
-    0, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
-    0xffff, 0xffff, 0xffff
-}; /* 0x45B21C */
-ushort auShockPlutBlack[16] = {
-    0, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
-    0x8000, 0x8000, 0x8000
-}; /* 0x45B244 */
+Plut16 oShockPlutWhite = {0xffff0000, {
+    0, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+    0xffff, 0xffff
+}}; /* 0x45B218 */
+Plut16 oShockPlutBlack = {0xffff0000, {
+    0, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
+    0x8000, 0x8000
+}}; /* 0x45B240 */
 IntPoint aIceShardVel[15] = {
     {-0x40000, -0x30000},
     {-0x8000, -0x40000},
@@ -2324,11 +2324,11 @@ IntPoint aIceShardVel[15] = {
     {0x28000, -0x10000},
     {0x60000, -0x18000}
 }; /* 0x45B268 */
-ushort auFrozenPlut[32] = {
-    0, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
+Plut32 oFrozenPlut = {0xffff0000, {
+    0, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
     0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
-    0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00
-}; /* 0x45B2E4 */
+    0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00
+}}; /* 0x45B2E0 */
 IcePiece aIcePieces[8] = {
     {-0x2e0000, -0x280000, -0x10000, -0x20000},
     {-0x2e0000, -0xf0000, -0x10000, -0x10000},
@@ -2398,7 +2398,7 @@ uint uPowerUpGlowPixcA = 0x17801f80; /* 0x45B7C4 */
 uint uPowerUpGlowPixcB = 0x18801880; /* 0x45B7C8 */
 int bPopAllPowerUps; /* 0x45B7CC */
 int bPowerUpsFollowCamera; /* 0x45B7D0 */
-int aiPowerUpColour[10] = {3, 2, 1, 4, 9, 7, 5, 6, 8, 0}; /* 0x45B7D8 */
+int aiPowerUpColour[12] = {3, 2, 1, 4, 9, 7, 5, 6, 8, 0, 0, 0}; /* 0x45B7D8 */
 int *apScriptGlobals[89] = {
     (void *)&uTimer,
     (void *)&iScriptExitLevel,
@@ -2617,9 +2617,9 @@ TileData aTileAttributes[126] = {
     {TIL_OBJ_SOLID},
     {0, 0, TILE_SolidGround, TILE_PushRight, TILE_PushLeft, TILE_PushDown, TILE_PushUp, TILE_SolidGround}
 }; /* 0x45B9A0 */
-uint auRezFade[11] = {
+uint auRezFade[12] = {
     0x4800480, 0x8800880, 0xc800c80, 0x10801080, 0x14801480, 0x18801880, 0x1c801c80, 0x13801380, 0x17801780,
-    0x1b801b80, 0x1f801f80
+    0x1b801b80, 0x1f801f80, 0
 }; /* 0x45C960 */
 E_KFBossState eKFBossState = KFBossState_Init; /* 0x45C990 */
 int iTurtleHeadAttackTimer; /* 0x45C994 */
@@ -3134,10 +3134,7 @@ uint aPixcBrightness[32] = {
     0xffffff, 0x808080
 }; /* 0x460048 */
 short u16StaticVramColW; /* 0x4600C8 */
-CD_UIMAGE uiStaticNoise = {{0, 0, 0, 0, 128, 0, -1}, {
-    {28, 64, 32}
-}}; /* 0x460258 */
-ushort auStaticNoisePixels[512]; /* 0x460274 */
+StaticNoiseImage oStaticNoise = {{{0, 0, 0, 0, 128, 0, -1}, {{28, 64, 32}}}}; /* 0x460258 */
 char bStaticNoise; /* 0x460674 */
 uint uBackgroundRgb = 0xffffffff; /* 0x460678 */
 char bFramePresented; /* 0x46067C */
@@ -3269,15 +3266,14 @@ int iFaceSpinAngle; /* 0x462E80 */
 GXObject *pAttackHitbox0; /* 0x462E84 */
 GXObject *pAttackHitbox1; /* 0x462E88 */
 int iSwirlFrame; /* 0x462E8C */
-uint uBreathPlutHeader; /* 0x462E90 */
-ushort auBreathPlut[256]; /* 0x462E94 */
+Plut256 oBreathPlut; /* 0x462E90 */
 int aiGhostYScale[8]; /* 0x463098 */
 int aiGhostXScale[8]; /* 0x4630B8 */
 GXObject *pAltHitbox0; /* 0x4630D8 */
 GXObject *pAltHitbox1; /* 0x4630DC */
-ushort auSphereFrontPlut[256]; /* 0x4630E4 */
+Plut256 oSphereFrontPlut; /* 0x4630E0 */
 int nPlayerPuffs; /* 0x4632E4 */
-ushort auSphereBackPlut[256]; /* 0x4632EC */
+Plut256 oSphereBackPlut; /* 0x4632E8 */
 int aiGhostAngle[8]; /* 0x4634F0 */
 int aiGhostFrameGroup[8]; /* 0x463510 */
 int aiGhostY[8]; /* 0x463530 */
@@ -3395,11 +3391,9 @@ int iZoomViewTop; /* 0x463F14 */
 int iZoomViewRight; /* 0x463F98 */
 int aZoomHistory[16]; /* 0x463FA0 */
 int bBreathHitWall; /* 0x463FE0 */
-uint uBurnPlutHeader; /* 0x463FE8 */
-ushort auBurnPlut[256]; /* 0x463FEC */
+Plut256 oBurnPlut; /* 0x463FE8 */
 GXAniScript RemovedScriptCtx; /* 0x4641F0 */
-int iPulsePlutHeader; /* 0x464210 */
-ushort auPulsePlut[32]; /* 0x464214 */
+Plut32 oPulsePlut; /* 0x464210 */
 GXAniScript EventScriptCtx; /* 0x464258 */
 int bScriptTraceEnabled; /* 0x464278 */
 GXAniScript ClidScriptCtx; /* 0x464280 */
@@ -3417,8 +3411,7 @@ int iScriptTemp; /* 0x4642C8 */
 int nRezOutsInARow; /* 0x4642D0 */
 uint uLastRezOutTime; /* 0x4642D4 */
 uint uRezStaticTime; /* 0x4642D8 */
-uint uRezPlutHeader; /* 0x4642E0 */
-ushort auRezPlut[256]; /* 0x4642E4 */
+Plut256 oRezPlut; /* 0x4642E0 */
 GXObject *apTurtleNeck[10]; /* 0x4644E8 */
 GXObject *pTurtle; /* 0x464510 */
 GXObject *pTurtleHead; /* 0x464518 */
@@ -3723,7 +3716,7 @@ int iBumperChain; /* 0x4A23C8 */
 BumperFlash *apBumperFlash[4]; /* 0x4A23D0 */
 GXLoadObject *apBreakableLoadData[4]; /* 0x4A23E0 */
 GXLoadObject *pSandLoadData; /* 0x4A23F0 */
-GXLoadObject *apMsgBoxLoadData[3]; /* 0x4A2400 */
+GXLoadObject *apMsgBoxLoadData[4]; /* 0x4A2400 */
 GXLoadObject *pSplashLoadData; /* 0x4A2410 */
 byte abLevelRemotes[144]; /* 0x4A2420 */
 byte abBarRemoteFrame[144]; /* 0x4A24B0 */

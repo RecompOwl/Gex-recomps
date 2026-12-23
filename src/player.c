@@ -475,7 +475,7 @@ void PlayerDisplay(GXObject *playerObj)
                     PlayerStartBreath(0xb1, 3);
                 }
             }
-            PlayerDrawPowerUpSphere(playerObj, 21, auSphereBackPlut, uSphereBackPixc);
+            PlayerDrawPowerUpSphere(playerObj, 21, oSphereBackPlut.colours, uSphereBackPixc);
         }
     }
     else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
@@ -557,33 +557,34 @@ void PlayerDisplay(GXObject *playerObj)
                         }
                         /* A 4-byte header is in front of the palette */
                         plut = frame->gxfrm_images[0]->gximg_plut;
-                        uBreathPlutHeader = *(uint *)(plut - 2) | 0xffffff00;
+                        oBreathPlut.header = *(uint *)(plut - 2) | 0xffffff00;
                         if (iBreathElement != 1) {
                             /* Fire, ice, fourth breath: mix every colour half and half with the current one */
                             for (i = 0; i < 256; i++) {
-                                auBreathPlut[i] = ((plut[i] >> 1) & 0x3def) + (((colour >> 1) & 0x3def) | 0x8000);
+                                oBreathPlut.colours[i] =
+                                    ((plut[i] >> 1) & 0x3def) + (((colour >> 1) & 0x3def) | 0x8000);
                             }
-                            auBreathPlut[0] = 0;
+                            oBreathPlut.colours[0] = 0;
                         }
-                        else if ((uBreathPlutHeader & 0xff) == 0) {
+                        else if ((oBreathPlut.header & 0xff) == 0) {
                             /* Palette with 16 colours */
                             for (i = 0; i < 32; i++) {
-                                auBreathPlut[i] = plut[i];
+                                oBreathPlut.colours[i] = plut[i];
                             }
                         }
                         else {
                             /* Electric breath: 15 neighbouring palette entries get the bright colour and run through
                                the palette */
                             for (i = 0; i < 256; i++) {
-                                auBreathPlut[i] = plut[i];
+                                oBreathPlut.colours[i] = plut[i];
                             }
                             for (i = 1; i < 16; i++) {
-                                auBreathPlut[iBreathSparkPos * 4 + i] = colour;
+                                oBreathPlut.colours[iBreathSparkPos * 4 + i] = colour;
                             }
                             iBreathSparkPos = (iBreathSparkPos + 1) & 0x1f;
                         }
                     }
-                    playerObj->gob_plut = auBreathPlut;
+                    playerObj->gob_plut = oBreathPlut.colours;
                 }
                 iBreathColour++;
             }
@@ -719,7 +720,7 @@ void PlayerDisplay(GXObject *playerObj)
     }
     if (iFreezeTime != 0) {
         if (bPowerUpAnimRunning != 0) {
-            PlayerDrawPowerUpSphere(playerObj, 22, auSphereFrontPlut, uSphereFrontPixc);
+            PlayerDrawPowerUpSphere(playerObj, 22, oSphereFrontPlut.colours, uSphereFrontPixc);
             /* Next step of the animation */
             nPowerUpAnimTimer--;
             if (nPowerUpAnimTimer <= 0) {

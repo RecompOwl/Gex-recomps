@@ -1619,7 +1619,9 @@ void MapPlayerDraw(MapPlayer *obj)
         obj->mpl_steps--;
         if (obj->mpl_steps < 0) {
             tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, obj->mpl_tvAndNextPath & 0xffff);
-            if ((aLevelInfo[tv->mtv_level].flags & 0xf) == 2 && (abLevelProgress[tv->mtv_level] & LVP_OPEN) != 0) {
+            /* A map TV can be without a level (-1). The original reads aLevelInfo[-1] then: no sound either */
+            if (tv->mtv_level >= 0 && (aLevelInfo[tv->mtv_level].flags & 0xf) == 2 &&
+                (abLevelProgress[tv->mtv_level] & LVP_OPEN) != 0) {
                 SND_PlaySound2D(160, 255);
             }
             obj->mpl_steps = 0;

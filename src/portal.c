@@ -43,12 +43,12 @@ void DrawPulsingRed(GXObject *obj)
         red = reds[0];
     }
     /* Palette with one red for all colours (0 stays transparent) */
-    iPulsePlutHeader = 0xffffff00;
+    oPulsePlut.header = 0xffffff00;
     for (i = 0; i < 32; i++) {
-        auPulsePlut[i] = red;
+        oPulsePlut.colours[i] = red;
     }
-    auPulsePlut[0] = 0;
-    obj->gob_plut = auPulsePlut;
+    oPulsePlut.colours[0] = 0;
+    obj->gob_plut = oPulsePlut.colours;
     nPulseTicks--;
     if (nPulseTicks <= 0) {
         nPulseTicks = 3;

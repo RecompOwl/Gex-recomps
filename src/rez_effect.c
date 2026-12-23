@@ -13,7 +13,7 @@ void GOB_DisplayObjectAutoScaled(GXObject *obj)
 }
 
 /* 0x436CF0
-   Fills auRezPlut with new black and white noise, once per tick
+   Fills oRezPlut with new black and white noise, once per tick
    [OFFICIAL_ALPHA] name verified against alpha 0x1ddb4 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x1DDB4
    3DO retail (LaunchMe) address: 0x23ED4 */
@@ -23,10 +23,10 @@ void RezInit(GXObject *obj)
 
     if (uTimer != uRezStaticTime) {
         uRezStaticTime = uTimer;
-        uRezPlutHeader = 0xffffff01;
-        auRezPlut[0] = 0;
+        oRezPlut.header = 0xffffff01;
+        oRezPlut.colours[0] = 0;
         for (n = 1; n < 256; n++) {
-            auRezPlut[n] = (UTL_ReallyRandom32() & 1) == 0 ? 0x7fff : 0;
+            oRezPlut.colours[n] = (UTL_ReallyRandom32() & 1) == 0 ? 0x7fff : 0;
         }
     }
 }
@@ -80,7 +80,7 @@ void RezInDraw2(GXObject *obj)
         obj->gob_plut = NULL;
         GOB_DisplayObjectAutoScaled(obj);
         obj->gob_pixc = auRezFade[10 - obj->gob_flashTime];
-        obj->gob_plut = auRezPlut;
+        obj->gob_plut = oRezPlut.colours;
         GOB_DisplayObjectAutoScaled(obj);
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             obj->gob_xpos = drawX;
@@ -136,7 +136,7 @@ void RezInDraw(GXObject *obj)
     else {
         /* Only the static, fading in */
         obj->gob_pixc = fade;
-        obj->gob_plut = auRezPlut;
+        obj->gob_plut = oRezPlut.colours;
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             drawX = obj->gob_xpos;
             drawY = obj->gob_ypos;
@@ -186,7 +186,7 @@ void RezOutDraw2(GXObject *obj)
         /* Only the static, fading out */
         obj->gob_pixc = auRezFade[10 - obj->gob_flashTime];
         obj->gob_flashTime++;
-        obj->gob_plut = auRezPlut;
+        obj->gob_plut = oRezPlut.colours;
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             drawX = obj->gob_xpos;
             drawY = obj->gob_ypos;
@@ -266,7 +266,7 @@ void RezOutDraw(GXObject *obj)
         obj->gob_plut = NULL;
         GOB_DisplayObjectAutoScaled(obj);
         obj->gob_pixc = fade;
-        obj->gob_plut = auRezPlut;
+        obj->gob_plut = oRezPlut.colours;
         GOB_DisplayObjectAutoScaled(obj);
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
             obj->gob_xpos = drawX;

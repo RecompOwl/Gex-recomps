@@ -31,6 +31,9 @@ path\to\gex.exe XAchWieGutDasKeinerWeis
 
 It uses the same registry settings as the original (`HKCU\Software\Microsoft\Games\GEX`).
 
+These entries of `aLevelInfo` do not start with the GOG data files, and not in the original either: 23 to 26, 32 to 34,
+38, 40, 43 to 45, 48, 61 and 141 to 143.
+
 ## Layout
 
 | Path | Content |
@@ -58,10 +61,11 @@ The program is meant to behave like the original, not to have the same machine c
   Everything without an address in the comment is such a helper.
 - The original finds the end of some arrays by the address of the next variable. Those places use the
   size of the array.
-- The software GPU (`gpu_*.c`) draws pixel by pixel instead of with unrolled loops. Its scratch
+- The software GPU (`gpu*.c`) draws pixel by pixel instead of with unrolled loops. Its scratch
   variables are gone (0x4A2F54, 0x4A2F68, 0x4A2B24 to 0x4A2B40, 0x4A33A4, 0x4A33A8, 0x4610C8, 0x4610D0).
-- Coordinates are compared directly where the original subtracts them first. The result could differ only
-  for places more than 32767 pixels apart.
+- Coordinates and numbers of scripts are compared directly where the original subtracts them first. The result
+  could differ only for places more than 32767 pixels apart, or numbers of that size.
+- A call whose result is never used was left out (`M1_GetAttributeFlagsAt` in `PlayerJumpTongueLashUp`).
 
 Some places of the original read a variable that was never set, or run into an error that the game never
 reaches. There the source does something defined:
@@ -71,5 +75,6 @@ reaches. There the source does something defined:
 | `TXT_DrawObjectFontString` | writes an unset value to `gob_last_y` at the end | leaves it alone |
 | `PAR_DrawParallax` | uses an unset y until the first strip is visible | starts with the y of the window |
 | `GAME_ModeLevelSelect` | the counter of the blinking text has no start value | starts with 0 |
+| `GFX_DrawCelList` | also draws the head of the list, with a code read from the memory behind it | starts with the first primitive |
 | `M1_NthBarRemoteLevel` | goes on practically forever for n = 0 | returns at once |
 | `SND_SetAppActive` | keeps the old pointer if the music buffer cannot be made again | sets it to NULL |

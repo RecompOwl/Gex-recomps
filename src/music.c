@@ -335,14 +335,10 @@ int SND_MusicReady(void)
    Starts track iMusicTrack from the beginning; bLoop: go on at its loop point */
 void SND_PlayMusicTrack(int bLoop)
 {
-    MusicTrack *entry;
     int i;
 
-    entry = aMusicTracks;
-    /* A track that is not in aMusicTracks ends the program */
-    i = 0;
-    while (true) {
-        if (iMusicTrack == entry->track) {
+    for (i = 0; i < 39; i++) {
+        if (aMusicTracks[i].track == iMusicTrack) {
             iMusicLoopOffset = aMusicTracks[i].loopOffset;
             if (bLoop == 0) {
                 /* Play once */
@@ -351,12 +347,8 @@ void SND_PlayMusicTrack(int bLoop)
             iStreamMusicRequest = iMusicTrack;
             return;
         }
-        if (entry->track == 0) {
-            break;
-        }
-        entry++;
-        i++;
     }
+    /* A track that is not in aMusicTracks ends the program */
     OutputDebugStringA("Unknown Sound Num Used %d");
     exit(0);
 }

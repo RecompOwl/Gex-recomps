@@ -235,14 +235,14 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         }
         else {
             /* 256 colours: 8 rows of 32, the first colours of each row burn */
-            obj->gob_plut = auBurnPlut;
-            uBurnPlutHeader = 0xffffff01;
+            obj->gob_plut = oBurnPlut.colours;
+            oBurnPlut.header = 0xffffff01;
             for (row = 0; row < 256; row += 32) {
                 for (i = 0; i < 32; i++) {
-                    auBurnPlut[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
+                    oBurnPlut.colours[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
                 }
             }
-            auBurnPlut[0] = 0;
+            oBurnPlut.colours[0] = 0;
         }
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -484,11 +484,11 @@ void ShockedObjDraw(ShockedObj *obj)
     spark.gob_angle = 0;
     spark.gob_objectLoadData = pPlayerObjectLoadData;
     spark.gob_pixc = 0x1f801f00;
-    spark.gob_plut = auShockPlutWhite;
+    spark.gob_plut = oShockPlutWhite.colours;
     spark.gob_xScale = 0x10000;
     spark.gob_yScale = 0x10000;
     if (obj->shk_bInvert == 0) {
-        spark.gob_plut = auShockPlutBlack;
+        spark.gob_plut = oShockPlutBlack.colours;
     }
     /* A spark in the opposite colour */
     GOB_DisplayObject(&spark);
@@ -497,9 +497,9 @@ void ShockedObjDraw(ShockedObj *obj)
         obj->gob_plut = NULL;
     }
     else {
-        obj->gob_plut = auShockPlutBlack;
+        obj->gob_plut = oShockPlutBlack.colours;
         if (obj->shk_bInvert == 0) {
-            obj->gob_plut = auShockPlutWhite;
+            obj->gob_plut = oShockPlutWhite.colours;
         }
     }
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -796,7 +796,7 @@ void FrozenObjDraw(FrozenObj *obj)
     pixc = obj->gob_pixc;
     obj->gob_pixc = 0x1f801f80;
     plut = obj->gob_plut;
-    obj->gob_plut = auFrozenPlut;
+    obj->gob_plut = oFrozenPlut.colours;
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     obj->gob_pixc = pixc;
     obj->gob_plut = plut;

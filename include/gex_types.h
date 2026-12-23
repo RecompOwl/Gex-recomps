@@ -821,6 +821,12 @@ struct CD_UIMAGE {
     CD_IMAGEPART cdu_parts[1];
 };
 
+/* The TV static: cdp_dataOffset of the picture leads to the pixels */
+typedef struct StaticNoiseImage {
+    CD_UIMAGE image;
+    ushort pixels[512];
+} StaticNoiseImage;
+
 /* Object struct GXObject with names for the fields this object uses its own way */
 struct CamStop {
     NodeType gob_node;
@@ -1242,6 +1248,23 @@ struct DrawCacheSlot {
     uchar dcs_u;
     uchar dcs_v;
 };
+
+/* Palettes as DRAW_CacheClut needs them, the colours directly behind the header. Low byte of the header: 0 = 16 colours,
+   else 256; upper half: number of the slot in the palette cache, -1 = not cached. Pointers to a palette point to colours */
+typedef struct Plut16 {
+    uint header;
+    ushort colours[16];
+} Plut16;
+
+typedef struct Plut32 {
+    uint header;
+    ushort colours[32];
+} Plut32;
+
+typedef struct Plut256 {
+    uint header;
+    ushort colours[256];
+} Plut256;
 
 /* static VRAM texture (level tiles at 0x460e08, objects at 0x460f6c, indexed by cdi_cacheSlot): tpage, u, v, VRAM x/y */
 struct DrawTexInfo {
