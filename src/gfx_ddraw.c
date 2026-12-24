@@ -1,7 +1,10 @@
 #include "gex.h"
 
+/* Old and new iScreenMode in one number */
+#define SCREEN_MODE_CHANGE(from, to) (((from) << 4) | (to))
+
 /* 0x401000
-   Colour mode of the desktop from DirectDraw GetDisplayMode: 8 = 256 colours, 0x555 or 0x565 */
+   Colour mode of the desktop */
 E_ColorMode GFX_DetectColorMode(void)
 {
     DDSURFACEDESC ddsd;
@@ -12,10 +15,10 @@ E_ColorMode GFX_DetectColorMode(void)
     if (pDirectDraw->lpVtbl->GetDisplayMode(pDirectDraw, &ddsd) == DD_OK) {
         format = &ddsd.ddpfPixelFormat;
         if ((format->dwFlags & DDPF_RGB) != 0 && format->dwRGBBitCount == 16) {
-            if (format->dwRBitMask == 0xf800 && format->dwGBitMask == 0x7e0) {
+            if (format->dwRBitMask == WIN565_RED && format->dwGBitMask == WIN565_GREEN) {
                 return ColorMode_RGB565;
             }
-            if (format->dwRBitMask == 0x7c00 && format->dwGBitMask == 0x3e0) {
+            if (format->dwRBitMask == WIN555_RED && format->dwGBitMask == WIN555_GREEN) {
                 return ColorMode_RGB555;
             }
         }
@@ -55,8 +58,8 @@ int GFX_FreeDirectDrawIfNull(void)
 }
 
 /* 0x401100
-   DirectDraw exclusive mode and SetDisplayMode: modeCode 0x640480 / 0x320240 (0 restores the desktop), 8 or 16
-   bits; reselects the DIB matching the colour mode */
+   Changes the resolution of the monitor (DISPLAY_*), 8 or 16 bits; selects the bitmap that has the format of
+   the new mode */
 int GFX_SetDisplayMode(int modeCode, int want16bit)
 {
     E_ColorMode oldMode;
@@ -74,24 +77,23 @@ int GFX_SetDisplayMode(int modeCode, int want16bit)
         return 0;
     }
     if (want16bit != 0) {
-        /* 320 x 240, else 640 x 480 */
-        if (modeCode == 0x320240 && iDisplayModeCode != 0x320240) {
+        if (modeCode == DISPLAY_320X240 && iDisplayModeCode != DISPLAY_320X240) {
             hr = pDirectDraw->lpVtbl->SetDisplayMode(pDirectDraw, 320, 240, 16);
             if (hr != DD_OK) {
-                modeCode = 0x640480;
+                /* The monitor cannot do it */
+                modeCode = DISPLAY_640X480;
             }
         }
-        if (modeCode == 0x640480) {
+        if (modeCode == DISPLAY_640X480) {
             hr = pDirectDraw->lpVtbl->SetDisplayMode(pDirectDraw, 640, 480, 16);
         }
     }
-    else if (modeCode == 0x640480 || modeCode == 0x320240) {
+    else if (modeCode == DISPLAY_640X480 || modeCode == DISPLAY_320X240) {
         /* No 320 x 240 in 8 bits */
-        modeCode = 0x640480;
+        modeCode = DISPLAY_640X480;
         hr = pDirectDraw->lpVtbl->SetDisplayMode(pDirectDraw, 640, 480, 8);
     }
-    if (modeCode == 0) {
-        /* Back to the desktop */
+    if (modeCode == DISPLAY_DESKTOP) {
         hr = pDirectDraw->lpVtbl->RestoreDisplayMode(pDirectDraw);
     }
     pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow, DDSCL_NORMAL);
@@ -110,7 +112,7 @@ int GFX_SetDisplayMode(int modeCode, int want16bit)
         }
         hSelectedDispBitmap = SelectObject(hMemoryDC, hBitmap);
     }
-    if (modeCode == 0) {
+    if (modeCode == DISPLAY_DESKTOP) {
         eDesktopColorMode = iVideoMode;
     }
     if (hr != DD_OK) {
@@ -143,18 +145,18 @@ int GFX_EnterFullscreen(int modeCode, int hideMenu, int want16bit)
 }
 
 /* 0x401340
-   Output rectangle for the frame: 320x240 or 640x480 fullscreen (mode 1 minus the menu bar), else the window
-   client size */
+   Size of the shown picture: the whole monitor in fullscreen, without the menu bar if it is there; else the
+   inside of the window */
 void GFX_GetOutputRect(RECT *rect)
 {
     rect->left = 0;
     rect->top = 0;
-    if (iScreenMode != 1 && iScreenMode != 2) {
+    if (iScreenMode != SCM_FULLSCREEN_MENU && iScreenMode != SCM_FULLSCREEN) {
         rect->right = iWindowClientW;
         rect->bottom = iWindowClientH;
         return;
     }
-    if (iDisplayModeCode == 0x320240) {
+    if (iDisplayModeCode == DISPLAY_320X240) {
         rect->right = 320;
         rect->bottom = 240;
     }
@@ -162,13 +164,13 @@ void GFX_GetOutputRect(RECT *rect)
         rect->right = 640;
         rect->bottom = 480;
     }
-    if (iScreenMode == 1) {
-        rect->bottom -= (GetSystemMetrics(SM_CYMENU) + 1) & ~1;
+    if (iScreenMode == SCM_FULLSCREEN_MENU) {
+        rect->bottom -= ROUND_UP(GetSystemMetrics(SM_CYMENU), 2);
     }
 }
 
 /* 0x4013E0
-   Switches iScreenMode: 0 windowed, 1 fullscreen 640x480 with menu, 2 fullscreen 320x240
+   Switches iScreenMode: SCM_WINDOW, SCM_FULLSCREEN_MENU (640 x 480) or SCM_FULLSCREEN (320 x 240).
    During a video on an 8-bit desktop the screen stays in 256 colours */
 void GFX_SetScreenMode(uint mode)
 {
@@ -178,11 +180,11 @@ void GFX_SetScreenMode(uint mode)
     int want16bit;
 
     /* Always a window while an error box is open */
-    newMode = bShowingErrorBox == 0 ? mode : 0;
+    newMode = bShowingErrorBox == 0 ? mode : SCM_WINDOW;
     want16bit = bAviPlaying == 0 || eDesktopColorMode != ColorMode_Palette8;
     if (newMode == iScreenMode) {
         /* Only the number of colours can be wrong */
-        if (newMode != 0 && (want16bit != 0) == (iVideoMode == ColorMode_Palette8)) {
+        if (newMode != SCM_WINDOW && (want16bit != 0) == (iVideoMode == ColorMode_Palette8)) {
             if (hAviWindow != NULL) {
                 ShowWindow(hAviWindow, SW_HIDE);
             }
@@ -198,21 +200,20 @@ void GFX_SetScreenMode(uint mode)
         ShowWindow(hAviWindow, SW_HIDE);
     }
     bChangingScreenMode = 1;
-    /* Old mode << 4 | new mode */
-    switch ((iScreenMode << 4) | newMode) {
-    case 0x01:
-        if (GFX_EnterFullscreen(0x640480, 0, want16bit) == 0) {
-            newMode = 0;
+    switch (SCREEN_MODE_CHANGE(iScreenMode, newMode)) {
+    case SCREEN_MODE_CHANGE(SCM_WINDOW, SCM_FULLSCREEN_MENU):
+        if (GFX_EnterFullscreen(DISPLAY_640X480, 0, want16bit) == 0) {
+            newMode = SCM_WINDOW;
         }
         break;
-    case 0x02:
-        if (GFX_EnterFullscreen(0x320240, 1, want16bit) == 0) {
-            newMode = 0;
+    case SCREEN_MODE_CHANGE(SCM_WINDOW, SCM_FULLSCREEN):
+        if (GFX_EnterFullscreen(DISPLAY_320X240, 1, want16bit) == 0) {
+            newMode = SCM_WINDOW;
         }
         break;
-    case 0x10:
-    case 0x20:
-        GFX_SetDisplayMode(0, 1);
+    case SCREEN_MODE_CHANGE(SCM_FULLSCREEN_MENU, SCM_WINDOW):
+    case SCREEN_MODE_CHANGE(SCM_FULLSCREEN, SCM_WINDOW):
+        GFX_SetDisplayMode(DISPLAY_DESKTOP, 1);
         SetWindowLongA(hMainWindow, GWL_STYLE, GetWindowLongA(hMainWindow, GWL_STYLE) | WS_OVERLAPPEDWINDOW);
         SetMenu(hMainWindow, hMainMenu);
         if (IsIconic(hMainWindow)) {
@@ -224,15 +225,15 @@ void GFX_SetScreenMode(uint mode)
             RealizePalette(hMainWindowDC);
         }
         break;
-    case 0x12:
+    case SCREEN_MODE_CHANGE(SCM_FULLSCREEN_MENU, SCM_FULLSCREEN):
         SetMenu(hMainWindow, NULL);
-        if (GFX_SetDisplayMode(0x320240, want16bit) == 0) {
+        if (GFX_SetDisplayMode(DISPLAY_320X240, want16bit) == 0) {
             SetMenu(hMainWindow, hMainMenu);
             newMode = iScreenMode;
         }
         break;
-    case 0x21:
-        if (GFX_SetDisplayMode(0x640480, want16bit) == 0) {
+    case SCREEN_MODE_CHANGE(SCM_FULLSCREEN, SCM_FULLSCREEN_MENU):
+        if (GFX_SetDisplayMode(DISPLAY_640X480, want16bit) == 0) {
             newMode = iScreenMode;
         }
         else {

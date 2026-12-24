@@ -254,12 +254,8 @@ void M1_HandleCheatCodes(void)
    Blanks the frame and allows the loading banner again */
 void GFX_ClearFrame(void)
 {
-    int y;
-
     bBannerShown = 0;
-    for (y = 0; y < SCREEN_HEIGHT; y++) {
-        memset(pDibBits + y * VRAM_WIDTH, 0, SCREEN_WIDTH * sizeof(ushort));
-    }
+    GFX_FillFrameBlack();
 }
 
 /* 0x40A010
@@ -400,10 +396,10 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
     bSkipDrawing = WIN_FrameLimiter();
     bSkipDrawing |= iPaused;
     GFX_RenderFrame(bSkipDrawing);
-    if (iPaused == 1) {
+    if (iPaused == PAUSE_REQUESTED) {
         /* Window lost focus: draw the overlay once, then block below */
         GFX_DrawPauseOverlay();
-        iPaused++;
+        iPaused = PAUSE_ACTIVE;
     }
     GFX_PresentFrame(bSkipDrawing);
     GAME_WaitWhilePaused();

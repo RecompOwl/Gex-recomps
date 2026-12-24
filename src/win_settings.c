@@ -1,17 +1,49 @@
 #include "gex.h"
 
+/* Windows NT: HKEY_CURRENT_USER, Windows 95: HKEY_LOCAL_MACHINE */
+#define SETTINGS_ROOT_KEY() (IS_WINDOWS_NT() ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE)
+#define SETTINGS_KEY "Software\\Microsoft\\Games\\GEX"
+
+/* In percent */
+#define DEFAULT_SFX_VOLUME 100
+#define DEFAULT_VOICE_VOLUME 100
+#define DEFAULT_MUSIC_VOLUME 80
+
+/* kb_uKey as in WM_KEYDOWN: the scan code in the upper half (bit 11 is always set here) */
+#define DEFAULT_KEY(scanCode, key) (((0x800 | (scanCode)) << 16) | (key))
+static const uint auDefaultKeys[NUM_KEY_BINDINGS] = {DEFAULT_KEY(KF_EXTENDED | 0x48, VK_UP),
+                                                     DEFAULT_KEY(KF_EXTENDED | 0x50, VK_DOWN),
+                                                     DEFAULT_KEY(KF_EXTENDED | 0x4b, VK_LEFT),
+                                                     DEFAULT_KEY(KF_EXTENDED | 0x4d, VK_RIGHT),
+                                                     DEFAULT_KEY(0x2d, 'X'),
+                                                     DEFAULT_KEY(0x2c, 'Z'),
+                                                     DEFAULT_KEY(0x2e, 'C'),
+                                                     DEFAULT_KEY(0x2f, 'V')};
+
+static void WIN_InitSettingsPage(PROPSHEETPAGEA_V1 *page, int idTemplate, char *title, void *proc)
+{
+    page->dwSize = sizeof(PROPSHEETPAGEA_V1);
+    page->dwFlags = PSP_USETITLE | PSP_HASHELP;
+    page->hInstance = hAppInstance;
+    page->pszTemplate = MAKEINTRESOURCEA(idTemplate);
+    page->hIcon = NULL;
+    page->pszTitle = title;
+    page->pfnDlgProc = (DLGPROC)proc;
+    page->lParam = 0;
+}
+
 /* 0x406FE0
-   Options window with four pages (0 display, 1 sound, 2 controller, 3 keyboard) */
+   Options window with four pages */
 int WIN_ShowSettingsDialog(uint startPage)
 {
     INT_PTR result;
     PROPSHEETHEADERA_V1 header;
-    PROPSHEETPAGEA_V1 aPages[4];
+    PROPSHEETPAGEA_V1 aPages[NUM_SETTINGS_PAGES];
     JOYCAPSA joyCaps;
 
     bDlgWindowSizeShown = 0;
-    iDlgOldDisplayMode = 0;
-    iDlgDisplayMode = 0;
+    iDlgOldDisplayMode = SIZE_CURRENT;
+    iDlgDisplayMode = SIZE_CURRENT;
     bDlgSfx = bOptionSfx;
     bDlgVoice = bOptionVoice;
     bDlgMusic = bOptionMusic;
@@ -20,41 +52,11 @@ int WIN_ShowSettingsDialog(uint startPage)
     nDlgMusicVolume = nOptionMusicVolume;
     iDlgJoystickId = iJoystickId;
 
-    aPages[0].dwSize = sizeof(PROPSHEETPAGEA_V1);
-    aPages[0].dwFlags = PSP_USETITLE | PSP_HASHELP;
-    aPages[0].hInstance = hAppInstance;
-    aPages[0].pszTemplate = MAKEINTRESOURCEA(IDD_DISPLAY_PAGE);
-    aPages[0].hIcon = NULL;
-    aPages[0].pszTitle = szDisplayPageTitle;
-    aPages[0].pfnDlgProc = (DLGPROC)WIN_DisplaySettingsDlgProc;
-    aPages[0].lParam = 0;
-
-    aPages[1].dwSize = sizeof(PROPSHEETPAGEA_V1);
-    aPages[1].dwFlags = PSP_USETITLE | PSP_HASHELP;
-    aPages[1].hInstance = hAppInstance;
-    aPages[1].pszTemplate = MAKEINTRESOURCEA(IDD_SOUND_PAGE);
-    aPages[1].hIcon = NULL;
-    aPages[1].pszTitle = szSoundPageTitle;
-    aPages[1].pfnDlgProc = (DLGPROC)WIN_SoundSettingsDlgProc;
-    aPages[1].lParam = 0;
-
-    aPages[2].dwSize = sizeof(PROPSHEETPAGEA_V1);
-    aPages[2].dwFlags = PSP_USETITLE | PSP_HASHELP;
-    aPages[2].hInstance = hAppInstance;
-    aPages[2].pszTemplate = MAKEINTRESOURCEA(IDD_CONTROLLER_PAGE);
-    aPages[2].hIcon = NULL;
-    aPages[2].pszTitle = szControllerPageTitle;
-    aPages[2].pfnDlgProc = (DLGPROC)WIN_ControllerSettingsDlgProc;
-    aPages[2].lParam = 0;
-
-    aPages[3].dwSize = sizeof(PROPSHEETPAGEA_V1);
-    aPages[3].dwFlags = PSP_USETITLE | PSP_HASHELP;
-    aPages[3].hInstance = hAppInstance;
-    aPages[3].pszTemplate = MAKEINTRESOURCEA(IDD_KEYBOARD_PAGE);
-    aPages[3].hIcon = NULL;
-    aPages[3].pszTitle = szKeyboardPageTitle;
-    aPages[3].pfnDlgProc = (DLGPROC)WIN_KeyboardSettingsDlgProc;
-    aPages[3].lParam = 0;
+    WIN_InitSettingsPage(&aPages[PAGE_DISPLAY], IDD_DISPLAY_PAGE, szDisplayPageTitle, WIN_DisplaySettingsDlgProc);
+    WIN_InitSettingsPage(&aPages[PAGE_SOUND], IDD_SOUND_PAGE, szSoundPageTitle, WIN_SoundSettingsDlgProc);
+    WIN_InitSettingsPage(&aPages[PAGE_CONTROLLER], IDD_CONTROLLER_PAGE, szControllerPageTitle,
+                         WIN_ControllerSettingsDlgProc);
+    WIN_InitSettingsPage(&aPages[PAGE_KEYBOARD], IDD_KEYBOARD_PAGE, szKeyboardPageTitle, WIN_KeyboardSettingsDlgProc);
 
     header.dwSize = sizeof(PROPSHEETHEADERA_V1);
     header.dwFlags = PSH_PROPSHEETPAGE | PSH_NOAPPLYNOW | PSH_HASHELP;
@@ -62,19 +64,23 @@ int WIN_ShowSettingsDialog(uint startPage)
     header.hInstance = hAppInstance;
     header.hIcon = NULL;
     header.pszCaption = szOptionsTitle;
-    header.nPages = 4;
+    header.nPages = NUM_SETTINGS_PAGES;
     header.nStartPage = startPage;
     header.ppsp = (LPCPROPSHEETPAGEA)aPages;
     result = PropertySheetA((LPCPROPSHEETHEADERA)&header);
 
-    if (iDlgDisplayMode == 1 && iDlgOldDisplayMode != 1) {
-        GFX_ChangeResolution(320, 224);
-    }
-    if (iDlgDisplayMode == 2 && iDlgOldDisplayMode != 2) {
-        GFX_ChangeResolution(640, 448);
-    }
-    if (iDlgDisplayMode == 3 && iDlgOldDisplayMode != 3) {
-        GFX_SetScreenMode(bGameActive == 0 ? 1 : 2);
+    if (iDlgDisplayMode != iDlgOldDisplayMode) {
+        switch (iDlgDisplayMode) {
+        case SIZE_SMALL:
+            GFX_ChangeResolution(SCREEN_WIDTH, PICTURE_HEIGHT);
+            break;
+        case SIZE_LARGE:
+            GFX_ChangeResolution(SCREEN_WIDTH * 2, PICTURE_HEIGHT * 2);
+            break;
+        case SIZE_FULLSCREEN:
+            GFX_SetScreenMode(bGameActive == 0 ? SCM_FULLSCREEN_MENU : SCM_FULLSCREEN);
+            break;
+        }
     }
     bOptionSfx = bDlgSfx;
     bOptionVoice = bDlgVoice;
@@ -85,24 +91,37 @@ int WIN_ShowSettingsDialog(uint startPage)
     iJoystickId = iDlgJoystickId;
     if (bJoystickPresent != 0) {
         joyGetDevCapsA(iDlgJoystickId, &joyCaps, sizeof(joyCaps));
-        nJoyCenterX = (joyCaps.wXmax - joyCaps.wXmin) >> 1;
-        nJoyCenterY = (joyCaps.wYmax - joyCaps.wYmin) >> 1;
-        nJoyDeadZoneX = (joyCaps.wXmax - joyCaps.wXmin) / 5;
-        /* (Bug: subtracts the minimum of X, not of Y) */
-        nJoyDeadZoneY = (joyCaps.wYmax - joyCaps.wXmin) / 5;
+        WIN_SetJoystickRange(&joyCaps);
     }
-    SND_SetSfxVolume(bOptionSfx == 0 ? 0 : nOptionSfxVolume, 0);
-    SND_SetVoiceVolume(bOptionVoice == 0 ? 0 : nOptionVoiceVolume, 0);
-    SND_SetMusicVolume(bOptionMusic == 0 ? 0 : nOptionMusicVolume, 0);
+    SND_SetSfxVolume(bOptionSfx != 0 ? nOptionSfxVolume : 0, 0);
+    SND_SetVoiceVolume(bOptionVoice != 0 ? nOptionVoiceVolume : 0, 0);
+    SND_SetMusicVolume(bOptionMusic != 0 ? nOptionMusicVolume : 0, 0);
     return result;
+}
+
+/* A page is shown: its picture, and no "?" button in the title bar of the window */
+static void WIN_ShowSettingsPage(HWND hPage, int idBitmap)
+{
+    HWND hSheet;
+    uint style;
+
+    hDlgLogoBitmap = WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(idBitmap), &hDlgLogoPalette);
+    hSheet = GetParent(hPage);
+    style = GetWindowLongA(hSheet, GWL_EXSTYLE);
+    hSheet = GetParent(hPage);
+    SetWindowLongA(hSheet, GWL_EXSTYLE, style & ~WS_EX_CONTEXTHELP);
+}
+
+/* The game draws the picture and the triangles of the dialogs itself. Returns the old window procedure */
+static WNDPROC WIN_SubclassDlgItem(HWND hDlg, int idItem, void *newProc)
+{
+    return (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, idItem), GWL_WNDPROC, (LONG)newProc);
 }
 
 /* 0x407330
    "Display" page of the options */
 int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam)
 {
-    HWND hSheet;
-    uint style;
     CHAR text[128];
     char newText[128];
     char fullscreenText[128];
@@ -112,53 +131,41 @@ int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR
         /* Property sheet messages */
         switch (lParam->code) {
         case PSN_HELP:
-            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 101);
+            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_DISPLAY);
             break;
         case PSN_RESET:
             /* Cancel */
-            iDlgDisplayMode = 0;
+            iDlgDisplayMode = SIZE_CURRENT;
             SetWindowLongA(hWnd, DWL_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
-            if (hDlgLogoBitmap != NULL) {
-                DeleteObject(hDlgLogoBitmap);
-                hDlgLogoBitmap = NULL;
-            }
-            if (hDlgLogoPalette != NULL) {
-                DeleteObject(hDlgLogoPalette);
-                hDlgLogoPalette = NULL;
-            }
-            /* Page left or OK: 0 as now, 1 320 x 224, 2 640 x 448, 3 fullscreen */
+            /* Page left or OK */
+            WIN_FreeDlgLogo();
             if (IsDlgButtonChecked(hWnd, IDC_SIZE_CURRENT) != 0) {
-                iDlgDisplayMode = 0;
+                iDlgDisplayMode = SIZE_CURRENT;
             }
             if (IsDlgButtonChecked(hWnd, IDC_SIZE_SMALL) != 0) {
-                iDlgDisplayMode = 1;
+                iDlgDisplayMode = SIZE_SMALL;
             }
             if (IsDlgButtonChecked(hWnd, IDC_SIZE_LARGE) != 0) {
-                iDlgDisplayMode = 2;
+                iDlgDisplayMode = SIZE_LARGE;
             }
             if (IsDlgButtonChecked(hWnd, IDC_SIZE_FULLSCREEN) != 0) {
-                iDlgDisplayMode = 3;
+                iDlgDisplayMode = SIZE_FULLSCREEN;
             }
             SetWindowLongA(hWnd, DWL_MSGRESULT, lParam->code == PSN_APPLY);
             return lParam->code != PSN_APPLY;
         case PSN_SETACTIVE:
-            /* Page shown: picture, no "?" button in the title bar */
-            hDlgLogoBitmap = WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_DISPLAY_PAGE), &hDlgLogoPalette);
-            hSheet = GetParent(hWnd);
-            style = GetWindowLongA(hSheet, GWL_EXSTYLE);
-            hSheet = GetParent(hWnd);
-            SetWindowLongA(hSheet, GWL_EXSTYLE, style & ~WS_EX_CONTEXTHELP);
+            WIN_ShowSettingsPage(hWnd, IDB_DISPLAY_PAGE);
             if (bDlgWindowSizeShown == 0) {
                 /* Adds the current size to the first choice */
                 bDlgWindowSizeShown = 1;
-                GetDlgItemTextA(hWnd, IDC_SIZE_CURRENT, text, 128);
-                if (iScreenMode == 0) {
+                GetDlgItemTextA(hWnd, IDC_SIZE_CURRENT, text, sizeof(text));
+                if (iScreenMode == SCM_WINDOW) {
                     wsprintfA(newText, "%s (%d x %d)", text, iWindowClientW, iWindowClientH);
                 }
                 else {
-                    GetDlgItemTextA(hWnd, IDC_SIZE_FULLSCREEN, fullscreenText, 128);
+                    GetDlgItemTextA(hWnd, IDC_SIZE_FULLSCREEN, fullscreenText, sizeof(fullscreenText));
                     wsprintfA(newText, "%s (%s)", text, fullscreenText);
                 }
                 SetDlgItemTextA(hWnd, IDC_SIZE_CURRENT, newText);
@@ -167,28 +174,31 @@ int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR
         }
         break;
     case WM_HELP:
-        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 101);
+        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_DISPLAY);
         break;
     case WM_INITDIALOG:
-        pfnOldDlgLogoProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hWnd, IDC_DISPLAY_LOGO), GWL_WNDPROC, (LONG)WIN_AboutLogoWndProc);
+        pfnOldDlgLogoProc = WIN_SubclassDlgItem(hWnd, IDC_DISPLAY_LOGO, WIN_AboutLogoWndProc);
         return 1;
     case WM_COMMAND:
-        if (HIWORD(wParam) == 0 && LOWORD(wParam) == IDC_FULLSCREEN_PICTURE) {
-            /* Click on the fullscreen picture */
-            iDlgDisplayMode = 3;
+        if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_FULLSCREEN_PICTURE) {
+            iDlgDisplayMode = SIZE_FULLSCREEN;
             CheckRadioButton(hWnd, IDC_SIZE_CURRENT, IDC_SIZE_FULLSCREEN, IDC_SIZE_FULLSCREEN);
         }
     }
     return 0;
 }
 
+/* The sliders stand upright: 0 = top = full volume */
+static void WIN_InitVolumeSlider(HWND hDlg, int idSlider, int percent)
+{
+    SendMessageA(GetDlgItem(hDlg, idSlider), TBM_SETRANGE, 1, MAKELONG(0, 100));
+    SendMessageA(GetDlgItem(hDlg, idSlider), TBM_SETPOS, 1, 100 - percent);
+}
+
 /* 0x407710
    "Sound" page: changes can be heard at once, Cancel brings the old values back */
 int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *lParam)
 {
-    HWND hSheet;
-    uint style;
     int id;
     int percent;
 
@@ -196,7 +206,7 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
     case WM_NOTIFY:
         switch (lParam->code) {
         case PSN_HELP:
-            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 102);
+            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_SOUND);
             break;
         case PSN_RESET:
             bDlgSfx = bOptionSfx;
@@ -208,30 +218,14 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
             SetWindowLongA(hDlg, DWL_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
-            if (hDlgLogoBitmap != NULL) {
-                DeleteObject(hDlgLogoBitmap);
-                hDlgLogoBitmap = NULL;
-            }
-            if (hDlgLogoPalette != NULL) {
-                DeleteObject(hDlgLogoPalette);
-                hDlgLogoPalette = NULL;
-            }
+            WIN_FreeDlgLogo();
             SetWindowLongA(hDlg, DWL_MSGRESULT, lParam->code == PSN_APPLY);
             return lParam->code != PSN_APPLY;
         case PSN_SETACTIVE:
-            hDlgLogoBitmap = WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_SOUND_PAGE), &hDlgLogoPalette);
-            /* No "?" button in the title bar */
-            hSheet = GetParent(hDlg);
-            style = GetWindowLongA(hSheet, GWL_EXSTYLE);
-            hSheet = GetParent(hDlg);
-            SetWindowLongA(hSheet, GWL_EXSTYLE, style & ~WS_EX_CONTEXTHELP);
-            /* The sliders stand upright: 0 = top = full volume */
-            SendMessageA(GetDlgItem(hDlg, IDC_SFX_SLIDER), TBM_SETRANGE, 1, MAKELONG(0, 100));
-            SendMessageA(GetDlgItem(hDlg, IDC_SFX_SLIDER), TBM_SETPOS, 1, 100 - nDlgSfxVolume);
-            SendMessageA(GetDlgItem(hDlg, IDC_VOICE_SLIDER), TBM_SETRANGE, 1, MAKELONG(0, 100));
-            SendMessageA(GetDlgItem(hDlg, IDC_VOICE_SLIDER), TBM_SETPOS, 1, 100 - nDlgVoiceVolume);
-            SendMessageA(GetDlgItem(hDlg, IDC_MUSIC_SLIDER), TBM_SETRANGE, 1, MAKELONG(0, 100));
-            SendMessageA(GetDlgItem(hDlg, IDC_MUSIC_SLIDER), TBM_SETPOS, 1, 100 - nDlgMusicVolume);
+            WIN_ShowSettingsPage(hDlg, IDB_SOUND_PAGE);
+            WIN_InitVolumeSlider(hDlg, IDC_SFX_SLIDER, nDlgSfxVolume);
+            WIN_InitVolumeSlider(hDlg, IDC_VOICE_SLIDER, nDlgVoiceVolume);
+            WIN_InitVolumeSlider(hDlg, IDC_MUSIC_SLIDER, nDlgMusicVolume);
             CheckDlgButton(hDlg, IDC_SFX_CHECK, bDlgSfx);
             CheckDlgButton(hDlg, IDC_VOICE_CHECK, bDlgVoice);
             CheckDlgButton(hDlg, IDC_MUSIC_CHECK, bDlgMusic);
@@ -248,53 +242,48 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
         }
         break;
     case WM_HELP:
-        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 102);
+        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_SOUND);
         break;
     case WM_INITDIALOG:
-        pfnOldDlgLogoProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, IDC_SOUND_LOGO), GWL_WNDPROC, (LONG)WIN_AboutLogoWndProc);
+        pfnOldDlgLogoProc = WIN_SubclassDlgItem(hDlg, IDC_SOUND_LOGO, WIN_AboutLogoWndProc);
         /* The triangles next to the sliders */
-        pfnOldVolumeWedgeProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, IDC_VOLUME_WEDGE1), GWL_WNDPROC, (LONG)WIN_VolumeWedgeWndProc);
-        pfnOldVolumeWedgeProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, IDC_VOLUME_WEDGE2), GWL_WNDPROC, (LONG)WIN_VolumeWedgeWndProc);
-        pfnOldVolumeWedgeProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, IDC_VOLUME_WEDGE3), GWL_WNDPROC, (LONG)WIN_VolumeWedgeWndProc);
+        pfnOldVolumeWedgeProc = WIN_SubclassDlgItem(hDlg, IDC_VOLUME_WEDGE1, WIN_VolumeWedgeWndProc);
+        pfnOldVolumeWedgeProc = WIN_SubclassDlgItem(hDlg, IDC_VOLUME_WEDGE2, WIN_VolumeWedgeWndProc);
+        pfnOldVolumeWedgeProc = WIN_SubclassDlgItem(hDlg, IDC_VOLUME_WEDGE3, WIN_VolumeWedgeWndProc);
         return 1;
     case WM_COMMAND:
-        if (HIWORD(wParam) != 0) {
+        if (HIWORD(wParam) != BN_CLICKED) {
             break;
         }
         switch (LOWORD(wParam)) {
         case IDC_SFX_CHECK:
             bDlgSfx = IsDlgButtonChecked(hDlg, IDC_SFX_CHECK);
-            SND_SetSfxVolume(bDlgSfx == 0 ? 0 : nDlgSfxVolume, 1);
+            SND_SetSfxVolume(bDlgSfx != 0 ? nDlgSfxVolume : 0, 1);
             break;
         case IDC_VOICE_CHECK:
             bDlgVoice = IsDlgButtonChecked(hDlg, IDC_VOICE_CHECK);
-            SND_SetVoiceVolume(bDlgVoice == 0 ? 0 : nDlgVoiceVolume, 1);
+            SND_SetVoiceVolume(bDlgVoice != 0 ? nDlgVoiceVolume : 0, 1);
             break;
         case IDC_MUSIC_CHECK:
             bDlgMusic = IsDlgButtonChecked(hDlg, IDC_MUSIC_CHECK);
-            SND_SetMusicVolume(bDlgMusic == 0 ? 0 : nDlgMusicVolume, 1);
+            SND_SetMusicVolume(bDlgMusic != 0 ? nDlgMusicVolume : 0, 1);
             break;
         case IDC_DEFAULTS:
-            /* Defaults: 100, 100, music 80 */
             bDlgSfx = 1;
             bDlgVoice = 1;
             bDlgMusic = 1;
-            nDlgSfxVolume = 100;
-            nDlgVoiceVolume = 100;
-            nDlgMusicVolume = 80;
+            nDlgSfxVolume = DEFAULT_SFX_VOLUME;
+            nDlgVoiceVolume = DEFAULT_VOICE_VOLUME;
+            nDlgMusicVolume = DEFAULT_MUSIC_VOLUME;
             CheckDlgButton(hDlg, IDC_SFX_CHECK, 1);
             CheckDlgButton(hDlg, IDC_VOICE_CHECK, 1);
             CheckDlgButton(hDlg, IDC_MUSIC_CHECK, 1);
-            SendMessageA(GetDlgItem(hDlg, IDC_SFX_SLIDER), TBM_SETPOS, 1, 0);
-            SendMessageA(GetDlgItem(hDlg, IDC_VOICE_SLIDER), TBM_SETPOS, 1, 0);
-            SendMessageA(GetDlgItem(hDlg, IDC_MUSIC_SLIDER), TBM_SETPOS, 1, 20);
-            SND_SetSfxVolume(100, 0);
-            SND_SetVoiceVolume(100, 0);
-            SND_SetMusicVolume(80, 0);
+            SendMessageA(GetDlgItem(hDlg, IDC_SFX_SLIDER), TBM_SETPOS, 1, 100 - DEFAULT_SFX_VOLUME);
+            SendMessageA(GetDlgItem(hDlg, IDC_VOICE_SLIDER), TBM_SETPOS, 1, 100 - DEFAULT_VOICE_VOLUME);
+            SendMessageA(GetDlgItem(hDlg, IDC_MUSIC_SLIDER), TBM_SETPOS, 1, 100 - DEFAULT_MUSIC_VOLUME);
+            SND_SetSfxVolume(DEFAULT_SFX_VOLUME, 0);
+            SND_SetVoiceVolume(DEFAULT_VOICE_VOLUME, 0);
+            SND_SetMusicVolume(DEFAULT_MUSIC_VOLUME, 0);
         }
         break;
     case WM_VSCROLL:
@@ -328,6 +317,7 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
    gets the old key */
 int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
 {
+    KeyBinding *line;
     LONG nLine;
     uint uKey;
     int i;
@@ -339,7 +329,7 @@ int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         return CallWindowProcA(pfnOldEditProc, hWnd, msg, wParam, lParam);
     }
     /* Not together with Alt */
-    if ((lParam & 0x20000000) != 0) {
+    if ((HIWORD(lParam) & KF_ALTDOWN) != 0) {
         return 0;
     }
     for (i = 0; auBindableKeys[i] != 0; i++) {
@@ -352,18 +342,19 @@ int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         return 0;
     }
     nLine = GetWindowLongA(hWnd, GWL_USERDATA);
-    uKey = wParam | (lParam & 0xffff0000U);
-    for (i = 0; i < 8; i++) {
+    line = &aKeyBindings[nLine];
+    uKey = wParam | KEY_SCAN_CODE(lParam);
+    for (i = 0; i < NUM_KEY_BINDINGS; i++) {
         if (i != nLine && aKeyBindings[i].kb_uKey == uKey) {
             /* Another line has this key: it gets the old one */
-            aKeyBindings[i].kb_uKey = aKeyBindings[nLine].kb_uKey;
-            strcpy(aKeyBindings[i].kb_szName, aKeyBindings[nLine].kb_szName);
+            aKeyBindings[i].kb_uKey = line->kb_uKey;
+            strcpy(aKeyBindings[i].kb_szName, line->kb_szName);
             SetDlgItemTextA(hSettingsPage, aKeyBindings[i].kb_dlgItem, aKeyBindings[i].kb_szName);
         }
     }
-    GetKeyNameTextA(lParam & 0xffff0000U, aKeyBindings[nLine].kb_szName, 15);
-    aKeyBindings[nLine].kb_uKey = uKey;
-    SetWindowTextA(hWnd, aKeyBindings[nLine].kb_szName);
+    GetKeyNameTextA(KEY_SCAN_CODE(lParam), line->kb_szName, sizeof(line->kb_szName) - 1);
+    line->kb_uKey = uKey;
+    SetWindowTextA(hWnd, line->kb_szName);
     return 0;
 }
 
@@ -371,8 +362,7 @@ int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
    "Keyboard" page of the options */
 int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam)
 {
-    HWND hSheet;
-    uint style;
+    KeyBinding *line;
     int i;
 
     hSettingsPage = hWnd;
@@ -380,68 +370,47 @@ int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHD
     case WM_NOTIFY:
         switch (lParam->code) {
         case PSN_HELP:
-            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 104);
+            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_KEYBOARD);
             break;
         case PSN_RESET:
             /* Cancel: old names and keys back */
-            for (i = 0; i < 8; i++) {
+            for (i = 0; i < NUM_KEY_BINDINGS; i++) {
                 strcpy(aKeyBindings[i].kb_szName, aKeyBindings[i].kb_szOldName);
                 aKeyBindings[i].kb_uKey = aKeyBindings[i].kb_uOldKey;
             }
             SetWindowLongA(hWnd, DWL_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
-            if (hDlgLogoBitmap != NULL) {
-                DeleteObject(hDlgLogoBitmap);
-                hDlgLogoBitmap = NULL;
-            }
-            if (hDlgLogoPalette != NULL) {
-                DeleteObject(hDlgLogoPalette);
-                hDlgLogoPalette = NULL;
-            }
+            WIN_FreeDlgLogo();
             SetWindowLongA(hWnd, DWL_MSGRESULT, 0);
             return 1;
         case PSN_SETACTIVE:
-            /* Page shown: picture, no "?" button in the title bar */
-            hDlgLogoBitmap =
-                WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_KEYBOARD_PAGE), &hDlgLogoPalette);
-            hSheet = GetParent(hWnd);
-            style = GetWindowLongA(hSheet, GWL_EXSTYLE);
-            hSheet = GetParent(hWnd);
-            SetWindowLongA(hSheet, GWL_EXSTYLE, style & ~WS_EX_CONTEXTHELP);
+            WIN_ShowSettingsPage(hWnd, IDB_KEYBOARD_PAGE);
         }
         break;
     case WM_HELP:
-        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 104);
+        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_KEYBOARD);
         break;
     case WM_INITDIALOG:
-        pfnOldDlgLogoProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hWnd, IDC_KEYBOARD_LOGO), GWL_WNDPROC, (LONG)WIN_AboutLogoWndProc);
-        for (i = 0; i < 8; i++) {
+        pfnOldDlgLogoProc = WIN_SubclassDlgItem(hWnd, IDC_KEYBOARD_LOGO, WIN_AboutLogoWndProc);
+        for (i = 0; i < NUM_KEY_BINDINGS; i++) {
+            line = &aKeyBindings[i];
             /* Remember names and keys for Cancel */
-            strcpy(aKeyBindings[i].kb_szOldName, aKeyBindings[i].kb_szName);
-            aKeyBindings[i].kb_uOldKey = aKeyBindings[i].kb_uKey;
-            SendDlgItemMessageA(hWnd, aKeyBindings[i].kb_dlgItem, WM_SETTEXT, 0, (LPARAM)aKeyBindings[i].kb_szName);
+            strcpy(line->kb_szOldName, line->kb_szName);
+            line->kb_uOldKey = line->kb_uKey;
+            SendDlgItemMessageA(hWnd, line->kb_dlgItem, WM_SETTEXT, 0, (LPARAM)line->kb_szName);
             /* The game reads the keys of the edit field itself */
-            pfnOldEditProc = (WNDPROC)SetWindowLongA(GetDlgItem(hWnd, aKeyBindings[i].kb_dlgItem), GWL_WNDPROC,
-                                                     (LONG)WIN_KeyEditWndProc);
-            SetWindowLongA(GetDlgItem(hWnd, aKeyBindings[i].kb_dlgItem), GWL_USERDATA, i);
+            pfnOldEditProc = WIN_SubclassDlgItem(hWnd, line->kb_dlgItem, WIN_KeyEditWndProc);
+            SetWindowLongA(GetDlgItem(hWnd, line->kb_dlgItem), GWL_USERDATA, i);
         }
         return 1;
     case WM_COMMAND:
-        if (HIWORD(wParam) == 0 && LOWORD(wParam) == IDC_KEY_DEFAULTS) {
-            /* Scan code (upper half) and key code: arrows, X, Z, C, V */
-            aKeyBindings[0].kb_uKey = 0x9480000 | VK_UP;
-            aKeyBindings[1].kb_uKey = 0x9500000 | VK_DOWN;
-            aKeyBindings[2].kb_uKey = 0x94b0000 | VK_LEFT;
-            aKeyBindings[3].kb_uKey = 0x94d0000 | VK_RIGHT;
-            aKeyBindings[4].kb_uKey = 0x82d0000 | 'X';
-            aKeyBindings[5].kb_uKey = 0x82c0000 | 'Z';
-            aKeyBindings[6].kb_uKey = 0x82e0000 | 'C';
-            aKeyBindings[7].kb_uKey = 0x82f0000 | 'V';
-            for (i = 0; i < 8; i++) {
-                GetKeyNameTextA(aKeyBindings[i].kb_uKey & 0xffff0000, aKeyBindings[i].kb_szName, 15);
-                SetDlgItemTextA(hWnd, aKeyBindings[i].kb_dlgItem, aKeyBindings[i].kb_szName);
+        if (HIWORD(wParam) == BN_CLICKED && LOWORD(wParam) == IDC_KEY_DEFAULTS) {
+            for (i = 0; i < NUM_KEY_BINDINGS; i++) {
+                line = &aKeyBindings[i];
+                line->kb_uKey = auDefaultKeys[i];
+                GetKeyNameTextA(KEY_SCAN_CODE(line->kb_uKey), line->kb_szName, sizeof(line->kb_szName) - 1);
+                SetDlgItemTextA(hWnd, line->kb_dlgItem, line->kb_szName);
             }
         }
     }
@@ -462,27 +431,24 @@ int __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
    "Controller" page of the options */
 int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam)
 {
-    HWND hSheet;
-    uint style;
+    KeyBinding *line;
     LONG nLine;
     uint uButton;
     int i;
-    JOYINFO joyPos;
-    JOYCAPSA joyCaps;
 
     hSettingsPage = hWnd;
     switch (msg) {
     case WM_HELP:
-        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 103);
+        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_CONTROLLER);
         break;
     case WM_NOTIFY:
         switch (lParam->code) {
         case PSN_HELP:
-            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, 103);
+            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_CONTROLLER);
             break;
         case PSN_RESET:
             /* Cancel: old names and buttons back */
-            for (i = 0; i < 4; i++) {
+            for (i = 0; i < NUM_JOY_BINDINGS; i++) {
                 strcpy(aJoyBindings[i].kb_szName, aJoyBindings[i].kb_szOldName);
                 aJoyBindings[i].kb_uKey = aJoyBindings[i].kb_uOldKey;
             }
@@ -491,68 +457,45 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
             SetWindowLongA(hWnd, DWL_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
-            if (hDlgLogoBitmap != NULL) {
-                DeleteObject(hDlgLogoBitmap);
-                hDlgLogoBitmap = NULL;
-            }
-            if (hDlgLogoPalette != NULL) {
-                DeleteObject(hDlgLogoPalette);
-                hDlgLogoPalette = NULL;
-            }
+            WIN_FreeDlgLogo();
             SetWindowLongA(hWnd, DWL_MSGRESULT, 0);
             hJoyPollWindow = NULL;
             return 1;
         case PSN_SETACTIVE:
-            hDlgLogoBitmap =
-                WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_CONTROLLER_PAGE), &hDlgLogoPalette);
-            hSheet = GetParent(hWnd);
-            style = GetWindowLongA(hSheet, GWL_EXSTYLE);
-            hSheet = GetParent(hWnd);
-            SetWindowLongA(hSheet, GWL_EXSTYLE, style & ~WS_EX_CONTEXTHELP);
-            /* Page shown: look for joystick 1 */
-            bJoystickPresent = 0;
-            if (joyGetNumDevs() != 0 && joyGetDevCapsA(JOYSTICKID1, &joyCaps, sizeof(joyCaps)) == JOYERR_NOERROR &&
-                joyGetPos(JOYSTICKID1, &joyPos) == JOYERR_NOERROR) {
-                bJoystickPresent = 1;
-                nJoyCenterX = (joyCaps.wXmax - joyCaps.wXmin) >> 1;
-                nJoyDeadZoneX = (joyCaps.wXmax - joyCaps.wXmin) / 5;
-                nJoyCenterY = (joyCaps.wYmax - joyCaps.wYmin) >> 1;
-                /* (Bug: subtracts the minimum of X, not of Y) */
-                nJoyDeadZoneY = (joyCaps.wYmax - joyCaps.wXmin) / 5;
-            }
+            WIN_ShowSettingsPage(hWnd, IDB_CONTROLLER_PAGE);
+            WIN_FindJoystick();
             if (bJoystickPresent == 0) {
-                iDlgJoystickId = -1;
+                iDlgJoystickId = NO_JOYSTICK;
                 CheckDlgButton(hWnd, IDC_USE_JOYSTICK, 0);
                 EnableWindow(GetDlgItem(hWnd, IDC_USE_JOYSTICK), 0);
             }
             else {
                 hJoyPollWindow = hWnd;
                 EnableWindow(GetDlgItem(hWnd, IDC_USE_JOYSTICK), 1);
-                CheckDlgButton(hWnd, IDC_USE_JOYSTICK, iDlgJoystickId != -1);
+                CheckDlgButton(hWnd, IDC_USE_JOYSTICK, iDlgJoystickId != NO_JOYSTICK);
             }
         }
         break;
     case WM_INITDIALOG:
-        pfnOldDlgLogoProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hWnd, IDC_CONTROLLER_LOGO), GWL_WNDPROC, (LONG)WIN_AboutLogoWndProc);
-        for (i = 0; i < 4; i++) {
-            if (aJoyBindings[i].kb_uKey == 0) {
-                aJoyBindings[i].kb_szName[0] = '\0';
+        pfnOldDlgLogoProc = WIN_SubclassDlgItem(hWnd, IDC_CONTROLLER_LOGO, WIN_AboutLogoWndProc);
+        for (i = 0; i < NUM_JOY_BINDINGS; i++) {
+            line = &aJoyBindings[i];
+            if (line->kb_uKey == 0) {
+                line->kb_szName[0] = '\0';
             }
             else {
-                wsprintfA(aJoyBindings[i].kb_szName, szButtonNameFormat, UTL_LowestBit(aJoyBindings[i].kb_uKey) + 1);
+                wsprintfA(line->kb_szName, szButtonNameFormat, UTL_LowestBit(line->kb_uKey) + 1);
             }
-            strcpy(aJoyBindings[i].kb_szOldName, aJoyBindings[i].kb_szName);
-            aJoyBindings[i].kb_uOldKey = aJoyBindings[i].kb_uKey;
-            SetDlgItemTextA(hWnd, aJoyBindings[i].kb_dlgItem, aJoyBindings[i].kb_szName);
+            strcpy(line->kb_szOldName, line->kb_szName);
+            line->kb_uOldKey = line->kb_uKey;
+            SetDlgItemTextA(hWnd, line->kb_dlgItem, line->kb_szName);
             /* Edit fields ignore the keyboard */
-            pfnOldEditProc = (WNDPROC)SetWindowLongA(GetDlgItem(hWnd, aJoyBindings[i].kb_dlgItem), GWL_WNDPROC,
-                                                     (LONG)WIN_JoyEditWndProc);
-            SetWindowLongA(GetDlgItem(hWnd, aJoyBindings[i].kb_dlgItem), GWL_USERDATA, i);
+            pfnOldEditProc = WIN_SubclassDlgItem(hWnd, line->kb_dlgItem, WIN_JoyEditWndProc);
+            SetWindowLongA(GetDlgItem(hWnd, line->kb_dlgItem), GWL_USERDATA, i);
         }
         return 1;
     case WM_COMMAND:
-        if (HIWORD(wParam) == 0) {
+        if (HIWORD(wParam) == BN_CLICKED) {
             if (LOWORD(wParam) == IDC_JOY_CONTROL_PANEL) {
                 memset(&oJoyCplStartup, 0, sizeof(oJoyCplStartup));
                 oJoyCplStartup.cb = sizeof(oJoyCplStartup);
@@ -568,35 +511,36 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
                 aJoyBindings[1].kb_uKey = JOY_BUTTON3;
                 aJoyBindings[2].kb_uKey = JOY_BUTTON1;
                 aJoyBindings[3].kb_uKey = JOY_BUTTON4;
-                for (i = 0; i < 4; i++) {
+                for (i = 0; i < NUM_JOY_BINDINGS; i++) {
                     wsprintfA(aJoyBindings[i].kb_szName, szButtonNameFormat,
                               UTL_LowestBit(aJoyBindings[i].kb_uKey) + 1);
                 }
-                for (i = 0; i < 4; i++) {
+                for (i = 0; i < NUM_JOY_BINDINGS; i++) {
                     SetDlgItemTextA(hWnd, aJoyBindings[i].kb_dlgItem, aJoyBindings[i].kb_szName);
                 }
             }
         }
         if (wParam == IDC_USE_JOYSTICK) {
-            iDlgJoystickId = iDlgJoystickId == -1 ? 0 : -1;
+            iDlgJoystickId = iDlgJoystickId == NO_JOYSTICK ? JOYSTICKID1 : NO_JOYSTICK;
         }
         break;
     case WM_GEX_JOY_BUTTON:
         /* From WIN_VblankTimerProc: the button goes to the line with the focus */
         if (GetFocus() != NULL && (void *)GetWindowLongA(GetFocus(), GWL_WNDPROC) == WIN_JoyEditWndProc) {
             nLine = GetWindowLongA(GetFocus(), GWL_USERDATA);
-            uButton = 1 << ((wParam - 1) & 0x1f);
-            for (i = 0; i < 4; i++) {
+            line = &aJoyBindings[nLine];
+            uButton = 1 << ((wParam - 1) & 31);
+            for (i = 0; i < NUM_JOY_BINDINGS; i++) {
                 if (i != nLine && aJoyBindings[i].kb_uKey == uButton) {
                     /* Another line has this button: it gets the old one */
-                    strcpy(aJoyBindings[i].kb_szName, aJoyBindings[nLine].kb_szName);
-                    aJoyBindings[i].kb_uKey = aJoyBindings[nLine].kb_uKey;
+                    strcpy(aJoyBindings[i].kb_szName, line->kb_szName);
+                    aJoyBindings[i].kb_uKey = line->kb_uKey;
                     SetDlgItemTextA(hWnd, aJoyBindings[i].kb_dlgItem, aJoyBindings[i].kb_szName);
                 }
             }
-            wsprintfA(aJoyBindings[nLine].kb_szName, szButtonNameFormat, wParam);
-            SetDlgItemTextA(hWnd, aJoyBindings[nLine].kb_dlgItem, aJoyBindings[nLine].kb_szName);
-            aJoyBindings[nLine].kb_uKey = uButton;
+            wsprintfA(line->kb_szName, szButtonNameFormat, wParam);
+            SetDlgItemTextA(hWnd, line->kb_dlgItem, line->kb_szName);
+            line->kb_uKey = uButton;
         }
     }
     return 0;
@@ -639,64 +583,70 @@ LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPA
     return CallWindowProcA(pfnOldVolumeWedgeProc, hWnd, Msg, wParam, lParam);
 }
 
+/* A missing value changes nothing. The caller sets the size only once, before the first value */
+static void WIN_ReadRegInt(HKEY hKey, char *name, void *value, DWORD *pcbValue)
+{
+    DWORD type;
+
+    RegQueryValueExA(hKey, name, NULL, &type, value, pcbValue);
+}
+
+static void WIN_WriteRegInt(HKEY hKey, char *name, void *value)
+{
+    RegSetValueExA(hKey, name, 0, REG_DWORD, value, sizeof(int));
+}
+
 /* 0x408B60
    Reads version, keys, joystick, volumes, screen mode and window position from Software\Microsoft\Games\GEX */
 int WIN_LoadSettingsFromRegistry(void)
 {
-    HKEY hRoot;
     HKEY hKey;
     int i;
-    int x;
-    int y;
     DWORD type;
     DWORD cbValue;
     DWORD cbData;
     RECT rect;
     BYTE data[64];
 
-    /* Same place as in WIN_SaveSettingsToRegistry */
-    cbValue = 4;
-    hRoot = (GetVersion() & 0x80000000) == 0 ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
-    RegOpenKeyA(hRoot, "Software\\Microsoft\\Games\\GEX", &hKey);
+    cbValue = sizeof(int);
+    RegOpenKeyA(SETTINGS_ROOT_KEY(), SETTINGS_KEY, &hKey);
     data[0] = '\0';
     dVersion = 1.0;
-    cbData = 64;
+    cbData = sizeof(data);
     RegQueryValueExA(hKey, "Version", NULL, &type, data, &cbData);
     if (data[0] != '\0') {
         dVersion = atof((char *)data);
     }
     cbData = 24;
     RegQueryValueExA(hKey, "ProductID", NULL, &type, (LPBYTE)szProductID, &cbData);
-    for (i = 0; i < 8; i++) {
-        RegQueryValueExA(hKey, aKeyBindings[i].kb_szRegName, NULL, &type, (LPBYTE)&aKeyBindings[i].kb_uKey, &cbValue);
-        GetKeyNameTextA(aKeyBindings[i].kb_uKey & 0xffff0000, aKeyBindings[i].kb_szName, 15);
+    for (i = 0; i < NUM_KEY_BINDINGS; i++) {
+        WIN_ReadRegInt(hKey, aKeyBindings[i].kb_szRegName, &aKeyBindings[i].kb_uKey, &cbValue);
+        GetKeyNameTextA(KEY_SCAN_CODE(aKeyBindings[i].kb_uKey), aKeyBindings[i].kb_szName,
+                        sizeof(aKeyBindings[i].kb_szName) - 1);
     }
-    for (i = 0; i < 4; i++) {
-        RegQueryValueExA(hKey, aJoyBindings[i].kb_szRegName, NULL, &type, (LPBYTE)&aJoyBindings[i].kb_uKey, &cbValue);
+    for (i = 0; i < NUM_JOY_BINDINGS; i++) {
+        WIN_ReadRegInt(hKey, aJoyBindings[i].kb_szRegName, &aJoyBindings[i].kb_uKey, &cbValue);
     }
-    iJoystickId = 0;
-    RegQueryValueExA(hKey, "Joy_ID", NULL, &type, (LPBYTE)&iJoystickId, &cbValue);
-    if (iJoystickId != 0 && iJoystickId != -1) {
-        iJoystickId = -1;
+    iJoystickId = JOYSTICKID1;
+    WIN_ReadRegInt(hKey, "Joy_ID", &iJoystickId, &cbValue);
+    if (iJoystickId != JOYSTICKID1 && iJoystickId != NO_JOYSTICK) {
+        iJoystickId = NO_JOYSTICK;
     }
-    /* Default: 320 x 224 in the middle of the screen */
-    x = GetSystemMetrics(SM_CXSCREEN);
-    x = (x - 320) / 2;
-    y = GetSystemMetrics(SM_CYSCREEN);
-    rect.left = x;
-    rect.right = x + 320;
-    rect.top = (y - 240) / 2;
-    rect.bottom = rect.top + 224;
+    /* Default: small window in the middle of the screen */
+    rect.left = (GetSystemMetrics(SM_CXSCREEN) - SCREEN_WIDTH) / 2;
+    rect.right = rect.left + SCREEN_WIDTH;
+    rect.top = (GetSystemMetrics(SM_CYSCREEN) - SCREEN_HEIGHT) / 2;
+    rect.bottom = rect.top + PICTURE_HEIGHT;
     AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, 1);
     iWindowClientW = rect.right - rect.left;
-    nWindowFrameWidth = (iWindowClientW - 320) / 2;
+    nWindowFrameWidth = (iWindowClientW - SCREEN_WIDTH) / 2;
     iWindowLeft = rect.left - nWindowFrameWidth;
     iWindowTop = rect.top;
     iWindowClientH = rect.bottom - rect.top;
-    RegQueryValueExA(hKey, "Window_SizeX", NULL, &type, (LPBYTE)&iWindowClientW, &cbValue);
-    RegQueryValueExA(hKey, "Window_SizeY", NULL, &type, (LPBYTE)&iWindowClientH, &cbValue);
-    RegQueryValueExA(hKey, "Window_TopX", NULL, &type, (LPBYTE)&iWindowLeft, &cbValue);
-    RegQueryValueExA(hKey, "Window_TopY", NULL, &type, (LPBYTE)&iWindowTop, &cbValue);
+    WIN_ReadRegInt(hKey, "Window_SizeX", &iWindowClientW, &cbValue);
+    WIN_ReadRegInt(hKey, "Window_SizeY", &iWindowClientH, &cbValue);
+    WIN_ReadRegInt(hKey, "Window_TopX", &iWindowLeft, &cbValue);
+    WIN_ReadRegInt(hKey, "Window_TopY", &iWindowTop, &cbValue);
     /* Default again if the window would not be on the screen */
     if (iWindowLeft + iWindowClientW > GetSystemMetrics(SM_CXSCREEN) ||
         iWindowTop + iWindowClientH > GetSystemMetrics(SM_CYSCREEN)) {
@@ -705,21 +655,20 @@ int WIN_LoadSettingsFromRegistry(void)
         iWindowClientW = rect.right - rect.left;
         iWindowClientH = rect.bottom - rect.top;
     }
-    /* Defaults, kept when the value is missing */
-    nOptionSfxVolume = 100;
-    RegQueryValueExA(hKey, "Volume_Effects", NULL, &type, (LPBYTE)&nOptionSfxVolume, &cbValue);
-    nOptionVoiceVolume = 100;
-    RegQueryValueExA(hKey, "Volume_Voice", NULL, &type, (LPBYTE)&nOptionVoiceVolume, &cbValue);
-    nOptionMusicVolume = 80;
-    RegQueryValueExA(hKey, "Volume_Music", NULL, &type, (LPBYTE)&nOptionMusicVolume, &cbValue);
+    nOptionSfxVolume = DEFAULT_SFX_VOLUME;
+    WIN_ReadRegInt(hKey, "Volume_Effects", &nOptionSfxVolume, &cbValue);
+    nOptionVoiceVolume = DEFAULT_VOICE_VOLUME;
+    WIN_ReadRegInt(hKey, "Volume_Voice", &nOptionVoiceVolume, &cbValue);
+    nOptionMusicVolume = DEFAULT_MUSIC_VOLUME;
+    WIN_ReadRegInt(hKey, "Volume_Music", &nOptionMusicVolume, &cbValue);
     bOptionSfx = 1;
     bOptionVoice = 1;
     bOptionMusic = 1;
-    RegQueryValueExA(hKey, "Option_Effects", NULL, &type, (LPBYTE)&bOptionSfx, &cbValue);
-    RegQueryValueExA(hKey, "Option_Voice", NULL, &type, (LPBYTE)&bOptionVoice, &cbValue);
-    RegQueryValueExA(hKey, "Option_Music", NULL, &type, (LPBYTE)&bOptionMusic, &cbValue);
+    WIN_ReadRegInt(hKey, "Option_Effects", &bOptionSfx, &cbValue);
+    WIN_ReadRegInt(hKey, "Option_Voice", &bOptionVoice, &cbValue);
+    WIN_ReadRegInt(hKey, "Option_Music", &bOptionMusic, &cbValue);
     bStartFullScreen = 1;
-    RegQueryValueExA(hKey, "Option_FullScreen", NULL, &type, (LPBYTE)&bStartFullScreen, &cbValue);
+    WIN_ReadRegInt(hKey, "Option_FullScreen", &bStartFullScreen, &cbValue);
     return RegCloseKey(hKey);
 }
 
@@ -727,7 +676,6 @@ int WIN_LoadSettingsFromRegistry(void)
    Writes version, keys, joystick, volumes, screen mode and window position to Software\Microsoft\Games\GEX */
 void WIN_SaveSettingsToRegistry(void)
 {
-    HKEY hRoot;
     HKEY hKey;
     int length;
     int i;
@@ -738,39 +686,36 @@ void WIN_SaveSettingsToRegistry(void)
     WINDOWPLACEMENT placement;
     char version[64];
 
-    /* Windows NT: HKEY_CURRENT_USER, Windows 95: HKEY_LOCAL_MACHINE */
-    hRoot = (GetVersion() & 0x80000000) == 0 ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
-    RegCreateKeyA(hRoot, "Software\\Microsoft\\Games\\GEX", &hKey);
+    RegCreateKeyA(SETTINGS_ROOT_KEY(), SETTINGS_KEY, &hKey);
     length = wsprintfA(version, "%d.%d", 1, 0);
     RegSetValueExA(hKey, "Version", 0, REG_SZ, (BYTE *)version, length + 1);
-    for (i = 0; i < 8; i++) {
-        RegSetValueExA(hKey, aKeyBindings[i].kb_szRegName, 0, REG_DWORD, (BYTE *)&aKeyBindings[i].kb_uKey, 4);
+    for (i = 0; i < NUM_KEY_BINDINGS; i++) {
+        WIN_WriteRegInt(hKey, aKeyBindings[i].kb_szRegName, &aKeyBindings[i].kb_uKey);
     }
-    for (i = 0; i < 4; i++) {
-        RegSetValueExA(hKey, aJoyBindings[i].kb_szRegName, 0, REG_DWORD, (BYTE *)&aJoyBindings[i].kb_uKey, 4);
+    for (i = 0; i < NUM_JOY_BINDINGS; i++) {
+        WIN_WriteRegInt(hKey, aJoyBindings[i].kb_szRegName, &aJoyBindings[i].kb_uKey);
     }
-    RegSetValueExA(hKey, "Joy_ID", 0, REG_DWORD, (BYTE *)&iJoystickId, 4);
+    WIN_WriteRegInt(hKey, "Joy_ID", &iJoystickId);
     if (hMainWindow != NULL) {
         memset(&placement, 0, sizeof(placement));
         placement.length = sizeof(placement);
         GetWindowPlacement(hMainWindow, &placement);
-        /* Size and place of the window */
         sizeX = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
         topX = placement.rcNormalPosition.left;
         sizeY = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
         topY = placement.rcNormalPosition.top;
-        RegSetValueExA(hKey, "Window_SizeX", 0, REG_DWORD, (BYTE *)&sizeX, 4);
-        RegSetValueExA(hKey, "Window_SizeY", 0, REG_DWORD, (BYTE *)&sizeY, 4);
-        RegSetValueExA(hKey, "Window_TopX", 0, REG_DWORD, (BYTE *)&topX, 4);
-        RegSetValueExA(hKey, "Window_TopY", 0, REG_DWORD, (BYTE *)&topY, 4);
+        WIN_WriteRegInt(hKey, "Window_SizeX", &sizeX);
+        WIN_WriteRegInt(hKey, "Window_SizeY", &sizeY);
+        WIN_WriteRegInt(hKey, "Window_TopX", &topX);
+        WIN_WriteRegInt(hKey, "Window_TopY", &topY);
     }
-    RegSetValueExA(hKey, "Volume_Effects", 0, REG_DWORD, (BYTE *)&nOptionSfxVolume, 4);
-    RegSetValueExA(hKey, "Volume_Voice", 0, REG_DWORD, (BYTE *)&nOptionVoiceVolume, 4);
-    RegSetValueExA(hKey, "Volume_Music", 0, REG_DWORD, (BYTE *)&nOptionMusicVolume, 4);
-    RegSetValueExA(hKey, "Option_Effects", 0, REG_DWORD, (BYTE *)&bOptionSfx, 4);
-    RegSetValueExA(hKey, "Option_Voice", 0, REG_DWORD, (BYTE *)&bOptionVoice, 4);
-    RegSetValueExA(hKey, "Option_Music", 0, REG_DWORD, (BYTE *)&bOptionMusic, 4);
-    RegSetValueExA(hKey, "Option_FullScreen", 0, REG_DWORD, (BYTE *)&bStartFullScreen, 4);
+    WIN_WriteRegInt(hKey, "Volume_Effects", &nOptionSfxVolume);
+    WIN_WriteRegInt(hKey, "Volume_Voice", &nOptionVoiceVolume);
+    WIN_WriteRegInt(hKey, "Volume_Music", &nOptionMusicVolume);
+    WIN_WriteRegInt(hKey, "Option_Effects", &bOptionSfx);
+    WIN_WriteRegInt(hKey, "Option_Voice", &bOptionVoice);
+    WIN_WriteRegInt(hKey, "Option_Music", &bOptionMusic);
+    WIN_WriteRegInt(hKey, "Option_FullScreen", &bStartFullScreen);
     RegFlushKey(hKey);
     RegCloseKey(hKey);
 }

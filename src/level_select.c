@@ -117,9 +117,9 @@ void GAME_ModeLevelSelect(void)
         bSkipDraw = WIN_FrameLimiter();
         bSkipDraw |= iPaused;
         GFX_RenderFrame(bSkipDraw);
-        if (iPaused == 1) {
+        if (iPaused == PAUSE_REQUESTED) {
             GFX_DrawPauseOverlay();
-            iPaused++;
+            iPaused = PAUSE_ACTIVE;
         }
         GFX_PresentFrame(bSkipDraw);
         GAME_WaitWhilePaused();

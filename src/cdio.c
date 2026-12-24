@@ -17,7 +17,7 @@ HANDLE CDIO_Open(CHAR *lpFileName)
     /* Missing file: message box, then try again */
     while ((hFile = CreateFileA(lpFileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
                                 FILE_FLAG_SEQUENTIAL_SCAN, NULL)) == INVALID_HANDLE_VALUE) {
-        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
+        ERR_SpawnErrorBox(ERB_RETRY, szErrGexCouldNotOpenFile);
     }
     /* Remember the handle in the first free entry */
     nFileHandles++;
@@ -55,7 +55,7 @@ void CDIO_Read(HANDLE hFile, void *lpBuffer, uint nNumberOfBytesToRead)
     DWORD NumberOfBytesRead;
 
     while (ReadFile(hFile, lpBuffer, nNumberOfBytesToRead, &NumberOfBytesRead, NULL) == 0) {
-        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
+        ERR_SpawnErrorBox(ERB_RETRY, szErrGexCouldNotOpenFile);
     }
 }
 
@@ -66,7 +66,7 @@ uint CDIO_GetFileSize(HANDLE hFile)
     DWORD size;
 
     while ((size = GetFileSize(hFile, NULL)) == INVALID_FILE_SIZE) {
-        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
+        ERR_SpawnErrorBox(ERB_RETRY, szErrGexCouldNotOpenFile);
     }
     return size;
 }
@@ -76,7 +76,7 @@ uint CDIO_GetFileSize(HANDLE hFile)
 void CDIO_Seek(HANDLE hFile, LONG lDistanceToMove, uint dwMoveMethod)
 {
     while (SetFilePointer(hFile, lDistanceToMove, NULL, dwMoveMethod) == INVALID_SET_FILE_POINTER) {
-        ERR_SpawnErrorBox(1, szErrGexCouldNotOpenFile);
+        ERR_SpawnErrorBox(ERB_RETRY, szErrGexCouldNotOpenFile);
     }
 }
 

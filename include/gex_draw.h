@@ -48,6 +48,27 @@
 /* Every part of the colour divided by 2: the sum of two such colours is the mix of both */
 #define RGB555_HALF(colour) (((colour) >> 1) & 0x3def)
 
+/* 16-bit colours of Windows: 5 bits each, or 6 for green. Blue is in the lowest bits */
+#define WIN555_RED 0x7c00
+#define WIN555_GREEN 0x03e0
+#define WIN555_BLUE 0x001f
+#define WIN565_RED 0xf800
+#define WIN565_GREEN 0x07e0
+#define MAKE_WIN555(r, g, b) ((b) | ((g) << 5) | ((r) << 10))
+#define MAKE_WIN565(r, g, b) ((b) | ((g) << 6) | ((r) << 11))
+/* 256 colours: 10 colours of Windows at each end, between them all mixes of these levels */
+#define SYSTEM_COLOURS 10
+#define LAST_SYSTEM_COLOURS (256 - SYSTEM_COLOURS)
+#define RED_LEVELS 6
+#define GREEN_LEVELS 9
+#define BLUE_LEVELS 4
+
+/* aPausedImage and aBannerImage */
+#define PAUSED_IMAGE_WIDTH 138
+#define PAUSED_IMAGE_HEIGHT 27
+#define BANNER_IMAGE_WIDTH 160
+#define BANNER_IMAGE_HEIGHT 21
+
 /* A palette has a header in front of its first colour. colours[-2]: number of colours, colours[-1]: its number in the
    palette cache. PLUT_NOT_CACHED for both at once: the colours are new and must be loaded */
 #define PLUT_HEADER 2
@@ -60,6 +81,14 @@
 /* VRAM in pixels with 16 bits. The two pictures are on the left, then the texture cache, below it the palettes */
 #define VRAM_WIDTH 1024
 #define VRAM_HEIGHT 512
+/* A line of the picture that is shown next, and of the copy below it (frozen picture of the pause) */
+#define FRAME_LINE(y) (pDibBits + (y) * VRAM_WIDTH)
+#define SAVED_FRAME_LINE(y) FRAME_LINE(SCREEN_HEIGHT + (y))
+/* The game draws 240 lines, but a window shows only 224: 8 are missing at the top and at the bottom */
+#define PICTURE_TOP 8
+#define PICTURE_HEIGHT 224
+#define PICTURE_BOTTOM (PICTURE_TOP + PICTURE_HEIGHT)
+
 #define TEXTURE_CACHE_X 320
 #define CLUT_CACHE_Y 480
 /* The texture cache has 44 columns and 15 rows of slots with this size. A slot has room for 64 x 32 texels with 4 bits */

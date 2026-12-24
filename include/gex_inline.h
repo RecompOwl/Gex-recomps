@@ -48,6 +48,53 @@ static __inline void SKULL_PutInCircle(int i)
     }
 }
 
+/* Clears the picture that is shown next */
+static __inline void GFX_FillFrameBlack(void)
+{
+    int y;
+
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        memset(FRAME_LINE(y), 0, SCREEN_WIDTH * sizeof(ushort));
+    }
+}
+
+/* Picture of the dialog that is closed */
+static __inline void WIN_FreeDlgLogo(void)
+{
+    if (hDlgLogoBitmap != NULL) {
+        DeleteObject(hDlgLogoBitmap);
+        hDlgLogoBitmap = NULL;
+    }
+    if (hDlgLogoPalette != NULL) {
+        DeleteObject(hDlgLogoPalette);
+        hDlgLogoPalette = NULL;
+    }
+}
+
+/* Middle and size of the joystick */
+static __inline void WIN_SetJoystickRange(JOYCAPSA *joyCaps)
+{
+    nJoyCenterX = (joyCaps->wXmax - joyCaps->wXmin) >> 1;
+    nJoyDeadZoneX = (joyCaps->wXmax - joyCaps->wXmin) / 5;
+    nJoyCenterY = (joyCaps->wYmax - joyCaps->wYmin) >> 1;
+    /* (Bug: subtracts the minimum of X, not of Y) */
+    nJoyDeadZoneY = (joyCaps->wYmax - joyCaps->wXmin) / 5;
+}
+
+/* Looks for the first joystick: sets bJoystickPresent */
+static __inline void WIN_FindJoystick(void)
+{
+    JOYINFO joyPos;
+    JOYCAPSA joyCaps;
+
+    bJoystickPresent = 0;
+    if (joyGetNumDevs() != 0 && joyGetDevCapsA(JOYSTICKID1, &joyCaps, sizeof(joyCaps)) == JOYERR_NOERROR &&
+        joyGetPos(JOYSTICKID1, &joyPos) == JOYERR_NOERROR) {
+        bJoystickPresent = 1;
+        WIN_SetJoystickRange(&joyCaps);
+    }
+}
+
 /* Next number of a random generator: shift register with feedback */
 static __inline uint UTL_NextRandom(uint seed)
 {

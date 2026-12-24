@@ -1,5 +1,7 @@
 #include "gex.h"
 
+#define GEX_WEB_PAGE "http://www.microsoft.com/games/gex/"
+
 /* 0x402FA0
    Number of vertical blanks (timer ticks) since the start */
 uint WIN_GetVblankCount(void)
@@ -38,14 +40,14 @@ int WIN_OpenGexWebPage(int bOnlyCheck)
     char commandLine[256];
 
     /* Which program opens .htm files */
-    cbData = 256;
+    cbData = sizeof(data);
     hKey = NULL;
     if (RegOpenKeyA(HKEY_CLASSES_ROOT, ".htm", &hKey) == ERROR_SUCCESS &&
         RegQueryValueExA(hKey, "", NULL, &type, (LPBYTE)data, &cbData) == ERROR_SUCCESS) {
         RegCloseKey(hKey);
         hKey = NULL;
         strcat(data, "\\shell\\open\\command");
-        cbData = 256;
+        cbData = sizeof(data);
         if (RegOpenKeyA(HKEY_CLASSES_ROOT, data, &hKey) == ERROR_SUCCESS &&
             RegQueryValueExA(hKey, "", NULL, &type, (LPBYTE)data, &cbData) == ERROR_SUCCESS) {
             RegCloseKey(hKey);
@@ -54,11 +56,11 @@ int WIN_OpenGexWebPage(int bOnlyCheck)
             percentOne = strstr(data, "%1");
             if (percentOne == NULL) {
                 strcpy(commandLine, data);
-                strcat(commandLine, "http://www.microsoft.com/games/gex/");
+                strcat(commandLine, GEX_WEB_PAGE);
             }
             else {
                 strncpy(commandLine, data, percentOne - data);
-                strcpy(commandLine + (percentOne - data), "http://www.microsoft.com/games/gex/");
+                strcpy(commandLine + (percentOne - data), GEX_WEB_PAGE);
                 strcat(commandLine, percentOne + 2);
             }
             /* Only the question if it would work */
@@ -84,9 +86,44 @@ int WIN_OpenGexWebPage(int bOnlyCheck)
     return 0;
 }
 
+/* F2, menu "New Game": ask, unless only a demo or a video runs. Not during a load scene and on the title */
+static void WIN_NewGameCommand(void)
+{
+    if (bPlayingLoadScene != 0 || iPlayingLevel == LV_TITLE || bPlayerAutoWalk != 0) {
+        return;
+    }
+    if (bPlayingDemo != 0) {
+        bNewGameRequested = 1;
+        WIN_ResumeGame();
+    }
+    else if (hAviWindow != NULL) {
+        bNewGameRequested = 1;
+        WIN_ResumeGame();
+        WIN_StopAvi();
+    }
+    else {
+        WIN_PauseGame();
+        if (WIN_NewGameConfirm() != 0) {
+            bNewGameRequested = 1;
+            WIN_ResumeGame();
+        }
+    }
+}
+
+/* F3, Pause key, menu "Pause" */
+static void WIN_TogglePause(void)
+{
+    if (bGameActive == 0) {
+        WIN_ResumeGame();
+    }
+    else {
+        WIN_PauseGame();
+    }
+}
+
 /* 0x4032A0
-   WM_COMMAND of the main window: runs a menu bar item. The deleted items "Show VRAM" and "Show Debug Info"
-   still work */
+   WM_COMMAND of the main window: runs a menu bar item. The deleted items "Show VRAM", "Show Debug Info", "Show
+   Framerate" and "Show Functions" still work */
 int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
 {
     switch (commandId) {
@@ -94,7 +131,6 @@ int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
         PostMessageA(hWnd, WM_CLOSE, 0, 0);
         break;
     case IDM_SHOW_VRAM:
-        /* "Show VRAM" (deleted menu item, still works) */
         if (bIsVramWndOpen == 0) {
             DEBUG_CreateVRAMWindow();
         }
@@ -103,55 +139,37 @@ int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
         }
         break;
     case IDM_SHOW_DEBUG_INFO:
-        /* "Show Debug Info" (deleted menu item): messages go to OutputDebugString */
+        /* Messages go to OutputDebugString */
         bDebuggerEnabled = bDebuggerEnabled == 0;
         CheckMenuItem(hMainMenu, IDM_SHOW_DEBUG_INFO, bDebuggerEnabled != 0 ? MF_CHECKED : MF_UNCHECKED);
         break;
     case IDM_NEW_GAME:
-        if (bPlayingLoadScene == 0 && iPlayingLevel != LV_TITLE && bPlayerAutoWalk == 0) {
-            if (bPlayingDemo != 0) {
-                bNewGameRequested = 1;
-                WIN_ResumeGame();
-            }
-            else if (hAviWindow != NULL) {
-                bNewGameRequested = 1;
-                WIN_ResumeGame();
-                WIN_StopAvi();
-            }
-            else {
-                WIN_PauseGame();
-                if (WIN_NewGameConfirm() != 0) {
-                    bNewGameRequested = 1;
-                    WIN_ResumeGame();
-                }
-            }
-        }
+        WIN_NewGameCommand();
         break;
     case IDM_SHOW_FRAMERATE:
-        /* "Show Framerate" (deleted menu item) */
         nFramesPresented = 0;
         uLaunchTime = timeGetTime();
         bShowFps = bShowFps == 0;
         CheckMenuItem(hMainMenu, IDM_SHOW_FRAMERATE, bShowFps != 0 ? MF_CHECKED : MF_UNCHECKED);
         break;
     case IDM_SHOW_FUNCTIONS:
-        /* "Show Functions" (deleted menu item): does nothing */
+        /* Nothing reads this variable */
         iShowFunctions = 2;
         break;
-    case IDM_SETTINGS_PAGE0:
-        WIN_ShowSettingsDialog(0);
+    case IDM_DISPLAY_SETTINGS:
+        WIN_ShowSettingsDialog(PAGE_DISPLAY);
         break;
-    case IDM_SETTINGS_PAGE1:
-        WIN_ShowSettingsDialog(1);
+    case IDM_SOUND_SETTINGS:
+        WIN_ShowSettingsDialog(PAGE_SOUND);
         break;
-    case IDM_SETTINGS_PAGE2:
-        WIN_ShowSettingsDialog(2);
+    case IDM_CONTROLLER_SETTINGS:
+        WIN_ShowSettingsDialog(PAGE_CONTROLLER);
         break;
-    case IDM_SETTINGS_PAGE3:
-        WIN_ShowSettingsDialog(3);
+    case IDM_KEYBOARD_SETTINGS:
+        WIN_ShowSettingsDialog(PAGE_KEYBOARD);
         break;
     case IDM_HELP_CONTENTS:
-        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTENTS, 100);
+        WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTENTS, HELP_TOPIC_CONTENTS);
         break;
     case IDM_HELP_SEARCH:
         WinHelpA(hMainWindow, szHelpFilePath, HELP_PARTIALKEY, (ULONG_PTR) "");
@@ -160,12 +178,7 @@ int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
         WinHelpA(hMainWindow, NULL, HELP_HELPONHELP, 0);
         break;
     case IDM_PAUSE:
-        if (bGameActive == 0) {
-            WIN_ResumeGame();
-        }
-        else {
-            WIN_PauseGame();
-        }
+        WIN_TogglePause();
         break;
     case IDM_GEX_ON_WEB:
         WIN_OpenGexWebPage(0);
@@ -183,7 +196,7 @@ int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
 }
 
 /* 0x403590
-   About box: version, product id; button 3 opens the credits */
+   About box: version, product id; the third button opens the credits */
 int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam)
 {
     CHAR format[128];
@@ -191,21 +204,14 @@ int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam
 
     switch (msg) {
     case WM_DESTROY:
-        if (hDlgLogoBitmap != NULL) {
-            DeleteObject(hDlgLogoBitmap);
-            hDlgLogoBitmap = NULL;
-        }
-        if (hDlgLogoPalette != NULL) {
-            DeleteObject(hDlgLogoPalette);
-            hDlgLogoPalette = NULL;
-        }
+        WIN_FreeDlgLogo();
         break;
     case WM_INITDIALOG:
         hDlgLogoBitmap = WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_ABOUT), &hDlgLogoPalette);
         pfnOldDlgLogoProc =
             (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, IDC_ABOUT_LOGO), GWL_WNDPROC, (LONG)WIN_AboutLogoWndProc);
         SetDlgItemTextA(hDlg, IDC_ABOUT_VERSION, "Version: 1.00");
-        GetDlgItemTextA(hDlg, IDC_ABOUT_PRODUCT_ID, format, 128);
+        GetDlgItemTextA(hDlg, IDC_ABOUT_PRODUCT_ID, format, sizeof(format));
         wsprintfA(productId, format, szProductID);
         SetDlgItemTextA(hDlg, IDC_ABOUT_PRODUCT_ID, productId);
         return 1;
@@ -240,14 +246,7 @@ int __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, HWND wParam, LPARAM lParam
         hDlgLogoBitmap = WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_CREDITS), &hDlgLogoPalette);
         return 1;
     case WM_DESTROY:
-        if (hDlgLogoBitmap != NULL) {
-            DeleteObject(hDlgLogoBitmap);
-            hDlgLogoBitmap = NULL;
-        }
-        if (hDlgLogoPalette != NULL) {
-            DeleteObject(hDlgLogoPalette);
-            hDlgLogoPalette = NULL;
-        }
+        WIN_FreeDlgLogo();
         break;
     case WM_ACTIVATE:
         InvalidateRect(hWnd, NULL, 0);
@@ -336,8 +335,8 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         if (WIN_ExitGameConfirm() == 0) {
             return 0;
         }
-        bStartFullScreen = iScreenMode != 0;
-        GFX_SetScreenMode(0);
+        bStartFullScreen = iScreenMode != SCM_WINDOW;
+        GFX_SetScreenMode(SCM_WINDOW);
         DestroyWindow(hWnd);
         break;
     case WM_ERASEBKGND:
@@ -355,17 +354,17 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         bAppActive = wParam;
         break;
     case WM_SETCURSOR:
-        if (iScreenMode == 2) {
+        if (iScreenMode == SCM_FULLSCREEN) {
             SetCursor(NULL);
             return 1;
         }
         break;
     case WM_WINDOWPOSCHANGING:
-        if (iScreenMode == 0 && bChangingScreenMode == 0) {
+        if (iScreenMode == SCM_WINDOW && bChangingScreenMode == 0) {
             /* Keeps the picture at a multiple of 4 pixels */
             pos = (WINDOWPOS *)lParam;
-            pos->x = ((pos->x + nWindowFrameWidth) & ~3) - nWindowFrameWidth;
-            pos->cx = ((pos->cx - nWindowFrameWidth * 2 + 3) & ~3) + nWindowFrameWidth * 2;
+            pos->x = ROUND_DOWN(pos->x + nWindowFrameWidth, 4) - nWindowFrameWidth;
+            pos->cx = ROUND_UP(pos->cx - nWindowFrameWidth * 2, 4) + nWindowFrameWidth * 2;
             return 0;
         }
         break;
@@ -373,57 +372,34 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         switch (wParam) {
         case VK_F1:
             WIN_PauseGame();
-            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTENTS, 100);
+            WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTENTS, HELP_TOPIC_CONTENTS);
             return 0;
         case VK_F2:
-            /* New game */
-            if (bPlayingLoadScene == 0 && iPlayingLevel != LV_TITLE && bPlayerAutoWalk == 0) {
-                if (bPlayingDemo != 0) {
-                    bNewGameRequested = 1;
-                    WIN_ResumeGame();
-                }
-                else if (hAviWindow != NULL) {
-                    bNewGameRequested = 1;
-                    WIN_ResumeGame();
-                    WIN_StopAvi();
-                }
-                else {
-                    WIN_PauseGame();
-                    if (WIN_NewGameConfirm() != 0) {
-                        bNewGameRequested = 1;
-                        WIN_ResumeGame();
-                    }
-                }
-            }
+            WIN_NewGameCommand();
             return 0;
         case VK_F3:
         case VK_PAUSE:
-            if (bGameActive == 0) {
-                WIN_ResumeGame();
-            }
-            else {
-                WIN_PauseGame();
-            }
+            WIN_TogglePause();
             return 0;
         case VK_F4:
-            /* Fullscreen on / off; 1 = with menu, while paused */
-            if (iScreenMode == 2) {
-                GFX_SetScreenMode(0);
+            /* Fullscreen on / off; with menu bar while the game is paused */
+            if (iScreenMode == SCM_FULLSCREEN) {
+                GFX_SetScreenMode(SCM_WINDOW);
             }
-            else if (iScreenMode == 1) {
-                GFX_SetScreenMode(bGameActive == 0 ? 0 : 2);
+            else if (iScreenMode == SCM_FULLSCREEN_MENU) {
+                GFX_SetScreenMode(bGameActive == 0 ? SCM_WINDOW : SCM_FULLSCREEN);
             }
-            else if (iScreenMode == 0) {
-                GFX_SetScreenMode(bGameActive == 0 ? 1 : 2);
+            else if (iScreenMode == SCM_WINDOW) {
+                GFX_SetScreenMode(bGameActive == 0 ? SCM_FULLSCREEN_MENU : SCM_FULLSCREEN);
             }
             return 0;
         case VK_F5:
             /* Small window */
-            GFX_ChangeResolution(320, 224);
+            GFX_ChangeResolution(SCREEN_WIDTH, PICTURE_HEIGHT);
             return 0;
         case VK_F6:
             /* Large window */
-            GFX_ChangeResolution(640, 448);
+            GFX_ChangeResolution(SCREEN_WIDTH * 2, PICTURE_HEIGHT * 2);
             return 0;
         case VK_ESCAPE:
             /* On the password screen Esc goes back; else it ends the video or the game */
@@ -519,7 +495,7 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         WIN_PlayAvi((char *)wParam, (int *)lParam);
         return 1;
     case WM_GEX_FULLSCREEN:
-        GFX_SetScreenMode(2);
+        GFX_SetScreenMode(SCM_FULLSCREEN);
         return 1;
     case WM_GEX_STOP_AVI:
         WIN_StopAvi();
@@ -529,7 +505,7 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
 }
 
 /* 0x404230
-   Debug window with the emulated VRAM, 1024 x 512; can be dragged at any point */
+   Debug window with the emulated VRAM; can be dragged at any point */
 int __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
 {
     RECT rect;
@@ -553,8 +529,8 @@ int __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
     case WM_GETMINMAXINFO:
         rect.left = 0;
         rect.top = 0;
-        rect.right = 1024;
-        rect.bottom = 512;
+        rect.right = VRAM_WIDTH;
+        rect.bottom = VRAM_HEIGHT;
         AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, 0);
         /* At most the whole VRAM */
         minMax = (MINMAXINFO *)lParam;
@@ -565,7 +541,7 @@ int __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
         return 1;
     case WM_WINDOWPOSCHANGING:
         /* Snaps the picture to a multiple of 8 pixels */
-        ((WINDOWPOS *)lParam)->x = ((((WINDOWPOS *)lParam)->x + 4) & ~7) - nWindowFrameWidth;
+        ((WINDOWPOS *)lParam)->x = ROUND_DOWN(((WINDOWPOS *)lParam)->x + 4, 8) - nWindowFrameWidth;
         return 0;
     case WM_NCHITTEST:
         GetClientRect(hVramWnd, &rect);
@@ -604,7 +580,7 @@ void WIN_PostStopAvi(void)
 void WIN_TickAviTimeout(void)
 {
     if (hAviWindow != NULL && nAviTimeLeftMs != 0 && bAviPaused == 0) {
-        nAviTimeLeftMs -= 17;
+        nAviTimeLeftMs -= TIMER_TICK_MS;
         if (nAviTimeLeftMs <= 0) {
             nAviTimeLeftMs = 0;
             PostMessageA(hMainWindow, WM_GEX_STOP_AVI, 0, 0);
@@ -696,9 +672,9 @@ void WIN_ShowAviError(MCIERROR err)
     char directory[512];
     char message[512];
 
-    GetCurrentDirectoryA(512, directory);
-    mciGetErrorStringA(err, message, 512);
-    ERR_SpawnErrorBox(0, "AVI ERROR: %s %s", message, directory);
+    GetCurrentDirectoryA(sizeof(directory), directory);
+    mciGetErrorStringA(err, message, sizeof(message));
+    ERR_SpawnErrorBox(ERB_MESSAGE, "AVI ERROR: %s %s", message, directory);
 }
 
 /* 0x404710
@@ -718,7 +694,7 @@ void WIN_StopAvi(void)
         GetClientRect(hMainWindow, &rect);
         /* Black window */
         BitBlt(hMainWindowDC, 0, 0, rect.right, rect.bottom, hMainWindowDC, 0, 0, BLACKNESS);
-        if (iScreenMode != 0) {
+        if (iScreenMode != SCM_WINDOW) {
             pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow,
                                                      DDSCL_FULLSCREEN | DDSCL_ALLOWREBOOT | DDSCL_EXCLUSIVE);
         }
@@ -726,7 +702,7 @@ void WIN_StopAvi(void)
         hOldAvi = hAviWindow;
         uAviDeviceId = 0;
         hAviWindow = NULL;
-        if (iScreenMode != 0) {
+        if (iScreenMode != SCM_WINDOW) {
             pDirectDraw->lpVtbl->SetCooperativeLevel(pDirectDraw, hMainWindow, DDSCL_NORMAL);
         }
         if (err != 0) {
@@ -820,7 +796,7 @@ void WIN_PlaceAviWindow(void)
 {
     RECT rect;
 
-    if (hAviWindow != NULL && iScreenMode == 0 && bChangingScreenMode == 0) {
+    if (hAviWindow != NULL && iScreenMode == SCM_WINDOW && bChangingScreenMode == 0) {
         GFX_GetOutputRect(&rect);
         MoveWindow(hAviWindow, rect.left, rect.top, rect.right, rect.bottom, 0);
     }
@@ -852,7 +828,7 @@ void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD dwUser, DWORD
         nFramesPresented = 0;
         nFpsTicks = 0;
     }
-    if (hJoyPollWindow != NULL && iDlgJoystickId != -1) {
+    if (hJoyPollWindow != NULL && iDlgJoystickId != NO_JOYSTICK) {
         nJoyPollTicks++;
         if (nJoyPollTicks >= 10) {
             /* Controller page open: look for a joystick button 6 times a second */
@@ -872,15 +848,18 @@ void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD dwUser, DWORD
 }
 
 /* 0x404BA0
-   Pad bits of keyboard and joystick in the order of the PlayStation pad: 0x1000 up, 0x4000 down, 0x8000 left,
-   0x2000 right, 0x40 jump, 0x20 whip, 0x80 tongue, 4 run.
-   Also sets cLastKey (typed character or arrow key) */
+   Pad bits (PSP_*) of keyboard and joystick. Also sets cLastKey (typed character or arrow key) */
 int WIN_PollKeyboardAndJoystick(int nPad)
 {
-    int uPad;
+    static const int aKeyPadBits[NUM_KEY_BINDINGS] = {PSP_UP,    PSP_DOWN,   PSP_LEFT,   PSP_RIGHT,
+                                                      PSP_CROSS, PSP_CIRCLE, PSP_SQUARE, PSP_L1};
+    /* The tongue button also counts as "select", the X (stop) button of the 3DO pad */
+    static const int aJoyPadBits[NUM_JOY_BINDINGS] = {PSP_CROSS, PSP_CIRCLE, PSP_SQUARE | PSP_SELECT, PSP_L1};
+    int pad;
+    int i;
     JOYINFOEX joyInfo;
 
-    uPad = 0;
+    pad = 0;
     /* Game window has no focus, or its menu bar is open */
     if (bInputActive == 0) {
         return 0;
@@ -889,78 +868,53 @@ int WIN_PollKeyboardAndJoystick(int nPad)
     if (cQueuedKey != 0) {
         cQueuedKey = 0;
     }
-    else if ((GetAsyncKeyState(VK_LEFT) & 1) != 0) {
-        /* No character typed: arrow keys, as their key codes 0x25 to 0x28 */
+    else if (KEY_WAS_PRESSED(VK_LEFT)) {
+        /* No character typed: arrow keys */
         cLastKey = VK_LEFT;
     }
-    else if ((GetAsyncKeyState(VK_RIGHT) & 1) != 0) {
+    else if (KEY_WAS_PRESSED(VK_RIGHT)) {
         cLastKey = VK_RIGHT;
     }
-    else if ((GetAsyncKeyState(VK_UP) & 1) != 0) {
+    else if (KEY_WAS_PRESSED(VK_UP)) {
         cLastKey = VK_UP;
     }
-    else if ((GetAsyncKeyState(VK_DOWN) & 1) != 0) {
+    else if (KEY_WAS_PRESSED(VK_DOWN)) {
         cLastKey = VK_DOWN;
     }
     /* No pad while a password is typed, so letters do not move the menu */
     if (bTypingPassword == 0) {
-        if ((GetAsyncKeyState(aKeyBindings[0].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad = 0x1000;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[1].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 0x4000;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[2].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 0x8000;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[3].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 0x2000;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[4].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 0x40;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[5].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 0x20;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[6].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 0x80;
-        }
-        if ((GetAsyncKeyState(aKeyBindings[7].kb_uKey & 0xff) & 0x8000) != 0) {
-            uPad += 4;
+        for (i = 0; i < NUM_KEY_BINDINGS; i++) {
+            if (KEY_IS_DOWN(LOBYTE(aKeyBindings[i].kb_uKey))) {
+                pad += aKeyPadBits[i];
+            }
         }
     }
+    /* Bug in the game: added, not combined with |. The same direction or button on keyboard and joystick together
+       gives another one: up + up = right */
     if (iJoystickId != -1) {
         memset(&joyInfo, 0, sizeof(joyInfo));
         joyInfo.dwSize = sizeof(joyInfo);
         joyInfo.dwFlags = JOY_RETURNX | JOY_RETURNY | JOY_RETURNBUTTONS;
         joyGetPosEx(iJoystickId, &joyInfo);
-        if ((joyInfo.dwButtons & aJoyBindings[0].kb_uKey) != 0) {
-            uPad += 0x40;
-        }
-        if ((joyInfo.dwButtons & aJoyBindings[1].kb_uKey) != 0) {
-            uPad += 0x20;
-        }
-        /* Button "Lash" also sets 0x100, the X (stop) button of the 3DO pad */
-        if ((joyInfo.dwButtons & aJoyBindings[2].kb_uKey) != 0) {
-            uPad += 0x180;
-        }
-        if ((joyInfo.dwButtons & aJoyBindings[3].kb_uKey) != 0) {
-            uPad += 4;
+        for (i = 0; i < NUM_JOY_BINDINGS; i++) {
+            if ((joyInfo.dwButtons & aJoyBindings[i].kb_uKey) != 0) {
+                pad += aJoyPadBits[i];
+            }
         }
         if (joyInfo.dwYpos < nJoyCenterY - nJoyDeadZoneY) {
-            uPad += 0x1000;
+            pad += PSP_UP;
         }
-        if (nJoyCenterY + nJoyDeadZoneY < joyInfo.dwYpos) {
-            uPad += 0x4000;
+        if (joyInfo.dwYpos > nJoyCenterY + nJoyDeadZoneY) {
+            pad += PSP_DOWN;
         }
         if (joyInfo.dwXpos < nJoyCenterX - nJoyDeadZoneX) {
-            uPad += 0x8000;
+            pad += PSP_LEFT;
         }
-        if (nJoyCenterX + nJoyDeadZoneX < joyInfo.dwXpos) {
-            uPad += 0x2000;
+        if (joyInfo.dwXpos > nJoyCenterX + nJoyDeadZoneX) {
+            pad += PSP_RIGHT;
         }
     }
-    return uPad;
+    return pad;
 }
 
 /* 0x404E00
@@ -983,25 +937,25 @@ char *WIN_GetResourceString(uint uID)
 void WIN_LoadGameStrings(void)
 {
     pResStringCursor = acResStrings;
-    nResStringSpace = 0x2000;
-    pszUpDown = WIN_GetResourceString(20);
-    pszEnterPassword = WIN_GetResourceString(21);
-    pszEnter = WIN_GetResourceString(22);
-    pszUsePassword = WIN_GetResourceString(23);
-    pszEsc = WIN_GetResourceString(24);
-    pszCancel = WIN_GetResourceString(25);
-    pszWRONG = WIN_GetResourceString(26);
-    pszStart = WIN_GetResourceString(27);
-    pszPassword = WIN_GetResourceString(28);
-    pszExit = WIN_GetResourceString(29);
-    pszDemo = WIN_GetResourceString(30);
-    pszPressJump = WIN_GetResourceString(31);
-    pszGuideTurnOnTV = WIN_GetResourceString(32);
-    pszGuideControls = WIN_GetResourceString(33);
-    pszGuideEnterLevel = WIN_GetResourceString(34);
-    pszPressAnyKey = WIN_GetResourceString(35);
-    pszExitConfirmation = WIN_GetResourceString(41);
-    pszRestartConfirmation = WIN_GetResourceString(42);
+    nResStringSpace = sizeof(acResStrings);
+    pszUpDown = WIN_GetResourceString(IDS_UP_DOWN);
+    pszEnterPassword = WIN_GetResourceString(IDS_ENTER_PASSWORD);
+    pszEnter = WIN_GetResourceString(IDS_ENTER);
+    pszUsePassword = WIN_GetResourceString(IDS_USE_PASSWORD);
+    pszEsc = WIN_GetResourceString(IDS_ESC);
+    pszCancel = WIN_GetResourceString(IDS_CANCEL);
+    pszWRONG = WIN_GetResourceString(IDS_WRONG);
+    pszStart = WIN_GetResourceString(IDS_START);
+    pszPassword = WIN_GetResourceString(IDS_PASSWORD);
+    pszExit = WIN_GetResourceString(IDS_EXIT);
+    pszDemo = WIN_GetResourceString(IDS_DEMO);
+    pszPressJump = WIN_GetResourceString(IDS_PRESS_JUMP);
+    pszGuideTurnOnTV = WIN_GetResourceString(IDS_GUIDE_TURN_ON_TV);
+    pszGuideControls = WIN_GetResourceString(IDS_GUIDE_CONTROLS);
+    pszGuideEnterLevel = WIN_GetResourceString(IDS_GUIDE_ENTER_LEVEL);
+    pszPressAnyKey = WIN_GetResourceString(IDS_PRESS_ANY_KEY);
+    pszExitConfirmation = WIN_GetResourceString(IDS_EXIT_CONFIRMATION);
+    pszRestartConfirmation = WIN_GetResourceString(IDS_RESTART_CONFIRMATION);
 }
 
 /* 0x404F70
@@ -1011,40 +965,36 @@ void WIN_RequestClose(void)
     PostMessageA(hMainWindow, WM_CLOSE, 0, 0);
 }
 
-/* 0x404F90
-   Ends the sound and game threads: asks them to stop, kills them after 2 seconds */
-void WIN_KillGameThreads(void)
+/* Waits until a thread has ended. After 2 seconds it is killed */
+static void WIN_EndThread(HANDLE *phThread, char *killedMessage)
 {
     DWORD tStart;
     DWORD exitCode;
 
+    tStart = GetTickCount();
+    while (GetExitCodeThread(*phThread, &exitCode) != 0 && exitCode == STILL_ACTIVE) {
+        Sleep(0);
+        if (GetTickCount() - tStart > 2000) {
+            TerminateThread(*phThread, 0);
+            OutputDebugStringA(killedMessage);
+        }
+    }
+    CloseHandle(*phThread);
+    *phThread = NULL;
+}
+
+/* 0x404F90
+   Ends the sound and game threads */
+void WIN_KillGameThreads(void)
+{
     WIN_StopAvi();
     if (hSoundThread != NULL) {
         bStreamThreadQuit = 1;
-        tStart = GetTickCount();
-        /* Give the thread 2 seconds, then kill it */
-        while (GetExitCodeThread(hSoundThread, &exitCode) != 0 && exitCode == STILL_ACTIVE) {
-            Sleep(0);
-            if (GetTickCount() - tStart > 2000) {
-                TerminateThread(hSoundThread, 0);
-                OutputDebugStringA("Ended MusicThread by termination\n");
-            }
-        }
-        CloseHandle(hSoundThread);
-        hSoundThread = NULL;
+        WIN_EndThread(&hSoundThread, "Ended MusicThread by termination\n");
     }
     if (hGameThread != NULL) {
         bQuitGame = 2;
-        tStart = GetTickCount();
-        while (GetExitCodeThread(hGameThread, &exitCode) != 0 && exitCode == STILL_ACTIVE) {
-            Sleep(0);
-            if (GetTickCount() - tStart > 2000) {
-                TerminateThread(hGameThread, 0);
-                OutputDebugStringA("Ended GameThread by termination\n");
-            }
-        }
-        CloseHandle(hGameThread);
-        hGameThread = NULL;
+        WIN_EndThread(&hGameThread, "Ended GameThread by termination\n");
     }
 }
 
@@ -1070,8 +1020,7 @@ BOOL WIN_FrameLimiter(void)
         uNextFrameTime = now;
         return 1;
     }
-    /* 33 ms per frame */
-    uNextFrameTime += 33;
+    uNextFrameTime += FRAME_TIME_MS;
     late = now - uNextFrameTime;
     /* More than 10 frames late: start counting again */
     if (late > 332) {
@@ -1080,7 +1029,7 @@ BOOL WIN_FrameLimiter(void)
     }
     /* More than one frame late: skip drawing */
     if (late >= 0) {
-        return late < 33;
+        return late < FRAME_TIME_MS;
     }
     /* Too early: wait */
     while ((int)now < (int)uNextFrameTime) {
@@ -1101,56 +1050,57 @@ void WIN_RepaintIfNeeded(void)
     }
 }
 
+/* The user must be able to reach the menu bar */
+static void WIN_ShowMenuInFullscreen(void)
+{
+    if (iScreenMode == SCM_FULLSCREEN) {
+        GFX_SetScreenMode(SCM_FULLSCREEN_MENU);
+    }
+}
+
 /* 0x4051D0
    Pauses game, sound and video; leaves fullscreen without menu */
 void WIN_PauseGame(void)
 {
-    if (bGameActive != 0 && bShowingErrorBox == 0) {
-        if (hAviWindow != NULL) {
-            WIN_PauseAvi();
-            if (iScreenMode == 2) {
-                GFX_SetScreenMode(1);
-            }
-            bGameActive = 0;
-            return;
-        }
-        if (GAME_RequestPause() != 0) {
-            SND_PauseStreamThread();
-            if (iScreenMode == 2) {
-                GFX_SetScreenMode(1);
-            }
-            bGameActive = 0;
-        }
+    if (bGameActive == 0 || bShowingErrorBox != 0) {
+        return;
     }
+    if (hAviWindow != NULL) {
+        WIN_PauseAvi();
+    }
+    else if (GAME_RequestPause() != 0) {
+        SND_PauseStreamThread();
+    }
+    else {
+        return;
+    }
+    WIN_ShowMenuInFullscreen();
+    bGameActive = 0;
 }
 
 /* 0x405240
    Ends the pause: sound, video or game go on. (Was RestartGame, but nothing is restarted) */
 void WIN_ResumeGame(void)
 {
-    int y;
-
-    if (bGameActive == 0) {
-        if (hAviWindow != NULL) {
-            /* Paused during a video */
-            if (iScreenMode == 1) {
-                GFX_SetScreenMode(2);
-            }
-            WIN_ResumeAvi();
-            bGameActive = 1;
-            return;
+    if (bGameActive != 0) {
+        return;
+    }
+    if (hAviWindow != NULL) {
+        /* Paused during a video */
+        if (iScreenMode == SCM_FULLSCREEN_MENU) {
+            GFX_SetScreenMode(SCM_FULLSCREEN);
         }
-        /* Black 320 x 240 picture */
-        for (y = 0; y < 240; y++) {
-            memset(pDibBits + y * 1024, 0, 320 * sizeof(ushort));
-        }
-        if (iScreenMode == 1) {
-            GFX_SetScreenMode(2);
+        WIN_ResumeAvi();
+    }
+    else {
+        GFX_FillFrameBlack();
+        if (iScreenMode == SCM_FULLSCREEN_MENU) {
+            GFX_SetScreenMode(SCM_FULLSCREEN);
         }
         SND_ResumeStreamThread();
         GAME_ClearPause();
-        bGameActive = 1;
     }
+    bGameActive = 1;
 }
 
 /* 0x4052D0
@@ -1158,9 +1108,7 @@ void WIN_ResumeGame(void)
 int WIN_ExitGameConfirm(void)
 {
     WIN_PauseGame();
-    if (iScreenMode == 2) {
-        GFX_SetScreenMode(1);
-    }
+    WIN_ShowMenuInFullscreen();
     return MessageBoxA(hMainWindow, pszExitConfirmation, szSoundErrorTitle, MB_OKCANCEL | MB_ICONEXCLAMATION) == IDOK;
 }
 
@@ -1169,9 +1117,7 @@ int WIN_ExitGameConfirm(void)
 int WIN_NewGameConfirm(void)
 {
     WIN_PauseGame();
-    if (iScreenMode == 2) {
-        GFX_SetScreenMode(1);
-    }
+    WIN_ShowMenuInFullscreen();
     return MessageBoxA(hMainWindow, pszRestartConfirmation, szSoundErrorTitle, MB_OKCANCEL | MB_ICONEXCLAMATION) ==
            IDOK;
 }
@@ -1197,62 +1143,52 @@ void DEBUG_Printf(char *format, ...)
 {
 }
 
-/* 0x4053A0
-   Pause picture: saves the frame, darkens it and copies the big PAUSED bitmap over it */
-void GFX_DrawPauseOverlay(void)
+/* Copies a picture to the frame. The colour of its first pixel is transparent */
+static void GFX_CopyKeyedImage(ushort *dest, ushort *image, int width, int height)
 {
     int x;
     int y;
-    ushort *line;
     ushort pixel;
 
-    /* Save the frame to VRAM row 240 */
-    for (y = 0; y < 240; y++) {
-        memcpy(pDibBits + (240 + y) * 1024, pDibBits + y * 1024, 320 * sizeof(ushort));
-    }
-    /* Half brightness */
-    for (y = 0; y < 240; y++) {
-        line = pDibBits + (240 + y) * 1024;
-        for (x = 0; x < 320; x++) {
-            line[x] = (line[x] & 0x7bde) >> 1;
-        }
-    }
-    /* 138 x 27 picture at 91, 106; the first pixel is the transparent colour */
-    for (y = 0; y < 27; y++) {
-        line = pDibBits + (240 + 106 + y) * 1024 + 91;
-        for (x = 0; x < 138; x++) {
-            pixel = aPausedImage[y * 138 + x];
-            if (pixel != aPausedImage[0]) {
-                line[x] = pixel;
+    for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
+            pixel = image[y * width + x];
+            if (pixel != image[0]) {
+                dest[y * VRAM_WIDTH + x] = pixel;
             }
         }
     }
 }
 
-/* 0x405450
-   Clears VRAM rows 0-239 (x 0-319) and draws the 160x21 BGR555 image at 0x453510 at (80, 109); first pixel
-   value = transparent key */
-void GFX_DrawBanner(void)
+/* 0x4053A0
+   Pause picture: saves the frame, darkens the copy and puts the big PAUSED picture in its middle */
+void GFX_DrawPauseOverlay(void)
 {
     int x;
     int y;
     ushort *line;
-    ushort pixel;
 
-    /* Clear 320 x 240 */
-    for (y = 0; y < 240; y++) {
-        memset(pDibBits + y * 1024, 0, 320 * sizeof(ushort));
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        memcpy(SAVED_FRAME_LINE(y), FRAME_LINE(y), SCREEN_WIDTH * sizeof(ushort));
     }
-    /* 160 x 21 picture, the first pixel is the transparent colour */
-    for (y = 0; y < 21; y++) {
-        line = pDibBits + (109 + y) * 1024 + 80;
-        for (x = 0; x < 160; x++) {
-            pixel = aBannerImage[y * 160 + x];
-            if (pixel != aBannerImage[0]) {
-                line[x] = pixel;
-            }
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        line = SAVED_FRAME_LINE(y);
+        for (x = 0; x < SCREEN_WIDTH; x++) {
+            line[x] = RGB555_HALF(line[x]);
         }
     }
+    GFX_CopyKeyedImage(SAVED_FRAME_LINE((SCREEN_HEIGHT - PAUSED_IMAGE_HEIGHT) / 2) +
+                           (SCREEN_WIDTH - PAUSED_IMAGE_WIDTH) / 2,
+                       aPausedImage, PAUSED_IMAGE_WIDTH, PAUSED_IMAGE_HEIGHT);
+}
+
+/* 0x405450
+   Black screen with the "loading" picture in the middle */
+void GFX_DrawBanner(void)
+{
+    GFX_FillFrameBlack();
+    GFX_CopyKeyedImage(FRAME_LINE((SCREEN_HEIGHT - BANNER_IMAGE_HEIGHT) / 2) + (SCREEN_WIDTH - BANNER_IMAGE_WIDTH) / 2,
+                       aBannerImage, BANNER_IMAGE_WIDTH, BANNER_IMAGE_HEIGHT);
 }
 
 /* 0x4054C0
@@ -1264,8 +1200,8 @@ void GFX_ChangeResolution(int width, int height)
     RECT rect;
     WINDOWPLACEMENT placement;
 
-    if (iScreenMode != 0) {
-        GFX_SetScreenMode(0);
+    if (iScreenMode != SCM_WINDOW) {
+        GFX_SetScreenMode(SCM_WINDOW);
     }
     rect.left = 0;
     rect.top = 0;
@@ -1277,7 +1213,7 @@ void GFX_ChangeResolution(int width, int height)
     memset(&placement, 0, sizeof(placement));
     placement.length = sizeof(placement);
     GetWindowPlacement(hMainWindow, &placement);
-    placement.rcNormalPosition.left = (((GetSystemMetrics(SM_CXSCREEN) - w) / 2 + 2) & ~3) - nWindowFrameWidth;
+    placement.rcNormalPosition.left = ROUND_DOWN((GetSystemMetrics(SM_CXSCREEN) - w) / 2 + 2, 4) - nWindowFrameWidth;
     placement.rcNormalPosition.top = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
     placement.rcNormalPosition.right = w + placement.rcNormalPosition.left;
     placement.rcNormalPosition.bottom = h + placement.rcNormalPosition.top;
@@ -1356,7 +1292,7 @@ HBITMAP WIN_LoadBitmapResource(HMODULE hModule, char *lpName, HPALETTE *pPalette
 }
 
 /* 0x405700
-   Opens the "Debug Vram" window: the whole 1024 x 512 video memory */
+   Opens the "Debug Vram" window: the whole video memory */
 int DEBUG_CreateVRAMWindow(void)
 {
     int x;
@@ -1365,14 +1301,14 @@ int DEBUG_CreateVRAMWindow(void)
 
     rect.left = 0;
     rect.top = 0;
-    rect.right = 1024;
-    rect.bottom = 512;
+    rect.right = VRAM_WIDTH;
+    rect.bottom = VRAM_HEIGHT;
     AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, 0);
-    if (GetSystemMetrics(SM_CXSCREEN) <= 1024) {
+    if (GetSystemMetrics(SM_CXSCREEN) <= VRAM_WIDTH) {
         x = -nWindowFrameWidth;
     }
     else {
-        x = (GetSystemMetrics(SM_CXSCREEN) - 1024) / 2;
+        x = (GetSystemMetrics(SM_CXSCREEN) - VRAM_WIDTH) / 2;
     }
     style = WS_OVERLAPPEDWINDOW;
     if (bIsVramWndOpen == 0) {
@@ -1507,11 +1443,7 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     WNDCLASSA mainClass;
     MSG msg;
     WINDOWPLACEMENT placement;
-    JOYINFO joyPos;
-    JOYCAPSA joyCaps;
-    bool bLauncherOk;
     int length;
-    int i;
 
     hAppInstance = hInstance;
     bGameActive = 0;
@@ -1530,34 +1462,34 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     InitCommonControls();
 
     /* All texts of the window come from the string table */
-    LoadStringA(hAppInstance, 1, szWindowTitle, 128);
-    LoadStringA(hAppInstance, 2, szWindowClass, 128);
+    LoadStringA(hAppInstance, IDS_WINDOW_TITLE, szWindowTitle, 128);
+    LoadStringA(hAppInstance, IDS_WINDOW_CLASS, szWindowClass, 128);
     /* Help file: current directory + name from the resources */
-    GetCurrentDirectoryA(260, szHelpFilePath);
+    GetCurrentDirectoryA(MAX_PATH, szHelpFilePath);
     length = strlen(szHelpFilePath);
     if (szHelpFilePath[length - 1] != '\\') {
         szHelpFilePath[length] = '\\';
         length++;
         szHelpFilePath[length] = '\0';
     }
-    LoadStringA(hAppInstance, 3, szHelpFilePath + length, 260 - length);
-    LoadStringA(hAppInstance, 6, sz60HzTimerErr, 128);
-    LoadStringA(hAppInstance, 12, szUnusedString12, 128);
-    LoadStringA(hAppInstance, 17, szDirectDrawRequired, 128);
-    LoadStringA(hAppInstance, 19, szErrMsgBuffer, 128);
-    LoadStringA(hAppInstance, 36, szErrGexCouldNotOpenFile, 128);
-    LoadStringA(hAppInstance, 38, szErrNoBrowser, 128);
-    LoadStringA(hAppInstance, 39, szReadmeError, 128);
-    LoadStringA(hAppInstance, 40, szRunLOADERErr, 128);
-    LoadStringA(hAppInstance, 43, szSoundDeviceInUse, 256);
-    LoadStringA(hAppInstance, 7, szDisplayPageTitle, 32);
-    LoadStringA(hAppInstance, 8, szSoundPageTitle, 32);
-    LoadStringA(hAppInstance, 9, szControllerPageTitle, 32);
-    LoadStringA(hAppInstance, 10, szKeyboardPageTitle, 32);
-    LoadStringA(hAppInstance, 11, szOptionsTitle, 32);
-    LoadStringA(hAppInstance, 13, szButtonNameFormat, 32);
+    LoadStringA(hAppInstance, IDS_HELP_FILE, szHelpFilePath + length, MAX_PATH - length);
+    LoadStringA(hAppInstance, IDS_60HZ_TIMER_ERROR, sz60HzTimerErr, 128);
+    LoadStringA(hAppInstance, IDS_UNUSED_12, szUnusedString12, 128);
+    LoadStringA(hAppInstance, IDS_DIRECTDRAW_REQUIRED, szDirectDrawRequired, 128);
+    LoadStringA(hAppInstance, IDS_NO_MEMORY, szErrMsgBuffer, 128);
+    LoadStringA(hAppInstance, IDS_FILE_ERROR, szErrGexCouldNotOpenFile, 128);
+    LoadStringA(hAppInstance, IDS_NO_BROWSER, szErrNoBrowser, 128);
+    LoadStringA(hAppInstance, IDS_README_ERROR, szReadmeError, 128);
+    LoadStringA(hAppInstance, IDS_RUN_LOADER, szRunLOADERErr, 128);
+    LoadStringA(hAppInstance, IDS_SOUND_DEVICE_IN_USE, szSoundDeviceInUse, 256);
+    LoadStringA(hAppInstance, IDS_DISPLAY_PAGE, szDisplayPageTitle, 32);
+    LoadStringA(hAppInstance, IDS_SOUND_PAGE, szSoundPageTitle, 32);
+    LoadStringA(hAppInstance, IDS_CONTROLLER_PAGE, szControllerPageTitle, 32);
+    LoadStringA(hAppInstance, IDS_KEYBOARD_PAGE, szKeyboardPageTitle, 32);
+    LoadStringA(hAppInstance, IDS_OPTIONS_TITLE, szOptionsTitle, 32);
+    LoadStringA(hAppInstance, IDS_BUTTON_NAME, szButtonNameFormat, 32);
 
-    bIsWinNT = (GetVersion() & 0x80000000) == 0;
+    bIsWinNT = IS_WINDOWS_NT();
     WIN_LoadSettingsFromRegistry();
 
     /* Already running: bring that window to the front and quit */
@@ -1572,24 +1504,12 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
         return 0;
     }
 
-    /* The launcher must pass this 23-character text; its first character is not compared */
-    bLauncherOk = false;
-    if (strlen(lpCmdLine) == 23) {
-        for (i = 1; i < 24; i++) {
-            if (lpCmdLine[i] != szLauncherCmdlineArg[i]) {
-                break;
-            }
-        }
-        if (i == 24) {
-            bLauncherOk = true;
-        }
-    }
-    if (!bLauncherOk) {
-        ERR_SpawnErrorBox(2, szRunLOADERErr);
+    /* The launcher must pass this text; its first character is not compared */
+    if (strlen(lpCmdLine) != LAUNCHER_ARG_LENGTH || strcmp(lpCmdLine + 1, szLauncherCmdlineArg + 1) != 0) {
+        ERR_SpawnErrorBox(ERB_FATAL, szRunLOADERErr);
         GAME_Exit();
     }
-    /* First character 'J': use joystick 0 */
-    if (lpCmdLine[0] == 'J') {
+    if (lpCmdLine[0] == LAUNCHER_USE_JOYSTICK) {
         bJoystickRequested = 1;
     }
 
@@ -1647,7 +1567,7 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     UpdateWindow(hMainWindow);
     hMainMenu = GetMenu(hMainWindow);
     if (GFX_MakeDirectDrawInterface() == 0) {
-        ERR_SpawnErrorBox(2, szDirectDrawRequired);
+        ERR_SpawnErrorBox(ERB_FATAL, szDirectDrawRequired);
         GAME_Exit();
     }
     GFX_CreateDisplayBuffers();
@@ -1664,29 +1584,21 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     SND_LoadSfxFile();
     InitializeCriticalSection(&csUnused);
 
-    bJoystickPresent = 0;
-    if (joyGetNumDevs() != 0 && joyGetDevCapsA(JOYSTICKID1, &joyCaps, sizeof(joyCaps)) == JOYERR_NOERROR &&
-        joyGetPos(JOYSTICKID1, &joyPos) == JOYERR_NOERROR) {
-        bJoystickPresent = 1;
-        nJoyCenterX = (joyCaps.wXmax - joyCaps.wXmin) >> 1;
-        nJoyDeadZoneX = (joyCaps.wXmax - joyCaps.wXmin) / 5;
-        nJoyCenterY = (joyCaps.wYmax - joyCaps.wYmin) >> 1;
-        /* (Bug: subtracts the minimum of X, not of Y) */
-        nJoyDeadZoneY = (joyCaps.wYmax - joyCaps.wXmin) / 5;
-    }
+    WIN_FindJoystick();
     if (bJoystickPresent == 0) {
-        iJoystickId = -1;
+        iJoystickId = NO_JOYSTICK;
     }
     else if (bJoystickRequested != 0) {
-        iJoystickId = 0;
+        iJoystickId = JOYSTICKID1;
     }
     WIN_SaveSettingsToRegistry();
     WIN_LoadGameStrings();
 
-    /* 17 ms timer = uVblankCount */
-    if (timeBeginPeriod(17) != TIMERR_NOERROR ||
-        (idVblankTimer = timeSetEvent(17, 17, WIN_VblankTimerProc, 0, TIME_PERIODIC)) == 0) {
-        ERR_SpawnErrorBox(2, sz60HzTimerErr);
+    if (timeBeginPeriod(TIMER_TICK_MS) == TIMERR_NOERROR) {
+        idVblankTimer = timeSetEvent(TIMER_TICK_MS, TIMER_TICK_MS, WIN_VblankTimerProc, 0, TIME_PERIODIC);
+    }
+    if (idVblankTimer == 0) {
+        ERR_SpawnErrorBox(ERB_FATAL, sz60HzTimerErr);
         GAME_Exit();
     }
     /* The game runs in its own thread */
@@ -1704,10 +1616,10 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
             if (bChangingScreenMode != 0) {
                 continue;
             }
-            /* Alt or F10: out of fullscreen */
-            if (iScreenMode == 2 && msg.message == WM_SYSKEYDOWN) {
+            /* Alt or F10: the menu bar */
+            if (iScreenMode == SCM_FULLSCREEN && msg.message == WM_SYSKEYDOWN) {
                 WIN_PauseGame();
-                GFX_SetScreenMode(1);
+                GFX_SetScreenMode(SCM_FULLSCREEN_MENU);
             }
         }
         DispatchMessageA(&msg);
@@ -1717,7 +1629,7 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
 }
 
 /* 0x4063D0
-   Error box. code 0 = message, go on; 1 = Retry/Cancel; 2 = fatal. Cancel and fatal end the program */
+   Error box, code = ERB_*. Cancel and ERB_FATAL end the program */
 void ERR_SpawnErrorBox(int code, char *format, ...)
 {
     HWND hWnd;
@@ -1726,9 +1638,9 @@ void ERR_SpawnErrorBox(int code, char *format, ...)
     int bContinue;
 
     bShowingErrorBox = code;
-    if (code != 0) {
+    if (code != ERB_MESSAGE) {
         /* Out of fullscreen, or the box is not visible */
-        GFX_SetScreenMode(0);
+        GFX_SetScreenMode(SCM_WINDOW);
     }
     va_start(args, format);
     wvsprintfA(szErrorText, format, args);
@@ -1738,14 +1650,14 @@ void ERR_SpawnErrorBox(int code, char *format, ...)
         hWnd = hMainWindow;
     }
     switch (bShowingErrorBox) {
-    case 0:
+    case ERB_MESSAGE:
         MessageBoxA(hWnd, szErrorText, szSoundErrorTitle, MB_ICONEXCLAMATION);
         bContinue = 1;
         break;
-    case 1:
+    case ERB_RETRY:
         bContinue = MessageBoxA(hWnd, szErrorText, szSoundErrorTitle, MB_RETRYCANCEL | MB_ICONSTOP) != IDCANCEL;
         break;
-    case 2:
+    case ERB_FATAL:
         MessageBoxA(hWnd, szErrorText, szSoundErrorTitle, MB_ICONSTOP);
         bContinue = 0;
         break;
@@ -1770,7 +1682,7 @@ void ERR_SpawnErrorBox(int code, char *format, ...)
 void GAME_Exit(void)
 {
     WIN_SaveSettingsToRegistry();
-    GFX_SetScreenMode(0);
+    GFX_SetScreenMode(SCM_WINDOW);
     if (hMainWindow != NULL) {
         WinHelpA(hMainWindow, NULL, HELP_QUIT, 0);
     }
@@ -1782,7 +1694,7 @@ void GAME_Exit(void)
     DEBUG_DestroyVRAMWindow();
     if (idVblankTimer != 0) {
         timeKillEvent(idVblankTimer);
-        timeEndPeriod(17);
+        timeEndPeriod(TIMER_TICK_MS);
         DeleteCriticalSection(&csUnused);
         idVblankTimer = 0;
     }
@@ -1830,273 +1742,257 @@ void GAME_Exit(void)
     exit(0);
 }
 
-/* 0x4066D0
-   Sets up the memory DC, the palette, the frame buffer in a file mapping and the font */
-void GFX_CreateDisplayBuffers(void)
+/* The palette of the window and that of the 8-bit picture have the same colours */
+static void GFX_SetPaletteEntry(int entry, int red, int green, int blue, int flags)
 {
+    logicalPalette.palPalEntry[entry].peRed = red;
+    logicalPalette.palPalEntry[entry].peGreen = green;
+    logicalPalette.palPalEntry[entry].peBlue = blue;
+    logicalPalette.palPalEntry[entry].peFlags = flags;
+    bitmapInfo.bmiColors[entry].rgbRed = red;
+    bitmapInfo.bmiColors[entry].rgbGreen = green;
+    bitmapInfo.bmiColors[entry].rgbBlue = blue;
+    bitmapInfo.bmiColors[entry].rgbReserved = flags;
+}
+
+/* Which of the levels in the palette is nearest to one part of a colour (0-31) */
+static int GFX_GetPaletteLevel(int part, int nLevels)
+{
+    return max((part * nLevels - nLevels / 2) / 31, 0);
+}
+
+/* 256 colours: the 20 system colours at both ends, between them 6 x 9 x 4 levels of red, green and blue */
+static void GFX_CreatePalette(void)
+{
+    PALETTEENTRY *colour;
     int i;
     int red;
     int green;
     int blue;
+
+    /* Two calls to get the 20 system colours */
+    SetSystemPaletteUse(hMainWindowDC, SYSPAL_NOSTATIC);
+    SetSystemPaletteUse(hMainWindowDC, SYSPAL_STATIC);
+    GetSystemPaletteEntries(hMainWindowDC, 0, SYSTEM_COLOURS, logicalPalette.palPalEntry);
+    GetSystemPaletteEntries(hMainWindowDC, LAST_SYSTEM_COLOURS, SYSTEM_COLOURS,
+                            logicalPalette.palPalEntry + LAST_SYSTEM_COLOURS);
+    for (i = 0; i < SYSTEM_COLOURS; i++) {
+        colour = &logicalPalette.palPalEntry[i];
+        GFX_SetPaletteEntry(i, colour->peRed, colour->peGreen, colour->peBlue, 0);
+        colour = &logicalPalette.palPalEntry[LAST_SYSTEM_COLOURS + i];
+        GFX_SetPaletteEntry(LAST_SYSTEM_COLOURS + i, colour->peRed, colour->peGreen, colour->peBlue, 0);
+    }
+    i = SYSTEM_COLOURS;
+    for (red = 0; red < RED_LEVELS; red++) {
+        for (green = 0; green < GREEN_LEVELS; green++) {
+            for (blue = 0; blue < BLUE_LEVELS; blue++) {
+                GFX_SetPaletteEntry(i, red * 255 / (RED_LEVELS - 1), green * 255 / (GREEN_LEVELS - 1),
+                                    blue * 255 / (BLUE_LEVELS - 1), PC_NOCOLLAPSE);
+                i++;
+            }
+        }
+    }
+    /* The rest is black */
+    for (; i < LAST_SYSTEM_COLOURS; i++) {
+        GFX_SetPaletteEntry(i, 0, 0, 0, PC_NOCOLLAPSE);
+    }
+    for (i = 0; i < _countof(aRgb15To8Lut); i++) {
+        red = GFX_GetPaletteLevel(RGB555_R(i), RED_LEVELS);
+        green = GFX_GetPaletteLevel(RGB555_G(i), GREEN_LEVELS);
+        blue = GFX_GetPaletteLevel(RGB555_B(i), BLUE_LEVELS);
+        aRgb15To8Lut[i] = SYSTEM_COLOURS + (red * GREEN_LEVELS + green) * BLUE_LEVELS + blue;
+    }
+    hPalette = CreatePalette((LOGPALETTE *)&logicalPalette);
+    hOldPalette = SelectPalette(hMainWindowDC, hPalette, 0);
+    RealizePalette(hMainWindowDC);
+}
+
+/* The picture as a bitmap of Windows. All of them use the same memory */
+static HBITMAP GFX_CreateFrameBitmap(void)
+{
+    HBITMAP hBitmap;
+
+    hBitmap = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
+                               hDisplayMemoryMapping, 0);
+    pVram = pDibBits;
+    return hBitmap;
+}
+
+/* 0x4066D0
+   Sets up the memory DC, the palette, the frame buffer in a file mapping and the font */
+void GFX_CreateDisplayBuffers(void)
+{
     LOGFONTA logFont;
+    DWORD *masks;
 
     hMainWindowDC = GetDC(hMainWindow);
     SetStretchBltMode(hMainWindowDC, COLORONCOLOR);
-    /* 1 MB shared by all three picture formats: 1024 x 512 pixels, 16 bits */
-    hDisplayMemoryMapping =
-        CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE | SEC_COMMIT, 0, 0x100000, NULL);
-    if (hDisplayMemoryMapping != NULL) {
-        memset(&bitmapInfo.bmiHeader, 0, sizeof(bitmapInfo.bmiHeader));
-        /* Two calls to get the 20 system colours */
-        SetSystemPaletteUse(hMainWindowDC, SYSPAL_NOSTATIC);
-        SetSystemPaletteUse(hMainWindowDC, SYSPAL_STATIC);
-        GetSystemPaletteEntries(hMainWindowDC, 0, 10, logicalPalette.palPalEntry);
-        GetSystemPaletteEntries(hMainWindowDC, 246, 10, logicalPalette.palPalEntry + 246);
-        /* Entries 0-9 and 246-255: system colours */
-        for (i = 0; i < 10; i++) {
-            bitmapInfo.bmiColors[i].rgbRed = logicalPalette.palPalEntry[i].peRed;
-            bitmapInfo.bmiColors[i].rgbGreen = logicalPalette.palPalEntry[i].peGreen;
-            bitmapInfo.bmiColors[i].rgbBlue = logicalPalette.palPalEntry[i].peBlue;
-            bitmapInfo.bmiColors[i].rgbReserved = 0;
-            logicalPalette.palPalEntry[i].peFlags = 0;
-            bitmapInfo.bmiColors[246 + i].rgbRed = logicalPalette.palPalEntry[246 + i].peRed;
-            bitmapInfo.bmiColors[246 + i].rgbGreen = logicalPalette.palPalEntry[246 + i].peGreen;
-            bitmapInfo.bmiColors[246 + i].rgbBlue = logicalPalette.palPalEntry[246 + i].peBlue;
-            bitmapInfo.bmiColors[246 + i].rgbReserved = 0;
-            logicalPalette.palPalEntry[246 + i].peFlags = 0;
-        }
-        /* Entries 10-225: 6 x 9 x 4 levels of red, green, blue */
-        i = 10;
-        for (red = 0; red < 6; red++) {
-            for (green = 0; green < 9; green++) {
-                for (blue = 0; blue < 4; blue++) {
-                    logicalPalette.palPalEntry[i].peRed = red * 255 / 5;
-                    logicalPalette.palPalEntry[i].peGreen = green * 255 / 8;
-                    logicalPalette.palPalEntry[i].peBlue = blue * 255 / 3;
-                    logicalPalette.palPalEntry[i].peFlags = PC_NOCOLLAPSE;
-                    bitmapInfo.bmiColors[i].rgbRed = red * 255 / 5;
-                    bitmapInfo.bmiColors[i].rgbGreen = green * 255 / 8;
-                    bitmapInfo.bmiColors[i].rgbBlue = blue * 255 / 3;
-                    bitmapInfo.bmiColors[i].rgbReserved = PC_NOCOLLAPSE;
-                    i++;
-                }
-            }
-        }
-        /* Entries 226-245: black */
-        for (; i < 246; i++) {
-            logicalPalette.palPalEntry[i].peRed = 0;
-            logicalPalette.palPalEntry[i].peGreen = 0;
-            logicalPalette.palPalEntry[i].peBlue = 0;
-            logicalPalette.palPalEntry[i].peFlags = PC_NOCOLLAPSE;
-            bitmapInfo.bmiColors[i].rgbRed = 0;
-            bitmapInfo.bmiColors[i].rgbGreen = 0;
-            bitmapInfo.bmiColors[i].rgbBlue = 0;
-            bitmapInfo.bmiColors[i].rgbReserved = PC_NOCOLLAPSE;
-        }
-        /* Table BGR555 -> palette entry */
-        for (i = 0; i < 0x8000; i++) {
-            red = ((i & 0x1f) * 6 - 3) / 31;
-            if (red < 0) {
-                red = 0;
-            }
-            else if (red > 30) {
-                red = 31;
-            }
-            green = (((i & 0x3e0) >> 5) * 9 - 4) / 31;
-            if (green < 0) {
-                green = 0;
-            }
-            else if (green > 30) {
-                green = 31;
-            }
-            blue = (((i & 0x7c00) >> 10) * 4 - 2) / 31;
-            if (blue < 0) {
-                blue = 0;
-            }
-            else if (blue > 30) {
-                blue = 31;
-            }
-            aRgb15To8Lut[i] = 10 + (red * 9 + green) * 4 + blue;
-        }
-        hPalette = CreatePalette((LOGPALETTE *)&logicalPalette);
-        hOldPalette = SelectPalette(hMainWindowDC, hPalette, 0);
-        RealizePalette(hMainWindowDC);
+    hDisplayMemoryMapping = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE | SEC_COMMIT, 0,
+                                               VRAM_WIDTH * VRAM_HEIGHT * sizeof(ushort), NULL);
+    if (hDisplayMemoryMapping == NULL) {
+        return;
+    }
+    memset(&bitmapInfo.bmiHeader, 0, sizeof(bitmapInfo.bmiHeader));
+    GFX_CreatePalette();
 
-        /* 8 bits: 2048 x 512, the same memory */
-        bitmapInfo.bmiHeader.biSize = sizeof(bitmapInfo.bmiHeader);
-        bitmapInfo.bmiHeader.biWidth = 2048;
-        bitmapInfo.bmiHeader.biHeight = -512;
-        bitmapInfo.bmiHeader.biPlanes = 1;
-        bitmapInfo.bmiHeader.biBitCount = 8;
-        bitmapInfo.bmiHeader.biCompression = BI_RGB;
-        bitmapInfo.bmiHeader.biSizeImage = 0;
-        bitmapInfo.bmiHeader.biClrUsed = 0;
-        bitmapInfo.bmiHeader.biClrImportant = 0;
-        hMemoryDC = CreateCompatibleDC(hMainWindowDC);
-        hDispBitmap8bit = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
-                                           hDisplayMemoryMapping, 0);
-        pVram = pDibBits;
+    /* 8 bits. The lines are as long as those with 16 bits: twice as many pixels */
+    bitmapInfo.bmiHeader.biSize = sizeof(bitmapInfo.bmiHeader);
+    bitmapInfo.bmiHeader.biWidth = VRAM_WIDTH * 2;
+    bitmapInfo.bmiHeader.biHeight = -VRAM_HEIGHT;
+    bitmapInfo.bmiHeader.biPlanes = 1;
+    bitmapInfo.bmiHeader.biBitCount = 8;
+    bitmapInfo.bmiHeader.biCompression = BI_RGB;
+    bitmapInfo.bmiHeader.biSizeImage = 0;
+    bitmapInfo.bmiHeader.biClrUsed = 0;
+    bitmapInfo.bmiHeader.biClrImportant = 0;
+    hMemoryDC = CreateCompatibleDC(hMainWindowDC);
+    hDispBitmap8bit = GFX_CreateFrameBitmap();
 
-        /* Font of the FPS text */
-        memset(&logFont, 0, sizeof(logFont));
-        logFont.lfHeight = 20;
-        logFont.lfPitchAndFamily = FF_ROMAN;
-        hGraphicInitFont = CreateFontIndirectA(&logFont);
-        hOldFont = SelectObject(hMemoryDC, hGraphicInitFont);
-        SetTextColor(hMemoryDC, RGB(255, 0, 0));
-        SetBkMode(hMemoryDC, TRANSPARENT);
+    /* Font of the FPS text */
+    memset(&logFont, 0, sizeof(logFont));
+    logFont.lfHeight = 20;
+    logFont.lfPitchAndFamily = FF_ROMAN;
+    hGraphicInitFont = CreateFontIndirectA(&logFont);
+    hOldFont = SelectObject(hMemoryDC, hGraphicInitFont);
+    SetTextColor(hMemoryDC, RGB(255, 0, 0));
+    SetBkMode(hMemoryDC, TRANSPARENT);
 
-        /* 16 bits, red 7C00, green 03E0, blue 001F */
-        memset(&bitmapInfo.bmiHeader, 0, sizeof(bitmapInfo.bmiHeader));
-        bitmapInfo.bmiHeader.biSize = sizeof(bitmapInfo.bmiHeader);
-        bitmapInfo.bmiHeader.biWidth = 1024;
-        bitmapInfo.bmiHeader.biHeight = -512;
-        bitmapInfo.bmiHeader.biPlanes = 1;
-        bitmapInfo.bmiHeader.biBitCount = 16;
-        bitmapInfo.bmiHeader.biCompression = BI_BITFIELDS;
-        ((DWORD *)bitmapInfo.bmiColors)[0] = 0x7c00;
-        ((DWORD *)bitmapInfo.bmiColors)[1] = 0x3e0;
-        ((DWORD *)bitmapInfo.bmiColors)[2] = 0x1f;
-        hDispBitmap16bit555 = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
-                                               hDisplayMemoryMapping, 0);
-        pVram = pDibBits;
+    /* 16 bits with 5 bits for each colour */
+    memset(&bitmapInfo.bmiHeader, 0, sizeof(bitmapInfo.bmiHeader));
+    bitmapInfo.bmiHeader.biSize = sizeof(bitmapInfo.bmiHeader);
+    bitmapInfo.bmiHeader.biWidth = VRAM_WIDTH;
+    bitmapInfo.bmiHeader.biHeight = -VRAM_HEIGHT;
+    bitmapInfo.bmiHeader.biPlanes = 1;
+    bitmapInfo.bmiHeader.biBitCount = 16;
+    bitmapInfo.bmiHeader.biCompression = BI_BITFIELDS;
+    masks = (DWORD *)bitmapInfo.bmiColors;
+    masks[0] = WIN555_RED;
+    masks[1] = WIN555_GREEN;
+    masks[2] = WIN555_BLUE;
+    hDispBitmap16bit555 = GFX_CreateFrameBitmap();
 
-        /* 16 bits, red F800, green 07E0, blue 001F */
-        ((DWORD *)bitmapInfo.bmiColors)[0] = 0xf800;
-        ((DWORD *)bitmapInfo.bmiColors)[1] = 0x7e0;
-        hDispBitmap16bit565 = CreateDIBSection(hMemoryDC, (BITMAPINFO *)&bitmapInfo, DIB_RGB_COLORS, (void **)&pDibBits,
-                                               hDisplayMemoryMapping, 0);
-        pVram = pDibBits;
+    /* 16 bits, 6 of them for green */
+    masks[0] = WIN565_RED;
+    masks[1] = WIN565_GREEN;
+    hDispBitmap16bit565 = GFX_CreateFrameBitmap();
 
-        /* Use the one of the current mode */
-        if (iVideoMode == ColorMode_RGB565) {
-            hSelectedDispBitmap = SelectObject(hMemoryDC, hDispBitmap16bit565);
-        }
-        else if (iVideoMode == ColorMode_RGB555) {
-            hSelectedDispBitmap = SelectObject(hMemoryDC, hDispBitmap16bit555);
-        }
-        else {
-            hSelectedDispBitmap = SelectObject(hMemoryDC, hDispBitmap8bit);
-        }
+    /* Use the one of the current mode */
+    if (iVideoMode == ColorMode_RGB565) {
+        hSelectedDispBitmap = SelectObject(hMemoryDC, hDispBitmap16bit565);
+    }
+    else if (iVideoMode == ColorMode_RGB555) {
+        hSelectedDispBitmap = SelectObject(hMemoryDC, hDispBitmap16bit555);
+    }
+    else {
+        hSelectedDispBitmap = SelectObject(hMemoryDC, hDispBitmap8bit);
     }
 }
 
 /* 0x406C00
-   Clears VRAM x 0-319, rows 0-239 to black unless iPaused == 1 */
+   Clears the frame, but not in the tick in which the game is paused */
 void GFX_ClearFrameBuffer(void)
 {
-    int y;
+    if (iPaused != PAUSE_REQUESTED) {
+        GFX_FillFrameBlack();
+    }
+}
 
-    if (iPaused != 1) {
-        for (y = 0; y < 240; y++) {
-            memset(pDibBits + y * 1024, 0, 320 * sizeof(ushort));
+/* Converts the visible part of the frame to the format of the desktop, in the same memory */
+static void GFX_ConvertFrame(void)
+{
+    int x;
+    int y;
+    ushort *line;
+
+    for (y = PICTURE_TOP; y < PICTURE_BOTTOM; y++) {
+        line = FRAME_LINE(y);
+        for (x = 0; x < SCREEN_WIDTH; x++) {
+            switch (iVideoMode) {
+            case ColorMode_Palette8:
+                ((byte *)line)[x] = aRgb15To8Lut[line[x] & ~RGB555_TRANSPARENT];
+                break;
+            case ColorMode_RGB555:
+                line[x] = MAKE_WIN555(RGB555_R(line[x]), RGB555_G(line[x]), RGB555_B(line[x]));
+                break;
+            case ColorMode_RGB565:
+                line[x] = MAKE_WIN565(RGB555_R(line[x]), RGB555_G(line[x]), RGB555_B(line[x]));
+                break;
+            }
         }
     }
 }
 
 /* 0x406C30
-   Shows the frame: converts VRAM rows 8-231 (x 0-319) in place to the format of the desktop (8 bits with a
-   table, 565, or 555 with red and blue swapped), draws the FPS text, stretches the picture to the window and
-   clears it with GFX_ClearFrameBuffer. When paused (2) the saved frame is copied first */
+   Shows the frame: converts it to the format of the desktop, draws the FPS text, stretches the picture to the
+   window and clears it. When paused the saved frame is copied first */
 void GFX_BlitToWindow(void)
 {
-    int x;
     int y;
-    ushort *line;
-    ushort pixel;
     int menuHeight;
     int srcY;
     int srcH;
     int dstW;
     int dstH;
 
-    if (bChangingScreenMode == 0) {
-        nFramesPresented++;
-        /* Paused: take the saved darkened picture again */
-        if (iPaused == 2) {
-            for (y = 8; y < 232; y++) {
-                memcpy(pDibBits + y * 1024, pDibBits + (240 + y) * 1024, 320 * sizeof(ushort));
-            }
-        }
-        if (hVramWndDC != NULL && hMemoryDC != NULL && bIsVramWndOpen != 0 && bVramWndFrozen == 0) {
-            /* Debug window: all of VRAM */
-            BitBlt(hVramWndDC, 0, 0, 1024, 512, hMemoryDC, 0, 0, SRCCOPY);
-            GdiFlush();
-        }
-        if (hMainWindowDC != NULL && hMemoryDC != NULL) {
-            if (iVideoMode == ColorMode_Palette8) {
-                /* 8 bits: one byte per pixel through the table */
-                for (y = 8; y < 232; y++) {
-                    line = pDibBits + y * 1024;
-                    for (x = 0; x < 320; x++) {
-                        ((byte *)line)[x] = aRgb15To8Lut[line[x] & 0x7fff];
-                    }
-                }
-            }
-            if (iVideoMode == ColorMode_RGB555) {
-                /* 555: swap red and blue */
-                for (y = 8; y < 232; y++) {
-                    line = pDibBits + y * 1024;
-                    for (x = 0; x < 320; x++) {
-                        pixel = line[x];
-                        line[x] = (pixel & 0x3e0) | ((pixel & 0x7c00) >> 10) | ((pixel & 0x1f) << 10);
-                    }
-                }
-            }
-            if (iVideoMode == ColorMode_RGB565) {
-                /* 565: swap red and blue, green one bit up */
-                for (y = 8; y < 232; y++) {
-                    line = pDibBits + y * 1024;
-                    for (x = 0; x < 320; x++) {
-                        pixel = line[x];
-                        line[x] = ((pixel & 0x3e0) << 1) | ((pixel & 0x7c00) >> 10) | ((pixel & 0x1f) << 11);
-                    }
-                }
-            }
-            if (bShowFps != 0) {
-                TextOutA(hMemoryDC, 145, 4, szFpsText, nFpsTextLen);
-            }
-            if (iScreenMode == 2) {
-                /* Fullscreen: rows 0-239, all 240 lines */
-                srcY = 0;
-                srcH = 240;
-                if (iDisplayModeCode == 0x320240) {
-                    dstW = 320;
-                    dstH = 240;
-                }
-                else {
-                    dstW = 640;
-                    dstH = 480;
-                }
-            }
-            else if (iScreenMode == 1) {
-                /* Fullscreen with menu: the menu covers the top, leave out as many lines */
-                menuHeight = (GetSystemMetrics(SM_CYMENU) + 1) & ~1;
-                if (iDisplayModeCode == 0x320240) {
-                    srcY = menuHeight;
-                    srcH = 240 - menuHeight;
-                    dstW = 320;
-                    dstH = 240 - menuHeight;
-                }
-                else {
-                    srcY = menuHeight / 2;
-                    srcH = 240 - menuHeight / 2;
-                    dstW = 640;
-                    dstH = 480 - menuHeight;
-                }
-            }
-            else {
-                /* Window: rows 8-231, only 224 lines */
-                srcY = 8;
-                srcH = 224;
-                dstW = iWindowClientW;
-                dstH = iWindowClientH;
-            }
-            StretchBlt(hMainWindowDC, 0, 0, dstW, dstH, hMemoryDC, 0, srcY, 320, srcH, SRCCOPY);
-            GdiFlush();
-            GFX_ClearFrameBuffer();
+    if (bChangingScreenMode != 0) {
+        return;
+    }
+    nFramesPresented++;
+    if (iPaused == PAUSE_ACTIVE) {
+        /* Take the saved darkened picture again */
+        for (y = PICTURE_TOP; y < PICTURE_BOTTOM; y++) {
+            memcpy(FRAME_LINE(y), SAVED_FRAME_LINE(y), SCREEN_WIDTH * sizeof(ushort));
         }
     }
+    if (hVramWndDC != NULL && hMemoryDC != NULL && bIsVramWndOpen != 0 && bVramWndFrozen == 0) {
+        /* Debug window: all of VRAM */
+        BitBlt(hVramWndDC, 0, 0, VRAM_WIDTH, VRAM_HEIGHT, hMemoryDC, 0, 0, SRCCOPY);
+        GdiFlush();
+    }
+    if (hMainWindowDC == NULL || hMemoryDC == NULL) {
+        return;
+    }
+    GFX_ConvertFrame();
+    if (bShowFps != 0) {
+        TextOutA(hMemoryDC, 145, 4, szFpsText, nFpsTextLen);
+    }
+    if (iScreenMode == SCM_FULLSCREEN) {
+        srcY = 0;
+        srcH = SCREEN_HEIGHT;
+        if (iDisplayModeCode == DISPLAY_320X240) {
+            dstW = SCREEN_WIDTH;
+            dstH = SCREEN_HEIGHT;
+        }
+        else {
+            dstW = SCREEN_WIDTH * 2;
+            dstH = SCREEN_HEIGHT * 2;
+        }
+    }
+    else if (iScreenMode == SCM_FULLSCREEN_MENU) {
+        /* The menu covers the top, leave out as many lines */
+        menuHeight = ROUND_UP(GetSystemMetrics(SM_CYMENU), 2);
+        if (iDisplayModeCode == DISPLAY_320X240) {
+            srcY = menuHeight;
+            srcH = SCREEN_HEIGHT - menuHeight;
+            dstW = SCREEN_WIDTH;
+            dstH = SCREEN_HEIGHT - menuHeight;
+        }
+        else {
+            srcY = menuHeight / 2;
+            srcH = SCREEN_HEIGHT - menuHeight / 2;
+            dstW = SCREEN_WIDTH * 2;
+            dstH = SCREEN_HEIGHT * 2 - menuHeight;
+        }
+    }
+    else {
+        srcY = PICTURE_TOP;
+        srcH = PICTURE_HEIGHT;
+        dstW = iWindowClientW;
+        dstH = iWindowClientH;
+    }
+    StretchBlt(hMainWindowDC, 0, 0, dstW, dstH, hMemoryDC, 0, srcY, SCREEN_WIDTH, srcH, SRCCOPY);
+    GdiFlush();
+    GFX_ClearFrameBuffer();
 }
 
 /* 0x406FD0

@@ -86,6 +86,116 @@
 #define IDC_KEY_DEFAULTS 1028
 #define IDC_KEYBOARD_LOGO 1044
 
+/* Texts in the string table */
+#define IDS_WINDOW_TITLE 1
+#define IDS_WINDOW_CLASS 2
+#define IDS_HELP_FILE 3
+#define IDS_60HZ_TIMER_ERROR 6
+#define IDS_DISPLAY_PAGE 7
+#define IDS_SOUND_PAGE 8
+#define IDS_CONTROLLER_PAGE 9
+#define IDS_KEYBOARD_PAGE 10
+#define IDS_OPTIONS_TITLE 11
+#define IDS_UNUSED_12 12
+#define IDS_BUTTON_NAME 13
+#define IDS_DIRECTDRAW_REQUIRED 17
+#define IDS_NO_MEMORY 19
+#define IDS_UP_DOWN 20
+#define IDS_ENTER_PASSWORD 21
+#define IDS_ENTER 22
+#define IDS_USE_PASSWORD 23
+#define IDS_ESC 24
+#define IDS_CANCEL 25
+#define IDS_WRONG 26
+#define IDS_START 27
+#define IDS_PASSWORD 28
+#define IDS_EXIT 29
+#define IDS_DEMO 30
+#define IDS_PRESS_JUMP 31
+#define IDS_GUIDE_TURN_ON_TV 32
+#define IDS_GUIDE_CONTROLS 33
+#define IDS_GUIDE_ENTER_LEVEL 34
+#define IDS_PRESS_ANY_KEY 35
+#define IDS_FILE_ERROR 36
+#define IDS_NO_BROWSER 38
+#define IDS_README_ERROR 39
+#define IDS_RUN_LOADER 40
+#define IDS_EXIT_CONFIRMATION 41
+#define IDS_RESTART_CONFIRMATION 42
+#define IDS_SOUND_DEVICE_IN_USE 43
+
+/* Pages of the help file */
+#define HELP_TOPIC_CONTENTS 100
+#define HELP_TOPIC_DISPLAY 101
+#define HELP_TOPIC_SOUND 102
+#define HELP_TOPIC_CONTROLLER 103
+#define HELP_TOPIC_KEYBOARD 104
+
+/* Pages of the options window */
+enum E_SETTINGSPAGE {
+    PAGE_DISPLAY,
+    PAGE_SOUND,
+    PAGE_CONTROLLER,
+    PAGE_KEYBOARD,
+    NUM_SETTINGS_PAGES
+};
+
+/* iDlgDisplayMode: the four choices of the "Display" page */
+enum E_WINDOWSIZE {
+    SIZE_CURRENT,
+    SIZE_SMALL,
+    SIZE_LARGE,
+    SIZE_FULLSCREEN
+};
+
+/* iScreenMode */
+enum E_SCREENMODE {
+    SCM_WINDOW = 0,
+    /* While the game is paused, or the menu bar could not be reached */
+    SCM_FULLSCREEN_MENU = 1,
+    SCM_FULLSCREEN = 2
+};
+
+/* iDisplayModeCode: resolution of the monitor */
+#define DISPLAY_DESKTOP 0
+#define DISPLAY_320X240 0x320240
+#define DISPLAY_640X480 0x640480
+
+/* iPaused. The window thread asks for the pause, the game thread draws one more frame and waits */
+enum E_PAUSE {
+    PAUSE_OFF = 0,
+    PAUSE_REQUESTED = 1,
+    PAUSE_ACTIVE = 2
+};
+
+/* ERR_SpawnErrorBox */
+enum E_ERRORBOX {
+    ERB_MESSAGE = 0,
+    ERB_RETRY = 1, /* Cancel ends the program */
+    ERB_FATAL = 2
+};
+
+/* aKeyBindings and aJoyBindings: up, down, left, right, jump, whip, lash (tongue), run. The joystick has only the last four */
+#define NUM_KEY_BINDINGS 8
+#define NUM_JOY_BINDINGS 4
+#define NO_JOYSTICK (-1)
+/* kb_uKey of a key: virtual key code, the upper half is the scan code as in the messages of Windows */
+#define KEY_SCAN_CODE(key) ((key) & 0xffff0000)
+#define KEY_IS_DOWN(key) ((GetAsyncKeyState(key) & 0x8000) != 0)
+#define KEY_WAS_PRESSED(key) ((GetAsyncKeyState(key) & 1) != 0)
+
+#define IS_WINDOWS_NT() ((GetVersion() & 0x80000000) == 0)
+#define ROUND_DOWN(x, step) ((x) & ~((step) - 1))
+#define ROUND_UP(x, step) ROUND_DOWN((x) + (step) - 1, step)
+
+/* The launcher starts the game with this many letters. The first one tells if there is a joystick */
+#define LAUNCHER_ARG_LENGTH 23
+#define LAUNCHER_USE_JOYSTICK 'J'
+
+/* 30 frames per second, 60 ticks of the timer per second */
+#define FRAME_TIME_MS 33
+#define TIMER_TICK_MS 17
+
 /* Sound: samples per second, sizes of the music buffers */
 #define SFX_RATE 11025
 #define STREAM_RATE 22050

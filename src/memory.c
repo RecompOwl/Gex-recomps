@@ -8,7 +8,7 @@ void *RIMP_Malloc(SIZE_T dwBytes)
     int slot;
 
     while ((mem = GlobalAlloc(GPTR, dwBytes)) == NULL) {
-        ERR_SpawnErrorBox(1, szErrMsgBuffer);
+        ERR_SpawnErrorBox(ERB_RETRY, szErrMsgBuffer);
     }
     if (nRIMPAllocCnt == 32) {
         OutputDebugStringA(szErrAllocsOutOfBounds);

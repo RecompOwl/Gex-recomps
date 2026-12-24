@@ -157,10 +157,10 @@ int GAME_Main(int bSkipIntro)
 }
 
 /* 0x40B2D0
-   Game thread: waits here while the window is paused (iPaused = 2) */
+   Game thread: waits here while the window is paused */
 void GAME_WaitWhilePaused(void)
 {
-    if (iPaused == 2) {
+    if (iPaused == PAUSE_ACTIVE) {
         bGameThreadRunning = 0;
         do {
             if (bQuitGame != 0) {
@@ -168,7 +168,7 @@ void GAME_WaitWhilePaused(void)
             }
             Sleep(0);
             WIN_PollKeyboardAndJoystick(0);
-        } while (iPaused != 0);
+        } while (iPaused != PAUSE_OFF);
         bGameThreadRunning = 1;
     }
 }
@@ -180,7 +180,7 @@ int GAME_RequestPause(void)
     if (iAppState != APP_GAME && iAppState != APP_END_SEQUENCE) {
         return 0;
     }
-    iPaused = 1;
+    iPaused = PAUSE_REQUESTED;
     while (bGameThreadRunning != 0 && bQuitGame == 0) {
         Sleep(0);
         if (bBannerShown != 0) {
@@ -194,5 +194,5 @@ int GAME_RequestPause(void)
    Lets the game thread go on */
 void GAME_ClearPause(void)
 {
-    iPaused = 0;
+    iPaused = PAUSE_OFF;
 }
