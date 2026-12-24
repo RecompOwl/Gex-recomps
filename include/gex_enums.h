@@ -1585,6 +1585,157 @@ typedef enum E_MSGBOXLINE {
 /* Letters in a message box */
 #define MSGBOX_LETTER_HEIGHT 7
 
+/* Sun snake: its parts. All others are parts of the body */
+typedef enum E_SNAKEPART {
+    SNP_HEAD = 0,
+    SNP_WINGS = 2,
+    SNP_TAIL = 7,
+    NUM_SNAKE_PARTS
+} E_SNAKEPART;
+#define SNAKE_CONTROLLER 3 /* snk_role */
+#define SNA_DEBRIS 3       /* animation of the splinters */
+#define NUM_SNAKE_HOLES 100
+#define MAX_VISIBLE_HOLES 5
+#define SNAKE_MAX_HEIGHT 96 /* pixels above the wall, for the shadow */
+#define SNAKE_FALL_CAMERA_Y 9936
+
+/* snk_stage: where a part is on the way from hole to hole */
+typedef enum E_SNAKESTAGE {
+    SNS_IN_HOLE = 0,
+    SNS_COMES_OUT = 1,
+    SNS_FLIES = 2, /* 2 to 8 */
+    SNS_LANDED = 9
+} E_SNAKESTAGE;
+
+/* iSunSnakeState */
+typedef enum E_SNAKESTATE {
+    SSS_HUNT,       /* chooses two holes */
+    SSS_JUMP,
+    SSS_WAIT,
+    SSS_FIRST_JUMP,
+    SSS_START_FALL, /* end of the fight */
+    SSS_FALL,
+    SSS_DEAD,
+    SSS_END
+} E_SNAKESTATE;
+
+/* Rez: animations of the things that belong to him */
+typedef enum E_REZANIM {
+    RZA_BOMB_BURST = 12,
+    RZA_BOMB = 13,
+    RZA_REMOTE = 14,
+    RZA_BOLT = 17,
+    RZA_BEAM = 18
+} E_REZANIM;
+
+/* rez_order: orders of his script to the code */
+typedef enum E_REZORDER {
+    RZO_THROW_REMOTE = 1,
+    RZO_DROP_BOMB = 2, /* rez_orderValue = x */
+    RZO_SHOOT = 3,     /* direction 1 to 3 */
+    RZO_REMOTE_IS_BACK = 4,
+    RZO_COUNT_VAR_1 = 5, /* iScriptVar1 counts the ticks from now on */
+    RZO_COUNT_VAR_2 = 6,
+    RZO_CAMERA = 7, /* E_REZCMD */
+    RZO_ZOOM_MIN = 8,
+    RZO_ZOOM_MAX = 9,
+    RZO_BEAM_ON = 10,
+    RZO_BEAM_OFF = 11
+} E_REZORDER;
+
+/* aBossScripts: one script for each state. The first ones are in the graphics file of the energy ball, the others in the
+   one of Rez */
+#define NUM_ENERGY_STATES 6
+#define NUM_REZ_STATES 40
+typedef enum E_BOSSSTATE {
+    BST_THROW_OTHER_WAY = 6,
+    BST_REMOTE_OTHER_WAY = 9,
+    BST_REMOTE = 10,
+    BST_BOLT_1 = 26,
+    BST_BOLT_2 = 27,
+    BST_BOLT_3 = 28,
+    BST_BOMB = 32
+} E_BOSSSTATE;
+
+/* In the fight plan numbers above 100 are commands (E_REZCMD), the others states */
+#define RC_IS_COMMAND(cmd) ((cmd) > 100)
+
+/* Things that hover in the arena of Rez: a new step of aiHoverOffsetY every 3 ticks */
+#define NUM_HOVER_STEPS 10
+#define HOVER_TICKS 3
+#define NUM_TV_PIECES 6
+/* rtu_side */
+#define TURRET_RIGHT 0
+#define TURRET_LEFT 2
+/* Pictures of a turret */
+#define TURRET_FRAME_LOADED 0
+#define TURRET_FRAME_CLOSED 1
+
+/* Arena of Rez in pixels. The objects are zoomed, the tiles are not: they show the arena at zoom 2 */
+#define REZ_ARENA_LEFT 352
+#define REZ_ARENA_RIGHT 1280
+#define REZ_ARENA_TOP 160
+#define REZ_ARENA_FLOOR 576
+#define REZ_TILES_LEFT 352
+#define REZ_TILES_RIGHT 800
+#define REZ_TILES_TOP 256
+#define REZ_TILES_FLOOR 576
+/* Place of an object at the zoom: its distance to the centre times 1 / zoom */
+#define ZOOM_SCALE(pos, centre, invZoom) (FIXED_MUL((pos) - (centre), invZoom) + (centre))
+/* The zoom keeps the outer objects that far away from the edges of the screen */
+#define ZOOM_MARGIN 64
+#define NUM_ZOOM_HISTORY 16
+
+/* Order of the three objects a, b, c on one axis, the smallest position first */
+typedef enum E_ZOOMORDER {
+    ZO_ABC = 1,
+    ZO_ACB,
+    ZO_BAC,
+    ZO_BCA,
+    ZO_CAB,
+    ZO_CBA
+} E_ZOOMORDER;
+
+/* The axis that needs the larger zoom */
+typedef enum E_ZOOMAXIS {
+    ZOOM_AXIS_NONE, /* everything fits without zoom */
+    ZOOM_AXIS_X,
+    ZOOM_AXIS_Y
+} E_ZOOMAXIS;
+
+/* The placed objects of Morphina, her skulls and the wheel are invisible and control the others: mor_part, skl_index and
+   whl_role */
+#define MORPHINA_CONTROLLER 0x40
+#define SKULL_CONTROLLER 0x80
+#define WHEEL_CONTROLLER 0x100
+
+/* mor_order: orders of her script to the code */
+typedef enum E_MORORDER {
+    MOO_START_WHEEL = 1,
+    MOO_RAISE_SKULLS = 2,
+    MOO_DROP_SKULLS = 3,
+    MOO_DEFEATED = 4,
+    MOO_WHEEL_SPEED = 5 /* mor_orderArg = highest speed */
+} E_MORORDER;
+
+/* mor_answer: tells the script how far the code is */
+typedef enum E_MORANSWER {
+    MOA_SKULLS_FLY = 200,
+    MOA_DONE = 201
+} E_MORANSWER;
+
+#define NUM_SKULLS 6
+#define SKULL_ANGLE_STEP (DEGREES(360) / NUM_SKULLS + 1)
+#define SKULL_IS_IN_FRONT(angle) ((angle) > 16 && (angle) < 112)
+#define SKULL_FRAME_EMPTY 0
+#define SKULL_FRAME_WHOLE 1
+#define SKULL_START_RADIUS GEX_POS(24)
+#define SKULL_MAX_TILT 52                /* angle 0-255 */
+#define SKULLS_BELOW_SCREEN GEX_POS(220) /* iSkullOffsetY */
+#define NUM_WHEEL_FRAMES 10
+/* Speed of a standing wheel. Not 0: then the camera would follow Gex (iAutoscrollSpeedX) */
+#define WHEEL_STANDS 1
+
 /* Limits */
 #define MAX_OBJECTS 100
 #define REMOVE_DIST_NEVER GEX_POS(12288) /* gob_removeDist: so far away that the object stays */

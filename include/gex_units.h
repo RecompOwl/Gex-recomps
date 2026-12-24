@@ -13,6 +13,9 @@
 #define FIXED8(x) ((x) >> 8)
 /* Product of two 16.16 numbers in 32 bits: the lowest 8 bits of both are lost */
 #define FIXED_MUL(a, b) (FIXED8(a) * FIXED8(b))
+/* 1 / x in 32 bits: the lowest 4 bits of x are lost. For numbers below 16 it is not possible, they get the highest value */
+#define FIXED_INVERSE(x) (FIXED(4096) / ((x) >> 4))
+#define FIXED_INVERSE_MAX FIXED(4096)
 
 /* Two numbers of 16 bits in one: x or width in the lower half, y or height in the upper half */
 #define PACK_XY(x, y) ((x) | (y) << 16)

@@ -1,46 +1,41 @@
 #include "gex.h"
 
+/* A random speed of up to 3 pixels per tick to one of the two sides */
+static int GOB_RandomSparkVel(void)
+{
+    int sign;
+
+    sign = UTL_ReallyRandom(2) == 0 ? -1 : 1;
+    return sign * UTL_ReallyRandom(GEX_POS(3));
+}
+
 /* 0x42F5F0
-   Particle of animation 0x20 at the object; flies in a random direction unless bStill */
+   Sparkle at the object; flies in a random direction unless bStill */
 void GOB_AddSpark(GXObject *obj, int bStill)
 {
     Particle *spark;
-    int vel;
 
     spark = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
-    if (spark != NULL) {
-        if (bStill == 0) {
-            spark->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            spark->gob_maxxVel = SPEED_NO_LIMIT;
-            if (UTL_ReallyRandom(2) == 0) {
-                vel = UTL_ReallyRandom(GEX_POS(3));
-                vel = -vel;
-            }
-            else {
-                vel = UTL_ReallyRandom(GEX_POS(3));
-            }
-            spark->gob_xVel = vel;
-            spark->gob_maxyVel = SPEED_NO_LIMIT;
-            if (UTL_ReallyRandom(2) == 0) {
-                vel = UTL_ReallyRandom(GEX_POS(3));
-                vel = -vel;
-            }
-            else {
-                vel = UTL_ReallyRandom(GEX_POS(3));
-            }
-            spark->gob_yVel = vel;
-            spark->prt_ticksPerFrame = 3;
-        }
-        else {
-            spark->prt_ticksPerFrame = 8;
-        }
-        spark->gob_currentFrameGroup = GXA_ICE_SPARKLE;
-        spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-        if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-            spark->gob_flags2 |= OB2_SCALED_DRAW;
-        }
-        GOB_PutObjectInfrontOfObject((GXObject *)spark, obj);
+    if (spark == NULL) {
+        return;
     }
+    if (bStill == 0) {
+        spark->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
+        spark->gob_maxxVel = SPEED_NO_LIMIT;
+        spark->gob_xVel = GOB_RandomSparkVel();
+        spark->gob_maxyVel = SPEED_NO_LIMIT;
+        spark->gob_yVel = GOB_RandomSparkVel();
+        spark->prt_ticksPerFrame = 3;
+    }
+    else {
+        spark->prt_ticksPerFrame = 8;
+    }
+    spark->gob_currentFrameGroup = GXA_ICE_SPARKLE;
+    spark->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+    if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
+        spark->gob_flags2 |= OB2_SCALED_DRAW;
+    }
+    GOB_PutObjectInfrontOfObject((GXObject *)spark, obj);
 }
 
 /* 0x42F6E0
@@ -53,99 +48,94 @@ void RezThrownRemoteDoit(GXObject *obj)
 }
 
 /* 0x42F720
-   Rez throws his remote; it comes back like a boomerang (states 9 and 10) */
+   Rez throws his remote; it comes back like a boomerang */
 void RezBossThrowRemote(RezBoss *rez)
 {
     GXObject *remote;
-    GXAniScript *src;
     int y;
     int x;
 
-    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &x, &y) != 0) {
-        x += rez->gob_xpos;
-        y += rez->gob_ypos;
-        remote = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
-        if (remote != NULL) {
-            pRezThrownRemote = remote;
-            remote->gob_currentFrameGroup = 14;
-            remote->gob_currentFrameIndex = 0;
-            remote->gob_doitFunc = RezThrownRemoteDoit;
-            /* The plan is already one step further: 6 = the remote takes the other way */
-            if (*pRezSequence == 6) {
-                src = aBossScripts + 9;
-            }
-            else {
-                src = aBossScripts + 10;
-            }
-            remote->gob_scripts[0] = *src;
-            remote->gob_flags = rez->gob_flags;
-            remote->gob_removeDist = REMOVE_DIST_NEVER;
-            remote->gob_flags2 |= OB2_SCALED_DRAW;
-        }
+    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &x, &y) == 0) {
+        return;
+    }
+    x += rez->gob_xpos;
+    y += rez->gob_ypos;
+    remote = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
+    if (remote != NULL) {
+        pRezThrownRemote = remote;
+        remote->gob_currentFrameGroup = RZA_REMOTE;
+        remote->gob_currentFrameIndex = 0;
+        remote->gob_doitFunc = RezThrownRemoteDoit;
+        /* pRezSequence is already one step further */
+        remote->gob_scripts[0] = aBossScripts[*pRezSequence == BST_THROW_OTHER_WAY ? BST_REMOTE_OTHER_WAY : BST_REMOTE];
+        remote->gob_flags = rez->gob_flags;
+        remote->gob_removeDist = REMOVE_DIST_NEVER;
+        remote->gob_flags2 |= OB2_SCALED_DRAW;
     }
 }
 
 /* 0x42F7E0
-   The ball; its burst (animation 12) is drawn without interpolation */
+   The ball; its burst is drawn without interpolation */
 void RezBombDoit(GXObject *obj)
 {
-    if (obj->gob_currentFrameGroup == 12) {
+    if (obj->gob_currentFrameGroup == RZA_BOMB_BURST) {
         obj->gob_lastShown = 0;
     }
     ScriptObjDoit(obj);
 }
 
 /* 0x42F800
-   Ball that falls and bursts into a column (state 32) */
+   Ball that falls and bursts into a column */
 void RezBossDropBomb(RezBoss *rez, int x, int y)
 {
     GXObject *bomb;
 
     bomb = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
     if (bomb != NULL) {
-        bomb->gob_currentFrameGroup = 13;
+        bomb->gob_currentFrameGroup = RZA_BOMB;
         bomb->gob_currentFrameIndex = 0;
         bomb->gob_doitFunc = RezBombDoit;
-        bomb->gob_scripts[0] = aBossScripts[32];
+        bomb->gob_scripts[0] = aBossScripts[BST_BOMB];
         bomb->gob_removeDist = REMOVE_DIST_NEVER;
     }
 }
 
 /* 0x42F860
-   Bolt from the hand; rez_orderValue of Rez picks the direction (states 26-28) */
+   Bolt from the hand; rez_orderValue of Rez picks the direction */
 void RezBossShoot(RezBoss *rez)
 {
     GXObject *bolt;
-    GXAniScript *src;
+    int state;
     int y;
     int x;
 
-    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &x, &y) != 0) {
-        x += rez->gob_xpos;
-        y += rez->gob_ypos;
-        bolt = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
-        if (bolt != NULL) {
-            bolt->gob_currentFrameGroup = 17;
-            bolt->gob_currentFrameIndex = 0;
-            bolt->gob_doitFunc = ScriptObjDoit;
-            if (rez->rez_orderValue == 1) {
-                src = aBossScripts + 26;
-            }
-            else if (rez->rez_orderValue == 2) {
-                src = aBossScripts + 27;
-            }
-            else {
-                src = aBossScripts + 28;
-            }
-            bolt->gob_scripts[0] = *src;
-            bolt->gob_removeDist = REMOVE_DIST_NEVER;
+    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &x, &y) == 0) {
+        return;
+    }
+    x += rez->gob_xpos;
+    y += rez->gob_ypos;
+    bolt = GOB_AddObject(OBT_REZ_BOSS, x, y, rez->gob_objectLoadData);
+    if (bolt != NULL) {
+        bolt->gob_currentFrameGroup = RZA_BOLT;
+        bolt->gob_currentFrameIndex = 0;
+        bolt->gob_doitFunc = ScriptObjDoit;
+        switch (rez->rez_orderValue) {
+        case 1:
+            state = BST_BOLT_1;
+            break;
+        case 2:
+            state = BST_BOLT_2;
+            break;
+        default:
+            state = BST_BOLT_3;
         }
+        bolt->gob_scripts[0] = aBossScripts[state];
+        bolt->gob_removeDist = REMOVE_DIST_NEVER;
     }
 }
 
 /* 0x42F910
-   Beam from the hand of Rez (hot spot 0) down to the floor at y = 576, with a spark where it lands. angle:
-   0-255.
+   Beam from the hand of Rez (hot spot 0) down to the floor, with a spark where it lands. angle: 0-255.
    The line is kept for RezBossBeamHitsGex */
 void RezBossDrawBeam(RezBoss *rez, int angle)
 {
@@ -160,40 +150,42 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     int floorX;
     int floorX2;
     int cosine;
+    int tangent;
     int reach;
     int invZoom;
     int screenX;
     int screenY;
     int floorY;
-    int origGroup;
-    int origIndex;
-    int origX;
-    int origY;
+    int savedGroup;
+    int savedIndex;
+    int savedX;
+    int savedY;
 
     if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &spotX, &spotY) == 0) {
         return;
     }
-    handX = spotX + rez->gob_xpos;
-    handY = spotY + rez->gob_ypos;
+    handX = rez->gob_xpos + spotX;
+    handY = rez->gob_ypos + spotY;
     flipX = rez->gob_flags & OB_FLIPX;
     /* One pixel wide at the hand */
     handX2 = flipX == 0 ? handX + GEX_POS(1) : handX - GEX_POS(1);
     handY2 = handY + GEX_POS(1);
     iRezBeamY0 = handY;
-    /* Way to the side: height * tangent */
     cosine = FIXED8(UTL_Cos(angle));
     if (cosine == 0) {
         cosine = 1;
     }
-    reach = (((UTL_Sin(angle) << 8) / cosine) >> 8) * ((GEX_POS(576) - handY) >> 8);
+    tangent = (UTL_Sin(angle) << 8) / cosine;
+    reach = FIXED_MUL(tangent, GEX_POS(REZ_ARENA_FLOOR) - handY);
     floorX = flipX == 0 ? handX - reach : handX + reach;
     /* Six pixels wide on the floor, the line for the collision is in the middle */
     floorX2 = floorX - GEX_POS(6);
     iRezBeamX0 = handX;
     iRezBeamX1 = floorX - GEX_POS(3);
-    iRezBeamY1 = GEX_POS(576);
+    iRezBeamY1 = GEX_POS(REZ_ARENA_FLOOR);
     /* Spark where the beam meets the floor */
-    spark = (Particle *)GOB_AddObject(OBT_PARTICLE, floorX - GEX_POS(3), GEX_POS(576), pPlayerObjectLoadData);
+    spark =
+        (Particle *)GOB_AddObject(OBT_PARTICLE, floorX - GEX_POS(3), GEX_POS(REZ_ARENA_FLOOR), pPlayerObjectLoadData);
     if (spark != NULL) {
         spark->gob_flags |= OB_ALLOWYCHANGE;
         spark->gob_maxyVel = SPEED_NO_LIMIT;
@@ -206,32 +198,31 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
         GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)rez);
     }
     /* Level position -> screen position with the zoom */
-    invZoom = iZoom <= 16 ? 0x10000000 : 0x10000000 / (iZoom >> 4);
-    invZoom >>= 8;
+    invZoom = ZOOM_GetInverse();
     screenX = iZoomCentreX + iZoomShiftX - iCameraX;
     screenY = iZoomCentreY + iZoomShiftY - iCameraY;
-    floorY = ((GEX_POS(576) - iZoomCentreY) >> 8) * invZoom + screenY;
-    origIndex = rez->gob_currentFrameIndex;
-    origGroup = rez->gob_currentFrameGroup;
-    origY = rez->gob_ypos;
-    origX = rez->gob_xpos;
-    /* The beam is frame 0 of animation 0x12, stretched to 4 corners */
-    rez->gob_currentFrameGroup = 18;
+    floorY = FIXED_MUL(GEX_POS(REZ_ARENA_FLOOR) - iZoomCentreY, invZoom) + screenY;
+    savedIndex = rez->gob_currentFrameIndex;
+    savedGroup = rez->gob_currentFrameGroup;
+    savedY = rez->gob_ypos;
+    savedX = rez->gob_xpos;
+    /* A small picture, stretched to 4 corners */
+    rez->gob_currentFrameGroup = RZA_BEAM;
     rez->gob_currentFrameIndex = 0;
     GOB_DisplayCelToQuad(
-        (GXObject *)rez, 0, ((handX - iZoomCentreX) >> 8) * invZoom + screenX,
-        ((handY - iZoomCentreY) >> 8) * invZoom + screenY, ((handX2 - iZoomCentreX) >> 8) * invZoom + screenX,
-        ((handY2 - iZoomCentreY) >> 8) * invZoom + screenY, ((floorX - iZoomCentreX) >> 8) * invZoom + screenX, floorY,
-        ((floorX2 - iZoomCentreX) >> 8) * invZoom + screenX, floorY);
-    rez->gob_currentFrameGroup = origGroup;
-    rez->gob_currentFrameIndex = origIndex;
-    rez->gob_xpos = origX;
-    rez->gob_ypos = origY;
+        (GXObject *)rez, 0, FIXED_MUL(handX - iZoomCentreX, invZoom) + screenX,
+        FIXED_MUL(handY - iZoomCentreY, invZoom) + screenY, FIXED_MUL(handX2 - iZoomCentreX, invZoom) + screenX,
+        FIXED_MUL(handY2 - iZoomCentreY, invZoom) + screenY, FIXED_MUL(floorX - iZoomCentreX, invZoom) + screenX,
+        floorY, FIXED_MUL(floorX2 - iZoomCentreX, invZoom) + screenX, floorY);
+    rez->gob_currentFrameGroup = savedGroup;
+    rez->gob_currentFrameIndex = savedIndex;
+    rez->gob_xpos = savedX;
+    rez->gob_ypos = savedY;
 }
 
 /* 0x42FF10
-   Rez (type 229). Only the placed object (rez_part = 0x40) starts the fight; his remote, bolts and balls have
-   the same type */
+   Rez (type 229). Only the placed object (RZP_BOSS) starts the fight; his remote, bolts and balls have the same
+   type */
 void RezBossInit(RezBoss *obj, int bRemove)
 {
     byte **labels;
@@ -245,11 +236,10 @@ void RezBossInit(RezBoss *obj, int bRemove)
         return;
     }
     if (obj->gob_objectLoadData->gxlob_scripts != NULL && obj->gob_objectLoadData->gxlob_scripts[0] != NULL) {
-        /* Labels 0-39 of his script are the states 6-45 */
         labels = obj->gob_objectLoadData->gxlob_scripts[0];
-        for (i = 0; i < 40; i++) {
+        for (i = 0; i < NUM_REZ_STATES; i++) {
             if (labels[i] != NULL) {
-                aBossScripts[i + 6].gas_scriptPtr = labels[i];
+                aBossScripts[NUM_ENERGY_STATES + i].gas_scriptPtr = labels[i];
             }
         }
     }
@@ -311,30 +301,182 @@ static void PadClear(PadButtons *pad)
     pad->stop2 = 0;
 }
 
+/* Reads the target of a jump in the fight plan: it is relative to the place of the number itself */
+static byte *RezReadTarget(void)
+{
+    byte *start;
+
+    start = pRezSequence;
+    return start + BOSS_ReadWord(&pRezSequence);
+}
+
+static void RezSetCamera(E_REZCMD mode, int zoomMin, int zoomMax)
+{
+    iZoomMin = zoomMin;
+    iZoomMax = zoomMax;
+    iZoomCamMode = mode;
+}
+
+/* One command of the fight plan. 1 = Rez waits */
+static int RezRunCommand(RezBoss *rez, E_REZCMD cmd)
+{
+    byte *target;
+
+    switch (cmd) {
+    case RC_CAM_GEX:
+    case RC_CAM_REZ:
+    case RC_CAM_ARENA_PART:
+        RezSetCamera(cmd, FIXED(1), FIXED(1));
+        break;
+    case RC_CAM_ALL:
+        RezSetCamera(cmd, FIXED(1), FIXED(2));
+        break;
+    case RC_CAM_LEFT_END:
+    case RC_CAM_RIGHT_END:
+        RezSetCamera(cmd, FIXED(2), FIXED(2));
+        break;
+    case RC_FADE_IN:
+        if (bFading == 0) {
+            PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
+        }
+        break;
+    case RC_FADE_TO_WHITE:
+        if (bFading == 0) {
+            PAL_StartFade(2 * TICKS_PER_SECOND, 0, 255, 0, 255, 0, 255);
+        }
+        break;
+    case RC_LAST_VOICE:
+        SND_VoiceSetSituation(VS_REZ_BEATEN);
+        iScriptVar3 = 1;
+        break;
+    case RC_TURRET_RIGHT:
+        bRezTurretRightAsked = 1;
+        break;
+    case RC_TURRET_LEFT:
+        bRezTurretLeftAsked = 1;
+        break;
+    case RC_GAME_WON:
+        iGameMode = GM_END;
+        iAppState = APP_END_VIDEO;
+        eExitTransition = ET_FADE;
+        break;
+    case RC_PAD_OFF:
+        bRezPadLocked = 1;
+        break;
+    case RC_PAD_ON:
+        SND_VoicePlay(VS_REZ_BEATEN);
+        SND_VoiceClearSituation();
+        bRezPadLocked = 0;
+        break;
+    case RC_MOVE_GEX:
+        /* Followed by dx and dy in pixels */
+        pPlayer->gob_xpos += GEX_POS(BOSS_ReadWord(&pRezSequence));
+        pPlayer->gob_ypos += GEX_POS(BOSS_ReadWord(&pRezSequence));
+        break;
+    case RC_GEX_REZ_OUT:
+        RezOutObject((GXObject *)pPlayer);
+        break;
+    case RC_WAIT:
+        nRezWaitTicks = *pRezSequence++;
+        return 1;
+    case RC_INVULNERABLE:
+        /* RezBossClid checks the flash time */
+        rez->gob_flashTime = 100000;
+        break;
+    case RC_GOTO:
+        pRezSequence = RezReadTarget();
+        break;
+    case RC_GOTO_IF_GEX_LOW:
+        /* Unless Gex is high up on the right half */
+        target = RezReadTarget();
+        if ((pPlayer->gob_ypos > GEX_POS(416) || pPlayer->gob_xpos < GEX_POS(352)) &&
+            pPlayer->gob_xpos < GEX_POS(900)) {
+            pRezSequence = target;
+        }
+        break;
+    case RC_GOTO_IF_GEX_RIGHT:
+        target = RezReadTarget();
+        if (pPlayer->gob_xpos > GEX_POS(1200)) {
+            pRezSequence = target;
+        }
+        break;
+    case RC_SET_NEXT_PHASE:
+        /* Where the fight goes on after a hit */
+        pRezNextPhase = RezReadTarget();
+        break;
+    case RC_SET_ON_HIT:
+        pRezOnHit = RezReadTarget();
+        break;
+    case RC_NEXT_PHASE:
+        /* End of the hit reaction */
+        rez->gob_flashTime = 0;
+        pRezSequence = pRezNextPhase;
+    }
+    return 0;
+}
+
+/* Order from the script of Rez */
+static void RezRunOrder(RezBoss *rez)
+{
+    switch (rez->rez_order) {
+    case RZO_THROW_REMOTE:
+        RezBossThrowRemote(rez);
+        break;
+    case RZO_DROP_BOMB:
+        RezBossDropBomb(rez, rez->rez_orderValue, GEX_POS(200));
+        break;
+    case RZO_SHOOT:
+        RezBossShoot(rez);
+        break;
+    case RZO_REMOTE_IS_BACK:
+        pRezThrownRemote = NULL;
+        break;
+    case RZO_COUNT_VAR_1:
+        iScriptVar1 = 0;
+        bScriptVar1Counts = 1;
+        break;
+    case RZO_COUNT_VAR_2:
+        iScriptVar2 = 0;
+        bScriptVar2Counts = 1;
+        break;
+    case RZO_CAMERA:
+        iZoomCamMode = rez->rez_orderValue;
+        break;
+    case RZO_ZOOM_MIN:
+        iZoomMin = rez->rez_orderValue;
+        break;
+    case RZO_ZOOM_MAX:
+        iZoomMax = rez->rez_orderValue;
+        break;
+    case RZO_BEAM_ON:
+        bRezBeamOn = 1;
+        break;
+    case RZO_BEAM_OFF:
+        bRezBeamOn = 0;
+    }
+    rez->rez_order = 0;
+}
+
 /* 0x430090
    Rez: follows the fight plan pRezSequence. After each hit the plan goes on with the next phase; the 5th hit
    ends the game.
-   rez_order = order from the script (1 throw, 2 ball, 3 bolt, 4 remote is back, 5 / 6 count iScriptVar1 / 2, 7
-   camera, 8 / 9 zoom range, 10 / 11 beam on / off),
-   rez_depth = distance to the background (0 = level with Gex), rez_orderValue = value for the order */
+   rez_order = order from the script (E_REZORDER), rez_orderValue = its value,
+   rez_depth = distance to the background (0 = level with Gex) */
 void RezBossDoit(RezBoss *rez)
 {
     E_SEVENT event;
     byte *script;
     E_REZCMD cmd;
-    int value;
-    int dy;
     int i;
 
     nRezTicks++;
-    /* Rez talks: a chance every 8 seconds */
-    if (nRezTicks % 60 == 0) {
+    if (nRezTicks % (2 * TICKS_PER_SECOND) == 0) {
         SND_VoiceAddSituation(VS_REZ_FIGHT);
     }
-    if (nRezTicks % 240 == 0) {
+    if (nRezTicks % (8 * TICKS_PER_SECOND) == 0) {
         SND_VoicePlay(VS_REZ_FIGHT);
     }
-    /* Command 162: the whole boss waits */
+    /* RC_WAIT: the whole boss waits */
     if (nRezWaitTicks > 0) {
         nRezWaitTicks--;
         return;
@@ -346,142 +488,18 @@ void RezBossDoit(RezBoss *rez)
         PadClear(&abPadPressed);
         uPadState = 0;
     }
-    /* Commands (100 and above) run at once, then one state script per tick */
     cmd = *pRezSequence++;
     iRezOldDepth = rez->rez_depth;
     rez->gob_flags &= ~OB_EVENTMASK;
     ScriptObjMoveX((GXObject *)rez);
     ScriptObjMoveY((GXObject *)rez);
-    if (cmd > 100) {
-        do {
-            switch (cmd) {
-            case RC_CAM_GEX:
-                /* Camera: Gex, Rez, arena part, all; 0x69 / 0x6a = zoomed out at the left / right edge */
-                iZoomMin = FIXED(1);
-                iZoomMax = FIXED(1);
-                iZoomCamMode = RC_CAM_GEX;
-                break;
-            case RC_CAM_REZ:
-                iZoomMin = FIXED(1);
-                iZoomMax = FIXED(1);
-                iZoomCamMode = RC_CAM_REZ;
-                break;
-            case RC_CAM_ARENA_PART:
-                iZoomMin = FIXED(1);
-                iZoomMax = FIXED(1);
-                iZoomCamMode = RC_CAM_ARENA_PART;
-                break;
-            case RC_CAM_ALL:
-                iZoomMin = FIXED(1);
-                iZoomMax = FIXED(2);
-                iZoomCamMode = RC_CAM_ALL;
-                break;
-            case RC_CAM_LEFT_END:
-                iZoomMin = FIXED(2);
-                iZoomMax = FIXED(2);
-                iZoomCamMode = RC_CAM_LEFT_END;
-                break;
-            case RC_CAM_RIGHT_END:
-                iZoomMin = FIXED(2);
-                iZoomMax = FIXED(2);
-                iZoomCamMode = RC_CAM_RIGHT_END;
-                break;
-            case RC_FADE_IN:
-                /* Fade in / fade to white */
-                if (bFading == 0) {
-                    PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
-                }
-                break;
-            case RC_FADE_TO_WHITE:
-                if (bFading == 0) {
-                    PAL_StartFade(60, 0, 255, 0, 255, 0, 255);
-                }
-                break;
-            case RC_LAST_VOICE:
-                /* Last voice line; iScriptVar3 = 1 */
-                SND_VoiceSetSituation(90);
-                iScriptVar3 = 1;
-                break;
-            case RC_TURRET_RIGHT:
-                /* Right turret */
-                bRezTurretRightAsked = 1;
-                break;
-            case RC_GOTO:
-                /* Goto */
-                value = BOSS_ReadWord(&pRezSequence);
-                pRezSequence += value - 2;
-                break;
-            case RC_GAME_WON:
-                /* The game is won */
-                iGameMode = GM_END;
-                iAppState = APP_END_VIDEO;
-                eExitTransition = ET_FADE;
-                break;
-            case RC_PAD_OFF:
-                /* Pad off / on */
-                bRezPadLocked = 1;
-                break;
-            case RC_PAD_ON:
-                SND_VoicePlay(VS_REZ_BEATEN);
-                SND_VoiceClearSituation();
-                bRezPadLocked = 0;
-                break;
-            case RC_MOVE_GEX:
-                /* Move Gex by dx, dy pixels */
-                value = BOSS_ReadWord(&pRezSequence);
-                dy = BOSS_ReadWord(&pRezSequence);
-                pPlayer->gob_xpos += GEX_POS(value);
-                pPlayer->gob_ypos += GEX_POS(dy);
-                break;
-            case RC_TURRET_LEFT:
-                /* Left turret */
-                bRezTurretLeftAsked = 1;
-                break;
-            case RC_GEX_REZ_OUT:
-                RezOutObject((GXObject *)pPlayer);
-                break;
-            case RC_WAIT:
-                nRezWaitTicks = *pRezSequence++;
-                GOB_ResetPlatformHit((GXObject *)rez);
-                return;
-            case RC_INVULNERABLE:
-                /* Nothing can hurt him (class 5 checks flashTime) */
-                rez->gob_flashTime = 100000;
-                break;
-            case RC_GOTO_IF_GEX_LOW:
-                /* Jump unless Gex is high up on the right half */
-                value = BOSS_ReadWord(&pRezSequence);
-                if ((pPlayer->gob_ypos > GEX_POS(416) || pPlayer->gob_xpos < GEX_POS(352)) &&
-                    pPlayer->gob_xpos < GEX_POS(900)) {
-                    pRezSequence += value - 2;
-                }
-                break;
-            case RC_GOTO_IF_GEX_RIGHT:
-                /* Jump if Gex is right of x = 1200 */
-                value = BOSS_ReadWord(&pRezSequence);
-                if (pPlayer->gob_xpos > GEX_POS(1200)) {
-                    pRezSequence += value - 2;
-                }
-                break;
-            case RC_SET_NEXT_PHASE:
-                /* Where the fight goes on after a hit = the next phase */
-                pRezNextPhase = pRezSequence;
-                value = BOSS_ReadWord(&pRezSequence);
-                pRezNextPhase += value;
-                break;
-            case RC_SET_ON_HIT:
-                /* What happens when he is hit */
-                pRezOnHit = pRezSequence;
-                value = BOSS_ReadWord(&pRezSequence);
-                pRezOnHit += value;
-                break;
-            case RC_NEXT_PHASE:
-                /* End of the hit reaction: next phase */
-                rez->gob_flashTime = 0;
-                pRezSequence = pRezNextPhase;
-            }
-            cmd = *pRezSequence++;
-        } while (cmd > 100);
+    /* All commands up to the next state run at once, then the script of the state runs for one tick */
+    while (RC_IS_COMMAND(cmd)) {
+        if (RezRunCommand(rez, cmd) != 0) {
+            GOB_ResetPlatformHit((GXObject *)rez);
+            return;
+        }
+        cmd = *pRezSequence++;
     }
     /* Still running: stay at this step of the plan */
     if (BOSS_RunStateScript((GXObject *)rez, cmd) == 0) {
@@ -489,9 +507,9 @@ void RezBossDoit(RezBoss *rez)
     }
     script = rez->gob_scripts[1].gas_scriptPtr;
     if (script != NULL) {
-        rez->gob_scripts[1].gas_scriptPtr = SCRIPT_RunForObject((GXObject *)rez, rez->gob_scripts + 1, script, -1);
+        rez->gob_scripts[1].gas_scriptPtr = SCRIPT_RunForObject((GXObject *)rez, &rez->gob_scripts[1], script, -1);
     }
-    /* Clocks of the scripts: 500 ticks */
+    /* Clocks of the scripts */
     if (bScriptVar1Counts != 0) {
         iScriptVar1++;
         if (iScriptVar1 > 500) {
@@ -506,53 +524,17 @@ void RezBossDoit(RezBoss *rez)
             bScriptVar2Counts = 0;
         }
     }
-    /* Order from the script */
-    switch (rez->rez_order) {
-    case 1:
-        RezBossThrowRemote(rez);
-        break;
-    case 2:
-        RezBossDropBomb(rez, rez->rez_orderValue, GEX_POS(200));
-        break;
-    case 3:
-        RezBossShoot(rez);
-        break;
-    case 4:
-        pRezThrownRemote = NULL;
-        break;
-    case 5:
-        iScriptVar1 = 0;
-        bScriptVar1Counts = 1;
-        break;
-    case 6:
-        iScriptVar2 = 0;
-        bScriptVar2Counts = 1;
-        break;
-    case 7:
-        iZoomCamMode = rez->rez_orderValue;
-        break;
-    case 8:
-        iZoomMin = rez->rez_orderValue;
-        break;
-    case 9:
-        iZoomMax = rez->rez_orderValue;
-        break;
-    case 10:
-        bRezBeamOn = 1;
-        break;
-    case 11:
-        bRezBeamOn = 0;
-    }
-    rez->rez_order = 0;
+    RezRunOrder(rez);
     /* Same event test as SCRIPT_RunObjectScripts, with its own context */
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < _countof(rez->gob_events); i++) {
         event = rez->gob_events[i].goe_eventType;
         if (event != SEV_NONE && apfnScriptEvents[event]((GXObject *)rez) != 0) {
             SCRIPT_RunForObject((GXObject *)rez, &oRezEventContext, rez->gob_events[i].goe_eventScript, event);
         }
     }
     /* He passes the depth of the monitors: draw him behind or in front of them */
-    if ((iRezOldDepth <= 0x8000 && rez->rez_depth > 0x8000) || (iRezOldDepth > 0x10000 && rez->rez_depth <= 0x10000)) {
+    if ((iRezOldDepth <= FIXED(0.5) && rez->rez_depth > FIXED(0.5)) ||
+        (iRezOldDepth > FIXED(1) && rez->rez_depth <= FIXED(1))) {
         GOB_SetObjectDisplayPriority((GXObject *)rez, 2);
     }
     else if (iRezOldDepth > 0 && rez->rez_depth == 0) {
@@ -600,10 +582,6 @@ void RezBossDraw(RezBoss *obj)
    Box = top, bottom, left, right relative to the position of obj */
 int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int x0, int y0, int x1, int y1)
 {
-    int boxTop;
-    int boxBottom;
-    int boxLeft;
-    int boxRight;
     int dx;
     int dy;
     int xAtTop;
@@ -613,24 +591,24 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
 
     dx = x1 - x0;
     dy = y1 - y0;
-    boxTop = obj->gob_ypos + top;
-    boxBottom = obj->gob_ypos + bottom;
-    boxLeft = obj->gob_xpos + left;
-    boxRight = obj->gob_xpos + right;
+    top += obj->gob_ypos;
+    bottom += obj->gob_ypos;
+    left += obj->gob_xpos;
+    right += obj->gob_xpos;
     /* Completely on one side of the box */
-    if ((x0 < boxLeft && x1 < boxLeft) || (x0 > boxRight && x1 > boxRight) || (y0 < boxTop && y1 < boxTop) ||
-        (y0 > boxBottom && y1 > boxBottom)) {
+    if ((x0 < left && x1 < left) || (x0 > right && x1 > right) || (y0 < top && y1 < top) ||
+        (y0 > bottom && y1 > bottom)) {
         return 0;
     }
     /* Where the line crosses the four sides */
-    xAtTop = ((boxTop - y0) >> 8) * (dx >> 8);
-    xAtBottom = ((boxBottom - y0) >> 8) * (dx >> 8);
+    xAtTop = FIXED_MUL(top - y0, dx);
+    xAtBottom = FIXED_MUL(bottom - y0, dx);
     if (GEX_POS_PIXEL(dy) != 0) {
         xAtTop /= GEX_POS_PIXEL(dy);
         xAtBottom /= GEX_POS_PIXEL(dy);
     }
-    yAtLeft = ((boxLeft - x0) >> 8) * (dy >> 8);
-    yAtRight = ((boxRight - x0) >> 8) * (dy >> 8);
+    yAtLeft = FIXED_MUL(left - x0, dy);
+    yAtRight = FIXED_MUL(right - x0, dy);
     if (GEX_POS_PIXEL(dx) != 0) {
         yAtLeft /= GEX_POS_PIXEL(dx);
         yAtRight /= GEX_POS_PIXEL(dx);
@@ -639,8 +617,8 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
     xAtBottom += x0;
     yAtLeft += y0;
     yAtRight += y0;
-    return (xAtTop >= boxLeft && xAtTop < boxRight) || (xAtBottom >= boxLeft && xAtBottom < boxRight) ||
-           (yAtLeft >= boxTop && yAtLeft < boxBottom) || (yAtRight >= boxTop && yAtRight < boxBottom);
+    return (xAtTop >= left && xAtTop < right) || (xAtBottom >= left && xAtBottom < right) ||
+           (yAtLeft >= top && yAtLeft < bottom) || (yAtRight >= top && yAtRight < bottom);
 }
 
 /* 0x430B40
@@ -674,45 +652,44 @@ int RezBossBeamHitsGex(void)
 }
 
 /* 0x430C50
-   Rez: hurts Gex; something that Gex spat (class 5) hurts him */
+   Rez: hurts Gex; something that Gex spat hurts him */
 void RezBossClid(RezBoss *obj, CollideInfo *clid)
 {
-    uint otherClass;
+    uint otherType;
     uint ownArea;
 
-    if (clid->cld_small == 0 || obj->rez_depth != 0 || obj->rez_part != RZP_BOSS) {
-        if (clid->cld_small != 0 && obj->rez_depth == 0 && ((byte)(obj->gob_flags >> 8) & 0xf) == 4 &&
-            obj->gob_pgobClidWith == (GXObject *)pPlayer) {
-            /* His remote, bolts and balls: only level with Gex and with collision class 4 */
-            PlayerTakeHit();
-        }
+    /* Only when he is level with Gex */
+    if (clid->cld_small == 0 || obj->rez_depth != 0) {
+        return;
     }
-    else {
-        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
-        otherClass = CLD_TYPE(obj->gob_pgobClidWith->gob_flags);
-        /* The beam: exact test of the line */
-        if (ownArea == HA_IGNORED) {
-            if (RezBossBeamHitsGex() != 0) {
-                PlayerTakeHit();
-            }
-            iRezBeamY1 = 0;
-            iRezBeamX1 = 0;
-            iRezBeamY0 = 0;
-            iRezBeamX0 = 0;
-            return;
-        }
-        if (otherClass == 2 && bInvincibilityPowerUp == 0 &&
-            (HIT_AREA_TYPE(obj->gob_phaClidWith) == ownArea || ownArea == HA_ATTACK)) {
-            if (iDebugLevel > 1) {
-                DEBUG_Printf("Damage To GEX\n");
-            }
+    if (obj->rez_part != RZP_BOSS) {
+        /* His remote, bolts and balls */
+        if (CLD_TYPE(obj->gob_flags) == CLD_TYPE(OB_CLD_HAZARD) && obj->gob_pgobClidWith == (GXObject *)pPlayer) {
             PlayerTakeHit();
-            return;
         }
-        if (otherClass == 5 && obj->gob_flashTime <= 0) {
-            /* Hit: the plan jumps to the hit reaction */
-            pRezSequence = pRezOnHit;
+        return;
+    }
+    ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+    otherType = CLD_TYPE(obj->gob_pgobClidWith->gob_flags);
+    if (ownArea == HA_IGNORED) {
+        /* The beam: exact test of the line */
+        if (RezBossBeamHitsGex() != 0) {
+            PlayerTakeHit();
         }
+        iRezBeamY1 = 0;
+        iRezBeamX1 = 0;
+        iRezBeamY0 = 0;
+        iRezBeamX0 = 0;
+    }
+    else if (otherType == CLD_TYPE(OB_CLD_PLAYER) && bInvincibilityPowerUp == 0 &&
+             (HIT_AREA_TYPE(obj->gob_phaClidWith) == ownArea || ownArea == HA_ATTACK)) {
+        if (iDebugLevel > 1) {
+            DEBUG_Printf("Damage To GEX\n");
+        }
+        PlayerTakeHit();
+    }
+    else if (otherType == CLD_TYPE(OB_CLD_BREATH) && obj->gob_flashTime <= 0) {
+        pRezSequence = pRezOnHit;
     }
 }
 
@@ -738,6 +715,20 @@ void RezArenaPartDraw(GXObject *obj)
     obj->gob_yScale = origYScale;
 }
 
+/* Next step of a hovering thing in the arena */
+static void RezHover(int *yPos, int *hoverTicks, int *hoverStep)
+{
+    (*hoverTicks)--;
+    if (*hoverTicks <= 0) {
+        *hoverTicks = HOVER_TICKS;
+        (*hoverStep)++;
+        if (*hoverStep == NUM_HOVER_STEPS) {
+            *hoverStep = 0;
+        }
+        *yPos += GEX_POS(aiHoverOffsetY[*hoverStep]);
+    }
+}
+
 /* 0x430DE0
    Monitor of the Rez arena: hovers, starts at a random height */
 void RezArenaMonitorInit(RezMonitor *obj, int bRemoved)
@@ -746,12 +737,12 @@ void RezArenaMonitorInit(RezMonitor *obj, int bRemoved)
 
     obj->gob_flags2 |= OB2_SCALED_DRAW;
     r = rand();
-    obj->rmo_hoverTicks = 3;
-    obj->rmo_hoverStep = r % 10;
+    obj->rmo_hoverTicks = HOVER_TICKS;
+    obj->rmo_hoverStep = r % NUM_HOVER_STEPS;
 }
 
 /* 0x430E20
-   Monitor: animation (unless rmo_bStill) and hovering, one of 10 steps every 3 ticks */
+   Monitor: animation (unless rmo_bStill) and hovering */
 void RezArenaMonitorDoit(RezMonitor *obj)
 {
     if (obj->rmo_bStill == 1) {
@@ -764,15 +755,7 @@ void RezArenaMonitorDoit(RezMonitor *obj)
             obj->gob_currentFrameIndex = 0;
         }
     }
-    obj->rmo_hoverTicks--;
-    if (obj->rmo_hoverTicks <= 0) {
-        obj->rmo_hoverTicks = 3;
-        obj->rmo_hoverStep++;
-        if (obj->rmo_hoverStep == 10) {
-            obj->rmo_hoverStep = 0;
-        }
-        obj->gob_ypos += GEX_POS(aiHoverOffsetY[obj->rmo_hoverStep]);
-    }
+    RezHover(&obj->gob_ypos, &obj->rmo_hoverTicks, &obj->rmo_hoverStep);
 }
 
 /* 0x430EA0
@@ -799,81 +782,91 @@ void RezArenaMonitorDraw(RezMonitor *obj)
     obj->gob_yScale = origYScale;
 }
 
-/* 0x430F20
-   TV of the Rez arena (type 232): breaks into 6 burning pieces when its script sets rtv_bExplode */
-void RezArenaTvDoit(RezTv *obj)
+/* A piece of a TV: spins, falls, smokes */
+static void RezTvPieceDoit(RezTv *piece)
 {
     Particle *smoke;
+    int spot;
+    int x;
+    int y;
+
+    spot = rand() % 4;
+    piece->gob_xVel += piece->gob_xAccl;
+    piece->gob_yVel += piece->gob_yAccl;
+    piece->gob_xpos += piece->gob_xVel;
+    piece->gob_ypos += piece->gob_yVel;
+    piece->gob_angle = GEX_ANGLE_WRAP(piece->gob_angle + piece->rtv_spin);
+    if (GOB_GetHotSpot((GXObject *)piece, HS_ATTACK, spot, &x, &y) != 0) {
+        x += piece->gob_xpos;
+        y += piece->gob_ypos;
+        smoke = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
+        if (smoke != NULL) {
+            smoke->gob_flags |= OB_ALLOWYCHANGE;
+            smoke->gob_maxyVel = SPEED_NO_LIMIT;
+            smoke->gob_yVel = 0;
+            smoke->gob_yAccl = GEX_POS(0.625);
+            smoke->gob_currentFrameGroup = GXA_BURN_PUFF;
+            smoke->prt_ticksPerFrame = 3;
+            smoke->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+            smoke->gob_flags2 |= OB2_SCALED_DRAW;
+            GOB_PutObjectInfrontOfObject((GXObject *)smoke, (GXObject *)piece);
+        }
+    }
+    if (piece->gob_ypos > GEX_POS(672) || piece->gob_xpos > GEX_POS(1408) || piece->gob_xpos < GEX_POS(224)) {
+        GOB_RemoveMapObject((GXObject *)piece);
+    }
+}
+
+/* One burning piece from each hot spot */
+static void RezTvExplode(RezTv *obj)
+{
     RezTv *piece;
     int spot;
     int rnd;
     int x;
     int y;
 
+    for (spot = 0; spot < NUM_TV_PIECES; spot++) {
+        if (GOB_GetHotSpot((GXObject *)obj, HS_ATTACK, spot, &x, &y) == 0) {
+            continue;
+        }
+        x += obj->gob_xpos;
+        y += obj->gob_ypos;
+        piece = (RezTv *)GOB_AddObject(OBT_REZ_ARENA_TV, x, y, obj->gob_objectLoadData);
+        if (piece == NULL) {
+            continue;
+        }
+        rnd = rand();
+        piece->gob_currentFrameGroup = 3;
+        piece->gob_currentFrameIndex = spot + 1;
+        piece->rtv_part = RZP_TV_PIECE;
+        piece->rtv_spin = rnd % 2 == 0 ? FIXED(8 - rnd % 16) : FIXED(8 + rnd % 16);
+        piece->gob_yAccl = GEX_POS(1);
+        /* The farther from the middle, the faster */
+        y = GEX_POS_PIXEL(y - obj->gob_ypos + GEX_POS(20)) >> 1;
+        piece->gob_yVel = GEX_POS(rnd % y + y);
+        piece->gob_xAccl = 0;
+        x = GEX_POS_PIXEL(x - obj->gob_xpos) >> 2;
+        piece->gob_xVel = GEX_POS(rnd % x + x);
+        piece->gob_drawFunc = (ObjectFunc *)BurningObjDraw;
+        piece->gob_flags2 |= OB2_SCALED_DRAW;
+        GOB_PutObjectInfrontOfObject((GXObject *)piece, (GXObject *)obj);
+    }
+}
+
+/* 0x430F20
+   TV of the Rez arena (type 232): breaks into burning pieces when its script sets rtv_bExplode */
+void RezArenaTvDoit(RezTv *obj)
+{
     obj->gob_flags2 |= OB2_SCALED_DRAW;
     if (obj->rtv_part == RZP_TV_PIECE) {
-        /* Flying piece: spins, falls, smokes */
-        rnd = rand();
-        obj->gob_xVel += obj->gob_xAccl;
-        obj->gob_yVel += obj->gob_yAccl;
-        obj->gob_xpos += obj->gob_xVel;
-        obj->gob_ypos += obj->gob_yVel;
-        obj->gob_angle = GEX_ANGLE_WRAP(obj->gob_angle + obj->rtv_spin);
-        if (GOB_GetHotSpot((GXObject *)obj, HS_ATTACK, rnd % 4, &x, &y) != 0) {
-            x += obj->gob_xpos;
-            y += obj->gob_ypos;
-            smoke = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
-            if (smoke != NULL) {
-                smoke->gob_flags |= OB_ALLOWYCHANGE;
-                smoke->gob_maxyVel = SPEED_NO_LIMIT;
-                smoke->gob_yVel = 0;
-                smoke->gob_yAccl = GEX_POS(0.625);
-                smoke->gob_currentFrameGroup = GXA_BURN_PUFF;
-                smoke->prt_ticksPerFrame = 3;
-                smoke->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                smoke->gob_flags2 |= OB2_SCALED_DRAW;
-                GOB_PutObjectInfrontOfObject((GXObject *)smoke, (GXObject *)obj);
-            }
-        }
-        if (obj->gob_ypos > GEX_POS(672) || obj->gob_xpos > GEX_POS(1408) || obj->gob_xpos < GEX_POS(224)) {
-            GOB_RemoveMapObject((GXObject *)obj);
-        }
+        RezTvPieceDoit(obj);
         return;
     }
-    /* Whole TV: runs its script */
     ScriptObjDoit((GXObject *)obj);
     if (obj->rtv_bExplode != 0) {
-        /* The script wants it to explode: 6 pieces, one from each hot spot */
         obj->rtv_bExplode = 0;
-        for (spot = 0; spot < 6; spot++) {
-            if (GOB_GetHotSpot((GXObject *)obj, HS_ATTACK, spot, &x, &y) == 0) {
-                continue;
-            }
-            x += obj->gob_xpos;
-            y += obj->gob_ypos;
-            piece = (RezTv *)GOB_AddObject(OBT_REZ_ARENA_TV, x, y, obj->gob_objectLoadData);
-            if (piece != NULL) {
-                rnd = rand();
-                piece->gob_currentFrameGroup = 3;
-                piece->gob_currentFrameIndex = spot + 1;
-                piece->rtv_part = RZP_TV_PIECE;
-                if (rnd % 2 == 0) {
-                    piece->rtv_spin = FIXED(8 - rnd % 16);
-                }
-                else {
-                    piece->rtv_spin = FIXED(8 + rnd % 16);
-                }
-                piece->gob_yAccl = GEX_POS(1);
-                y += GEX_POS(20) - obj->gob_ypos;
-                piece->gob_yVel = GEX_POS(rnd % (y >> 17) + (y >> 17));
-                piece->gob_xAccl = 0;
-                x -= obj->gob_xpos;
-                piece->gob_xVel = GEX_POS(rnd % (x >> 18) + (x >> 18));
-                piece->gob_drawFunc = (ObjectFunc *)BurningObjDraw;
-                piece->gob_flags2 |= OB2_SCALED_DRAW;
-                GOB_PutObjectInfrontOfObject((GXObject *)piece, (GXObject *)obj);
-            }
-        }
+        RezTvExplode(obj);
     }
 }
 
@@ -900,26 +893,21 @@ void RezArenaTvDraw(RezTv *obj)
 
 /* 0x431280
    Camera of the Rez fight (type 233): starts at (816, 400), zoom 1.0. It resets only 8 of the 16 old zoom
-   values,
-   And not the old centres that ZOOM_FrameTargets uses */
+   values, and not the old centres that ZOOM_FrameTargets uses */
 void ZoomCamInit(void)
 {
-    int n;
-    uint dy;
-    uint dx;
+    int cameraX;
+    int cameraY;
+    int i;
 
     iZoomCentreX = GEX_POS(816);
-    dx = iCameraX - GEX_POS(816);
-    dy = iCameraY - GEX_POS(400);
     iZoomCentreY = GEX_POS(400);
-    for (n = 0; n < 8; n++) {
-        aZoomHistory[n] = FIXED(1);
-    }
-    for (n = 0; n < 8; n++) {
-        aiOldZoomYHistory[n] = (dy & 0xffffff00) + GEX_POS(400);
-    }
-    for (n = 0; n < 8; n++) {
-        aiOldZoomXHistory[n] = (dx & 0xffffff00) + GEX_POS(816);
+    cameraX = iZoomCentreX + FIXED_MUL(iCameraX - iZoomCentreX, FIXED(1));
+    cameraY = iZoomCentreY + FIXED_MUL(iCameraY - iZoomCentreY, FIXED(1));
+    for (i = 0; i < 8; i++) {
+        aZoomHistory[i] = FIXED(1);
+        aiOldZoomXHistory[i] = cameraX;
+        aiOldZoomYHistory[i] = cameraY;
     }
     iZoom = FIXED(1);
 }
@@ -930,34 +918,27 @@ void ZoomCamDoit(void)
 {
     switch (iZoomCamMode) {
     case RC_CAM_GEX:
-        ZOOM_FrameTargets((GXObject *)pPlayer, NULL, NULL);
-        return;
-    case RC_CAM_REZ:
-        ZOOM_FrameTargets(pRezBoss, NULL, NULL);
-        return;
-    case RC_CAM_ARENA_PART:
-        if (pRezArenaPart != NULL) {
-            ZOOM_FrameTargets(pRezArenaPart, NULL, NULL);
-            return;
-        }
-        break;
-    case RC_CAM_ALL:
-        ZOOM_FrameTargets((GXObject *)pPlayer, pRezBoss, pRezThrownRemote);
-        return;
     case RC_CAM_LEFT_END:
-        ZOOM_FrameTargets((GXObject *)pPlayer, NULL, NULL);
-        return;
     case RC_CAM_RIGHT_END:
         ZOOM_FrameTargets((GXObject *)pPlayer, NULL, NULL);
         break;
+    case RC_CAM_REZ:
+        ZOOM_FrameTargets(pRezBoss, NULL, NULL);
+        break;
+    case RC_CAM_ARENA_PART:
+        if (pRezArenaPart != NULL) {
+            ZOOM_FrameTargets(pRezArenaPart, NULL, NULL);
+        }
+        break;
     default:
+        /* RC_CAM_ALL */
         ZOOM_FrameTargets((GXObject *)pPlayer, pRezBoss, pRezThrownRemote);
     }
 }
 
 /* 0x4313D0
    Rez arena (type 234), kind in rtu_part. RZP_ENERGY: energy ball that carries the fight plan and the scripts
-   of states 0-5; RZP_TURRET: turret with something to eat (side 2 = left) */
+   of its own states; RZP_TURRET: turret with something to eat */
 void RezArenaTurretInit(RezTurret *obj, int bRemoved)
 {
     byte **labels;
@@ -965,18 +946,18 @@ void RezArenaTurretInit(RezTurret *obj, int bRemoved)
 
     if (obj->rtu_part == RZP_TURRET) {
         obj->gob_currentFrameGroup = 0;
-        obj->gob_currentFrameIndex = 1;
+        obj->gob_currentFrameIndex = TURRET_FRAME_CLOSED;
         obj->gob_flags2 |= OB2_REZ_KEEP;
     }
     else if (obj->rtu_part == RZP_ENERGY) {
         ScriptObjInit((GXObject *)obj, 0);
         if (obj->gob_objectLoadData->gxlob_scripts != NULL && obj->gob_objectLoadData->gxlob_scripts[0] != NULL) {
-            /* Label 1 = fight plan, labels 2-7 = states 0-5 */
+            /* Label 1 = fight plan, then the states */
             labels = obj->gob_objectLoadData->gxlob_scripts[0];
             pRezSequence = labels[1];
-            for (i = 0; i < 6; i++) {
-                if (labels[i + 2] != NULL) {
-                    aBossScripts[i].gas_scriptPtr = labels[i + 2];
+            for (i = 0; i < NUM_ENERGY_STATES; i++) {
+                if (labels[2 + i] != NULL) {
+                    aBossScripts[i].gas_scriptPtr = labels[2 + i];
                 }
             }
         }
@@ -986,13 +967,27 @@ void RezArenaTurretInit(RezTurret *obj, int bRemoved)
     }
 }
 
+/* Puts something to eat behind the cover of a turret */
+static void RezTurretLoad(RezTurret *obj)
+{
+    GXObject *food;
+
+    food = GOB_AddObject(OBT_REZ_ARENA_TURRET, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+    if (food != NULL) {
+        food->gob_currentFrameGroup = 2;
+        food->gob_currentFrameIndex = 0;
+        food->gob_flags = obj->gob_flags;
+        food->gob_flags |= OB_EDIBLE;
+        GOB_PutObjectInfrontOfObject(food, (GXObject *)obj);
+    }
+    obj->gob_currentFrameIndex = TURRET_FRAME_LOADED;
+    RezInObject((GXObject *)obj);
+}
+
 /* 0x431470
    Turret: when the plan asks for it, shows an edible object. The turrets take turns */
 void RezArenaTurretDoit(RezTurret *obj)
 {
-    GXObject *spitball;
-
-    /* Energy ball: script and a spark every 8 ticks */
     if (obj->rtu_part == RZP_ENERGY) {
         nRezPartTicks++;
         ScriptObjDoit((GXObject *)obj);
@@ -1006,40 +1001,22 @@ void RezArenaTurretDoit(RezTurret *obj)
     else if (obj->rtu_part == RZP_TURRET) {
         obj->rtu_coverTicks--;
         if (obj->rtu_coverTicks == 0) {
-            obj->gob_currentFrameIndex = 1;
+            obj->gob_currentFrameIndex = TURRET_FRAME_CLOSED;
         }
-        obj->rtu_hoverTicks--;
-        if (obj->rtu_hoverTicks <= 0) {
-            obj->rtu_hoverTicks = 3;
-            obj->rtu_hoverStep++;
-            if (obj->rtu_hoverStep == 10) {
-                obj->rtu_hoverStep = 0;
-            }
-            obj->gob_ypos += GEX_POS(aiHoverOffsetY[obj->rtu_hoverStep]);
-        }
-        if ((bRezTurretRightAsked != 0 && obj->rtu_side == 0 && bRezTurretRightNext != 0) ||
-            (bRezTurretLeftAsked != 0 && obj->rtu_side == 2 && bRezTurretLeftNext != 0)) {
-            /* Something to eat behind the cover */
-            spitball = GOB_AddObject(OBT_REZ_ARENA_TURRET, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-            if (spitball != NULL) {
-                spitball->gob_currentFrameGroup = 2;
-                spitball->gob_currentFrameIndex = 0;
-                spitball->gob_flags = obj->gob_flags;
-                spitball->gob_flags |= OB_EDIBLE;
-                GOB_PutObjectInfrontOfObject(spitball, (GXObject *)obj);
-            }
-            obj->gob_currentFrameIndex = 0;
-            RezInObject((GXObject *)obj);
+        RezHover(&obj->gob_ypos, &obj->rtu_hoverTicks, &obj->rtu_hoverStep);
+        if ((bRezTurretRightAsked != 0 && obj->rtu_side == TURRET_RIGHT && bRezTurretRightNext != 0) ||
+            (bRezTurretLeftAsked != 0 && obj->rtu_side == TURRET_LEFT && bRezTurretLeftNext != 0)) {
+            RezTurretLoad(obj);
             /* The other turret is next */
             bRezTurretLeftNext = bRezTurretLeftAsked == 0;
-            bRezTurretRightNext = !(bool)bRezTurretLeftNext;
+            bRezTurretRightNext = bRezTurretLeftNext == 0;
             bRezTurretLeftAsked = 0;
             bRezTurretRightAsked = 0;
         }
     }
     else {
+        /* The object inside: shows itself when the turret was hit */
         RezArenaMonitorDoit((RezMonitor *)obj);
-        /* The turret was hit: the object inside shows itself */
         if (bRezTurretHit != 0) {
             bRezTurretHit = 0;
             obj->gob_currentFrameGroup = 1;
@@ -1052,14 +1029,13 @@ void RezArenaTurretDoit(RezTurret *obj)
    Tail hit on a turret: sparks, the cover dissolves, the object inside can be eaten */
 void RezArenaTurretClid(RezTurret *obj, CollideInfo *clid)
 {
-    int n;
+    int i;
 
     if (clid->cld_small != 0 && obj->rtu_part == RZP_TURRET &&
-        ((byte)(obj->gob_pgobClidWith->gob_flags >> 8) & 0xf) == 2 &&
+        CLD_TYPE(obj->gob_pgobClidWith->gob_flags) == CLD_TYPE(OB_CLD_PLAYER) &&
         HIT_AREA_TYPE(obj->gob_phaClidWith) == HA_ATTACK && obj->rtu_coverTicks < 0) {
-        /* Read by the object inside */
         bRezTurretHit = 1;
-        for (n = 0; n < 20; n++) {
+        for (i = 0; i < 20; i++) {
             GOB_AddSpark((GXObject *)obj, 0);
         }
         RezOutObject((GXObject *)obj);

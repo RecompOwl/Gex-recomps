@@ -1,20 +1,19 @@
 #include "gex.h"
 
 /* 0x43B3C0
-   Morphina, boss of "Spin-N-Puke" (type 258). The placed object (mor_part = 0x40) only controls; it adds the
+   Morphina, boss of "Spin-N-Puke" (type 258). The placed object (MORPHINA_CONTROLLER) only controls; it adds the
    visible one, pMorphina.
    mor_screenX = x on the screen, mor_remoteKind = kind of the remote at the end */
 void MorphinaInit(Morphina *obj, int bRemoved)
 {
-    /* The controller makes Morphina and resets the skulls */
-    if (obj->mor_part == 64) {
+    if (obj->mor_part == MORPHINA_CONTROLLER) {
         if (bRemoved == 0) {
             obj->gob_removeDist = REMOVE_DIST_NEVER;
             obj->gob_currentFrameGroup = 0;
             obj->gob_currentFrameIndex = 0;
             pMorphina = (Morphina *)GOB_AddObject(OBT_MORPHINA, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-            if ((GXObject *)pMorphina != NULL) {
-                ((GXObject *)pMorphina)->gob_currentFrameGroup = 0;
+            if (pMorphina != NULL) {
+                pMorphina->gob_currentFrameGroup = 0;
                 pMorphina->gob_currentFrameIndex = 0;
                 pMorphina->gob_doitFunc = NULL;
                 obj->gob_drawFunc = NULL;
@@ -42,7 +41,7 @@ void MorphinaInit(Morphina *obj, int bRemoved)
             iWheelSpinMax = 0;
             bWheelSpins = 0;
             bWheelStopping = 0;
-            iSkullRadius = 0x180000;
+            iSkullRadius = SKULL_START_RADIUS;
             nMorphinaEndTicks = 0;
             GOB_SetObjectDisplayPriority((GXObject *)obj, 0);
             pMorphinaRemote = NULL;
@@ -64,7 +63,7 @@ void MorphinaSmokeDoit(Morphina *smoke)
     if (smoke->mor_smokeTicks <= 0) {
         smoke->mor_smokeTicks = 3;
         smoke->gob_currentFrameIndex++;
-        if (smoke->gob_currentFrameIndex > 9) {
+        if (smoke->gob_currentFrameIndex >= 10) {
             GOB_RemoveMapObject((GXObject *)smoke);
         }
     }
@@ -82,17 +81,17 @@ void MorphinaBurnDraw(Morphina *obj)
    Smoke, the remote, and the item that shows the password on the map */
 void MorphinaDefeated(Morphina *obj)
 {
-    Morphina *added;
+    Morphina *smoke;
     GXObject *remote;
 
-    added = (Morphina *)GOB_AddObject(OBT_MORPHINA, pMorphina->gob_xpos, pMorphina->gob_ypos,
+    smoke = (Morphina *)GOB_AddObject(OBT_MORPHINA, pMorphina->gob_xpos, pMorphina->gob_ypos,
                                       pMorphina->gob_objectLoadData);
-    if (added != NULL) {
-        added->gob_currentFrameGroup = 8;
-        added->gob_currentFrameIndex = 0;
-        added->gob_doitFunc = (ObjectFunc *)MorphinaSmokeDoit;
-        added->gob_clidFunc = NULL;
-        added->mor_screenX = pMorphina->mor_screenX;
+    if (smoke != NULL) {
+        smoke->gob_currentFrameGroup = 8;
+        smoke->gob_currentFrameIndex = 0;
+        smoke->gob_doitFunc = (ObjectFunc *)MorphinaSmokeDoit;
+        smoke->gob_clidFunc = NULL;
+        smoke->mor_screenX = pMorphina->mor_screenX;
         /* BUG (seen in the game): meant the new smoke object. Its first frame lasts 1 tick and it stays behind
            Gex */
         obj->mor_smokeTicks = 3;
@@ -104,27 +103,40 @@ void MorphinaDefeated(Morphina *obj)
         remote->gob_work5 = 3;
         GOB_PutObjectInfrontOfObject(remote, (GXObject *)pMorphina);
     }
-    /* Kind 3: the password box on the map */
-    PlayerAddHeldRemote(3);
+    PlayerAddHeldRemote(RK_VIDEO_TAPE);
+}
+
+/* Skulls come up from below the screen */
+static void MorphinaRaiseSkulls(void)
+{
+    int i;
+
+    for (i = 0; i < NUM_SKULLS; i++) {
+        apCyanSkulls[i]->skl_angle = i * SKULL_ANGLE_STEP;
+        apCyanSkulls[i]->skl_oldAngle = i * SKULL_ANGLE_STEP;
+        apCyanSkulls[i]->gob_currentFrameIndex = SKULL_FRAME_WHOLE;
+        SKULL_PutInCircle(i);
+        apCyanSkulls[i]->gob_flashTime = 100;
+    }
+    iSkullOffsetY = SKULLS_BELOW_SCREEN;
+    bSkullsRise = 1;
+    iSkullTilt = 16;
+    iSkullRadius = SKULL_START_RADIUS;
+    bSkullsTilt = 0;
+    bSkullsOrbit = 0;
+    bSkullTiltGrows = 0;
 }
 
 /* 0x43B630
-   Runs the script of Morphina and her orders (mor_order): 1 start the wheel, 2 raise the skulls, 3 drop the
-   skulls, 4 defeated,
-   5 top speed of the wheel = mor_orderArg. The answer comes in mor_answer: 201 = done, 200 = the skulls fly
-   outwards */
+   Runs the script of Morphina and her orders (E_MORORDER). The answer comes in mor_answer */
 void MorphinaDoit(Morphina *obj)
 {
-    CyanSkull **ppSkull;
-    int angle;
-    GXObject *skullObj;
-    CyanSkull *skull;
     int i;
 
     if (pMorphinaRemote != NULL) {
-        pMorphinaRemote->gob_xpos = iCameraX + GEX_POS(160);
+        pMorphinaRemote->gob_xpos = iCameraX + SCREEN_MIDDLE_X;
     }
-    /* 30 ticks after her defeat nothing more happens */
+    /* 1 second after her defeat nothing more happens */
     nMorphinaEndTicks--;
     if (nMorphinaEndTicks == 0) {
         obj->gob_drawFunc = NULL;
@@ -132,74 +144,47 @@ void MorphinaDoit(Morphina *obj)
         nMorphinaEndTicks = 1;
         return;
     }
-    if (obj->mor_part == 64) {
-        ScriptObjDoit((GXObject *)pMorphina);
-        if (pMorphina->gob_drawFunc != (ObjectFunc *)MorphinaBurnDraw) {
-            switch (pMorphina->mor_order) {
-            case 1:
-                /* The wheel starts to turn */
-                bWheelSpins = 1;
-                pMorphina->mor_answer = 201;
-                break;
-            case 2:
-                /* Skulls come up from below the screen, 43 angle steps apart */
-                angle = 0;
-                for (ppSkull = apCyanSkulls; ppSkull < apCyanSkulls + 6; ppSkull++) {
-                    (*ppSkull)->skl_angle = angle;
-                    (*ppSkull)->skl_oldAngle = angle;
-                    (*ppSkull)->gob_currentFrameIndex = 1;
-                    skullObj = (GXObject *)*ppSkull;
-                    if (ppSkull < apCyanSkulls + 4) {
-                        if (skullObj != NULL && pSkullWheel != NULL) {
-                            GOB_PutObjectInfrontOfObject(skullObj, pSkullWheel);
-                        }
-                    }
-                    else if (skullObj != NULL && pMorphina != NULL) {
-                        GOB_PutObjectBehindObject(skullObj, (GXObject *)pMorphina);
-                    }
-                    skull = *ppSkull;
-                    angle += 43;
-                    skull->gob_flashTime = 100;
-                }
-                iSkullOffsetY = GEX_POS(220);
-                bSkullsRise = 1;
-                iSkullTilt = 16;
-                iSkullRadius = 0x180000;
-                bSkullsTilt = 0;
-                bSkullsOrbit = 0;
-                bSkullTiltGrows = 0;
-                break;
-            case 3:
-                /* Skulls fall down */
-                for (i = 0; i < 6; i++) {
-                    apCyanSkulls[i]->gob_flashTime = 100;
-                }
-                iSkullFallAccl = GEX_POS(0.625);
-                bSkullsFall = 1;
-                iSkullFallVel = 0;
-                bSkullsOrbit = 0;
-                bSkullsTilt = 0;
-                break;
-            case 4:
-                /* Defeated: she burns, the wheel stops */
-                pMorphina->gob_flags2 |= OB2_KEEP_BURNED;
-                pMorphina->gob_drawFunc = (ObjectFunc *)MorphinaBurnDraw;
-                pMorphina->mor_order = 0;
-                pMorphina->mor_orderArg = 0;
-                bWheelStopping = 1;
-                MorphinaDefeated(obj);
-                nMorphinaEndTicks = 30;
-                break;
-            case 5:
-                iWheelSpinMax = pMorphina->mor_orderArg;
-            }
-            if (pMorphina->mor_order != 0) {
-                pMorphina->mor_order = 0;
-            }
-        }
-    }
-    else {
+    if (obj->mor_part != MORPHINA_CONTROLLER) {
         ScriptObjDoit((GXObject *)obj);
+        return;
+    }
+    ScriptObjDoit((GXObject *)pMorphina);
+    if (pMorphina->gob_drawFunc == (ObjectFunc *)MorphinaBurnDraw) {
+        return;
+    }
+    switch (pMorphina->mor_order) {
+    case MOO_START_WHEEL:
+        bWheelSpins = 1;
+        pMorphina->mor_answer = MOA_DONE;
+        break;
+    case MOO_RAISE_SKULLS:
+        MorphinaRaiseSkulls();
+        break;
+    case MOO_DROP_SKULLS:
+        for (i = 0; i < NUM_SKULLS; i++) {
+            apCyanSkulls[i]->gob_flashTime = 100;
+        }
+        iSkullFallAccl = GEX_POS(0.625);
+        bSkullsFall = 1;
+        iSkullFallVel = 0;
+        bSkullsOrbit = 0;
+        bSkullsTilt = 0;
+        break;
+    case MOO_DEFEATED:
+        /* She burns, the wheel stops */
+        pMorphina->gob_flags2 |= OB2_KEEP_BURNED;
+        pMorphina->gob_drawFunc = (ObjectFunc *)MorphinaBurnDraw;
+        pMorphina->mor_order = 0;
+        pMorphina->mor_orderArg = 0;
+        bWheelStopping = 1;
+        MorphinaDefeated(obj);
+        nMorphinaEndTicks = TICKS_PER_SECOND;
+        break;
+    case MOO_WHEEL_SPEED:
+        iWheelSpinMax = pMorphina->mor_orderArg;
+    }
+    if (pMorphina->mor_order != 0) {
+        pMorphina->mor_order = 0;
     }
 }
 

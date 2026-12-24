@@ -1,31 +1,57 @@
 #include "gex.h"
 
 /* 0x43B920
-   Heap of skulls that rolls under Gex (type 259, whl_role = 0x100). The placed object only controls; it adds
+   Heap of skulls that rolls under Gex (type 259). The placed object (WHEEL_CONTROLLER) only controls; it adds
    the visible one, pSkullWheel */
 void SkullWheelInit(SkullWheel *obj, int bRemoved)
 {
-    if (obj->whl_role == 256) {
-        if (bRemoved != 0) {
-            pSkullWheel = NULL;
-            return;
+    if (obj->whl_role != WHEEL_CONTROLLER) {
+        return;
+    }
+    if (bRemoved != 0) {
+        pSkullWheel = NULL;
+        return;
+    }
+    pSkullWheel = GOB_AddObject(OBT_SKULL_WHEEL, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+    if (pSkullWheel != NULL) {
+        pSkullWheel->gob_currentFrameGroup = 0;
+        pSkullWheel->gob_currentFrameIndex = 0;
+        pSkullWheel->gob_doitFunc = NULL;
+        if (pSkullWheel != NULL && pMorphina != NULL) {
+            GOB_PutObjectInfrontOfObject(pSkullWheel, (GXObject *)pMorphina);
         }
-        pSkullWheel = GOB_AddObject(OBT_SKULL_WHEEL, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-        if (pSkullWheel != NULL) {
-            pSkullWheel->gob_currentFrameGroup = 0;
-            pSkullWheel->gob_currentFrameIndex = 0;
-            pSkullWheel->gob_doitFunc = NULL;
-            if (pSkullWheel != NULL && pMorphina != NULL) {
-                GOB_PutObjectInfrontOfObject(pSkullWheel, (GXObject *)pMorphina);
-            }
-        }
-        bParallaxFollowsCamera = 0;
-        obj->gob_currentFrameGroup = 0;
-        obj->gob_drawFunc = NULL;
-        bCameraFollowEnabled = 0;
-        iWheelSpin = 1;
-        iAutoscrollSpeedX = 1;
-        GOB_SetObjectDisplayPriority((GXObject *)obj, 0);
+    }
+    bParallaxFollowsCamera = 0;
+    obj->gob_currentFrameGroup = 0;
+    obj->gob_drawFunc = NULL;
+    bCameraFollowEnabled = 0;
+    iWheelSpin = WHEEL_STANDS;
+    iAutoscrollSpeedX = WHEEL_STANDS;
+    GOB_SetObjectDisplayPriority((GXObject *)obj, 0);
+}
+
+/* The next picture of the wheel, sooner with more speed */
+static void SkullWheelAnimate(void)
+{
+    nWheelFrameTicks--;
+    if (nWheelFrameTicks >= 0) {
+        return;
+    }
+    if (iWheelSpin != 0) {
+        pSkullWheel->gob_currentFrameIndex += iWheelSpin > 0 ? 1 : -1;
+    }
+    if (pSkullWheel->gob_currentFrameIndex == -1) {
+        pSkullWheel->gob_currentFrameIndex = NUM_WHEEL_FRAMES - 1;
+    }
+    else if (pSkullWheel->gob_currentFrameIndex == NUM_WHEEL_FRAMES) {
+        pSkullWheel->gob_currentFrameIndex = 0;
+    }
+    if (iWheelSpin == 0) {
+        nWheelFrameTicks = TICKS_PER_SECOND;
+    }
+    else {
+        /* Two ticks for each time that the speed fits into 3 pixels */
+        nWheelFrameTicks = min(GEX_POS(3) / abs(iWheelSpin) * 2, TICKS_PER_SECOND);
     }
 }
 
@@ -33,67 +59,32 @@ void SkullWheelInit(SkullWheel *obj, int bRemoved)
    Speed of the wheel = speed of the camera. It turns back at camera x = 320 and 1600 */
 void SkullWheelDoit(SkullWheel *obj)
 {
-    int step;
-
-    /* Speeds up to iWheelSpinMax, changes direction at both ends of the level */
-    if (bWheelStopping == 0) {
-        if (bWheelSpins != 0) {
-            iWheelSpin += iWheelSpinAccl;
-            bCameraFollowEnabled = 1;
-            if (iWheelSpinMax < iWheelSpin) {
-                iWheelSpin = iWheelSpinMax;
-            }
-            else if (iWheelSpin < -iWheelSpinMax) {
-                iWheelSpin = -iWheelSpinMax;
-            }
-            if (iCameraX < GEX_POS(SCREEN_WIDTH)) {
-                iWheelSpinAccl = GEX_POS(0.5);
-            }
-            else if (iCameraX > GEX_POS(1600)) {
-                iWheelSpinAccl = GEX_POS(-0.5);
-            }
-        }
-    }
-    else {
-        if (iWheelSpin <= 0) {
-            iWheelSpin += GEX_POS(0.5);
-        }
-        else {
-            iWheelSpin -= GEX_POS(0.5);
-        }
+    if (bWheelStopping != 0) {
+        iWheelSpin += iWheelSpin > 0 ? GEX_POS(-0.5) : GEX_POS(0.5);
         if (iWheelSpin >= 0 && iWheelSpin < GEX_POS(0.5)) {
             bCameraFollowEnabled = 0;
-            iWheelSpin = 1;
+            iWheelSpin = WHEEL_STANDS;
             bWheelStopping = 0;
             bWheelSpins = 0;
         }
     }
-    /* Faster animation with more speed */
-    nWheelFrameTicks--;
-    if (nWheelFrameTicks < 0) {
-        if (iWheelSpin != 0) {
-            step = 1;
-            if (iWheelSpin <= 0) {
-                step = -1;
-            }
-            pSkullWheel->gob_currentFrameIndex += step;
+    else if (bWheelSpins != 0) {
+        iWheelSpin += iWheelSpinAccl;
+        bCameraFollowEnabled = 1;
+        if (iWheelSpin > iWheelSpinMax) {
+            iWheelSpin = iWheelSpinMax;
         }
-        if (pSkullWheel->gob_currentFrameIndex == -1) {
-            pSkullWheel->gob_currentFrameIndex = 9;
+        else if (iWheelSpin < -iWheelSpinMax) {
+            iWheelSpin = -iWheelSpinMax;
         }
-        else if (pSkullWheel->gob_currentFrameIndex == 10) {
-            pSkullWheel->gob_currentFrameIndex = 0;
+        if (iCameraX < GEX_POS(320)) {
+            iWheelSpinAccl = GEX_POS(0.5);
         }
-        if (iWheelSpin == 0) {
-            nWheelFrameTicks = 30;
-        }
-        else {
-            nWheelFrameTicks = (int)(0x30000 / (__int64)abs(iWheelSpin)) * 2;
-        }
-        if (nWheelFrameTicks > 30) {
-            nWheelFrameTicks = 30;
+        else if (iCameraX > GEX_POS(1600)) {
+            iWheelSpinAccl = GEX_POS(-0.5);
         }
     }
+    SkullWheelAnimate();
     /* Moves the camera */
     iAutoscrollSpeedX = iWheelSpin;
     iParallaxX += iWheelSpin;
@@ -103,52 +94,40 @@ void SkullWheelDoit(SkullWheel *obj)
    The wheel stays at the middle of the screen */
 void SkullWheelDraw(SkullWheel *obj)
 {
-    pSkullWheel->gob_xpos = iCameraX + GEX_POS(160);
+    pSkullWheel->gob_xpos = iCameraX + SCREEN_MIDDLE_X;
     pSkullWheel->gob_ypos = GEX_POS(225);
     GOB_DisplayObject((GXObject *)obj);
 }
 
 /* 0x43BBA0
-   Skulls around Morphina (type 261). The placed object (skl_index = 0x80) adds 6 of them.
+   Skulls around Morphina (type 261). The placed object (SKULL_CONTROLLER) adds them.
    skl_angle = angle 0-255 (0-127 in front of her), skl_oldAngle = angle one tick before */
 void CyanSkullInit(CyanSkull *obj, int bRemoved)
 {
     CyanSkull *skull;
-    CyanSkull **ppSkull;
-    int angle;
-    int n;
+    int i;
 
-    if (obj->skl_index == 128) {
-        obj->gob_currentFrameGroup = 0;
-        n = 0;
-        angle = 0;
-        obj->gob_currentFrameIndex = 0;
-        obj->gob_drawFunc = NULL;
-        obj->gob_clidFunc = NULL;
-        for (ppSkull = apCyanSkulls; ppSkull < apCyanSkulls + 6; ppSkull++) {
-            skull = (CyanSkull *)GOB_AddObject(OBT_CYAN_SKULL, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-            if (skull != NULL) {
-                skull->skl_index = n;
-                *ppSkull = skull;
-                skull->skl_angle = angle;
-                skull->skl_oldAngle = angle;
-                skull->gob_currentFrameGroup = 0;
-                skull->gob_currentFrameIndex = 0;
-                skull->gob_doitFunc = NULL;
-                if (ppSkull < apCyanSkulls + 4) {
-                    if (skull != NULL && pSkullWheel != NULL) {
-                        GOB_PutObjectInfrontOfObject((GXObject *)skull, pSkullWheel);
-                    }
-                }
-                else if (skull != NULL && pMorphina != NULL) {
-                    GOB_PutObjectBehindObject((GXObject *)skull, (GXObject *)pMorphina);
-                }
-            }
-            angle += 43;
-            n++;
-        }
-        GOB_SetObjectDisplayPriority((GXObject *)obj, 0);
+    if (obj->skl_index != SKULL_CONTROLLER) {
+        return;
     }
+    obj->gob_currentFrameGroup = 0;
+    obj->gob_currentFrameIndex = 0;
+    obj->gob_drawFunc = NULL;
+    obj->gob_clidFunc = NULL;
+    for (i = 0; i < NUM_SKULLS; i++) {
+        skull = (CyanSkull *)GOB_AddObject(OBT_CYAN_SKULL, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+        if (skull != NULL) {
+            skull->skl_index = i;
+            apCyanSkulls[i] = skull;
+            skull->skl_angle = i * SKULL_ANGLE_STEP;
+            skull->skl_oldAngle = i * SKULL_ANGLE_STEP;
+            skull->gob_currentFrameGroup = 0;
+            skull->gob_currentFrameIndex = SKULL_FRAME_EMPTY;
+            skull->gob_doitFunc = NULL;
+            SKULL_PutInCircle(i);
+        }
+    }
+    GOB_SetObjectDisplayPriority((GXObject *)obj, 0);
 }
 
 /* Draws skull n (modulo 6) in front of the wheel */
@@ -167,149 +146,187 @@ static void PutSkullBehind(int n)
     }
 }
 
+/* Order 2 of Morphina: up by 2 pixels per tick */
+static void SkullsRise(void)
+{
+    int i;
+
+    if (uTimer % 16 == 0) {
+        SND_PlaySound2D(SFX_SKULLS_RISE, 160);
+    }
+    iSkullOffsetY -= GEX_POS(2);
+    if (iSkullOffsetY <= 0) {
+        iSkullOffsetY = 0;
+        bSkullsOrbit = 1;
+        bSkullsRise = 0;
+        bSkullsTilt = 1;
+        bSkullsWaitForAim = 0;
+        pMorphina->mor_answer = MOA_DONE;
+        for (i = 0; i < NUM_SKULLS; i++) {
+            apCyanSkulls[i]->gob_flashTime = 0;
+        }
+    }
+}
+
+static void SkullsHide(void)
+{
+    int i;
+
+    for (i = 0; i < NUM_SKULLS; i++) {
+        apCyanSkulls[i]->gob_currentFrameIndex = SKULL_FRAME_EMPTY;
+    }
+}
+
+/* Order 3: fall out of the screen */
+static void SkullsFall(void)
+{
+    iSkullFallVel += iSkullFallAccl;
+    iSkullOffsetY += iSkullFallVel;
+    if (iSkullOffsetY > SKULLS_BELOW_SCREEN) {
+        SkullsHide();
+        iSkullOffsetY = SKULLS_BELOW_SCREEN;
+        bSkullsFall = 0;
+        pMorphina->mor_answer = MOA_DONE;
+    }
+}
+
+/* The circle tilts back, then forward; at the end the skulls wait for a good angle */
+static void SkullsTilt(void)
+{
+    if (bSkullTiltGrows == 0) {
+        iSkullTilt--;
+        if (iSkullTilt < -SKULL_MAX_TILT) {
+            iSkullTilt = -SKULL_MAX_TILT;
+            bSkullTiltGrows = 1;
+        }
+    }
+    else {
+        iSkullTilt++;
+        if (iSkullTilt > SKULL_MAX_TILT) {
+            iSkullTilt = SKULL_MAX_TILT;
+            bSkullsWaitForAim = 1;
+        }
+    }
+}
+
+/* They fly outwards; at a radius of 200 the round is over */
+static void SkullsShoot(void)
+{
+    iSkullRadiusVel += iSkullRadiusAccl;
+    iSkullRadius += iSkullRadiusVel;
+    if (iSkullRadius > GEX_POS(200)) {
+        SkullsHide();
+        iSkullRadius = SKULL_START_RADIUS;
+        bSkullsShoot = 0;
+        pMorphina->mor_answer = MOA_DONE;
+    }
+}
+
+/* Skull i passes one of the 2 sides, or turns back there: new drawing order for all */
+static void SkullsSort(int i, int oldAngle, int angle)
+{
+    if (oldAngle > 200 && angle < 50) {
+        PutSkullInFront(i + 1);
+        PutSkullInFront(i + 2);
+        PutSkullInFront(i);
+        PutSkullBehind(i + 4);
+        PutSkullBehind(i + 3);
+        PutSkullBehind(i + 5);
+    }
+    else if (oldAngle < 50 && angle > 200) {
+        PutSkullInFront(i + 2);
+        PutSkullInFront(i + 1);
+        PutSkullInFront(i + 3);
+        PutSkullBehind(i + 5);
+        PutSkullBehind(i + 4);
+        PutSkullBehind(i);
+    }
+    else if (oldAngle < DEGREES(180) && angle >= DEGREES(180)) {
+        PutSkullInFront(i + 4);
+        PutSkullInFront(i + 3);
+        PutSkullInFront(i + 5);
+        PutSkullBehind(i + 1);
+        PutSkullBehind(i + 2);
+        PutSkullBehind(i);
+    }
+    else if (oldAngle >= DEGREES(180) && angle < DEGREES(180)) {
+        PutSkullInFront(i + 5);
+        PutSkullInFront(i + 4);
+        PutSkullInFront(i);
+        PutSkullBehind(i + 2);
+        PutSkullBehind(i + 1);
+        PutSkullBehind(i + 3);
+    }
+}
+
+/* 1 = a skull passes the front of the circle, in one of the two directions */
+static int SkullPassesFront(int oldAngle, int angle)
+{
+    return (angle < DEGREES(90) && oldAngle >= DEGREES(90) && oldAngle < 100) ||
+           (angle >= DEGREES(90) && angle < 100 && oldAngle < DEGREES(90));
+}
+
+/* Turns all skulls back by the angle error, so that one is exactly in front, and lets them fly */
+static void SkullsStartShooting(int error)
+{
+    int i;
+
+    bSkullsWaitForAim = 0;
+    for (i = 0; i < NUM_SKULLS; i++) {
+        apCyanSkulls[i]->skl_angle -= error;
+        if (apCyanSkulls[i]->skl_angle >= 0 && apCyanSkulls[i]->skl_angle < DEGREES(180)) {
+            GOB_SetObjectDisplayPriority((GXObject *)apCyanSkulls[i], LAYER_FRONT - 1);
+        }
+    }
+    bSkullTiltGrows = 0;
+    bSkullsOrbit = 0;
+    bSkullsTilt = 0;
+    bSkullsShoot = 1;
+    pMorphina->mor_answer = MOA_SKULLS_FLY;
+    /* A little inwards first */
+    iSkullRadiusVel = GEX_POS(-3);
+    iSkullRadiusAccl = GEX_POS(0.25);
+}
+
 /* 0x43BC80
-   Moves all 6 skulls: rise, circle and tilt, fly outwards, fall. Also sorts them in front of and behind
-   Morphina */
+   Moves all skulls: rise, circle and tilt, fly outwards, fall. Also sorts them in front of and behind Morphina */
 void CyanSkullDoit(CyanSkull *obj)
 {
     CyanSkull *skull;
     int step;
-    int angle;
-    int oldAngle;
     int bOrbit;
     int i;
-    int n;
 
-    /* Order 2: up by 2 pixels per tick */
     if (bSkullsRise != 0) {
-        if (uTimer % 16 == 0) {
-            SND_PlaySound2D(SFX_SKULLS_RISE, 160);
-        }
-        iSkullOffsetY -= GEX_POS(2);
-        if (iSkullOffsetY <= 0) {
-            iSkullOffsetY = 0;
-            bSkullsOrbit = 1;
-            bSkullsRise = 0;
-            bSkullsTilt = 1;
-            bSkullsWaitForAim = 0;
-            pMorphina->mor_answer = 201;
-            for (n = 0; n < 6; n++) {
-                apCyanSkulls[n]->gob_flashTime = 0;
-            }
-        }
+        SkullsRise();
     }
-    /* Order 3: fall out of the screen */
     if (bSkullsFall != 0) {
-        iSkullFallVel += iSkullFallAccl;
-        iSkullOffsetY += iSkullFallVel;
-        if (iSkullOffsetY > GEX_POS(220)) {
-            for (n = 0; n < 6; n++) {
-                apCyanSkulls[n]->gob_currentFrameIndex = 0;
-            }
-            iSkullOffsetY = GEX_POS(220);
-            bSkullsFall = 0;
-            pMorphina->mor_answer = 201;
-        }
+        SkullsFall();
     }
-    /* The circle tilts back, then forward; at the end the skulls wait for a good angle */
     if (bSkullsTilt != 0) {
-        if (bSkullTiltGrows == 0) {
-            iSkullTilt--;
-            if (iSkullTilt < -52) {
-                iSkullTilt = -52;
-                bSkullTiltGrows = 1;
-            }
-        }
-        else {
-            iSkullTilt++;
-            if (iSkullTilt > 52) {
-                iSkullTilt = 52;
-                bSkullsWaitForAim = 1;
-            }
-        }
+        SkullsTilt();
     }
-    /* They fly outwards; at a radius of 200 the round is over */
     if (bSkullsShoot != 0) {
-        iSkullRadiusVel += iSkullRadiusAccl;
-        iSkullRadius += iSkullRadiusVel;
-        if (iSkullRadius > 0xc80000) {
-            for (n = 0; n < 6; n++) {
-                apCyanSkulls[n]->gob_currentFrameIndex = 0;
-            }
-            iSkullRadius = 0x180000;
-            bSkullsShoot = 0;
-            pMorphina->mor_answer = 201;
-        }
+        SkullsShoot();
     }
     bOrbit = bSkullsOrbit;
     /* 4 of 256 angle steps per tick, more when the wheel is fast */
     step = iWheelSpin < 0 ? -4 : 4;
-    step += iWheelSpin * 3 / 2 >> 16;
-    for (i = 0; i < 6; i++) {
+    step += GEX_POS_PIXEL(iWheelSpin * 3 / 2);
+    for (i = 0; i < NUM_SKULLS; i++) {
         skull = apCyanSkulls[i];
         GOB_SaveOldState((GXObject *)skull);
-        oldAngle = skull->skl_angle;
-        skull->skl_oldAngle = oldAngle;
+        skull->skl_oldAngle = skull->skl_angle;
         if (bOrbit != 0) {
             skull->skl_angle += step;
             if (i == 0 && uTimer % 16 == 0) {
                 SND_PlaySound2D(SFX_SKULLS_CIRCLE, 192);
             }
         }
-        skull->skl_angle &= 0xff;
-        angle = skull->skl_angle;
-        /* A skull passes one of the 2 sides: new drawing order for all 6 */
-        if (oldAngle > 200 && angle < 50) {
-            PutSkullInFront(i + 1);
-            PutSkullInFront(i + 2);
-            PutSkullInFront(i);
-            PutSkullBehind(i + 4);
-            PutSkullBehind(i + 3);
-            PutSkullBehind(i + 5);
-        }
-        else if (oldAngle < 50 && angle > 200) {
-            PutSkullInFront(i + 2);
-            PutSkullInFront(i + 1);
-            PutSkullInFront(i + 3);
-            PutSkullBehind(i + 5);
-            PutSkullBehind(i + 4);
-            PutSkullBehind(i);
-        }
-        else if (oldAngle < 128 && angle >= 128) {
-            PutSkullInFront(i + 4);
-            PutSkullInFront(i + 3);
-            PutSkullInFront(i + 5);
-            PutSkullBehind(i + 1);
-            PutSkullBehind(i + 2);
-            PutSkullBehind(i);
-        }
-        else if (oldAngle >= 128 && angle < 128) {
-            PutSkullInFront(i + 5);
-            PutSkullInFront(i + 4);
-            PutSkullInFront(i);
-            PutSkullBehind(i + 2);
-            PutSkullBehind(i + 1);
-            PutSkullBehind(i + 3);
-        }
-        /* A skull passes the front (angle 64): turn all so that it is exact, then shoot */
-        angle = skull->skl_angle;
-        oldAngle = skull->skl_oldAngle;
-        if (bSkullsWaitForAim != 0 &&
-            ((angle < 64 && oldAngle >= 64 && oldAngle < 100) || (angle >= 64 && angle < 100 && oldAngle < 64))) {
-            bSkullsWaitForAim = 0;
-            for (n = 0; n < 6; n++) {
-                apCyanSkulls[n]->skl_angle -= angle - 64;
-                if (apCyanSkulls[n]->skl_angle >= 0 && apCyanSkulls[n]->skl_angle < 128) {
-                    GOB_SetObjectDisplayPriority((GXObject *)apCyanSkulls[n], 8);
-                }
-            }
-            bSkullTiltGrows = 0;
-            bSkullsOrbit = 0;
-            bSkullsTilt = 0;
-            bSkullsShoot = 1;
-            pMorphina->mor_answer = 200;
-            iSkullRadiusVel = -0x30000;
-            iSkullRadiusAccl = 0x4000;
+        skull->skl_angle &= DEGREES(360) - 1;
+        SkullsSort(i, skull->skl_oldAngle, skull->skl_angle);
+        if (bSkullsWaitForAim != 0 && SkullPassesFront(skull->skl_oldAngle, skull->skl_angle)) {
+            SkullsStartShooting(skull->skl_angle - DEGREES(90));
         }
         GOB_ResetPlatformHit((GXObject *)skull);
     }
@@ -327,27 +344,28 @@ void CyanSkullDraw(CyanSkull *obj)
     uint savedPixc;
 
     angle = obj->skl_angle;
-    radius = (iSkullRadius + abs(iWheelSpin << 3)) >> 8;
-    depth = (FIXED8(UTL_Sin(angle)) * radius) >> 8;
-    /* Distance to the viewer from the tilt: size */
-    dist = 0x10000 - ((FIXED8(UTL_Cos(iSkullTilt)) * depth) >> 7);
-    scale = dist < 16 ? FIXED(4096) : 0x10000000 / (dist >> 4);
+    /* A larger circle when the wheel is fast */
+    radius = iSkullRadius + abs(iWheelSpin << 3);
+    depth = FIXED_MUL(UTL_Sin(angle), radius);
+    /* The nearer to the viewer, the larger */
+    dist = FIXED(1) - (FIXED_MUL(UTL_Cos(iSkullTilt), depth) >> 7);
+    scale = dist < 16 ? FIXED_INVERSE_MAX : FIXED_INVERSE(dist);
     obj->gob_xScale = scale;
     obj->gob_yScale = scale;
-    obj->gob_xpos = pMorphina->gob_xpos + FIXED8(UTL_Cos(angle)) * radius;
-    obj->gob_ypos = pMorphina->gob_ypos + FIXED8(UTL_Sin(iSkullTilt)) * depth + iSkullOffsetY;
+    obj->gob_xpos = pMorphina->gob_xpos + FIXED_MUL(UTL_Cos(angle), radius);
+    obj->gob_ypos = pMorphina->gob_ypos + FIXED_MUL(UTL_Sin(iSkullTilt), depth) + iSkullOffsetY;
     obj->gob_flashTime--;
     if (obj->gob_flashTime < 0) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        if (angle > 16 && angle < 112) {
-            /* Skulls in front are drawn twice, so they glow */
+        if (SKULL_IS_IN_FRONT(angle)) {
+            /* Drawn twice, so it glows */
             savedPixc = obj->gob_pixc;
             obj->gob_pixc = PIXC_GLOW_HALF;
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
             obj->gob_pixc = savedPixc;
         }
     }
-    else if ((obj->gob_flashTime & 1) != 0) {
+    else if (obj->gob_flashTime % 2 != 0) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     }
     else {
@@ -367,24 +385,21 @@ void CyanSkullClid(CyanSkull *obj, CollideInfo *clid)
     int otherArea;
     bool bPlayer;
 
-    if (clid->cld_small == 0 || obj->gob_flashTime > 0) {
-        return;
-    }
-    if (obj->skl_angle <= 16 || obj->skl_angle >= 112) {
+    if (clid->cld_small == 0 || obj->gob_flashTime > 0 || !SKULL_IS_IN_FRONT(obj->skl_angle)) {
         return;
     }
     ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
     otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
-    bPlayer = (obj->gob_pgobClidWith->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER;
+    bPlayer = CLD_TYPE(obj->gob_pgobClidWith->gob_flags) == CLD_TYPE(OB_CLD_PLAYER);
     if (bPlayer && bInvincibilityPowerUp == 0 && (otherArea == ownArea || ownArea == HA_ATTACK)) {
         PlayerTakeHit();
         return;
     }
     if ((bPlayer && bInvincibilityPowerUp != 0) || ownArea == HA_VULNERABLE || otherArea == HA_ATTACK) {
         if (otherArea != HA_MOUTH) {
-            /* Gex broke it: empty frame */
+            /* Gex broke it */
             GOB_MakeSoundDefault((GXObject *)pMorphina, SFX_SKULL_BREAKS);
-            obj->gob_currentFrameIndex = 0;
+            obj->gob_currentFrameIndex = SKULL_FRAME_EMPTY;
         }
     }
 }

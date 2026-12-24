@@ -24,6 +24,7 @@
 #define PIXC_GLOW_HALF 0x1f801c80
 /* Transparent and almost black */
 #define PIXC_SHADOW 0x00810081
+#define PIXC_SNAKE_SHADOW 0x82000081
 /* Sparks of the electric breath: only the 3DO half is transparent, here it is the same as PIXC_NORMAL */
 #define PIXC_SPARK 0x1f801f00
 /* Ice block: transparent, in the colour of the screen fade */

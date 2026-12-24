@@ -4,7 +4,7 @@
    Half a sine wave: 0 at from and to, 1.0 in the middle. Height of the snake above the wall */
 int SunSnakeGetArc(int from, int to, int pos)
 {
-    return UTL_Sin((pos - from) * 128 / (to - from));
+    return UTL_Sin((pos - from) * DEGREES(180) / (to - from));
 }
 
 /* 0x439390
@@ -19,9 +19,9 @@ void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
 
     screenY = GEX_POS_TILE(iCameraY);
     nVisible = 0;
-    /* The holes are sorted by y; at most 5 on the screen are used */
-    for (i = 0; i < 100 && aSunSnakeHoles[i].y <= screenY + 7; i++) {
-        if (aSunSnakeHoles[i].y >= screenY - 1 && nVisible < 5) {
+    /* The holes are sorted by y; 8 rows of tiles are on the screen */
+    for (i = 0; i < NUM_SNAKE_HOLES && aSunSnakeHoles[i].y < screenY + 8; i++) {
+        if (aSunSnakeHoles[i].y >= screenY - 1 && nVisible < MAX_VISIBLE_HOLES) {
             aSunSnakeVisibleHoles[nVisible] = aSunSnakeHoles[i];
             nVisible++;
         }
@@ -67,7 +67,7 @@ static int SunSnakeRandomOffset(int n)
 }
 
 /* 0x4394B0
-   A splinter (animation 3) at a random place near obj */
+   A splinter at a random place near obj */
 void SunSnakeAddDebris(SunSnake *obj)
 {
     GXObject *debris;
@@ -80,24 +80,23 @@ void SunSnakeAddDebris(SunSnake *obj)
     debris = GOB_AddObject(OBT_SUN_SNAKE, x, y, obj->gob_objectLoadData);
     if (debris != NULL) {
         debris->gob_doitFunc = SunSnakeDebrisDoit;
-        /* Flies off with up to 5 px per tick */
-        debris->gob_xVel = SunSnakeRandomOffset(0x50000);
-        debris->gob_yVel = SunSnakeRandomOffset(0x50000);
-        debris->gob_currentFrameGroup = 3;
+        debris->gob_xVel = SunSnakeRandomOffset(GEX_POS(5));
+        debris->gob_yVel = SunSnakeRandomOffset(GEX_POS(5));
+        debris->gob_currentFrameGroup = SNA_DEBRIS;
         GOB_PutObjectInfrontOfObject(debris, (GXObject *)obj);
     }
 }
 
 /* 0x4395B0
-   All 8 parts of the snake to one point, clears their history */
+   All parts of the snake to one point, clears their history */
 void SunSnakeResetParts(int x, int y)
 {
     int i;
 
-    for (i = 0; i < 8; i++) {
-        aaSunSnakeStages[i][0] = 0;
-        aaSunSnakeStages[i][1] = 0;
-        aaSunSnakeStages[i][2] = 0;
+    for (i = 0; i < NUM_SNAKE_PARTS; i++) {
+        aaSunSnakeStages[i][0] = SNS_IN_HOLE;
+        aaSunSnakeStages[i][1] = SNS_IN_HOLE;
+        aaSunSnakeStages[i][2] = SNS_IN_HOLE;
         aSunSnakeTrail[i].sst_x1 = x;
         aSunSnakeTrail[i].sst_y1 = y;
         aSunSnakeTrail[i].sst_x2 = x;
@@ -105,7 +104,7 @@ void SunSnakeResetParts(int x, int y)
         aaSunSnakeHeights[i][0] = 0;
         aaSunSnakeHeights[i][1] = 0;
         aaSunSnakeHeights[i][2] = 0;
-        apSunSnakeParts[i]->snk_stage = 0;
+        apSunSnakeParts[i]->snk_stage = SNS_IN_HOLE;
         apSunSnakeParts[i]->gob_currentFrameIndex = 0;
         apSunSnakeParts[i]->gob_xold = x;
         apSunSnakeParts[i]->gob_yold = y;
@@ -118,44 +117,45 @@ void SunSnakeResetParts(int x, int y)
    History of one part. The head flies; each other part does what the part before it did 2 ticks earlier */
 void SunSnakeUpdatePart(SunSnake *part)
 {
-    uint arc;
+    SunSnakeTrail *trail;
+    SunSnakeTrail *trailBefore;
     int i;
 
     i = part->snk_part;
+    trail = &aSunSnakeTrail[i];
     /* Keep the last ticks */
     aaSunSnakeStages[i][2] = aaSunSnakeStages[i][1];
     aaSunSnakeStages[i][1] = aaSunSnakeStages[i][0];
     aaSunSnakeStages[i][0] = apSunSnakeParts[i]->snk_stage;
-    aSunSnakeTrail[i].sst_x2 = aSunSnakeTrail[i].sst_x1;
-    aSunSnakeTrail[i].sst_y2 = aSunSnakeTrail[i].sst_y1;
-    aSunSnakeTrail[i].sst_x1 = part->gob_xold;
-    aSunSnakeTrail[i].sst_y1 = part->gob_yold;
+    trail->sst_x2 = trail->sst_x1;
+    trail->sst_y2 = trail->sst_y1;
+    trail->sst_x1 = part->gob_xold;
+    trail->sst_y1 = part->gob_yold;
     part->gob_xold = part->gob_xpos;
     part->gob_yold = part->gob_ypos;
     aaSunSnakeHeights[i][3] = aaSunSnakeHeights[i][2];
     aaSunSnakeHeights[i][2] = aaSunSnakeHeights[i][1];
     aaSunSnakeHeights[i][1] = aaSunSnakeHeights[i][0];
-    if (i > 0) {
+    if (i > SNP_HEAD) {
+        trailBefore = &aSunSnakeTrail[i - 1];
         aaSunSnakeHeights[i][0] = aaSunSnakeHeights[i - 1][3];
-        if (iSunSnakeState != 5) {
-            apSunSnakeParts[i]->gob_xpos = aSunSnakeTrail[i - 1].sst_x2;
-            apSunSnakeParts[i]->gob_ypos = aSunSnakeTrail[i - 1].sst_y2;
+        if (iSunSnakeState != SSS_FALL) {
+            apSunSnakeParts[i]->gob_xpos = trailBefore->sst_x2;
+            apSunSnakeParts[i]->gob_ypos = trailBefore->sst_y2;
         }
         else {
-            /* Last fall: closer together */
-            apSunSnakeParts[i]->gob_xpos = aSunSnakeTrail[i - 1].sst_x1;
-            apSunSnakeParts[i]->gob_ypos = aSunSnakeTrail[i - 1].sst_y1;
+            /* Closer together */
+            apSunSnakeParts[i]->gob_xpos = trailBefore->sst_x1;
+            apSunSnakeParts[i]->gob_ypos = trailBefore->sst_y1;
         }
         part->snk_stage = aaSunSnakeStages[i - 1][2];
     }
-    else if (iSunSnakeState != 5) {
-        /* Head: height is an arc over the jump */
-        arc = SunSnakeGetArc(0, iSunSnakeDistance, iSunSnakeTravelled);
-        aaSunSnakeHeights[i][0] = (arc & 0xffffff00) * 96;
+    else if (iSunSnakeState != SSS_FALL) {
+        /* An arc over the jump */
+        aaSunSnakeHeights[i][0] = (SunSnakeGetArc(0, iSunSnakeDistance, iSunSnakeTravelled) & ~0xff) * SNAKE_MAX_HEIGHT;
     }
     else {
-        /* In the last fall it rises to 96 pixels */
-        aaSunSnakeHeights[i][0] = min(iSunSnakeTravelled, 0x600000);
+        aaSunSnakeHeights[i][0] = min(iSunSnakeTravelled, GEX_POS(SNAKE_MAX_HEIGHT));
     }
 }
 
@@ -166,150 +166,165 @@ void SunSnakeStartDive(void)
     pSunSnakeHead->gob_angle = FIXED(iSunSnakeAngle);
     iSunSnakeSpeed = 0;
     iSunSnakeTravelled = 0;
-    iSunSnakeAccl = 0x8000;
+    iSunSnakeAccl = GEX_POS(0.5);
+}
+
+/* The place on the way decides the stage: 15 pixels for each of the first and last stages */
+static int SunSnakeGetFlightStage(void)
+{
+    int left;
+
+    left = iSunSnakeDistance - iSunSnakeTravelled;
+    if (left <= GEX_POS(2)) {
+        return SNS_LANDED;
+    }
+    if (iSunSnakeTravelled < GEX_POS(15)) {
+        return SNS_FLIES;
+    }
+    if (iSunSnakeTravelled < GEX_POS(30)) {
+        return SNS_FLIES + 1;
+    }
+    if (iSunSnakeTravelled < GEX_POS(45)) {
+        return SNS_FLIES + 2;
+    }
+    if (left < GEX_POS(15)) {
+        return SNS_FLIES + 6;
+    }
+    if (left < GEX_POS(30)) {
+        return SNS_FLIES + 5;
+    }
+    if (left < GEX_POS(45)) {
+        return SNS_FLIES + 4;
+    }
+    return SNS_FLIES + 3;
+}
+
+/* The head moves on along its way */
+static void SunSnakeFly(void)
+{
+    int oldTravelled;
+
+    /* Faster in the first half, slower in the second */
+    iSunSnakeSpeed = max(iSunSnakeSpeed + iSunSnakeAccl, GEX_POS(0.5));
+    if (iSunSnakeState == SSS_FALL) {
+        /* The camera follows */
+        iCameraY = min(pSunSnakeHead->gob_ypos - GEX_POS(160), GEX_POS(SNAKE_FALL_CAMERA_Y));
+        iSunSnakeSpeed = min(iSunSnakeSpeed, GEX_POS(15));
+    }
+    oldTravelled = iSunSnakeTravelled;
+    iSunSnakeTravelled += iSunSnakeSpeed;
+    if (oldTravelled < iSunSnakeDistance - GEX_POS(2) && iSunSnakeTravelled >= iSunSnakeDistance - GEX_POS(2)) {
+        GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_LANDS);
+    }
+    pSunSnakeHead->snk_stage = SunSnakeGetFlightStage();
+    if (pSunSnakeHead->snk_stage == SNS_FLIES) {
+        GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_JUMPS);
+    }
+    if (iSunSnakeTravelled > iSunSnakeDistance >> 1 && iSunSnakeState != SSS_FALL) {
+        iSunSnakeAccl = GEX_POS(-0.375);
+    }
+    pSunSnakeHead->gob_currentFrameIndex = aiSnakeHeadFrames[pSunSnakeHead->snk_stage];
+}
+
+/* Head = start + direction * way */
+static void SunSnakePlaceHead(void)
+{
+    SunSnake *head;
+    int fallen;
+
+    head = pSunSnakeHead;
+    head->gob_xpos = iSunSnakeStartX - UTL_Sin(iSunSnakeAngle) * GEX_POS_PIXEL(iSunSnakeTravelled);
+    head->gob_ypos = iSunSnakeStartY + UTL_Cos(iSunSnakeAngle) * GEX_POS_PIXEL(iSunSnakeTravelled);
+    if (iSunSnakeState == SSS_FALL) {
+        /* Swings from side to side, one wave in 256 pixels, a little less each time */
+        fallen = head->gob_ypos - iSunSnakeStartY;
+        head->gob_xpos = iSunSnakeStartX + (15 - GEX_POS_SCREEN_INDEX(fallen)) * UTL_Sin(GEX_POS_PIXEL(fallen));
+    }
+}
+
+/* Turns a part in the direction of its last step, but not suddenly */
+static void SunSnakeTurnPart(SunSnake *part, int oldAngle)
+{
+    int angle;
+
+    angle = UTL_TableAngle(part->gob_xpos - part->gob_xold, part->gob_ypos - part->gob_yold);
+    part->gob_angle = UTL_AngleMinus64(angle);
+    if (abs(part->gob_angle - oldAngle) > FIXED(10)) {
+        part->gob_angle = oldAngle;
+    }
+}
+
+/* The wings flap while the snake flies */
+static void SunSnakeFlapWings(SunSnake *wings)
+{
+    if (wings->snk_stage <= SNS_FLIES || wings->snk_stage >= SNS_FLIES + 6) {
+        wings->gob_currentFrameIndex = aiSnakeWingFrames[wings->snk_stage];
+        return;
+    }
+    wings->gob_currentFrameIndex++;
+    if (wings->gob_currentFrameIndex > 11) {
+        GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_WINGS);
+        wings->gob_currentFrameIndex = 3;
+    }
 }
 
 /* 0x4397F0
    One tick of a jump from hole to hole, or of the last fall. 1 = the tail has arrived */
 int SunSnakeUpdate(void)
 {
-    SunSnake *head;
     SunSnake *part;
-    int oldTravelled;
     int oldAngle;
-    int angle;
-    int way;
-    int stage;
     int i;
 
     SunSnakeUpdatePart(pSunSnakeHead);
     /* Comes out of the hole: one frame every 5 ticks */
-    if (pSunSnakeHead->snk_stage == 1 && nSunSnakeTicks % 5 == 0) {
+    if (pSunSnakeHead->snk_stage == SNS_COMES_OUT && nSunSnakeTicks % 5 == 0) {
         pSunSnakeHead->gob_currentFrameIndex++;
         if (pSunSnakeHead->gob_currentFrameIndex > 3) {
             pSunSnakeHead->gob_currentFrameIndex = 4;
-            pSunSnakeHead->snk_stage = 2;
+            pSunSnakeHead->snk_stage = SNS_FLIES;
             GOB_PutObjectInfrontOfObject((GXObject *)pSunSnakeHead, (GXObject *)apSunSnakeParts[1]);
         }
         return 0;
     }
-    if (pSunSnakeHead->snk_stage == 0) {
+    if (pSunSnakeHead->snk_stage == SNS_IN_HOLE) {
         GOB_PutObjectBehindObject((GXObject *)pSunSnakeHead, (GXObject *)pPlayer);
         pSunSnakeHead->gob_currentFrameIndex = 1;
-        pSunSnakeHead->snk_stage = 1;
+        pSunSnakeHead->snk_stage = SNS_COMES_OUT;
         return 0;
     }
-    if (pSunSnakeHead->snk_stage >= 2) {
-        /* Faster in the first half, slower in the second */
-        iSunSnakeSpeed += iSunSnakeAccl;
-        if (iSunSnakeSpeed < 0x8000) {
-            iSunSnakeSpeed = 0x8000;
-        }
-        if (iSunSnakeState == 5) {
-            /* Last fall: the camera follows, at most 15 pixels per tick */
-            iCameraY = pSunSnakeHead->gob_ypos - GEX_POS(160);
-            if (iCameraY > GEX_POS(9936)) {
-                iCameraY = GEX_POS(9936);
-            }
-            if (iSunSnakeSpeed > 0xf0000) {
-                iSunSnakeSpeed = 0xf0000;
-            }
-        }
-        oldTravelled = iSunSnakeTravelled;
-        iSunSnakeTravelled += iSunSnakeSpeed;
-        if (oldTravelled < iSunSnakeDistance - 0x20000 && iSunSnakeTravelled >= iSunSnakeDistance - 0x20000) {
-            /* Lands in the other hole */
-            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_LANDS);
-        }
-        /* Stage 2-9 along the way chooses the frame */
-        if (iSunSnakeTravelled >= iSunSnakeDistance - 0x20000) {
-            pSunSnakeHead->snk_stage = 9;
-        }
-        else if (iSunSnakeTravelled < 0xf0000) {
-            GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_JUMPS);
-            pSunSnakeHead->snk_stage = 2;
-        }
-        else if (iSunSnakeTravelled < 0x1e0000) {
-            pSunSnakeHead->snk_stage = 3;
-        }
-        else if (iSunSnakeTravelled < 0x2d0000) {
-            pSunSnakeHead->snk_stage = 4;
-        }
-        else if (iSunSnakeTravelled > iSunSnakeDistance - 0xf0000) {
-            pSunSnakeHead->snk_stage = 8;
-        }
-        else if (iSunSnakeTravelled > iSunSnakeDistance - 0x1e0000) {
-            pSunSnakeHead->snk_stage = 7;
-        }
-        else if (iSunSnakeTravelled > iSunSnakeDistance - 0x2d0000) {
-            pSunSnakeHead->snk_stage = 6;
-        }
-        else {
-            pSunSnakeHead->snk_stage = 5;
-        }
-        if (iSunSnakeTravelled > iSunSnakeDistance >> 1 && iSunSnakeState != 5) {
-            iSunSnakeAccl = -0x6000;
-        }
-        pSunSnakeHead->gob_currentFrameIndex = aiSnakeHeadFrames[pSunSnakeHead->snk_stage];
+    if (pSunSnakeHead->snk_stage >= SNS_FLIES) {
+        SunSnakeFly();
     }
-    /* Head = start + direction * way */
-    head = pSunSnakeHead;
-    head->gob_xpos = iSunSnakeStartX - UTL_Sin(iSunSnakeAngle) * (iSunSnakeTravelled >> 16);
-    head->gob_ypos = iSunSnakeStartY + UTL_Cos(iSunSnakeAngle) * (iSunSnakeTravelled >> 16);
-    if (iSunSnakeState == 5) {
-        /* Last fall: swings from side to side, one wave in 256 pixels, a little less each time */
-        way = head->gob_ypos - iSunSnakeStartY;
-        head->gob_xpos = iSunSnakeStartX + (15 - GEX_POS_SCREEN_INDEX(way)) * UTL_Sin(GEX_POS_PIXEL(way));
-    }
-    oldAngle = head->gob_angle;
-    angle = UTL_TableAngle(head->gob_xpos - head->gob_xold, head->gob_ypos - head->gob_yold);
-    head->gob_angle = UTL_AngleMinus64(angle);
-    /* No sudden turns of more than 10 of 256 */
-    if (abs(pSunSnakeHead->gob_angle - oldAngle) > FIXED(10)) {
-        pSunSnakeHead->gob_angle = oldAngle;
-    }
-    for (i = 1; i < 8; i++) {
+    SunSnakePlaceHead();
+    oldAngle = pSunSnakeHead->gob_angle;
+    SunSnakeTurnPart(pSunSnakeHead, oldAngle);
+    for (i = 1; i < NUM_SNAKE_PARTS; i++) {
         part = apSunSnakeParts[i];
         SunSnakeUpdatePart(part);
-        if (iSunSnakeState == 5 && iSunSnakeSpeed > 0xc0000) {
+        if (iSunSnakeState == SSS_FALL && iSunSnakeSpeed > GEX_POS(12)) {
             part->gob_ypos = apSunSnakeParts[i - 1]->gob_ypos - GEX_POS(24);
         }
-        stage = part->snk_stage;
-        if (i == 2) {
-            /* Part 2 has wings that flap */
-            if (stage < 3 || stage > 7) {
-                part->gob_currentFrameIndex = aiSnakeWingFrames[stage];
-            }
-            else {
-                part->gob_currentFrameIndex++;
-                if (part->gob_currentFrameIndex > 11) {
-                    GOB_MakeSoundDefault((GXObject *)pSunSnakeHead, SFX_SNAKE_WINGS);
-                    part->gob_currentFrameIndex = 3;
-                }
-            }
+        if (i == SNP_WINGS) {
+            SunSnakeFlapWings(part);
         }
-        else if (i == 7) {
-            /* Tail: splinters fly while it is out of the wall */
-            part->gob_currentFrameIndex = aiSnakeTailFrames[stage];
-            if (stage > 1 && stage < 9) {
+        else if (i == SNP_TAIL) {
+            part->gob_currentFrameIndex = aiSnakeTailFrames[part->snk_stage];
+            if (part->snk_stage >= SNS_FLIES && part->snk_stage < SNS_LANDED) {
                 SunSnakeAddDebris(part);
             }
-            if (part->snk_stage == 9) {
+            if (part->snk_stage == SNS_LANDED) {
                 return 1;
             }
         }
         else {
-            part->gob_currentFrameIndex = aiSnakeBodyFrames[stage];
+            part->gob_currentFrameIndex = aiSnakeBodyFrames[part->snk_stage];
         }
-        if (part->snk_stage < 2) {
+        if (part->snk_stage < SNS_FLIES) {
             part->gob_angle = pSunSnakeHead->gob_angle;
         }
         else {
-            angle = UTL_TableAngle(part->gob_xpos - part->gob_xold, part->gob_ypos - part->gob_yold);
-            part->gob_angle = UTL_AngleMinus64(angle);
-            if (abs(part->gob_angle - oldAngle) > FIXED(10)) {
-                part->gob_angle = oldAngle;
-            }
+            SunSnakeTurnPart(part, oldAngle);
         }
     }
     return 0;
@@ -324,12 +339,12 @@ void SunSnakeShadowDraw(GXObject *obj)
     int height;
     int i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < NUM_SNAKE_PARTS; i++) {
         part = apSunSnakeParts[i];
         height = aaSunSnakeHeights[i][0];
-        /* Larger with more height */
-        offset = (height >> 8) * 160;
-        obj->gob_xScale = ((int)((height / 96) & 0xffffff01) >> 1) + 0x10000;
+        offset = FIXED_MUL(height, FIXED(0.625));
+        /* Half as large again at the highest point */
+        obj->gob_xScale = FIXED(1) + ((height / SNAKE_MAX_HEIGHT & ~0xff) >> 1);
         obj->gob_xpos = part->gob_xpos + offset;
         obj->gob_ypos = part->gob_ypos + offset;
         obj->gob_angle = part->gob_angle;
@@ -340,14 +355,14 @@ void SunSnakeShadowDraw(GXObject *obj)
 }
 
 /* 0x43A1F0
-   Fixes the camera x to 32 and lets Gex talk now and then */
+   Holds the camera at the wall and lets Gex talk now and then */
 void SunSnakeCameraDoit(GXObject *obj)
 {
     nSunSnakeCameraTicks++;
-    if (nSunSnakeCameraTicks % 60 == 0) {
+    if (nSunSnakeCameraTicks % (2 * TICKS_PER_SECOND) == 0) {
         SND_VoiceAddSituation(VS_SUN_SNAKE);
     }
-    if (nSunSnakeCameraTicks % 240 == 0) {
+    if (nSunSnakeCameraTicks % (8 * TICKS_PER_SECOND) == 0) {
         SND_VoicePlay(VS_SUN_SNAKE);
     }
     iCameraX = GEX_POS(32);
@@ -355,81 +370,78 @@ void SunSnakeCameraDoit(GXObject *obj)
 }
 
 /* 0x43A240
-   Sun Snake (type 315). The placed object with snk_role = 3 only controls; it adds the 8 parts, the shadow and
-   the camera object */
+   Sun Snake (type 315). The placed object with snk_role = SNAKE_CONTROLLER only controls; it adds the parts, the
+   shadow and the camera object */
 void SunSnakeInit(SunSnake *obj, int bRemoved)
 {
+    /* Animation of each part: head, neck, wings, body, tail */
+    static const int aPartAnims[NUM_SNAKE_PARTS] = {4, 2, 6, 1, 1, 0, 0, 5};
     SunSnake *part;
     GXObject *newObj;
     int i;
-    SunSnake **ppPart;
 
-    /* The controller makes the parts, the shadow and the camera object */
-    if (obj->snk_role == 3) {
-        i = 0;
-        nSunSnakeTicks = 0;
-        obj->gob_drawFunc = NULL;
-        obj->gob_clidFunc = NULL;
-        obj->gob_removeDist = REMOVE_DIST_NEVER;
-        for (ppPart = apSunSnakeParts; ppPart < apSunSnakeParts + 8; ppPart++) {
-            part = (SunSnake *)GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-            if (part != NULL) {
-                *ppPart = part;
-                part->snk_part = i;
-                switch (i) {
-                case 0:
-                    pSunSnakeHead = part;
-                    GOB_PutObjectInfrontOfObject((GXObject *)part, (GXObject *)pPlayer);
-                    part->gob_currentFrameGroup = 4;
-                    break;
-                case 1:
-                    part->gob_currentFrameGroup = 2;
-                    break;
-                case 2:
-                    part->gob_currentFrameGroup = 6;
-                    break;
-                case 3:
-                case 4:
-                    part->gob_currentFrameGroup = 1;
-                    break;
-                case 5:
-                case 6:
-                    part->gob_currentFrameGroup = 0;
-                    break;
-                case 7:
-                    part->gob_currentFrameGroup = 5;
-                }
-                part->gob_currentFrameIndex = 0;
-                part->gob_doitFunc = NULL;
-                if (ppPart > apSunSnakeParts) {
-                    GOB_PutObjectBehindObject((GXObject *)part, (GXObject *)ppPart[-1]);
-                }
-            }
-            i++;
+    if (obj->snk_role != SNAKE_CONTROLLER) {
+        return;
+    }
+    nSunSnakeTicks = 0;
+    obj->gob_drawFunc = NULL;
+    obj->gob_clidFunc = NULL;
+    obj->gob_removeDist = REMOVE_DIST_NEVER;
+    for (i = 0; i < NUM_SNAKE_PARTS; i++) {
+        part = (SunSnake *)GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+        if (part == NULL) {
+            continue;
         }
-        SunSnakeResetParts(obj->gob_xpos, obj->gob_ypos);
-        iSunSnakeState = 3;
-        newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-        if (newObj != NULL) {
-            GOB_PutObjectBehindObject(newObj, (GXObject *)pPlayer);
-            newObj->gob_removeDist = REMOVE_DIST_NEVER;
-            newObj->gob_doitFunc = NULL;
-            newObj->gob_clidFunc = NULL;
-            /* The shadow */
-            newObj->gob_drawFunc = SunSnakeShadowDraw;
-            newObj->gob_pixc = 0x82000081;
-            newObj->gob_flags2 |= OB2_NO_INTERPOLATION;
+        apSunSnakeParts[i] = part;
+        part->snk_part = i;
+        if (i == SNP_HEAD) {
+            pSunSnakeHead = part;
+            GOB_PutObjectInfrontOfObject((GXObject *)part, (GXObject *)pPlayer);
         }
-        newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-        if (newObj != NULL) {
-            GOB_SetObjectDisplayPriority(newObj, 9);
-            newObj->gob_removeDist = REMOVE_DIST_NEVER;
-            /* Invisible object that moves the camera */
-            newObj->gob_doitFunc = SunSnakeCameraDoit;
-            newObj->gob_clidFunc = NULL;
-            newObj->gob_drawFunc = NULL;
+        part->gob_currentFrameGroup = aPartAnims[i];
+        part->gob_currentFrameIndex = 0;
+        part->gob_doitFunc = NULL;
+        if (i > SNP_HEAD) {
+            GOB_PutObjectBehindObject((GXObject *)part, (GXObject *)apSunSnakeParts[i - 1]);
         }
     }
+    SunSnakeResetParts(obj->gob_xpos, obj->gob_ypos);
+    iSunSnakeState = SSS_FIRST_JUMP;
+    /* The shadow */
+    newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+    if (newObj != NULL) {
+        GOB_PutObjectBehindObject(newObj, (GXObject *)pPlayer);
+        newObj->gob_removeDist = REMOVE_DIST_NEVER;
+        newObj->gob_doitFunc = NULL;
+        newObj->gob_clidFunc = NULL;
+        newObj->gob_drawFunc = SunSnakeShadowDraw;
+        newObj->gob_pixc = PIXC_SNAKE_SHADOW;
+        newObj->gob_flags2 |= OB2_NO_INTERPOLATION;
+    }
+    /* Invisible object that moves the camera */
+    newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+    if (newObj != NULL) {
+        GOB_SetObjectDisplayPriority(newObj, LAYER_FRONT);
+        newObj->gob_removeDist = REMOVE_DIST_NEVER;
+        newObj->gob_doitFunc = SunSnakeCameraDoit;
+        newObj->gob_clidFunc = NULL;
+        newObj->gob_drawFunc = NULL;
+    }
+}
+
+/* Starts a jump between two holes (in tiles) */
+static void SunSnakeStartJump(int fromX, int fromY, int toX, int toY)
+{
+    int angle;
+
+    iSunSnakeDistance = UTL_TableDistance(fromX - toX, fromY - toY);
+    angle = UTL_TableAngle(GEX_POS(fromX - toX), GEX_POS(fromY - toY));
+    iSunSnakeAngle = FIXED_INT(UTL_AnglePlus64(angle));
+    iSunSnakeStartX = fromX * TILE_SIZE + GEX_POS(52);
+    iSunSnakeStartY = (fromY + 1) * TILE_SIZE;
+    SunSnakeResetParts(iSunSnakeStartX, iSunSnakeStartY);
+    SunSnakeStartDive();
+    iSunSnakeState = SSS_JUMP;
 }
 
 /* 0x43A410
@@ -438,7 +450,6 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
    (iScriptVar2), and at 14 the snake falls */
 void SunSnakeDoit(SunSnake *obj)
 {
-    int value;
     int fromX;
     int fromY;
     int toX;
@@ -452,96 +463,68 @@ void SunSnakeDoit(SunSnake *obj)
             iScriptVar2++;
         }
         if (iScriptVar2 == 14) {
-            iSunSnakeState = 4;
+            iSunSnakeState = SSS_START_FALL;
         }
     }
     nSunSnakeTicks++;
     switch (iSunSnakeState) {
-    case 0:
+    case SSS_HUNT:
         if (iDebugLevel > 1) {
             printf("HUNT\n");
         }
         SunSnakeChooseHoles(&fromX, &fromY, &toX, &toY);
         if (fromX != -1) {
-            iSunSnakeDistance = UTL_TableDistance(fromX - toX, fromY - toY);
-            value = UTL_TableAngle(GEX_POS(fromX - toX), GEX_POS(fromY - toY));
-            iSunSnakeAngle = UTL_AnglePlus64(value) >> 16;
-            iSunSnakeStartX = fromX * 0x200000 + 0x340000;
-            iSunSnakeStartY = (fromY + 1) * 0x200000;
-            SunSnakeResetParts(iSunSnakeStartX, iSunSnakeStartY);
-            SunSnakeStartDive();
-            iSunSnakeState = 1;
-            return;
+            SunSnakeStartJump(fromX, fromY, toX, toY);
         }
         break;
-    case 1:
+    case SSS_JUMP:
         if (iDebugLevel > 1) {
             printf("DIVE\n");
         }
         if (SunSnakeUpdate() != 0) {
-            iSunSnakeState = 2;
-            return;
+            iSunSnakeState = SSS_WAIT;
         }
         break;
-    case 2:
+    case SSS_WAIT:
         nSunSnakeWaitTicks--;
         if (nSunSnakeWaitTicks < 0) {
             if (iDebugLevel > 1) {
                 printf("END WAIT\n");
             }
-            nSunSnakeWaitTicks = 30;
+            nSunSnakeWaitTicks = TICKS_PER_SECOND;
+            /* A second more after a hit */
             if (bSunSnakeHit == 0) {
-                iSunSnakeState = 0;
-                return;
+                iSunSnakeState = SSS_HUNT;
             }
-            iSunSnakeState = 2;
             bSunSnakeHit = 0;
-            return;
         }
         break;
-    case 3:
-        fromX = 5;
-        fromY = 312;
-        toX = 8;
-        toY = 309;
-        iSunSnakeDistance = UTL_TableDistance(-3, 3);
-        value = UTL_TableAngle(GEX_POS(fromX - toX), GEX_POS(fromY - toY));
-        iSunSnakeAngle = UTL_AnglePlus64(value) >> 16;
-        iSunSnakeStartX = fromX * 0x200000 + 0x340000;
-        iSunSnakeStartY = (fromY + 1) * 0x200000;
-        SunSnakeResetParts(iSunSnakeStartX, iSunSnakeStartY);
-        SunSnakeStartDive();
-        iSunSnakeState = 1;
-        return;
-    case 4:
+    case SSS_FIRST_JUMP:
+        SunSnakeStartJump(5, 312, 8, 309);
+        break;
+    case SSS_START_FALL:
         /* Falls through the whole level, the camera follows */
-        fromY = 203;
-        toY = 204;
-        iSunSnakeDistance = 0xea00000;
-        fromX = 4;
-        toX = 4;
+        iSunSnakeDistance = GEX_POS(3744);
         iSunSnakeAngle = 0;
         iSunSnakeStartX = GEX_POS(180);
         iSunSnakeStartY = GEX_POS(6528);
         SunSnakeResetParts(GEX_POS(180), GEX_POS(6528));
         SunSnakeStartDive();
-        iSunSnakeAccl = 0xa200;
-        iSunSnakeState = 5;
-        return;
-    case 5:
+        iSunSnakeAccl = GEX_POS(0.6328125);
+        iSunSnakeState = SSS_FALL;
+        break;
+    case SSS_FALL:
         if (SunSnakeUpdate() != 0) {
-            nSunSnakeEndTicks = 180;
-            iSunSnakeState = 6;
+            nSunSnakeEndTicks = 6 * TICKS_PER_SECOND;
+            iSunSnakeState = SSS_DEAD;
             SND_PlaySound2D(SFX_SNAKE_DIES, SFX_2D_FULL_VOLUME);
-            return;
         }
         break;
-    case 6:
-        /* 6 seconds later: tally screen */
-        iCameraY = GEX_POS(9936);
+    case SSS_DEAD:
+        iCameraY = GEX_POS(SNAKE_FALL_CAMERA_Y);
         nSunSnakeEndTicks--;
         if (nSunSnakeEndTicks < 0) {
-            iSunSnakeState = 7;
+            iSunSnakeState = SSS_END;
             iGameMode = GM_TALLY;
             eExitTransition = ET_NONE;
             /* The tally shows that a boss was beaten */
@@ -553,13 +536,10 @@ void SunSnakeDoit(SunSnake *obj)
 }
 
 /* 0x43A780
-   Object type 315 draw */
+   Object type 315 draw. Only head, wings and tail turn */
 void SunSnakeDraw(SunSnake *obj)
 {
-    int iPart;
-
-    iPart = obj->snk_part;
-    if (iPart == 1 || iPart == 3 || iPart == 4 || iPart == 5 || iPart == 6) {
+    if (obj->snk_part == 1 || (obj->snk_part > SNP_WINGS && obj->snk_part < SNP_TAIL)) {
         obj->gob_angle = 0;
     }
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -572,19 +552,19 @@ void SunSnakeClid(SunSnake *obj, CollideInfo *clid)
     uint otherArea;
     uint ownArea;
 
-    if (clid->cld_small != 0) {
-        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
-        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
-        if (((byte)(obj->gob_pgobClidWith->gob_flags >> 8) & 0xf) == 2 && bInvincibilityPowerUp == 0 &&
-            (ownArea == otherArea || ownArea == HA_ATTACK)) {
-            if (iDebugLevel > 1) {
-                printf("Damage To GEX\n");
-            }
-            PlayerTakeHit();
-            return;
+    if (clid->cld_small == 0) {
+        return;
+    }
+    ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+    otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
+    if (CLD_TYPE(obj->gob_pgobClidWith->gob_flags) == CLD_TYPE(OB_CLD_PLAYER) && bInvincibilityPowerUp == 0 &&
+        (ownArea == otherArea || ownArea == HA_ATTACK)) {
+        if (iDebugLevel > 1) {
+            printf("Damage To GEX\n");
         }
-        if (otherArea == HA_ATTACK) {
-            bSunSnakeHit = 1;
-        }
+        PlayerTakeHit();
+    }
+    else if (otherArea == HA_ATTACK) {
+        bSunSnakeHit = 1;
     }
 }

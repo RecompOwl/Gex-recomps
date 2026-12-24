@@ -830,7 +830,7 @@ extern IntPoint aSunSnakeVisibleHoles[5]; /* 0x464630 */
 extern int iSunSnakeSpeed; /* 0x464658 */
 extern int iSunSnakeAccl; /* 0x46465C */
 extern int aaSunSnakeHeights[8][4]; /* 0x464660 */
-extern int iSunSnakeState; /* 0x4646F0: 0 choose holes, 1 dive, 2 wait, 3 first dive, 4-7 end of the fight */
+extern int iSunSnakeState; /* 0x4646F0: E_SNAKESTATE */
 extern int iSunSnakeStartX; /* 0x4646F4 */
 extern int iSunSnakeTravelled; /* 0x4646F8 */
 extern int iSunSnakeStartY; /* 0x4646FC */

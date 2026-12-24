@@ -29,6 +29,25 @@ static __inline MenuItem *MNU_FindItem(int id)
     return (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
 }
 
+/* 1 / iZoom */
+static __inline int ZOOM_GetInverse(void)
+{
+    return iZoom <= 16 ? FIXED_INVERSE_MAX : FIXED_INVERSE(iZoom);
+}
+
+/* Drawing order of the skulls at the start: skulls 0-3 in front of the wheel, 4 and 5 behind Morphina */
+static __inline void SKULL_PutInCircle(int i)
+{
+    if (i < 4) {
+        if (apCyanSkulls[i] != NULL && pSkullWheel != NULL) {
+            GOB_PutObjectInfrontOfObject((GXObject *)apCyanSkulls[i], pSkullWheel);
+        }
+    }
+    else if (apCyanSkulls[i] != NULL && pMorphina != NULL) {
+        GOB_PutObjectBehindObject((GXObject *)apCyanSkulls[i], (GXObject *)pMorphina);
+    }
+}
+
 /* Room for nWords in the primitive buffer. When it is full it starts again at the beginning */
 static __inline void *DRAW_AllocPrim(int nWords)
 {
