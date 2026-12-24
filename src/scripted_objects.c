@@ -1,49 +1,70 @@
 #include "gex.h"
 
-/* 0x43CCA0
-   Scenery (type 0): scn_frameSpeed = animation speed in frames per tick, 16.16; 0 = 1/4 */
-void SceneryInit(Scenery *obj, int bRemoved)
+/* Animation speed from the map; the scripts do the animation themselves */
+static int ScriptedFrameSpeed(GXObject *obj, int speed)
 {
-    bool bHasScript;
-    GXLoadObject *loadData;
-    byte **pFirst;
-    byte *script;
-    byte ***scripts;
+    if (GOB_LoadScripts(obj)) {
+        return 0;
+    }
+    return speed != 0 ? speed : DEFAULT_FRAME_SPEED;
+}
 
-    bHasScript = false;
-    loadData = obj->gob_objectLoadData;
-    scripts = loadData->gxlob_scripts;
-    if (scripts != NULL && (pFirst = *scripts) != NULL && (script = *pFirst) != NULL) {
-        bHasScript = true;
-        obj->gob_scripts[0].gas_scriptPtr = script;
-        script = (*loadData->gxlob_scripts)[1];
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = script;
+/* Animation with a speed in frames per tick */
+static void ScriptedAnimate(GXObject *obj, int speed, int *clock)
+{
+    if (speed != 0) {
+        *clock += speed;
+        if (*clock >= FIXED(1)) {
+            *clock -= FIXED(1);
+            obj->gob_currentFrameIndex++;
         }
     }
-    if (bHasScript) {
-        obj->scn_frameSpeed = 0;
-        return;
+}
+
+/* Both scripts, without the events */
+static void ScriptedRunScripts(GXObject *obj)
+{
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        if (obj->gob_scripts[i].gas_scriptPtr != NULL) {
+            obj->gob_scripts[i].gas_scriptPtr =
+                SCRIPT_Interpret(obj, &obj->gob_scripts[i], obj->gob_scripts[i].gas_scriptPtr);
+        }
     }
-    if (obj->scn_frameSpeed == 0) {
-        obj->scn_frameSpeed = 0x4000;
+}
+
+static void HazardHurtsGex(Platform *obj, CollideInfo *clid)
+{
+    uint otherArea;
+    uint ownArea;
+
+    if (clid->cld_small != 0) {
+        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
+        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
+        if (obj->gob_pgobClidWith == (GXObject *)pPlayer &&
+            (ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE ||
+             ((ownArea == HA_BODY || ownArea == HA_BODY_NO_BOUNCE) &&
+              (otherArea == HA_BODY || otherArea == HA_BODY_NO_BOUNCE)))) {
+            PlayerTakeHit();
+        }
     }
+}
+
+/* 0x43CCA0
+   Scenery (type 0): scn_frameSpeed = animation speed in frames per tick, 16.16 */
+void SceneryInit(Scenery *obj, int bRemoved)
+{
+    obj->scn_frameSpeed = ScriptedFrameSpeed((GXObject *)obj, obj->scn_frameSpeed);
 }
 
 /* 0x43CD00
    Scenery (type 0): animates; scripts are loaded but never run */
 void SceneryDoit(Scenery *obj)
 {
-    int value;
-
     GOB_SaveOldState((GXObject *)obj);
-    if (OBI_CheckRemoveObject((GXObject *)obj) == 0 && obj->scn_frameSpeed != 0) {
-        value = obj->scn_frameSpeed + obj->scn_frameClock;
-        obj->scn_frameClock = value;
-        if (value >= 0x10000) {
-            obj->scn_frameClock = value - 0x10000;
-            obj->gob_currentFrameIndex++;
-        }
+    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
+        ScriptedAnimate((GXObject *)obj, obj->scn_frameSpeed, &obj->scn_frameClock);
     }
     GOB_ResetPlatformHit((GXObject *)obj);
 }
@@ -68,29 +89,7 @@ void SceneryClid(Scenery *obj, CollideInfo *clid)
    Platform with script and path (type 89, never placed) */
 void PlatformScriptedInit(Platform *obj, int bRemoved)
 {
-    bool bHasScript;
-    GXLoadObject *loadData;
-    byte **pFirst;
-    byte *script;
-    byte ***scripts;
-
-    bHasScript = false;
-    loadData = obj->gob_objectLoadData;
-    scripts = loadData->gxlob_scripts;
-    if (scripts != NULL && (pFirst = *scripts) != NULL && (script = *pFirst) != NULL) {
-        bHasScript = true;
-        obj->gob_scripts[0].gas_scriptPtr = script;
-        script = (*loadData->gxlob_scripts)[1];
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = script;
-        }
-    }
-    if (bHasScript) {
-        obj->plt_frameSpeed = 0;
-    }
-    else if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = GEX_POS(0.25);
-    }
+    obj->plt_frameSpeed = ScriptedFrameSpeed((GXObject *)obj, obj->plt_frameSpeed);
     GOB_InitPath(obj);
 }
 
@@ -98,31 +97,14 @@ void PlatformScriptedInit(Platform *obj, int bRemoved)
    Platform (type 89): moves along the path if plt_path is set, runs both scripts, no events */
 void PlatformScriptedDoit(Platform *obj)
 {
-    int value;
-    byte *script;
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (obj->plt_path != NULL) {
             PlatformPathMove(obj);
         }
-        script = obj->gob_scripts[0].gas_scriptPtr;
-        if (script != NULL) {
-            obj->gob_scripts[0].gas_scriptPtr = SCRIPT_Interpret((GXObject *)obj, obj->gob_scripts, script);
-        }
-        script = obj->gob_scripts[1].gas_scriptPtr;
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = SCRIPT_Interpret((GXObject *)obj, obj->gob_scripts + 1, script);
-        }
+        ScriptedRunScripts((GXObject *)obj);
         /* gob_yVel is only the frame timer here */
-        if (obj->plt_frameSpeed != 0) {
-            value = obj->plt_frameSpeed + obj->gob_yVel;
-            obj->gob_yVel = value;
-            if (value >= 0x10000) {
-                obj->gob_yVel = value - 0x10000;
-                obj->gob_currentFrameIndex++;
-            }
-        }
+        ScriptedAnimate((GXObject *)obj, obj->plt_frameSpeed, &obj->gob_yVel);
     }
     GOB_ResetPlatformHit((GXObject *)obj);
 }
@@ -145,29 +127,7 @@ void PlatformScriptedClid(Platform *obj, CollideInfo *clid)
    Hazard (type 90): script and path */
 void HazardScriptedInit(Platform *obj, int bRemoved)
 {
-    bool bHasScript;
-    GXLoadObject *loadData;
-    byte **pFirst;
-    byte *script;
-    byte ***scripts;
-
-    bHasScript = false;
-    loadData = obj->gob_objectLoadData;
-    scripts = loadData->gxlob_scripts;
-    if (scripts != NULL && (pFirst = *scripts) != NULL && (script = *pFirst) != NULL) {
-        bHasScript = true;
-        obj->gob_scripts[0].gas_scriptPtr = script;
-        script = (*loadData->gxlob_scripts)[1];
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = script;
-        }
-    }
-    if (bHasScript) {
-        obj->plt_frameSpeed = 0;
-    }
-    else if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = GEX_POS(0.25);
-    }
+    obj->plt_frameSpeed = ScriptedFrameSpeed((GXObject *)obj, obj->plt_frameSpeed);
     GOB_InitPath(obj);
 }
 
@@ -175,28 +135,10 @@ void HazardScriptedInit(Platform *obj, int bRemoved)
    Hazard (type 90): runs both scripts, then moves along the path; no events */
 void HazardScriptedDoit(Platform *obj)
 {
-    int value;
-    byte *script;
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        script = obj->gob_scripts[0].gas_scriptPtr;
-        if (script != NULL) {
-            obj->gob_scripts[0].gas_scriptPtr = SCRIPT_Interpret((GXObject *)obj, obj->gob_scripts, script);
-        }
-        script = obj->gob_scripts[1].gas_scriptPtr;
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = SCRIPT_Interpret((GXObject *)obj, obj->gob_scripts + 1, script);
-        }
-        /* gob_yVel is only the frame timer here */
-        if (obj->plt_frameSpeed != 0) {
-            value = obj->plt_frameSpeed + obj->gob_yVel;
-            obj->gob_yVel = value;
-            if (value >= 0x10000) {
-                obj->gob_yVel = value - 0x10000;
-                obj->gob_currentFrameIndex++;
-            }
-        }
+        ScriptedRunScripts((GXObject *)obj);
+        ScriptedAnimate((GXObject *)obj, obj->plt_frameSpeed, &obj->gob_yVel);
         PlatformPathMove(obj);
     }
     GOB_ResetPlatformHit((GXObject *)obj);
@@ -213,19 +155,7 @@ void HazardScriptedDraw(Platform *obj)
    Object type 90: hurts Gex */
 void HazardScriptedClid(Platform *obj, CollideInfo *clid)
 {
-    uint otherArea;
-    uint ownArea;
-
-    if (clid->cld_small != 0) {
-        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
-        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
-        if (obj->gob_pgobClidWith == (GXObject *)pPlayer &&
-            (ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE ||
-             ((ownArea == HA_BODY || ownArea == HA_BODY_NO_BOUNCE) &&
-              (otherArea == HA_BODY || otherArea == HA_BODY_NO_BOUNCE)))) {
-            PlayerTakeHit();
-        }
-    }
+    HazardHurtsGex(obj, clid);
 }
 
 /* 0x43D1E0
@@ -239,7 +169,7 @@ void PlatformPathInit(Platform *obj, int bRemoved)
         obj->plt_path = (ObjPath *)frame->gxfrm_path;
     }
     if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = GEX_POS(0.25);
+        obj->plt_frameSpeed = DEFAULT_FRAME_SPEED;
     }
     GOB_InitPath(obj);
 }
@@ -248,21 +178,12 @@ void PlatformPathInit(Platform *obj, int bRemoved)
    Platform (type 120): moves along the path, animates */
 void PlatformPathDoit(Platform *obj)
 {
-    int value;
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
         if (obj->plt_path != NULL) {
             PlatformPathMove(obj);
         }
-        if (obj->plt_frameSpeed != 0) {
-            value = obj->plt_frameSpeed + obj->gob_yVel;
-            obj->gob_yVel = value;
-            if (value >= 0x10000) {
-                obj->gob_yVel = value - 0x10000;
-                obj->gob_currentFrameIndex++;
-            }
-        }
+        ScriptedAnimate((GXObject *)obj, obj->plt_frameSpeed, &obj->gob_yVel);
     }
     GOB_ResetPlatformHit((GXObject *)obj);
 }
@@ -286,33 +207,12 @@ void PlatformPathClid(Platform *obj, CollideInfo *clid)
 void HazardPathInit(Platform *obj, int bRemoved)
 {
     GXObFrame *frame;
-    bool bHasScript;
-    GXLoadObject *loadData;
-    byte **pFirst;
-    byte *script;
-    byte ***scripts;
 
-    bHasScript = false;
-    loadData = obj->gob_objectLoadData;
     frame = GOB_GetFrame((GXObject *)obj);
     if (frame != NULL && (frame->gxfrm_left & FRM_HAS_PATH) != 0) {
         obj->plt_path = (ObjPath *)frame->gxfrm_path;
     }
-    scripts = loadData->gxlob_scripts;
-    if (scripts != NULL && (pFirst = *scripts) != NULL && (script = *pFirst) != NULL) {
-        bHasScript = true;
-        obj->gob_scripts[0].gas_scriptPtr = script;
-        script = (*loadData->gxlob_scripts)[1];
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = script;
-        }
-    }
-    if (bHasScript) {
-        obj->plt_frameSpeed = 0;
-    }
-    else if (obj->plt_frameSpeed == 0) {
-        obj->plt_frameSpeed = GEX_POS(0.25);
-    }
+    obj->plt_frameSpeed = ScriptedFrameSpeed((GXObject *)obj, obj->plt_frameSpeed);
     GOB_InitPath(obj);
 }
 
@@ -320,28 +220,10 @@ void HazardPathInit(Platform *obj, int bRemoved)
    Hazard (type 121): moves along the path, animates */
 void HazardPathDoit(Platform *obj)
 {
-    int value;
-    byte *script;
-
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        script = obj->gob_scripts[0].gas_scriptPtr;
-        if (script != NULL) {
-            obj->gob_scripts[0].gas_scriptPtr = SCRIPT_Interpret((GXObject *)obj, obj->gob_scripts, script);
-        }
-        script = obj->gob_scripts[1].gas_scriptPtr;
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = SCRIPT_Interpret((GXObject *)obj, obj->gob_scripts + 1, script);
-        }
-        /* gob_yVel is only the frame timer here */
-        if (obj->plt_frameSpeed != 0) {
-            value = obj->plt_frameSpeed + obj->gob_yVel;
-            obj->gob_yVel = value;
-            if (value >= 0x10000) {
-                obj->gob_yVel = value - 0x10000;
-                obj->gob_currentFrameIndex++;
-            }
-        }
+        ScriptedRunScripts((GXObject *)obj);
+        ScriptedAnimate((GXObject *)obj, obj->plt_frameSpeed, &obj->gob_yVel);
         PlatformPathMove(obj);
     }
     GOB_ResetPlatformHit((GXObject *)obj);
@@ -358,31 +240,18 @@ void HazardPathDraw(Platform *obj)
    Object types 121 and 219: hurts Gex */
 void HazardPathClid(Platform *obj, CollideInfo *clid)
 {
-    uint otherArea;
-    uint ownArea;
-
-    if (clid->cld_small != 0) {
-        ownArea = HIT_AREA_TYPE(obj->gob_phaClid);
-        otherArea = HIT_AREA_TYPE(obj->gob_phaClidWith);
-        if (obj->gob_pgobClidWith == (GXObject *)pPlayer &&
-            (ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE ||
-             ((ownArea == HA_BODY || ownArea == HA_BODY_NO_BOUNCE) &&
-              (otherArea == HA_BODY || otherArea == HA_BODY_NO_BOUNCE)))) {
-            PlayerTakeHit();
-        }
-    }
+    HazardHurtsGex(obj, clid);
 }
 
 /* 0x43D570
-   Object init of a rez-in portal door: when the level is set up, the one matching iDoorIdx becomes the start
-   (iStartDoorType 0) */
+   Object init of a rez-in portal door: when the level is set up, the one matching iDoorIdx becomes the start */
 void PortalDoorInit(PortalDoor *obj)
 {
     int dist;
 
     if (bIntroduceAllImmediate == 0) {
         if (obj->pdo_doorId == iArrivalDoor) {
-            iArrivalDoor = -2;
+            iArrivalDoor = DOOR_ARRIVED;
             obj->pdo_bArrived = 1;
         }
         ScriptObjInit((GXObject *)obj, 0);
@@ -394,7 +263,7 @@ void PortalDoorInit(PortalDoor *obj)
         iDoorPosX = obj->gob_xpos;
         obj->gob_ypos += GEX_POS(32);
         iDoorPosY = obj->gob_ypos;
-        iStartDoorType = 0;
+        iStartDoorType = DOOR_PORTAL;
         dist = GOB_GetNearestContourDist(pLevData, (GXObject *)obj);
         if (abs(dist) < GEX_POS(90)) {
             iDoorPosY += dist;
@@ -403,53 +272,38 @@ void PortalDoorInit(PortalDoor *obj)
     GOB_RemoveMapObject((GXObject *)obj);
 }
 
-/* 0x43D630
-   Types 218 and 219: position from the clock. smv_rangeX/smv_rangeY = size in x/y, smv_speedX/smv_speedY =
-   speed, smv_sineFlags bit 1/2 = sine instead of a straight line */
-void SineMoveDoit(SineMover *obj)
+/* Distance to the centre of the swing at a time. range in pixels */
+static int SineMoveGetOffset(int range, uint time, int speed, int bSine)
 {
     uint phase;
-    int offset;
 
+    phase = FIXED_INT((time & 0xffff) * speed);
+    if (bSine != 0) {
+        return (range >> 1) * UTL_Sin(phase);
+    }
+    /* Straight there and back in 512 steps */
+    phase %= 512;
+    if (phase >= 256) {
+        phase = 512 - phase;
+    }
+    return range * (phase * (FIXED(1) / 256) - FIXED(0.5));
+}
+
+/* 0x43D630
+   Types 218 and 219: position from the clock. smv_rangeX/smv_rangeY = size in x/y, smv_speedX/smv_speedY =
+   speed, smv_phases = start time (x in the upper, y in the lower half), smv_sineFlags = SMF_* */
+void SineMoveDoit(SineMover *obj)
+{
     GOB_SaveOldState((GXObject *)obj);
     if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        if (obj->smv_frameSpeed != 0) {
-            obj->smv_frameClock += obj->smv_frameSpeed;
-            if (obj->smv_frameClock >= FIXED(1)) {
-                obj->smv_frameClock -= FIXED(1);
-                obj->gob_currentFrameIndex++;
-            }
-        }
-        /* x: straight there and back, or a sine wave */
+        ScriptedAnimate((GXObject *)obj, obj->smv_frameSpeed, &obj->smv_frameClock);
         if (obj->smv_rangeX != 0) {
-            phase = ((((obj->smv_phases >> 16) + uTimer) & 0xffff) * obj->smv_speedX) >> 16;
-            if ((obj->smv_sineFlags & 1) == 0) {
-                phase &= 0x1ff;
-                /* Second half: back again */
-                if (phase >= 256) {
-                    phase = 512 - phase;
-                }
-                offset = obj->smv_rangeX * phase * 256 - obj->smv_rangeX * 0x8000;
-            }
-            else {
-                offset = (obj->smv_rangeX >> 1) * UTL_Sin(phase);
-            }
-            obj->gob_xpos = obj->smv_centreX + offset;
+            obj->gob_xpos = obj->smv_centreX + SineMoveGetOffset(obj->smv_rangeX, (obj->smv_phases >> 16) + uTimer,
+                                                                 obj->smv_speedX, obj->smv_sineFlags & SMF_SINE_X);
         }
-        /* The same for y */
         if (obj->smv_rangeY != 0) {
-            phase = (((obj->smv_phases + uTimer) & 0xffff) * obj->smv_speedY) >> 16;
-            if ((obj->smv_sineFlags & 2) == 0) {
-                phase &= 0x1ff;
-                if (phase >= 256) {
-                    phase = 512 - phase;
-                }
-                offset = obj->smv_rangeY * phase * 256 - obj->smv_rangeY * 0x8000;
-            }
-            else {
-                offset = (obj->smv_rangeY >> 1) * UTL_Sin(phase);
-            }
-            obj->gob_ypos = obj->smv_centreY + offset;
+            obj->gob_ypos = obj->smv_centreY + SineMoveGetOffset(obj->smv_rangeY, obj->smv_phases + uTimer,
+                                                                 obj->smv_speedY, obj->smv_sineFlags & SMF_SINE_Y);
         }
     }
     GOB_ResetPlatformHit((GXObject *)obj);

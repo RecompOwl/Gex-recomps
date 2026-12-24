@@ -13,33 +13,22 @@ byte *SCRIPT_RunForObject(GXObject *obj, GXAniScript *ctx, byte *script, int eve
 }
 
 /* 0x4335F0
-   Script object init, used by most object types; with bRemoved it runs event 26 REMOVED */
+   Script object init, used by most object types; with bRemoved it runs the event SEV_REMOVED */
 void ScriptObjInit(GXObject *obj, int bRemoved)
 {
-    int n;
-    GXLoadObject *loadData;
-    byte **pFirst;
-    byte *script;
-    byte ***scripts;
+    int i;
 
     if (bRemoved != 0) {
-        for (n = 0; n < 12; n++) {
-            if (obj->gob_events[n].goe_eventType == SEV_REMOVED) {
-                SCRIPT_RunForObject(obj, &RemovedScriptCtx, obj->gob_events[n].goe_eventScript, 26);
+        for (i = 0; i < _countof(obj->gob_events); i++) {
+            if (obj->gob_events[i].goe_eventType == SEV_REMOVED) {
+                SCRIPT_RunForObject(obj, &RemovedScriptCtx, obj->gob_events[i].goe_eventScript, SEV_REMOVED);
             }
         }
         return;
     }
-    loadData = obj->gob_objectLoadData;
-    scripts = loadData->gxlob_scripts;
-    if (scripts != NULL && (pFirst = *scripts) != NULL && (script = *pFirst) != NULL) {
-        obj->gob_scripts[0].gas_scriptPtr = script;
-        script = (*loadData->gxlob_scripts)[1];
-        if (script != NULL) {
-            obj->gob_scripts[1].gas_scriptPtr = script;
-        }
-    }
-    obj->gob_oldContourDist = 0x100;
+    GOB_LoadScripts(obj);
+    /* 1/256 pixel above the ground. Perhaps meant as 256 pixels */
+    obj->gob_oldContourDist = GEX_POS(1) / 256;
 }
 
 /* 0x433670
@@ -55,7 +44,7 @@ static void ScriptObjRunEvent(GXObject *obj, E_SEVENT event)
 {
     int i;
 
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < _countof(obj->gob_events); i++) {
         if (obj->gob_events[i].goe_eventType == event) {
             SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[i].goe_eventScript, event);
         }
@@ -63,7 +52,8 @@ static void ScriptObjRunEvent(GXObject *obj, E_SEVENT event)
 }
 
 /* 0x433690
-   Script object collision: hurts Gex and runs events 1 GXHIT, 13 HITGX, 16 HITPLAT, 18 WHACKED, 19 HITMONSTER */
+   Script object collision: hurts Gex and runs the events SEV_GXHIT, SEV_HITGX, SEV_HITPLAT, SEV_WHACKED and
+   SEV_HITMONSTER */
 void ScriptObjClid(GXObject *obj, CollideInfo *clid)
 {
     E_SEVENT event;
@@ -88,7 +78,7 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
         (otherArea == ownArea || ownArea == HA_ATTACK || ownArea == HA_ATTACK_NO_BOUNCE || otherArea == HA_VULNERABLE ||
          otherArea == HA_VULNERABLE_NO_BOUNCE || (otherArea == HA_BODY && ownArea == HA_BODY_NO_BOUNCE) ||
          (otherArea == HA_BODY_NO_BOUNCE && ownArea == HA_BODY))) {
-        /* Event 13 HITGX: Gex is hurt by this object */
+        /* Gex is hurt by this object */
         if (iDebugLevel > 1) {
             DEBUG_Printf("Damage To GEX\n");
         }
@@ -100,10 +90,9 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
         (otherClidType == OB_CLD_PLAYER && otherArea != HA_MOUTH &&
          (bInvincibilityPowerUp != 0 || ownArea == HA_VULNERABLE || ownArea == HA_VULNERABLE_NO_BOUNCE ||
           otherArea == HA_ATTACK || otherArea == HA_ATTACK_NO_BOUNCE))) {
-        /* Hit by the tail, a stomp or something Gex spat: event 1 GXHIT, and 18 WHACKED for the tail or an
-           invincible Gex */
+        /* Hit by the tail, a stomp or something Gex spat. SEV_WHACKED only for the tail or an invincible Gex */
         pScriptClidArg = clid;
-        for (i = 0; i < 12; i++) {
+        for (i = 0; i < _countof(obj->gob_events); i++) {
             event = obj->gob_events[i].goe_eventType;
             if (event == SEV_GXHIT ||
                 (event == SEV_WHACKED &&
@@ -115,11 +104,10 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
         return;
     }
     if (ownClidType == OB_CLD_OBJECT_PLAT && otherClidType == OB_CLD_PLATFORM) {
-        /* Event 16 HITPLAT: two platforms touch */
         ScriptObjRunEvent(obj, SEV_HITPLAT);
     }
     else if (ownClidType == OB_CLD_BREATH) {
-        /* Event 19 HITMONSTER: own breath or shot hits something */
+        /* The own breath or shot hits something */
         ScriptObjRunEvent(obj, SEV_HITMONSTER);
     }
 }
@@ -186,6 +174,22 @@ void ScriptPathObjDoit(GXObject *obj)
     GOB_ResetPlatformHit(obj);
 }
 
+/* Draws the object; while it flashes, every second tick brighter */
+static void ScriptObjDisplay(GXObject *obj, ObjectFunc *displayFunc)
+{
+    uint savedPixc;
+
+    if (obj->gob_flashTime == 0 || obj->gob_flashTime % 2 != 0) {
+        displayFunc(obj);
+    }
+    else {
+        savedPixc = obj->gob_pixc;
+        obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
+        displayFunc(obj);
+        obj->gob_pixc = savedPixc;
+    }
+}
+
 /* 0x433B20
    Script object draw: parent offset, flashing, scaling */
 void ScriptObjDraw(GXObject *obj)
@@ -197,16 +201,12 @@ void ScriptObjDraw(GXObject *obj)
     int drawY;
     int origXScale;
     int origYScale;
-    uint origPixc;
 
+    obj->gob_flags2 &= ~OB2_LAST_POS_SET;
     if ((obj->gob_flags2 & OB2_SCRIPT_IN_DRAW) != 0) {
-        obj->gob_flags2 &= ~OB2_LAST_POS_SET;
         GOB_SaveOldState(obj);
         SCRIPT_RunObjectScripts(obj);
         GOB_ResetPlatformHit(obj);
-    }
-    else {
-        obj->gob_flags2 &= ~OB2_LAST_POS_SET;
     }
     if ((obj->gob_flags2 & OB2_NO_DRAW) != 0) {
         return;
@@ -226,16 +226,7 @@ void ScriptObjDraw(GXObject *obj)
     }
     parent = obj->gob_parent;
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
-        if (obj->gob_flashTime == 0 || obj->gob_flashTime % 2 != 0) {
-            GOB_DisplayObject(obj);
-        }
-        else {
-            /* Flashing: every second tick with this bright pixel mode */
-            origPixc = obj->gob_pixc;
-            obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
-            GOB_DisplayObject(obj);
-            obj->gob_pixc = origPixc;
-        }
+        ScriptObjDisplay(obj, GOB_DisplayObject);
     }
     else {
         drawX = obj->gob_xpos;
@@ -247,15 +238,7 @@ void ScriptObjDraw(GXObject *obj)
             obj->gob_last_y = drawY;
         }
         ZOOM_ApplyToObjectShifted(obj);
-        if (obj->gob_flashTime == 0 || obj->gob_flashTime % 2 != 0) {
-            GOB_DisplayObjectScaleAndRotate(obj);
-        }
-        else {
-            origPixc = obj->gob_pixc;
-            obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
-            GOB_DisplayObjectScaleAndRotate(obj);
-            obj->gob_pixc = origPixc;
-        }
+        ScriptObjDisplay(obj, GOB_DisplayObjectScaleAndRotate);
         obj->gob_xpos = drawX;
         obj->gob_ypos = drawY;
         obj->gob_xScale = origXScale;

@@ -85,21 +85,19 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     iScriptVar3 = 0;
     iScriptVar4 = 0;
     bSceneUninitialized = 1;
-    bInBonusLev = aLevelInfo[iCurrentLevel].flags & 0x80;
+    bInBonusLev = aLevelInfo[iCurrentLevel].flags & LVF_BONUS;
     bPlayerAutoWalk = 0;
-    /* Flag 0x80 = bonus level */
     bResetPlayerScale = 1;
     bScriptNoCrawl = 0;
-    apBumperFlash[3] = NULL;
-    apBumperFlash[2] = NULL;
-    apBumperFlash[1] = NULL;
+    for (i = 0; i < _countof(apBumperFlash); i++) {
+        apBumperFlash[i] = NULL;
+    }
     uTimer = 4;
     iDoorPosX = -1;
-    apBumperFlash[0] = NULL;
     GOB_ClearSharedLoadData();
     /* No door requested: start at the camera reached earlier */
     if (iDoorIdx <= 0 && abReachedCheckpoints[iCurrentLevel] != 0) {
-        iDoorIdx = (int)(byte)abReachedCheckpoints[iCurrentLevel];
+        iDoorIdx = (byte)abReachedCheckpoints[iCurrentLevel];
     }
     /* One spawn tracker per object list of the map */
     introLists = (int **)pLevData->lvl_map->rmp_objIntroLists;
@@ -116,7 +114,7 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
                 GEX_POS(SCREEN_HEIGHT), 0, 0, iObiIntroDistance, iObiRemoveDistance);
         }
     }
-    /* First pass over objects marked 0x4000: creates Gex and finds the start door (CameraDoorInit, PortalDoorInit) */
+    /* First pass over objects marked OIN_AT_START: creates Gex and finds the start door (CameraDoorInit, PortalDoorInit) */
     for (i = 0; i < nObjIntroListsCnt; i++) {
         OBI_IntroduceAllImmediate(apObjIntroLists[i]);
     }
@@ -146,12 +144,11 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
                 else {
                     pPlayer->gob_xpos = iDoorPosX;
                     pPlayer->gob_ypos = iDoorPosY;
-                    /* Arrive at the door: begin state 1 */
                     pPlayer->gob_newState = PS_RezInFromPortal;
                 }
             }
             /* Refill health, except in bonus levels, at the tally screen or after a portal */
-            if ((bInBonusLev == 0 && iCurrentLevel != LV_TALLY && iDoorIdx <= 0) || iStartDoorType == 1) {
+            if ((bInBonusLev == 0 && iCurrentLevel != LV_TALLY && iDoorIdx <= 0) || iStartDoorType == DOOR_CAMERA) {
                 DEBUG_Printf("reset player hitpoints\n");
                 PlayerResetHealth();
                 bInvincibilityCheatEnabled = 0;
@@ -159,20 +156,20 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
             iArrivalDoor = iDoorIdx;
             iExitDestLevel = LV_NONE;
             iDoorIdx = -1;
-            iExitRequest = -1;
+            iExitRequest = EXIT_NONE;
             iScriptExitLevel = LV_NONE;
             iScriptExitDoor = -1;
-            iScriptExitType = -1;
+            iScriptExitType = EXIT_NONE;
             /* Put Gex near the screen centre, clamp to the map, then let the camera settle for 16 steps */
             iPreservedPlayerX = pPlayer->gob_xpos;
             iPreservedPlayerY = pPlayer->gob_ypos;
-            camX = max(iPreservedPlayerX - 0xa00000, 0);
-            camY = max(iPreservedPlayerY - 0xa80000, 0);
+            camX = max(iPreservedPlayerX - SCREEN_MIDDLE_X, 0);
+            camY = max(iPreservedPlayerY - GEX_POS(168), 0);
             if (camX >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
-                camX = pLevData->lvl_map->rmp_width - GEX_POS(321);
+                camX = pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH + 1);
             }
             if (camY >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
-                camY = pLevData->lvl_map->rmp_height - GEX_POS(241);
+                camY = pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT + 1);
             }
             iCameraX = camX;
             iCameraY = camY;
@@ -224,7 +221,7 @@ void M1_HandleCheatCodes(void)
         case CHEAT_99_LIVES:
             u8CheatToActivate = CHEAT_NONE;
             nFixedLivesCnt = 1;
-            nLives = 99;
+            nLives = MAX_LIVES;
             return;
         case CHEAT_FIRE_BREATH:
             u8CheatToActivate = CHEAT_NONE;
@@ -254,18 +251,14 @@ void M1_HandleCheatCodes(void)
 }
 
 /* 0x409FE0
-   Blanks the 320x240 frame and allows the loading banner again */
+   Blanks the frame and allows the loading banner again */
 void GFX_ClearFrame(void)
 {
-    ushort *row;
-    int nRows;
+    int y;
 
     bBannerShown = 0;
-    row = pDibBits;
-    for (nRows = 0; nRows < 240; nRows++) {
-        /* 320 x 240 pixels, pitch 2048 bytes */
-        memset(row, 0, 320 * sizeof(ushort));
-        row += 0x400;
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        memset(pDibBits + y * VRAM_WIDTH, 0, SCREEN_WIDTH * sizeof(ushort));
     }
 }
 
@@ -287,7 +280,7 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
             PAL_StartFade(8, 0, 255, 0, 255, 0, 255);
         }
     }
-    /* F2 / New Game: go to the title level (0x3F) */
+    /* F2 / New Game: go to the title */
     if (bNewGameRequested != 0) {
         if (bPlayingLoadScene == 0 && (iCurrentLevel < LV_TITLE || iCurrentLevel > LV_CREDITS)) {
             iCurrentLevel = LV_TITLE;
@@ -325,7 +318,7 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
             pfnPlayerDoit = pPlayer->gob_doitFunc;
             pPlayer->gob_doitFunc = NULL;
         }
-        for (i = 0; i <= 8; i++) {
+        for (i = 0; i < LAYER_FRONT; i++) {
             pfnObjectUpdate((GXObject *)alstActiveObjs[i].lst_head);
         }
         if (pPlayer != NULL) {
@@ -337,20 +330,20 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
         CLD_ProcessCollisions();
         DEBUG_Printf("Set Scroll Position\n");
         CAM_FollowPlayer();
-        /* List 9 updates after the camera has moved */
-        pfnObjectUpdate((GXObject *)alstActiveObjs[9].lst_head);
+        /* The front layer (lives, message boxes) updates after the camera has moved */
+        pfnObjectUpdate((GXObject *)alstActiveObjs[LAYER_FRONT].lst_head);
         CAM_Clamp();
     }
     /* Snap the camera to whole pixels inside the map */
     prevCamX = GEX_POS_PIXEL(iCameraXFloored);
     prevCamY = GEX_POS_PIXEL(iCameraYFloored);
-    iCameraXFloored = max((int)(iCameraX & 0xffff0000), 0);
-    iCameraYFloored = max((int)(iCameraY & 0xffff0000), 0);
+    iCameraXFloored = max((int)GEX_POS_WHOLE(iCameraX), 0);
+    iCameraYFloored = max((int)GEX_POS_WHOLE(iCameraY), 0);
     if (iCameraXFloored >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
-        iCameraXFloored = pLevData->lvl_map->rmp_width - GEX_POS(321);
+        iCameraXFloored = pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH + 1);
     }
     if (iCameraYFloored >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
-        iCameraYFloored = pLevData->lvl_map->rmp_height - GEX_POS(241);
+        iCameraYFloored = pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT + 1);
     }
     /* Half the movement scrolls the parallax */
     i16CamHalfDX = (short)((GEX_POS_PIXEL(iCameraXFloored) - prevCamX) / 2);
@@ -359,7 +352,7 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
         iParallaxX = iCameraXFloored;
         iParallaxY = iCameraYFloored;
     }
-    /* Draw back to front: lists 0-1 behind the tiles */
+    /* Draw back to front: layers 0 and 1 are behind the tiles */
     if (bObjDrawingEnabled != 0 && bGameDrawingDisabled == 0) {
         for (i = 0; i <= 1; i++) {
             pfnObjectDraw((GXObject *)alstActiveObjs[i].lst_head);
@@ -398,9 +391,9 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
         M1_PauseScreen((GXObject *)pPlayer);
     }
     uFrameVblankCount = WIN_GetVblankCount();
-    if (bPlayingDemo != 0 && (uTimer & 0x10) != 0) {
-        TXT_DrawPrintFP(0xa00000 - TXT_PixelLength(pszDemo) / 2, 0x500000, pszDemo);
-        TXT_DrawPrintFP(0xa00000 - TXT_PixelLength(pszPressJump) / 2, 0x640000, pszPressJump);
+    if (bPlayingDemo != 0 && uTimer % 32 >= 16) {
+        TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength(pszDemo) / 2, GEX_POS(80), pszDemo);
+        TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength(pszPressJump) / 2, GEX_POS(100), pszPressJump);
     }
     PAL_StepFade();
     /* 30 fps; a late frame is updated but not drawn */
@@ -455,7 +448,7 @@ void M1_ExitLevel(M1Level *lev)
             }
             GOB_FreeIdleAnims();
         }
-        /* A demo always ends at the title (0x3F) */
+        /* A demo always ends at the title */
         if (bPlayingDemo != 0) {
             bPlayingDemo = 0;
             FinishInputPlayback(0);
@@ -510,7 +503,7 @@ void M1_ExitLevel(M1Level *lev)
         M1_LevelTransition();
     }
     GFX_DrawBackground(1);
-    /* Screens (flag 0x20) do not count as the previous level */
+    /* Screens do not count as the previous level */
     if (bPlayingLoadScene == 0 && (aLevelInfo[iPlayingLevel].flags & LVF_SCREEN) == 0) {
         iPrevLevel = iPlayingLevel;
     }
@@ -558,7 +551,7 @@ void M1_BeginLoadingLevel(void)
         M1_OpenLevelDirectories();
         DEBUG_Printf("Load Level #%ld\n", iCurrentLevel);
         DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
-        M1_LoadLevel(pLevelDirectory, pLevelBuffer, 4);
+        M1_LoadLevel(pLevelDirectory, pLevelBuffer, LVFILE_MAP);
     }
 }
 
@@ -580,7 +573,7 @@ void M1_FinishLoadingLevel(void)
 }
 
 /* 0x40AA60
-   Prints 'end of level': PAR_ClearParallaxs, M1_UnloadLevel, iLoadedLevel=-1 */
+   Frees the loaded level and everything that belongs to it */
 void M1_EndOfLevel(void)
 {
     if (bLevelLoaded == 0 || iLoadedLevel < LV_GRAVE1) {
@@ -604,9 +597,8 @@ void M1_EndOfLevel(void)
    Plays the level in pLevelBuffer from set-up to exit */
 void M1_RunLevel(void)
 {
-    /* Objects spawn 160 px and despawn 192 px outside the screen */
-    iObiIntroDistance = GEX_POS(160);
-    iObiRemoveDistance = GEX_POS(192);
+    iObiIntroDistance = OBJECT_INTRO_DISTANCE;
+    iObiRemoveDistance = OBJECT_REMOVE_DISTANCE;
     M1_ResetCameraAndPlayerState(pLevelBuffer);
     GFX_ClearFrame();
     do {
@@ -619,7 +611,7 @@ void M1_RunLevel(void)
 }
 
 /* 0x40AB60
-   Mode 1: loads iCurrentLevel if needed, plays it and unloads it */
+   Mode GM_PLAY_LEVEL: loads iCurrentLevel if needed, plays it and unloads it */
 void GAME_ModePlayLevel(void)
 {
     int bReady;
@@ -644,19 +636,18 @@ void GAME_ModePlayLevel(void)
 }
 
 /* 0x40ABD0
-   Mode 2: loads iCurrentLevel while its load scene (map part 5) plays; mode 1 then starts the level */
+   Mode GM_LOAD_SCENE: loads iCurrentLevel while its load scene plays; GM_PLAY_LEVEL then starts the level */
 void GAME_ModeLoadScene(void)
 {
     int result;
 
     M1_EndOfLevel();
-    /* Flag 0x40: show the load scene (map part 5) while the level loads */
     if (bLoadScenesEnabled != 0 && (aLevelInfo[iCurrentLevel].flags & LVF_LOAD_SCENE) != 0) {
         DRAW_CacheClear(0);
         M1_OpenLevelDirectories();
         bPlayingLoadScene = 1;
         bLoadMapOnly = 1;
-        M1_LoadLevel(pLevelDirectory, pLevel, 5);
+        M1_LoadLevel(pLevelDirectory, pLevel, LVFILE_LOAD_SCENE);
         do {
         } while (pLevel->lvl_map == NULL);
         M1_RelocateLevel(pLevel);
@@ -665,8 +656,8 @@ void GAME_ModeLoadScene(void)
     /* Start loading the real level into pLevelBuffer */
     M1_BeginLoadingLevel();
     if (bPlayingLoadScene != 0) {
-        iObiIntroDistance = GEX_POS(160);
-        iObiRemoveDistance = GEX_POS(192);
+        iObiIntroDistance = OBJECT_INTRO_DISTANCE;
+        iObiRemoveDistance = OBJECT_REMOVE_DISTANCE;
         M1_ResetCameraAndPlayerState(pLevel);
         /* TV static behind the scene */
         bBackgroundStatic = 1;
@@ -705,32 +696,31 @@ void M1_PlayLevelSequence(void)
 
     M1_StopLevelMusic(1);
     lev = pLevelBuffer;
-    /* All 8 Planet X levels done: the 67-screen gallery, else only level 0x45 */
+    /* All 8 Planet X levels done: gallery with 67 screens, otherwise only the credits */
     if ((abLevelProgress[LV_SCIFI1] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI2] & LVP_FINISHED) != 0 &&
         (abLevelProgress[LV_SCIFI3] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI4] & LVP_FINISHED) != 0 &&
         (abLevelProgress[LV_BONUS_7] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI_SL67] & LVP_FINISHED) != 0 &&
         (abLevelProgress[LV_SCIFI_SL68] & LVP_FINISHED) != 0 && (abLevelProgress[LV_SCIFI_SL69] & LVP_FINISHED) != 0) {
-        i = 0;
+        i = SEQUENCE_GALLERY;
     }
     else {
-        i = 68;
+        i = SEQUENCE_CREDITS;
     }
     bAbort = 0;
     GOB_FreeGXData();
     M1_EndOfLevel();
     bInLevelSequence = 1;
     for (; bQuitGame == 0 && bAbort == 0; i++) {
-        /* 0 ends the list */
         level = abLevelSequence[i];
         iPrevLevel = iCurrentLevel;
-        if (level == LV_GRAVE1) {
+        if (level == 0) {
             break;
         }
         DRAW_CacheClear(1);
         DEBUG_PrintToDebugger("Loading Level #%ld\n", level);
         iCurrentLevel = level;
         M1_OpenLevelDirectories();
-        M1_LoadLevel(pLevelDirectory, lev, 1);
+        M1_LoadLevel(pLevelDirectory, lev, LVFILE_SOUNDS);
         while (M1_LevelLoadStep(lev) == 0) {
         }
         M1_RelocateLevel(lev);

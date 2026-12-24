@@ -4,34 +4,30 @@
    Bend of the neck at a distance from the body, one formula for each path */
 int TurtleGetNeckCurve(int along)
 {
-    if (iTurtlePath == 1) {
+    switch (iTurtlePath) {
+    case TNP_STRAIGHT:
         return (200 - along) * along * 4 / 1000;
-    }
-    if (iTurtlePath == 3) {
-        return (180 - along) * along / 45 + (along - 150) * along * 4 / 270;
-    }
-    if (iTurtlePath == 2) {
+    case TNP_UP:
         return (along - 180) * along / 70 + (140 - along) * along / 120;
-    }
-    if (iTurtlePath == 4) {
+    case TNP_DOWN_FORWARD:
+        return (180 - along) * along / 45 + (along - 150) * along * 4 / 270;
+    case TNP_DOWN:
         return (100 - along) * along * 6 / 250 + (50 - along) * along * 2 / 500;
+    default:
+        return 0;
     }
-    return 0;
 }
 
 /* 0x4374A0
-   Scales a vector so that it fits UTL_TableAngle (-8 to 8) */
+   Scales a vector so that the larger side is from 4 to 8 pixels long, the range of UTL_TableAngle */
 void TurtleScaleForAngleTable(int *dx, int *dy)
 {
     int larger;
     int limit;
     int nShift;
 
-    larger = abs(*dy);
-    if (larger <= abs(*dx)) {
-        larger = abs(*dx);
-    }
-    limit = 0x10000;
+    larger = max(abs(*dx), abs(*dy));
+    limit = GEX_POS(1);
     for (nShift = 0; nShift < 8 && larger >= limit; nShift++) {
         limit *= 2;
     }
@@ -46,17 +42,50 @@ void TurtleScaleForAngleTable(int *dx, int *dy)
     }
 }
 
+/* Puts a part of the neck at a place on its path. x, y: start of the neck; alongX, alongY: way of the part */
+static void TurtlePlaceOnPath(GXObject *obj, int x, int y, int alongX, int alongY)
+{
+    bool bFlipped;
+    int bend;
+
+    bFlipped = (pTurtle->gob_flags & OB_FLIPX) != 0;
+    if (iTurtleReachY == GEX_POS(100)) {
+        /* TNP_DOWN: the way is vertical and bends to the side */
+        bend = GEX_POS(TurtleGetNeckCurve(GEX_POS_PIXEL(alongY)));
+        obj->gob_xpos = bFlipped ? x - bend : x + bend;
+        obj->gob_ypos = y + alongY;
+    }
+    else {
+        obj->gob_xpos = x + alongX;
+        obj->gob_ypos = y + GEX_POS(TurtleGetNeckCurve(GEX_POS_PIXEL(bFlipped ? -alongX : alongX)));
+    }
+}
+
+/* Turns the picture in the direction it moved in, or in the opposite one */
+static void TurtleTurnPart(GXObject *obj, bool bOpposite)
+{
+    int dx;
+    int dy;
+    int angle;
+
+    if (obj->gob_xpos != obj->gob_xold) {
+        dx = obj->gob_xpos - obj->gob_xold;
+        dy = obj->gob_ypos - obj->gob_yold;
+        TurtleScaleForAngleTable(&dx, &dy);
+        angle = UTL_TableAngle(dx, dy);
+        if (bOpposite) {
+            angle = UTL_AngleMinus128(angle);
+        }
+        obj->gob_angle = angle;
+    }
+}
+
 /* 0x437500
    Moves the head along the path of the neck and turns it */
 void TurtleHeadUpdate(GXObject *headObj)
 {
-    int baseX;
-    int baseY;
-    int alongX;
-    int alongY;
-    int dx;
-    int dy;
-    int angle;
+    int x;
+    int y;
     bool bFlipped;
 
     GOB_SaveOldState(headObj);
@@ -69,153 +98,99 @@ void TurtleHeadUpdate(GXObject *headObj)
         eKFBossState = KFBossState_RetractNeck;
         iScriptVar1 = 0;
     }
-    if (GOB_GetHotSpot(pTurtle, HS_ATTACK, 0, &baseX, &baseY) != 0) {
-        baseX += pTurtle->gob_xpos;
-        baseY += pTurtle->gob_ypos;
-        alongX = iTurtleReachX * iTurtleHeadAttackTimer / 8;
-        alongY = iTurtleReachY * iTurtleHeadAttackTimer / 8;
+    if (GOB_GetHotSpot(pTurtle, HS_ATTACK, 0, &x, &y) != 0) {
+        TurtlePlaceOnPath(headObj, pTurtle->gob_xpos + x, pTurtle->gob_ypos + y,
+                          iTurtleReachX * iTurtleHeadAttackTimer / 8, iTurtleReachY * iTurtleHeadAttackTimer / 8);
+        /* Look forward on the way back, too */
         bFlipped = (pTurtle->gob_flags & OB_FLIPX) != 0;
-        if (iTurtleReachY == 0x640000) {
-            /* Path 4 goes down, so y counts */
-            headObj->gob_ypos = baseY + alongY;
-            headObj->gob_xpos = baseX + TurtleGetNeckCurve(GEX_POS_PIXEL(alongY)) * (bFlipped ? -0x10000 : 0x10000);
-        }
-        else {
-            /* The others go sideways */
-            headObj->gob_xpos = baseX + alongX;
-            headObj->gob_ypos = baseY + GEX_POS(TurtleGetNeckCurve(GEX_POS_PIXEL(bFlipped ? -alongX : alongX)));
-        }
-        if (headObj->gob_xpos != headObj->gob_xold) {
-            /* Turn in the direction of the movement, but look forward on the way back */
-            dx = headObj->gob_xpos - headObj->gob_xold;
-            dy = headObj->gob_ypos - headObj->gob_yold;
-            TurtleScaleForAngleTable(&dx, &dy);
-            angle = UTL_TableAngle(dx, dy);
-            if (bFlipped == (eKFBossState == KFBossState_ExtendNeck)) {
-                angle = UTL_AngleMinus128(angle);
-            }
-            headObj->gob_angle = angle;
-        }
+        TurtleTurnPart(headObj, bFlipped == (eKFBossState == KFBossState_ExtendNeck));
     }
     GOB_ResetPlatformHit(headObj);
 }
 
 /* 0x437790
-   Puts one of the 10 neck parts between body and head (tnk_index = 0-9) */
+   Puts one of the neck parts between body and head: part n is n/10 of the way */
 void TurtleNeckSegmentUpdate(TurtleNeck *obj)
 {
-    int mouthY;
-    int alongX;
-    int alongY;
-    int mouthX;
+    int headX;
     int headY;
+    int x;
+    int y;
     int spotX;
-    int dx;
     int spotY;
 
+    headX = pTurtleHead->gob_xpos;
     headY = pTurtleHead->gob_ypos;
-    alongX = pTurtleHead->gob_xpos;
     GOB_SaveOldState((GXObject *)obj);
-    if (OBI_CheckRemoveObject((GXObject *)obj) == 0) {
-        obj->gob_flags2 = pTurtle->gob_flags2;
-        if (GOB_GetHotSpot(pTurtle, HS_ATTACK, 0, &spotX, &spotY) == 0) {
-            mouthY = spotX;
-            mouthX = spotX;
-        }
-        else {
-            mouthY = pTurtle->gob_ypos + spotY;
-            mouthX = pTurtle->gob_xpos + spotX;
-        }
-        /* Segment n is n/10 of the way from the body to the head */
-        alongX = (alongX - mouthX) * obj->tnk_index / 10;
-        alongY = (headY - mouthY) * obj->tnk_index / 10;
-        if (iTurtleReachY == 0x640000) {
-            obj->gob_ypos = mouthY + alongY;
-            alongY >>= 16;
-            if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-                obj->gob_xpos = GEX_POS(TurtleGetNeckCurve(alongY)) + mouthX;
-            }
-            else {
-                obj->gob_xpos = mouthX + TurtleGetNeckCurve(alongY) * -0x10000;
-            }
-        }
-        else {
-            obj->gob_xpos = mouthX + alongX;
-            if ((pTurtle->gob_flags & OB_FLIPX) == 0) {
-                obj->gob_ypos = GEX_POS(TurtleGetNeckCurve(alongX >> 16)) + mouthY;
-            }
-            else {
-                obj->gob_ypos = GEX_POS(TurtleGetNeckCurve(-alongX >> 16)) + mouthY;
-            }
-        }
-        /* Turn the picture to the direction it moved in */
-        if (obj->gob_xold != obj->gob_xpos) {
-            dx = obj->gob_xpos - obj->gob_xold;
-            headY = obj->gob_ypos - obj->gob_yold;
-            TurtleScaleForAngleTable(&dx, &headY);
-            if (eKFBossState == KFBossState_RetractNeck) {
-                alongX = UTL_TableAngle(dx, headY);
-            }
-            else {
-                alongX = UTL_TableAngle(dx, headY);
-                alongX = UTL_AngleMinus128(alongX);
-            }
-            obj->gob_angle = alongX;
-        }
-        GOB_ResetPlatformHit((GXObject *)obj);
+    if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
+        return;
     }
+    obj->gob_flags2 = pTurtle->gob_flags2;
+    if (GOB_GetHotSpot(pTurtle, HS_ATTACK, 0, &spotX, &spotY) != 0) {
+        x = pTurtle->gob_xpos + spotX;
+        y = pTurtle->gob_ypos + spotY;
+    }
+    else {
+        /* Bug in the game: without a hot spot these values are not set */
+        x = spotX;
+        y = spotX;
+    }
+    TurtlePlaceOnPath((GXObject *)obj, x, y, (headX - x) * obj->tnk_index / NUM_NECK_PARTS,
+                      (headY - y) * obj->tnk_index / NUM_NECK_PARTS);
+    TurtleTurnPart((GXObject *)obj, eKFBossState != KFBossState_RetractNeck);
+    GOB_ResetPlatformHit((GXObject *)obj);
 }
 
 /* 0x4379D0
-   Path of the neck: 1 straight, 2 up, 3 down and forward, 4 down. Aims at Gex, but every 4th attack takes the
-   paths in turn */
+   Chooses the path of the neck: aims at Gex, but every 4th attack takes the paths in turn */
 void TurtleChooseAttackDirection(GXObject *obj)
 {
     int dx;
     int dy;
-    int mouthX;
-    int mouthY;
+    int spotX;
+    int spotY;
 
     dx = pPlayer->gob_xpos - obj->gob_xpos;
     dy = pPlayer->gob_ypos - obj->gob_ypos;
     nTurtleAttacks++;
     if (nTurtleAttacks % 4 == 0) {
-        /* Every 4th attack: next path */
         iTurtleNextPath++;
-        if (iTurtleNextPath > 4) {
-            iTurtleNextPath = 1;
+        if (iTurtleNextPath > TNP_DOWN) {
+            iTurtleNextPath = TNP_STRAIGHT;
         }
         iTurtlePath = iTurtleNextPath;
     }
     else {
-        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &mouthX, &mouthY) != 0) {
-            dx -= mouthX;
-            dy -= mouthY;
+        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
+            dx -= spotX;
+            dy -= spotY;
         }
         if (dy > GEX_POS(-32) && dy < GEX_POS(32)) {
-            iTurtlePath = 1;
+            iTurtlePath = TNP_STRAIGHT;
         }
         else if (dy < GEX_POS(-32)) {
-            /* Gex is more than 32 pixels higher */
-            iTurtlePath = 2;
+            iTurtlePath = TNP_UP;
         }
         else if (dy > GEX_POS(32) && ((obj->gob_flags & OB_FLIPX) == 0 ? dx > GEX_POS(64) : dx < GEX_POS(-64))) {
             /* Lower and more than 64 pixels in front */
-            iTurtlePath = 3;
+            iTurtlePath = TNP_DOWN_FORWARD;
         }
         else {
-            iTurtlePath = 4;
+            iTurtlePath = TNP_DOWN;
         }
     }
-    iTurtleReachX = aiTurtleReachX[iTurtlePath] * ((obj->gob_flags & OB_FLIPX) == 0 ? 0x10000 : -0x10000);
-    iTurtleReachY = FIXED(aiTurtleReachY[iTurtlePath]);
+    iTurtleReachX = GEX_POS(aiTurtleReachX[iTurtlePath]);
+    iTurtleReachY = GEX_POS(aiTurtleReachY[iTurtlePath]);
+    if ((obj->gob_flags & OB_FLIPX) != 0) {
+        iTurtleReachX = -iTurtleReachX;
+    }
 }
 
 /* 0x437B20
    Head and neck hurt Gex */
 void TurtleHeadClid(GXObject *obj, CollideInfo *clid)
 {
-    if (clid->cld_small != 0 && ((byte)(obj->gob_pgobClidWith->gob_flags >> 8) & 0xf) == 2) {
+    if (clid->cld_small != 0 && CLD_TYPE(obj->gob_pgobClidWith->gob_flags) == CLD_TYPE(OB_CLD_PLAYER)) {
         if (iDebugLevel > 1) {
             DEBUG_Printf("Damage To GEX\n");
         }
@@ -245,11 +220,20 @@ static GXObject *TurtleAddNeckObject(GXObject *turtle, int group, int xOffset, i
     return obj;
 }
 
+static void TurtleUpdateHeadAndNeck(void)
+{
+    int i;
+
+    TurtleHeadUpdate(pTurtleHead);
+    for (i = 0; i < NUM_NECK_PARTS; i++) {
+        TurtleNeckSegmentUpdate((TurtleNeck *)apTurtleNeck[i]);
+    }
+}
+
 /* 0x437B70
    CUT ATTACK of Toxic Turtle: the head shoots out on a long neck and comes back. Call it every tick; returns 1
    at the end.
-   No level script calls it, but it works (tested) when the body shows animation 9. Animations 12 = head, 13 =
-   neck part.
+   No level script calls it, but it works (tested) when the body shows animation 9.
    Without a hot spot for the neck in the current frame no head is made and the next tick crashes */
 int TurtleHeadAttack(GXObject *turtle)
 {
@@ -261,15 +245,15 @@ int TurtleHeadAttack(GXObject *turtle)
     pTurtle = turtle;
     switch (eKFBossState) {
     case KFBossState_Init:
-        /* Create head and 10 neck parts at the hot spot of the body */
+        /* Create head and neck at the hot spot of the body */
         TurtleChooseAttackDirection(turtle);
         if (GOB_GetHotSpot(turtle, HS_ATTACK, 0, &xOffset, &yOffset) != 0) {
-            obj = TurtleAddNeckObject(turtle, 12, xOffset, yOffset);
+            obj = TurtleAddNeckObject(turtle, TTA_HEAD, xOffset, yOffset);
             if (obj != NULL) {
                 pTurtleHead = obj;
             }
-            for (i = 0; i < 10; i++) {
-                obj = TurtleAddNeckObject(turtle, 13, xOffset, yOffset);
+            for (i = 0; i < NUM_NECK_PARTS; i++) {
+                obj = TurtleAddNeckObject(turtle, TTA_NECK, xOffset, yOffset);
                 if (obj != NULL) {
                     ((TurtleNeck *)obj)->tnk_index = i;
                     apTurtleNeck[i] = obj;
@@ -286,18 +270,12 @@ int TurtleHeadAttack(GXObject *turtle)
             return 0;
         }
         iTurtleHeadAttackTimer++;
-        TurtleHeadUpdate(pTurtleHead);
-        for (i = 0; i < 10; i++) {
-            TurtleNeckSegmentUpdate((TurtleNeck *)apTurtleNeck[i]);
-        }
+        TurtleUpdateHeadAndNeck();
         return 0;
     case KFBossState_RetractNeck:
         /* Same way back */
         iTurtleHeadAttackTimer--;
-        TurtleHeadUpdate(pTurtleHead);
-        for (i = 0; i < 10; i++) {
-            TurtleNeckSegmentUpdate((TurtleNeck *)apTurtleNeck[i]);
-        }
+        TurtleUpdateHeadAndNeck();
         if (iTurtleHeadAttackTimer <= 0) {
             eKFBossState = KFBossState_Wait;
         }
@@ -310,7 +288,7 @@ int TurtleHeadAttack(GXObject *turtle)
         /* Remove everything, ready for the next attack */
         GOB_RemoveMapObject(pTurtleHead);
         pTurtleHead = NULL;
-        for (i = 0; i < 10; i++) {
+        for (i = 0; i < NUM_NECK_PARTS; i++) {
             GOB_RemoveMapObject(apTurtleNeck[i]);
             apTurtleNeck[i] = NULL;
         }

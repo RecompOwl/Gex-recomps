@@ -55,7 +55,7 @@ void GAME_Run(void)
     GFX_OpenGraphics();
     GFX_ShowBannerOnce();
     CDIO_LoadIdleFile();
-    pDemoPlaybackBuffer = RIMP_Malloc(0x3800);
+    pDemoPlaybackBuffer = RIMP_Malloc(DEMO_FILE_SIZE);
     PAL_ResetFade();
     TXT_LoadFont(&font, pRootDirectory, 1);
     GOB_InitObjects();

@@ -44,6 +44,7 @@
 #define RECT_COLOUR_B(colour) (RGB555_R(colour) << 3)
 /* This colour is transparent when the primitive is */
 #define RGB555_TRANSPARENT 0x8000
+#define RGB555_WHITE 0x7fff
 /* Every part of the colour divided by 2: the sum of two such colours is the mix of both */
 #define RGB555_HALF(colour) (((colour) >> 1) & 0x3def)
 

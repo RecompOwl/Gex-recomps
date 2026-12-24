@@ -48,6 +48,22 @@ static __inline void SKULL_PutInCircle(int i)
     }
 }
 
+/* The two scripts of the graphics file; false = it has none */
+static __inline bool GOB_LoadScripts(GXObject *obj)
+{
+    byte ***scripts;
+
+    scripts = obj->gob_objectLoadData->gxlob_scripts;
+    if (scripts == NULL || scripts[0] == NULL || scripts[0][0] == NULL) {
+        return false;
+    }
+    obj->gob_scripts[0].gas_scriptPtr = scripts[0][0];
+    if (scripts[0][1] != NULL) {
+        obj->gob_scripts[1].gas_scriptPtr = scripts[0][1];
+    }
+    return true;
+}
+
 /* Room for nWords in the primitive buffer. When it is full it starts again at the beginning */
 static __inline void *DRAW_AllocPrim(int nWords)
 {

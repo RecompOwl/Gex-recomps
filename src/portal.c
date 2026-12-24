@@ -1,13 +1,23 @@
 #include "gex.h"
 
+/* Red from full to almost black and back */
+#define PULSE_RED(red) (RGB555_TRANSPARENT | (red))
+static const ushort auPulseReds[] = {
+    PULSE_RED(31), PULSE_RED(29), PULSE_RED(27),  PULSE_RED(25), PULSE_RED(23), PULSE_RED(21), PULSE_RED(19),
+    PULSE_RED(17), PULSE_RED(15), PULSE_RED(13),  PULSE_RED(11), PULSE_RED(9),  PULSE_RED(7),  PULSE_RED(5),
+    PULSE_RED(3),  PULSE_RED(1),  PULSE_RED(3),   PULSE_RED(5),  PULSE_RED(7),  PULSE_RED(9),  PULSE_RED(11),
+    PULSE_RED(13), PULSE_RED(15), PULSE_RED(17),  PULSE_RED(19), PULSE_RED(21), PULSE_RED(23), PULSE_RED(25),
+    PULSE_RED(27), PULSE_RED(29), COLOUR_LIST_END};
+
 /* 0x433E60
-   Draw of the rez portal: spun and scaled by iPortalXScale/YScale while pdo_spinFlag is 0x80000000 */
+   Draw of the rez portal: spun and scaled by iPortalXScale/YScale while pdo_spinFlag is PORTAL_SPINS */
 void PortalDraw(PortalDoor *obj)
 {
-    if (obj->pdo_spinFlag == -0x80000000) {
+    if (obj->pdo_spinFlag == PORTAL_SPINS) {
         obj->gob_xScale = iPortalXScale;
         obj->gob_yScale = iPortalYScale;
-        obj->gob_angle += 0x100;
+        /* So little that nobody sees it */
+        obj->gob_angle += FIXED(1) / 256;
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
         return;
     }
@@ -19,10 +29,6 @@ void PortalDraw(PortalDoor *obj)
    ticks). For OB2_PULSE_RED */
 void DrawPulsingRed(GXObject *obj)
 {
-    static const ushort reds[31] = {0x801f, 0x801d, 0x801b, 0x8019, 0x8017, 0x8015, 0x8013, 0x8011,
-                                    0x800f, 0x800d, 0x800b, 0x8009, 0x8007, 0x8005, 0x8003, 0x8001,
-                                    0x8003, 0x8005, 0x8007, 0x8009, 0x800b, 0x800d, 0x800f, 0x8011,
-                                    0x8013, 0x8015, 0x8017, 0x8019, 0x801b, 0x801d, 0xffff};
     void *savedPlut;
     uint savedPixc;
     int savedX;
@@ -36,15 +42,14 @@ void DrawPulsingRed(GXObject *obj)
     savedPixc = obj->gob_pixc;
     /* First the normal picture */
     GOB_DisplayObjectScaleAndRotate(obj);
-    red = reds[iPulseStep];
-    if (red == 0xffff) {
-        /* End of the list: start again */
+    red = auPulseReds[iPulseStep];
+    if (red == COLOUR_LIST_END) {
         iPulseStep = 0;
-        red = reds[0];
+        red = auPulseReds[0];
     }
-    /* Palette with one red for all colours (0 stays transparent) */
-    oPulsePlut.header = 0xffffff00;
-    for (i = 0; i < 32; i++) {
+    /* Palette with one red for all colours */
+    oPulsePlut.header = PLUT_NOT_CACHED | PLUT_IS_16;
+    for (i = 0; i < _countof(oPulsePlut.colours); i++) {
         oPulsePlut.colours[i] = red;
     }
     oPulsePlut.colours[0] = 0;

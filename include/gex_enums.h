@@ -1245,6 +1245,8 @@ typedef enum E_DOORTYPE {
     DOOR_PORTAL = 0,
     DOOR_CAMERA = 1
 } E_DOORTYPE;
+#define DOOR_ARRIVED (-2) /* iArrivalDoor: the door knows that Gex has arrived */
+#define PORTAL_SPINS ((int)0x80000000) /* pdo_spinFlag */
 
 /* iTouchedSolidSide and the solid platforms: side of the platform that was hit */
 typedef enum E_PLATSIDE {
@@ -1735,6 +1737,68 @@ typedef enum E_MORANSWER {
 #define NUM_WHEEL_FRAMES 10
 /* Speed of a standing wheel. Not 0: then the camera would follow Gex (iAutoscrollSpeedX) */
 #define WHEEL_STANDS 1
+
+/* iTurtlePath: paths of the neck of Toxic Turtle (index of aiTurtleReachX/Y) */
+typedef enum E_TURTLEPATH {
+    TNP_STRAIGHT = 1,
+    TNP_UP = 2,
+    TNP_DOWN_FORWARD = 3,
+    TNP_DOWN = 4
+} E_TURTLEPATH;
+#define NUM_NECK_PARTS 10
+/* Animations */
+#define TTA_HEAD 12
+#define TTA_NECK 13
+
+/* gob_state and pup_moveFlags of a power-up */
+#define PUS_WHOLE 0
+#define PUS_POPS 1
+#define PMF_SPINS 1
+#define PMF_BOUNCES 2 /* falls down and bounces on the ground */
+
+/* smv_sineFlags: x or y move in a sine wave, not in a straight line */
+#define SMF_SINE_X 1
+#define SMF_SINE_Y 2
+
+/* Scenery and platforms without a speed in the map: 4 ticks for a picture */
+#define DEFAULT_FRAME_SPEED FIXED(0.25)
+/* auRezFade has this and one more step (0 = end) */
+#define LAST_REZ_STEP 10
+
+/* Files in the directory of a level */
+typedef enum E_LEVELFILE {
+    LVFILE_SOUNDS = 1,
+    LVFILE_TILES = 2,
+    LVFILE_OBJECTS = 3,
+    LVFILE_MAP = 4,
+    LVFILE_LOAD_SCENE = 5
+} E_LEVELFILE;
+
+/* iLevelLoadStep: M1_LevelLoadStep waits for this, then it starts to load the next one */
+typedef enum E_LOADSTEP {
+    LLS_START,
+    LLS_SOUNDS,
+    LLS_TILES,
+    LLS_OBJECTS,
+    LLS_MAP,
+    LLS_MUSIC,
+    LLS_SPEECH,
+    LLS_GEX,
+    LLS_IDLE_ANIMS,
+    LLS_FINISHED
+} E_LOADSTEP;
+
+#define NUM_LEVEL_TILES 700
+#define SECTOR_SIZE 2048
+#define BLOCK_ANIM_END 0xffff     /* blk_tileID at the end of a list of blocks */
+#define VALUE_IS_POINTER 0x80000000 /* flag in the type of the start values of an object */
+/* Objects are created and removed that far outside of the screen */
+#define OBJECT_INTRO_DISTANCE GEX_POS(160)
+#define OBJECT_REMOVE_DISTANCE GEX_POS(192)
+#define DEMO_FILE_SIZE 0x3800
+/* abLevelSequence: the first screen of the gallery and of the credits */
+#define SEQUENCE_GALLERY 0
+#define SEQUENCE_CREDITS 68
 
 /* Limits */
 #define MAX_OBJECTS 100

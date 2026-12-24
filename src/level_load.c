@@ -12,13 +12,13 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
     lev->lvl_tiles = aLevelTiles;
     lev->lvl_dir = dir;
     if (bLoadMapOnly == 0) {
-        /* Whole level: M1_LevelLoadStep loads parts 1-4; mapFileNo is not used */
-        iLevelLoadStep = 0;
+        /* Whole level: M1_LevelLoadStep loads the files; mapFileNo is not used */
+        iLevelLoadStep = LLS_START;
     }
     else {
-        /* Map only: used for the load scene, part 5 */
+        /* Map only: used for the load scene */
         BLOC_LoadBlocks(dir, mapFileNo, &lev->lvl_mapBlk, (void **)&lev->lvl_map);
-        iLevelLoadStep = 4;
+        iLevelLoadStep = LLS_MAP;
     }
     pszLoadStatus = szEmpty;
     iLoadingLevel = iCurrentLevel;
@@ -26,13 +26,13 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
 }
 
 /* 0x41EC70
-   Queues part fileNo of the directory; 0 if the part is missing (under 0x800 bytes) */
+   Queues a file of the level directory (E_LEVELFILE); 0 if it is missing: less than one sector */
 int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **pData)
 {
     CDIO_File file;
 
     CDIO_LevFileOpen(dir, &file, fileNo);
-    if (file.size < 2048) {
+    if (file.size < SECTOR_SIZE) {
         DEBUG_Printf("No file %d for this level!\n", fileNo);
         return 0;
     }
@@ -41,8 +41,8 @@ int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void ***pBlockLis
 }
 
 /* 0x41ECD0
-   One step of loading a level; call until it returns 1. Order: sounds, tiles, object textures, map, music,
-   speech, Gex, idle animations */
+   One step of loading a level; call until it returns 1. Each step finishes one thing and starts the next one
+   (E_LOADSTEP) */
 int M1_LevelLoadStep(M1Level *lev)
 {
     void **doneBlocks;
@@ -55,13 +55,11 @@ int M1_LevelLoadStep(M1Level *lev)
     UTL_ReallyRandom(2);
     UTL_ReallyRandom32();
     switch (iLevelLoadStep) {
-    case 0:
-        /* Start reading part 1 (sound effects); each later step finishes one part and starts the next */
+    case LLS_START:
         DEBUG_Printf("Loading SFX Samples\n");
-        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 1, &ppLoadFileBlocks, &pLoadFileData);
+        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, LVFILE_SOUNDS, &ppLoadFileBlocks, &pLoadFileData);
         break;
-    case 1:
-        /* Part 1 read: register the sounds; start part 2 (tiles) */
+    case LLS_SOUNDS:
         pszLoadStatus = "waiting for sound to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for sound to load");
         bLoaded = bLoadFilePending;
@@ -71,13 +69,12 @@ int M1_LevelLoadStep(M1Level *lev)
             }
             doneBlocks = *ppLoadFileBlocks;
         }
-        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 2, &ppLoadFileBlocks, &pLoadFileData);
+        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, LVFILE_TILES, &ppLoadFileBlocks, &pLoadFileData);
         if (bLoaded != 0) {
             SND_FinishLoadSounds(doneBlocks);
         }
         break;
-    case 2:
-        /* Part 2 read: upload tile textures; start part 3 (preloaded object graphics) */
+    case LLS_TILES:
         pszLoadStatus = "waiting for tiles to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for tiles to load");
         bLoaded = bLoadFilePending;
@@ -88,13 +85,12 @@ int M1_LevelLoadStep(M1Level *lev)
             doneBlocks = *ppLoadFileBlocks;
             doneData = *(uint *)pLoadFileData;
         }
-        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, 3, &ppLoadFileBlocks, &pLoadFileData);
+        bLoadFilePending = M1_LoadLevelFileIfPresent(lev->lvl_dir, LVFILE_OBJECTS, &ppLoadFileBlocks, &pLoadFileData);
         if (bLoaded != 0) {
             RM_LoadTextures(doneBlocks, doneData);
         }
         break;
-    case 3:
-        /* Part 3 read: upload object textures; start part 4 (map) */
+    case LLS_OBJECTS:
         pszLoadStatus = "waiting for preloaded to load";
         if (bLoadFilePending != 0) {
             if (pLoadFileData == NULL) {
@@ -103,10 +99,9 @@ int M1_LevelLoadStep(M1Level *lev)
             bLoadFilePending = 0;
             GOB_LoadTextures(*ppLoadFileBlocks, *(uint *)pLoadFileData);
         }
-        BLOC_LoadBlocks(lev->lvl_dir, 4, &lev->lvl_mapBlk, (void **)&lev->lvl_map);
+        BLOC_LoadBlocks(lev->lvl_dir, LVFILE_MAP, &lev->lvl_mapBlk, (void **)&lev->lvl_map);
         break;
-    case 4:
-        /* Map loaded: choose the music */
+    case LLS_MAP:
         pszLoadStatus = "waiting for level to load";
         if (lev->lvl_map == NULL) {
             return 0;
@@ -139,8 +134,7 @@ int M1_LevelLoadStep(M1Level *lev)
             }
         }
         break;
-    case 5:
-        /* Start the level's voice lines, or the demo recording when the title screen idled */
+    case LLS_MUSIC:
         pszLoadStatus = "waiting for music to load";
         if (iLevelMusic != 0 && SND_MusicReady() == 0) {
             return 0;
@@ -149,8 +143,9 @@ int M1_LevelLoadStep(M1Level *lev)
             break;
         }
         if (bStartDemo != 0) {
-            /* Demo: read recording file aiDemoFile[iDemoIndex] from the root directory */
-            ASYNC_LoadFileToMem(pRootDirectory, aiDemoFile[iDemoIndex], pDemoLoadCtx, pDemoPlaybackBuffer, 0x3800);
+            /* The title screen idled: read a recording */
+            ASYNC_LoadFileToMem(pRootDirectory, aiDemoFile[iDemoIndex], pDemoLoadCtx, pDemoPlaybackBuffer,
+                                DEMO_FILE_SIZE);
             bStartDemo = 0;
             bPlayingDemo = 1;
             break;
@@ -171,8 +166,8 @@ int M1_LevelLoadStep(M1Level *lev)
             SND_VoiceUpdate();
         }
         break;
-    case 6:
-        /* Wait for the speech (or demo file), then start the object GX data (flag 0x10) */
+    case LLS_SPEECH:
+        /* The speech or the demo */
         pszLoadStatus = "waiting for speech to load";
         bReady = 1;
         if (bPlayingDemo != 0) {
@@ -190,8 +185,7 @@ int M1_LevelLoadStep(M1Level *lev)
             GOB_LoadGXData();
         }
         break;
-    case 7:
-        /* GX data ready: load Gex's idle animations from the world directory (part aLevelInfo.idleAnims) */
+    case LLS_GEX:
         pszLoadStatus = "waiting for gx to load";
         if (GOB_ResolveLoadObject() == 0) {
             return 0;
@@ -214,16 +208,14 @@ int M1_LevelLoadStep(M1Level *lev)
             }
         }
         break;
-    case 8:
-        /* Wait for the idle animations */
+    case LLS_IDLE_ANIMS:
         pszLoadStatus = "waiting for GX idle to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for GX idle to load");
         if (GOB_PollIdleAnimsLoad() == 0) {
             return 0;
         }
         break;
-    case 9:
-        /* Done; clear the tally screen's boss flag */
+    case LLS_FINISHED:
         pszLoadStatus = "finished loading!";
         DEBUG_Printf(szFmtLoadStatus, "finished loading!");
         aLevelInfo[LV_TALLY].flags &= ~LVF_BOSS;
@@ -258,7 +250,7 @@ void M1_RelocateLevel(M1Level *lev)
     int i;
     int n;
 
-    for (i = 0; i < 700; i++) {
+    for (i = 0; i < NUM_LEVEL_TILES; i++) {
         aLevelTiles[i].mt_image = NULL;
     }
     memset(apTileAnims, 0, sizeof(apTileAnims));
@@ -273,7 +265,7 @@ void M1_RelocateLevel(M1Level *lev)
             screen->rms_InitList = BLOC_ResolvePtr(blk, (uint)screen->rms_InitList);
         }
     }
-    /* Object lists and the start values of each object (bit 31 = the value is a pointer) */
+    /* Object lists and the start values of each object */
     map->rmp_objIntroLists = BLOC_ResolvePtr(blk, (uint)map->rmp_objIntroLists);
     for (i = 0; map->rmp_objIntroLists[i] != NULL; i++) {
         introList = BLOC_ResolvePtr(blk, (uint)map->rmp_objIntroLists[i]);
@@ -284,7 +276,7 @@ void M1_RelocateLevel(M1Level *lev)
             wired = BLOC_ResolvePtr(blk, (uint)intro[n].oin_pWired);
             intro[n].oin_pWired = wired;
             for (; wired->type != 0; wired++) {
-                if ((wired->type & 0x80000000) != 0) {
+                if ((wired->type & VALUE_IS_POINTER) != 0) {
                     wired->data = (uint)BLOC_ResolvePtr(blk, wired->data);
                 }
             }
@@ -305,7 +297,7 @@ void M1_RelocateLevel(M1Level *lev)
     for (i = 0; lev->lvl_blockAnims[i].ban_blocks != NULL; i++) {
         lev->lvl_blockAnims[i].ban_blocks = BLOC_ResolvePtr(blk, (uint)lev->lvl_blockAnims[i].ban_blocks);
     }
-    /* Tilesets: fill aLevelTiles (max 700) and the tile animations */
+    /* Tilesets: fill aLevelTiles and the tile animations */
     tilesets = BLOC_ResolvePtr(blk, (uint)map->rmp_tilesetList);
     for (i = 0; tilesets[i] != NULL; i++) {
         /* A tileset = pointer to its animations, then number, image, palette and pixel mode of each tile */
@@ -313,16 +305,15 @@ void M1_RelocateLevel(M1Level *lev)
         apTileAnims[i] = BLOC_ResolvePtr(blk, tileset[0]);
         for (entry = tileset + 1; (int)entry[0] > 0; entry += 4) {
             tileNo = entry[0];
-            if (tileNo >= 700) {
-                DEBUG_Printf("Tile out of range!! (%ld), max tiles = %ld\n", tileNo, 700);
+            if (tileNo >= NUM_LEVEL_TILES) {
+                DEBUG_Printf("Tile out of range!! (%ld), max tiles = %ld\n", tileNo, NUM_LEVEL_TILES);
                 exit(10);
             }
             if (aLevelTiles[tileNo].mt_image != NULL) {
                 DEBUG_Printf("-----gTiles[%ld] already filled!\n", tileNo);
             }
             aLevelTiles[tileNo].mt_image = BLOC_ResolvePtr(blk, entry[1]);
-            /* The palette starts behind a 4 byte header */
-            aLevelTiles[tileNo].mt_plut = (ushort *)BLOC_ResolvePtr(blk, entry[2]) + 2;
+            aLevelTiles[tileNo].mt_plut = (ushort *)BLOC_ResolvePtr(blk, entry[2]) + PLUT_HEADER;
             aLevelTiles[tileNo].mt_pixc = entry[3];
             RM_ExtraResolve(aLevelTiles[tileNo].mt_image);
         }
@@ -330,7 +321,7 @@ void M1_RelocateLevel(M1Level *lev)
             tileAnim->tan_tiles = BLOC_ResolvePtr(blk, (uint)tileAnim->tan_tiles);
             for (tile = tileAnim->tan_tiles; tile->mt_image != NULL; tile++) {
                 tile->mt_image = BLOC_ResolvePtr(blk, (uint)tile->mt_image);
-                tile->mt_plut = (ushort *)BLOC_ResolvePtr(blk, (uint)tile->mt_plut) + 2;
+                tile->mt_plut = (ushort *)BLOC_ResolvePtr(blk, (uint)tile->mt_plut) + PLUT_HEADER;
             }
         }
     }
@@ -342,7 +333,7 @@ void M1_RelocateLevel(M1Level *lev)
             object->gte_loadData = GOB_ResolveObjectData(blk, (uint)object->gte_loadData);
             object->gte_initData = BLOC_ResolvePtr(blk, (uint)object->gte_initData);
             for (init = object->gte_initData; init->goid_gobPropertyOffset != 0; init++) {
-                if ((init->goid_gobPropertyOffset & 0x80000000) != 0) {
+                if ((init->goid_gobPropertyOffset & VALUE_IS_POINTER) != 0) {
                     init->goid_gobPropertyValue = (uint)BLOC_ResolvePtr(blk, init->goid_gobPropertyValue);
                 }
             }
@@ -372,15 +363,13 @@ void M1_ProcessBlockAnims(M1Level *lev)
     for (i = 0; lev->lvl_blockAnims[i].ban_blocks != NULL; i++) {
         anim = &lev->lvl_blockAnims[i];
         anim->ban_timer += anim->ban_speed;
-        if (anim->ban_timer > 0x10000) {
-            anim->ban_timer -= 0x10000;
+        if (anim->ban_timer > FIXED(1)) {
+            anim->ban_timer -= FIXED(1);
             anim->ban_index++;
-            /* 0xffff ends the list: wrap */
-            if (anim->ban_blocks[anim->ban_index].blk_tileID == 0xffff) {
+            if (anim->ban_blocks[anim->ban_index].blk_tileID == BLOCK_ANIM_END) {
                 anim->ban_index = 0;
             }
-            /* Copy the frame over the block in the block table, so every use of it changes. ban_blockID: bits 5 and
-               up = list of 32 blocks, bits 0-4 = block in it */
+            /* Copy the frame over the block in the block table, so every use of it changes */
             *BLOCK_AT(lev->lvl_blocks, anim->ban_blockID) = anim->ban_blocks[anim->ban_index];
         }
     }
@@ -392,31 +381,30 @@ void M1_ProcessBlockAnims(M1Level *lev)
    3DO alpha (gex_alpha) address: 0x09948 */
 void M1_ProcessTileAnims(M1Level *lev)
 {
-    int value;
     M1TileAnim *anim;
     M1Tile *tile;
+    M1Tile *newTile;
     int i;
 
-    for (i = 0; i < 64; i++) {
-        anim = apTileAnims[i];
-        if (anim != NULL) {
-            for (; anim->tan_tiles != NULL; anim++) {
-                value = anim->tan_speed + anim->tan_timer;
-                anim->tan_timer = value;
-                if (value > 0x10000) {
-                    anim->tan_timer = value - 0x10000;
-                    anim->tan_index++;
-                    /* 0 ends the list: wrap */
-                    if (anim->tan_tiles[anim->tan_index].mt_image == NULL) {
-                        anim->tan_index = 0;
-                    }
-                    value = anim->tan_tileID;
-                    tile = anim->tan_tiles + anim->tan_index;
-                    /* Every use of the tile shows the new frame */
-                    aLevelTiles[value].mt_image = tile->mt_image;
-                    aLevelTiles[value].mt_plut = tile->mt_plut;
-                    aLevelTiles[value].mt_pixc = tile->mt_pixc;
+    for (i = 0; i < _countof(apTileAnims); i++) {
+        if (apTileAnims[i] == NULL) {
+            continue;
+        }
+        for (anim = apTileAnims[i]; anim->tan_tiles != NULL; anim++) {
+            anim->tan_timer += anim->tan_speed;
+            if (anim->tan_timer > FIXED(1)) {
+                anim->tan_timer -= FIXED(1);
+                anim->tan_index++;
+                /* End of the list */
+                if (anim->tan_tiles[anim->tan_index].mt_image == NULL) {
+                    anim->tan_index = 0;
                 }
+                /* Every use of the tile shows the new frame */
+                tile = &aLevelTiles[anim->tan_tileID];
+                newTile = &anim->tan_tiles[anim->tan_index];
+                tile->mt_image = newTile->mt_image;
+                tile->mt_plut = newTile->mt_plut;
+                tile->mt_pixc = newTile->mt_pixc;
             }
         }
     }
