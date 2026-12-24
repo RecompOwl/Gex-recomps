@@ -1,22 +1,22 @@
 #include "gex.h"
 
 /* Address of a pointer in the data; what is already an address stays */
-static void *GOB_ResolvePtr(void **blockList, void *pointer)
+static void *GOB_ResolvePtr(void *PTR32 *blockList, void *pointer)
 {
-    return IS_BLOCK_PTR(pointer) ? BLOC_ResolvePtr(blockList, (uint)pointer) : pointer;
+    return IS_BLOCK_PTR(pointer) ? BLOC_ResolvePtr(blockList, PtrToUint(pointer)) : pointer;
 }
 
 /* 0x40EB70
    Turns the block pointers of one object graphic into addresses: scripts, animations, frames, images */
-GXLoadObject *GOB_ResolveObjectData(void **blockList, uint objectPtr)
+GXLoadObject *GOB_ResolveObjectData(void *PTR32 *blockList, uint objectPtr)
 {
     GXLoadObject *data;
-    GXObFrame **frames;
+    GXObFrame *PTR32 *frames;
     GXObFrame *frame;
     GXHotTable *hotspots;
-    GXObImage **images;
+    GXObImage *PTR32 *images;
     GXObImage *image;
-    byte **labels;
+    byte *PTR32 *labels;
     int i;
     int n;
     int k;

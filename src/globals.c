@@ -3374,7 +3374,7 @@ int bSceneUninitialized; /* 0x4626F4 */
 void *pGXDataFile; /* 0x4626F8 */
 int nObjIntroListsCnt; /* 0x4626FC */
 int bGXDataLoading; /* 0x462700 */
-void **ppGXDataBlocks; /* 0x462704 */
+void *PTR32 *ppGXDataBlocks; /* 0x462704 */
 void *pBlockMemA; /* 0x462708 */
 void *pBlockMemB; /* 0x46270C */
 int iFreeBlockHead; /* 0x462710 */
@@ -3485,7 +3485,7 @@ int bLoadFilePending; /* 0x463840 */
 int iLevelLoadStep; /* 0x463844 */
 AsyncLoad demoLoad; /* 0x463848 */
 E_LEVEL iLoadingLevel = LV_GRAVE1; /* 0x4638A4 */
-void **ppLoadFileBlocks; /* 0x4638A8 */
+void *PTR32 *ppLoadFileBlocks; /* 0x4638A8 */
 void *pLoadFileData; /* 0x4638AC */
 int iVoiceLoadingSituation; /* 0x4638B0 */
 int nVoiceCandidates; /* 0x4638B4 */
@@ -3504,7 +3504,7 @@ Controller *pControllersUnused; /* 0x463A28 */
 int bIdleAnimsLoading; /* 0x463A2C */
 void *pIdleAnimsFile; /* 0x463A30 */
 int iIdleAnimsPart; /* 0x463A34 */
-void **ppIdleAnimsBlocks; /* 0x463A38 */
+void *PTR32 *ppIdleAnimsBlocks; /* 0x463A38 */
 ParallaxSlot aParallaxSlots[8]; /* 0x463A40 */
 int iLevelSelectRow; /* 0x463AA0 */
 int iBreathSpread; /* 0x463AA4 */
@@ -4036,7 +4036,7 @@ int iVoiceSituationOverride; /* 0x4A2AD8 */
 uint *pPrimBufEnd; /* 0x4A2ADC */
 uint *pPrimBufStart; /* 0x4A2AE0 */
 uint *pPrimBufCursor; /* 0x4A2AE4 */
-M1Block **pDrawBlockList; /* 0x4A2AE8 */
+M1Block *PTR32 *pDrawBlockList; /* 0x4A2AE8 */
 int iTxtDrawY; /* 0x4A2AEC */
 int iTxtDrawX; /* 0x4A2AF0 */
 FONTType *pLoadedFontType; /* 0x4A2AF4 */

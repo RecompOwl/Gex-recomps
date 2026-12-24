@@ -4,6 +4,7 @@
    Init of the parallax object: loads part pob_part of the level file, or shares it if already loaded */
 void PAR_InitObject(ParallaxObject *obj, int phase)
 {
+    void *PTR32 *blocks;
     int i;
     int iFree;
 
@@ -11,9 +12,10 @@ void PAR_InitObject(ParallaxObject *obj, int phase)
         return;
     }
     GOB_SetObjectDisplayPriority((GXObject *)obj, obj->pob_layer);
+    iFree = _countof(aParallaxSlots);
     for (i = 0; i < (int)_countof(aParallaxSlots); i++) {
         if (aParallaxSlots[i].pls_blocks == NULL) {
-            /* Keeps the last free slot; when all are used iFree is never set */
+            /* Keeps the last free slot */
             iFree = i;
         }
         else if (aParallaxSlots[i].pls_part == obj->pob_part) {
@@ -27,8 +29,9 @@ void PAR_InitObject(ParallaxObject *obj, int phase)
         return;
     }
     /* Not loaded: load it and fill the slot */
-    obj->pob_list = PAR_LoadParallaxs(obj->pob_part, &obj->pob_blocks);
-    aParallaxSlots[iFree].pls_blocks = obj->pob_blocks;
+    obj->pob_list = PAR_LoadParallaxs(obj->pob_part, &blocks);
+    obj->pob_blocks = blocks;
+    aParallaxSlots[iFree].pls_blocks = blocks;
     aParallaxSlots[iFree].pls_list = obj->pob_list;
     aParallaxSlots[iFree].pls_part = obj->pob_part;
 }
@@ -149,7 +152,7 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
    [OFFICIAL_ALPHA] name verified against alpha 0x11888 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x11888
    3DO retail (LaunchMe) address: 0x153EC */
-Parallax *PAR_ResolveParallax(void **blockList, uint parallaxPtr)
+Parallax *PAR_ResolveParallax(void *PTR32 *blockList, uint parallaxPtr)
 {
     Parallax *par;
     ParaStrip *strip;
@@ -176,12 +179,12 @@ Parallax *PAR_ResolveParallax(void **blockList, uint parallaxPtr)
    [OFFICIAL_ALPHA] name verified against alpha 0x1197c (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x1197C
    3DO retail (LaunchMe) address: 0x154E0 */
-Parallax **PAR_LoadParallaxs(int fileNo, void ***pBlockList)
+Parallax *PTR32 *PAR_LoadParallaxs(int fileNo, void *PTR32 **pBlockList)
 {
-    Parallax **list;
+    Parallax *PTR32 *list;
     Parallax *par;
-    Parallax **pCur;
-    void **blockList;
+    Parallax *PTR32 *pCur;
+    void *PTR32 *blockList;
 
     BLOC_LoadBlocks(pLevData->lvl_dir, fileNo, &blockList, (void **)&pCur);
     BLOC_WaitForBlocksToLoad();
@@ -203,7 +206,7 @@ Parallax **PAR_LoadParallaxs(int fileNo, void ***pBlockList)
    [OFFICIAL_ALPHA] name verified against alpha 0x11a64 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x11A64
    3DO retail (LaunchMe) address: 0x155CC */
-void PAR_FreeParallaxs(void **blockList)
+void PAR_FreeParallaxs(void *PTR32 *blockList)
 {
     if (blockList != NULL) {
         BLOC_FreeBlocks(blockList);

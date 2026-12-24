@@ -27,7 +27,7 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
 
 /* 0x41EC70
    Queues a file of the level directory (E_LEVELFILE); 0 if it is missing: less than one sector */
-int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **pData)
+int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void *PTR32 **pBlockList, void **pData)
 {
     CDIO_File file;
 
@@ -45,7 +45,7 @@ int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void ***pBlockLis
    (E_LOADSTEP) */
 int M1_LevelLoadStep(M1Level *lev)
 {
-    void **doneBlocks;
+    void *PTR32 *doneBlocks;
     uint doneData;
     int bLoaded;
     int bReady;
@@ -232,14 +232,14 @@ int M1_LevelLoadStep(M1Level *lev)
    animations, object graphics */
 void M1_RelocateLevel(M1Level *lev)
 {
-    void **blk;
+    void *PTR32 *blk;
     RM_Map *map;
     RM_Screen *screen;
     int *introList;
     ObjectIntro *intro;
     ObjectIntro_Wired *wired;
     uint *blockTable;
-    void **tilesets;
+    void *PTR32 *tilesets;
     uint *tileset;
     uint *entry;
     M1Tile *tile;
@@ -277,7 +277,7 @@ void M1_RelocateLevel(M1Level *lev)
             intro[n].oin_pWired = wired;
             for (; wired->type != 0; wired++) {
                 if ((wired->type & VALUE_IS_POINTER) != 0) {
-                    wired->data = (uint)BLOC_ResolvePtr(blk, wired->data);
+                    wired->data = PtrToUint(BLOC_ResolvePtr(blk, wired->data));
                 }
             }
         }
@@ -334,7 +334,7 @@ void M1_RelocateLevel(M1Level *lev)
             object->gte_initData = BLOC_ResolvePtr(blk, (uint)object->gte_initData);
             for (init = object->gte_initData; init->goid_gobPropertyOffset != 0; init++) {
                 if ((init->goid_gobPropertyOffset & VALUE_IS_POINTER) != 0) {
-                    init->goid_gobPropertyValue = (uint)BLOC_ResolvePtr(blk, init->goid_gobPropertyValue);
+                    init->goid_gobPropertyValue = PtrToUint(BLOC_ResolvePtr(blk, init->goid_gobPropertyValue));
                 }
             }
         }

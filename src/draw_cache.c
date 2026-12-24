@@ -29,9 +29,8 @@ void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pi
 
     depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
     textures = DRAW_FindTextures(image);
-    if (depth != TEX_16BIT) {
-        clut = DRAW_CacheClut(plut);
-    }
+    /* 16-bit pictures have no palette */
+    clut = depth != TEX_16BIT ? DRAW_CacheClut(plut) : 0;
     rgb = DRAW_PixcToRGB(pixc);
     transparent = (pixc & PIXC_TRANSPARENT) != 0 ? PRIM_TRANSPARENT : 0;
     for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {

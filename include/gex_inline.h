@@ -141,7 +141,7 @@ static __inline void PlayerAnimateSideCrawl(GXPlayer *player)
 /* The two scripts of the graphics file; false = it has none */
 static __inline bool GOB_LoadScripts(GXObject *obj)
 {
-    byte ***scripts;
+    byte *PTR32 *PTR32 *scripts;
 
     scripts = obj->gob_objectLoadData->gxlob_scripts;
     if (scripts == NULL || scripts[0] == NULL || scripts[0][0] == NULL) {
@@ -170,9 +170,9 @@ static __inline void *DRAW_AllocPrim(int nWords)
 /* Appends a primitive to the two drawing lists: A = picture of this tick, B = the picture in between */
 static __inline void DRAW_LinkPrims(uint *tagA, uint *tagB)
 {
-    *pCelListTailA = (uint)tagA;
+    *pCelListTailA = PtrToUint(tagA);
     pCelListTailA = tagA;
-    *pCelListTailB = (uint)tagB;
+    *pCelListTailB = PtrToUint(tagB);
     pCelListTailB = tagB;
 }
 

@@ -187,9 +187,8 @@ int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
         WIN_OpenReadme();
         break;
     case IDM_ABOUT:
-        if (DialogBoxParamA(hAppInstance, MAKEINTRESOURCEA(IDD_ABOUT), hMainWindow, (DLGPROC)WIN_AboutDlgProc, 0) !=
-            0) {
-            DialogBoxParamA(hAppInstance, MAKEINTRESOURCEA(IDD_CREDITS), hMainWindow, (DLGPROC)WIN_CreditsDlgProc, 0);
+        if (DialogBoxParamA(hAppInstance, MAKEINTRESOURCEA(IDD_ABOUT), hMainWindow, WIN_AboutDlgProc, 0) != 0) {
+            DialogBoxParamA(hAppInstance, MAKEINTRESOURCEA(IDD_CREDITS), hMainWindow, WIN_CreditsDlgProc, 0);
         }
     }
     return 0;
@@ -197,7 +196,7 @@ int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId)
 
 /* 0x403590
    About box: version, product id; the third button opens the credits */
-int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam)
+INT_PTR __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     CHAR format[128];
     CHAR productId[128];
@@ -209,17 +208,17 @@ int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam
     case WM_INITDIALOG:
         hDlgLogoBitmap = WIN_LoadBitmapResource(hAppInstance, MAKEINTRESOURCEA(IDB_ABOUT), &hDlgLogoPalette);
         pfnOldDlgLogoProc =
-            (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, IDC_ABOUT_LOGO), GWL_WNDPROC, (LONG)WIN_AboutLogoWndProc);
+            (WNDPROC)SetWindowLongPtrA(GetDlgItem(hDlg, IDC_ABOUT_LOGO), GWLP_WNDPROC, (LONG_PTR)WIN_AboutLogoWndProc);
         SetDlgItemTextA(hDlg, IDC_ABOUT_VERSION, "Version: 1.00");
         GetDlgItemTextA(hDlg, IDC_ABOUT_PRODUCT_ID, format, sizeof(format));
         wsprintfA(productId, format, szProductID);
         SetDlgItemTextA(hDlg, IDC_ABOUT_PRODUCT_ID, productId);
         return 1;
     case WM_COMMAND:
-        if (command == IDOK || command == IDCANCEL) {
+        if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL) {
             EndDialog(hDlg, 0);
         }
-        if (command == IDC_ABOUT_CREDITS) {
+        if (LOWORD(wParam) == IDC_ABOUT_CREDITS) {
             EndDialog(hDlg, 1);
         }
         return 1;
@@ -229,7 +228,7 @@ int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam
 
 /* 0x4036F0
    Credits box: only a picture, stretched to the window */
-int __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, HWND wParam, LPARAM lParam)
+INT_PTR __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     HDC hdc;
     int oldMapMode;
@@ -280,7 +279,7 @@ int __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, HWND wParam, LPARAM lParam
         InvalidateRect(hWnd, NULL, 0);
         return 1;
     case WM_PALETTECHANGED:
-        if (wParam == hWnd) {
+        if ((HWND)wParam == hWnd) {
             return 0;
         }
         InvalidateRect(hWnd, NULL, 0);
@@ -292,7 +291,7 @@ int __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, HWND wParam, LPARAM lParam
 /* 0x403960
    F1 help, F2 new game, F3 or Pause: pause, F4 fullscreen, F5 window 320 x 224, F6 window 640 x 448, Esc quit.
    Esc, Enter and Space end a video */
-int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
+LRESULT __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     PAINTSTRUCT paint;
     WINDOWPOS *pos;
@@ -349,9 +348,9 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
             WIN_PauseGame();
         }
         if (wParam != bAppActive) {
-            SND_SetAppActive(wParam);
+            SND_SetAppActive((int)wParam);
         }
-        bAppActive = wParam;
+        bAppActive = (int)wParam;
         break;
     case WM_SETCURSOR:
         if (iScreenMode == SCM_FULLSCREEN) {
@@ -506,7 +505,7 @@ int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
 
 /* 0x404230
    Debug window with the emulated VRAM; can be dragged at any point */
-int __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam)
+LRESULT __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     RECT rect;
     POINT point;
@@ -633,7 +632,7 @@ void WIN_PlayAvi(char *file, int *pDone)
     }
     if (err == 0) {
         /* WIN_TickAviTimeout ends the video 2 seconds after its length */
-        nAviTimeLeftMs = statusParms.dwReturn + 2000;
+        nAviTimeLeftMs = (int)statusParms.dwReturn + 2000;
         err = mciSendCommandA(uAviDeviceId, MCI_REALIZE, MCI_DGV_REALIZE_NORM, (DWORD_PTR)&realizeParms);
     }
     if (err == 0) {
@@ -816,7 +815,7 @@ void WIN_RealizeAviPalette(void)
 /* 0x404AB0
    60 Hz multimedia timer: counts uVblankCount, updates the FPS text once a second, polls the joystick buttons
    while the Controller page is open and watches the length of a video */
-void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2)
+void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2)
 {
     JOYINFOEX joyInfo;
 
@@ -926,7 +925,7 @@ char *WIN_GetResourceString(uint uID)
 
     text = pResStringCursor;
     LoadStringA(hAppInstance, uID, text, nResStringSpace);
-    size = strlen(text) + 1;
+    size = (int)strlen(text) + 1;
     pResStringCursor += size;
     nResStringSpace -= size;
     return text;
@@ -1342,7 +1341,7 @@ int DEBUG_DestroyVRAMWindow(void)
 
 /* 0x405850
    Picture of the dialogs, drawn with a transparent colour (that of its top left pixel) */
-int __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, HWND wParam, int lParam)
+LRESULT __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     HDC hdc;
     int oldMapMode;
@@ -1369,7 +1368,7 @@ int __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, HWND wParam, int lParam)
         InvalidateRect(hWnd, NULL, 0);
         return 0;
     case WM_PALETTECHANGED:
-        if (wParam == hWnd) {
+        if ((HWND)wParam == hWnd) {
             return 0;
         }
         InvalidateRect(hWnd, NULL, 0);
@@ -1430,7 +1429,7 @@ int __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, HWND wParam, int lParam)
         EndPaint(hWnd, &paint);
         return 0;
     }
-    return CallWindowProcA(pfnOldDlgLogoProc, hWnd, msg, (WPARAM)wParam, lParam);
+    return CallWindowProcA(pfnOldDlgLogoProc, hWnd, msg, wParam, lParam);
 }
 
 /* 0x405BF0
@@ -1466,7 +1465,7 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     LoadStringA(hAppInstance, IDS_WINDOW_CLASS, szWindowClass, 128);
     /* Help file: current directory + name from the resources */
     GetCurrentDirectoryA(MAX_PATH, szHelpFilePath);
-    length = strlen(szHelpFilePath);
+    length = (int)strlen(szHelpFilePath);
     if (szHelpFilePath[length - 1] != '\\') {
         szHelpFilePath[length] = '\\';
         length++;
@@ -1530,7 +1529,7 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, 0, NULL, SPIF_SENDCHANGE);
 
     vramClass.style = CS_VREDRAW | CS_HREDRAW | CS_OWNDC | CS_BYTEALIGNCLIENT;
-    vramClass.lpfnWndProc = (WNDPROC)DEBUG_VramWindowProc;
+    vramClass.lpfnWndProc = DEBUG_VramWindowProc;
     vramClass.cbClsExtra = 0;
     vramClass.cbWndExtra = 0;
     vramClass.hInstance = hAppInstance;
@@ -1544,7 +1543,7 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdL
     }
 
     mainClass.style = CS_VREDRAW | CS_HREDRAW | CS_OWNDC | CS_BYTEALIGNCLIENT;
-    mainClass.lpfnWndProc = (WNDPROC)WIN_MainWindowProc;
+    mainClass.lpfnWndProc = WIN_MainWindowProc;
     mainClass.cbClsExtra = 0;
     mainClass.cbWndExtra = 0;
     mainClass.hInstance = hAppInstance;

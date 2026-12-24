@@ -514,6 +514,8 @@ void CLD_CollideWithRest(int cldType, CollideObject *clo)
     CollideObject *next;
     GXObject *obj;
     GXObject *other;
+    ObjectPairFunc *func;
+    ObjectPairFunc *otherFunc;
     int otherType;
 
     obj = clo->clo_pgobThis;
@@ -533,13 +535,15 @@ void CLD_CollideWithRest(int cldType, CollideObject *clo)
                 continue;
             }
             /* A special check function wins over the normal one */
-            if (other->gob_pCheckClidFunc == CLD_CheckCollisionNormal) {
-                if (obj->gob_pCheckClidFunc != NULL) {
-                    obj->gob_pCheckClidFunc(obj, other);
+            otherFunc = other->gob_pCheckClidFunc;
+            if (otherFunc == CLD_CheckCollisionNormal) {
+                func = obj->gob_pCheckClidFunc;
+                if (func != NULL) {
+                    func(obj, other);
                 }
             }
-            else if (other->gob_pCheckClidFunc != NULL) {
-                other->gob_pCheckClidFunc(other, obj);
+            else if (otherFunc != NULL) {
+                otherFunc(other, obj);
             }
         }
     }

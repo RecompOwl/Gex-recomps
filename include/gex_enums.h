@@ -1693,7 +1693,7 @@ enum E_COLOURPART { COL_R = 0, COL_G = 1, COL_B = 2, COL_HUE = 3, COL_SATURATION
    and bit 0 is set until BLOC_ResolvePtr has made an address of it */
 #define BLOCK_SIZE 0x2000
 #define NUM_BLOCKS (nBlockMemSize / BLOCK_SIZE)
-#define IS_BLOCK_PTR(pointer) (((uint)(pointer) & 1) != 0)
+#define IS_BLOCK_PTR(pointer) (((UINT_PTR)(pointer) & 1) != 0)
 #define BLOCK_PTR_NUMBER(pointer) (((pointer) >> 20) & 0x7ff)
 #define BLOCK_PTR_OFFSET(pointer) ((pointer) & 0xffffe)
 /* Labels at the start of a script: offsets in the file, later addresses */

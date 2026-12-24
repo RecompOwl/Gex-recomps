@@ -24,7 +24,7 @@ int SND_VoiceFinished(void);
 void SND_UnloadLevelSounds(void);
 void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int unused6);
 void SND_PlayTestSound(int snd, int dsVolume);
-void SND_FinishLoadSounds(void **blockList);
+void SND_FinishLoadSounds(void *PTR32 *blockList);
 void SND_SetSfxVolume(int percent, int bPlayTest);
 void SND_SetVoiceVolume(int percent, int bPlayTest);
 void SND_SetMusicVolume(int percent, int bPlayTest);
@@ -61,10 +61,10 @@ uint WIN_GetVblankCount(void);
 int WIN_OpenReadme(void);
 int WIN_OpenGexWebPage(int bOnlyCheck);
 int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId);
-int __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, short command, LPARAM lParam);
-int __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, HWND wParam, LPARAM lParam);
-int __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam);
-int __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, uint wParam, int lParam);
+INT_PTR __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
+INT_PTR __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+LRESULT __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+LRESULT __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 void WIN_PostPlayAvi(char *file, int *pDone);
 void WIN_PostStopAvi(void);
 void WIN_TickAviTimeout(void);
@@ -75,7 +75,7 @@ void WIN_PauseAvi(void);
 void WIN_ResumeAvi(void);
 void WIN_PlaceAviWindow(void);
 void WIN_RealizeAviPalette(void);
-void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2);
+void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2);
 int WIN_PollKeyboardAndJoystick(int nPad);
 char *WIN_GetResourceString(uint uID);
 void WIN_LoadGameStrings(void);
@@ -97,7 +97,7 @@ HPALETTE WIN_CreateDibPalette(BITMAPINFOHEADER *header, int *pnColors);
 HBITMAP WIN_LoadBitmapResource(HMODULE hModule, char *lpName, HPALETTE *pPalette);
 int DEBUG_CreateVRAMWindow(void);
 int DEBUG_DestroyVRAMWindow(void);
-int __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, HWND wParam, int lParam);
+LRESULT __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdLine, int nShowCmd);
 void ERR_SpawnErrorBox(int code, char *format, ...);
 void GAME_Exit(void);
@@ -108,13 +108,13 @@ int UTL_LowestBit(uint bits);
 
 /* win_settings.c */
 int WIN_ShowSettingsDialog(uint startPage);
-int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam);
-int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *lParam);
-int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam);
-int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam);
-int __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam);
-int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam);
-LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
+INT_PTR __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+INT_PTR __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
+LRESULT __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+INT_PTR __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+LRESULT __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+INT_PTR __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 int WIN_LoadSettingsFromRegistry(void);
 void WIN_SaveSettingsToRegistry(void);
 
@@ -177,14 +177,14 @@ int GAME_RequestPause(void);
 void GAME_ClearPause(void);
 
 /* bloc.c */
-void *BLOC_ResolvePtr(void **blockList, uint blockPtr);
+void *BLOC_ResolvePtr(void *PTR32 *blockList, uint blockPtr);
 void BLOC_Loaded(uint (*ioReq)[7]);
 int BLOC_BlockLoader(void);
 void **BLOC_AddBlocks(void **list, void *mem, int nBlocks);
 void BLOC_OpenBlockSupport(void);
 void BLOC_CloseBlockSupport(void);
-void BLOC_FreeBlocks(void **blockList);
-int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **pData);
+void BLOC_FreeBlocks(void *PTR32 *blockList);
+int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void *PTR32 **pBlockList, void **pData);
 void BLOC_WaitForBlocksToLoad(void);
 
 /* menu.c */
@@ -249,7 +249,7 @@ void MNU_DrawPasswordEntry(MenuItem *item);
 void MNU_DrawPasswordHelp(MenuItem *obj);
 
 /* gob_data.c */
-GXLoadObject *GOB_ResolveObjectData(void **blockList, uint objectPtr);
+GXLoadObject *GOB_ResolveObjectData(void *PTR32 *blockList, uint objectPtr);
 void GOB_UncacheObjectData(GXLoadObject *data);
 void GOB_DoitObjectList(GXObject *obj);
 void GOB_DrawObjectList(GXObject *obj);
@@ -620,7 +620,7 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid);
 
 /* level_load.c */
 void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo);
-int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **pData);
+int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void *PTR32 **pBlockList, void **pData);
 int M1_LevelLoadStep(M1Level *lev);
 void M1_RelocateLevel(M1Level *lev);
 void M1_UnloadLevel(M1Level *lev);
@@ -655,9 +655,9 @@ void PAR_InitObject(ParallaxObject *obj, int phase);
 void PAR_InitNothing(void);
 void PAR_DrawObject(ParallaxObject *obj);
 void PAR_DrawParallax(Parallax *par, int camX, int camY);
-Parallax *PAR_ResolveParallax(void **blockList, uint parallaxPtr);
-Parallax **PAR_LoadParallaxs(int fileNo, void ***pBlockList);
-void PAR_FreeParallaxs(void **blockList);
+Parallax *PAR_ResolveParallax(void *PTR32 *blockList, uint parallaxPtr);
+Parallax *PTR32 *PAR_LoadParallaxs(int fileNo, void *PTR32 **pBlockList);
+void PAR_FreeParallaxs(void *PTR32 *blockList);
 void PAR_ClearParallaxs(void);
 
 /* level_select.c */
@@ -894,7 +894,7 @@ void LST_Init(ListType *list);
 void TILE_KillPlayer(int unused, GXObject *obj);
 int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
 int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
-M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y);
+M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block *PTR32 *blocks, int x, int y);
 int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset);
 int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
 int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
@@ -1283,11 +1283,11 @@ int TXT_PixelLength(char *text);
 /* tilemap.c */
 void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY);
 void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y);
-M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y);
+M1Block *RM_GetBlockAt(RM_Map *map, M1Block *PTR32 *blocks, int x, int y);
 ushort *RM_GetCellAt(RM_Map *map, uint x, uint y);
 void RM_LinkLoPriCels(void);
 void RM_LinkHiPriCels(void);
-void RM_LoadTextures(void **blockList, uint rootPtr);
+void RM_LoadTextures(void *PTR32 *blockList, uint rootPtr);
 void RM_ExtraResolve(CD_UIMAGE *image);
 void RM_ClearTexInfoTable(void);
 
@@ -1298,7 +1298,7 @@ void M1_TransitionGexAnim(void);
 
 /* gob_textures.c */
 void PAR_DrawParaObject(ParaObject *obj, int x, int y);
-void GOB_LoadTextures(void **blockList, uint rootPtr);
+void GOB_LoadTextures(void *PTR32 *blockList, uint rootPtr);
 void GOB_ExtraResolve(CD_UIMAGE *image);
 void GOB_ClearTexInfoTable(void);
 
@@ -1315,7 +1315,7 @@ void GOB_DisplayObject(GXObject *obj);
 void DrawARect(void *cel, int x, int y, int w, int h, uint rgb555, uint pixc);
 
 /* text_format.c */
-int TXT_FormatString(char *dest, char *src, uint *args);
+char *TXT_FormatString(char *dest, char *src, va_list args);
 char *TXT_NumberToString(uint value, char *buffer, uint base);
 
 /* gpu.c */

@@ -145,7 +145,7 @@ void DRAW_InitPrimBuffer(void)
 void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
 {
     GXObFrame *frame;
-    GXObImage **ppImage;
+    GXObImage *PTR32 *ppImage;
     GXObImage *img;
     CD_UIMAGE *image;
     CD_IMAGEPART *part;
@@ -287,7 +287,7 @@ void UTL_RotatePoint(int *x, int *y, int angle)
 void GOB_DisplayObjectScaled(GXObject *obj)
 {
     GXObFrame *frame;
-    GXObImage **ppImage;
+    GXObImage *PTR32 *ppImage;
     GXObImage *img;
     CD_UIMAGE *image;
     CD_IMAGEPART *part;
@@ -456,7 +456,7 @@ void RezzifyPLUT(ushort *plut)
 void GOB_RezzifyObject(GXObject *obj)
 {
     GXObFrame *frame;
-    GXObImage **ppImage;
+    GXObImage *PTR32 *ppImage;
 
     if (obj->gob_currentFrameIndex < 0) {
         return;
@@ -488,7 +488,7 @@ void GOB_RezzifyObject(GXObject *obj)
 void GOB_DisplayObject(GXObject *obj)
 {
     GXObFrame *frame;
-    GXObImage **ppImage;
+    GXObImage *PTR32 *ppImage;
     GXObImage *img;
     CD_IMAGE *info;
     ushort *objPlut;

@@ -1282,9 +1282,9 @@ void PlayerBreatheOrSpit(GXPlayer *player)
             pMouthObject->gob_xpos = player->gob_xpos + spotX;
             pMouthObject->gob_ypos = player->gob_ypos + spotY;
             PlayerAimProjectile(player, pMouthObject);
-            pMouthObject->gob_doitFunc = (ObjectFunc *)pMouthObject->gob_sWork0;
-            pMouthObject->gob_drawFunc = (ObjectFunc *)pMouthObject->gob_sWork1;
-            pMouthObject->gob_clidFunc = (ObjectClidFunc *)pMouthObject->gob_sWork2;
+            pMouthObject->gob_doitFunc = IntToPtr(pMouthObject->gob_sWork0);
+            pMouthObject->gob_drawFunc = IntToPtr(pMouthObject->gob_sWork1);
+            pMouthObject->gob_clidFunc = IntToPtr(pMouthObject->gob_sWork2);
             pMouthObject->gob_flags = pMouthObject->gob_sWork3;
             CLD_AddObjectCollision(pMouthObject, pMouthObject->gob_ClidPriority, CLD_TYPE(pMouthObject->gob_flags),
                                    (checkClidFunc *)pMouthObject->gob_pCheckClidFunc);

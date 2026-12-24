@@ -238,7 +238,7 @@ void SND_PlayTestSound(int snd, int dsVolume)
 
 /* 0x401DF0
    Frees part 1 of the level file unused: PlayStation ADPCM sounds; the PC plays SFX\GEX.SFX */
-void SND_FinishLoadSounds(void **blockList)
+void SND_FinishLoadSounds(void *PTR32 *blockList)
 {
     BLOC_FreeBlocks(blockList);
     DEBUG_Printf("After SND_LoadSounds, freeblocks = %ld\n", nFreeBlocks);

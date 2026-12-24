@@ -151,8 +151,8 @@ void TallyPrintNumber(int id, int value)
 
     text = MNU_FindItem(id)->mi_text;
     sprintf(digits, szFormatInt, value);
-    nDigits = strlen(digits);
-    for (i = strlen(text) - 1; i >= 0; i--) {
+    nDigits = (int)strlen(digits);
+    for (i = (int)strlen(text) - 1; i >= 0; i--) {
         if (nDigits == 0) {
             text[i] = '0';
         }

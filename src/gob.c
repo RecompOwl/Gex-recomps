@@ -520,7 +520,7 @@ void SND_PlaySound2D(int snd, int volume)
 
 /* The frames of an animation. NULL if there are none, or if a number is out of range (only tested if gxlob_version is
    set) */
-static GXObFrame **GOB_FindAnim(GXObject *obj, int group, int index, char *groupError, char *indexError)
+static GXObFrame *PTR32 *GOB_FindAnim(GXObject *obj, int group, int index, char *groupError, char *indexError)
 {
     GXLoadObject *loadData;
 
@@ -541,7 +541,7 @@ static GXObFrame **GOB_FindAnim(GXObject *obj, int group, int index, char *group
     return loadData->gxlob_anims[group];
 }
 
-static GXObFrame **GOB_FindCurrentAnim(GXObject *obj)
+static GXObFrame *PTR32 *GOB_FindCurrentAnim(GXObject *obj)
 {
     return GOB_FindAnim(obj, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex,
                         "ERROR: currentFrameGroup out of range for ob type #%ld\n",
@@ -552,7 +552,7 @@ static GXObFrame **GOB_FindCurrentAnim(GXObject *obj)
    GXObFrame of the current group/index, falling back to frame 0 of the group; range errors printed */
 GXObFrame *GOB_GetFrame(GXObject *obj)
 {
-    GXObFrame **anim;
+    GXObFrame *PTR32 *anim;
 
     anim = GOB_FindCurrentAnim(obj);
     if (anim == NULL) {
@@ -565,7 +565,7 @@ GXObFrame *GOB_GetFrame(GXObject *obj)
    Like GOB_GetFrame for gob_oldGroup/gob_oldIndex */
 GXObFrame *GOB_GetOldFrame(GXObject *obj)
 {
-    GXObFrame **anim;
+    GXObFrame *PTR32 *anim;
 
     anim = GOB_FindAnim(obj, obj->gob_oldGroup, obj->gob_oldIndex, "ERROR: oldGroup out of range for ob type #%ld\n",
                         "ERROR: oldIndex out of range for ob type #%ld\n");
@@ -579,7 +579,7 @@ GXObFrame *GOB_GetOldFrame(GXObject *obj)
    GXObFrame of the current group/index, 0 when the slot is empty (end of an animation) */
 GXObFrame *GOB_GetFrameNoFallback(GXObject *obj)
 {
-    GXObFrame **anim;
+    GXObFrame *PTR32 *anim;
 
     anim = GOB_FindCurrentAnim(obj);
     return anim != NULL ? anim[obj->gob_currentFrameIndex] : NULL;
@@ -589,7 +589,7 @@ GXObFrame *GOB_GetFrameNoFallback(GXObject *obj)
    Like GOB_GetFrame, but at the end of an animation it also sets gob_currentFrameIndex back to 0 */
 GXObFrame *GOB_GetCurrentFrame(GXObject *obj)
 {
-    GXObFrame **anim;
+    GXObFrame *PTR32 *anim;
 
     anim = GOB_FindCurrentAnim(obj);
     if (anim == NULL) {

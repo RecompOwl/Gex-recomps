@@ -327,7 +327,7 @@ static void OptionsTalk(OptionsScreen *obj)
             break;
         default:
             /* No other id exists; the original would use an undefined value */
-            break;
+            return;
         }
     }
     else {

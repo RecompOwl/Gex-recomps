@@ -30,7 +30,7 @@ void InitPlayerOldMan(GXPlayer *player)
 {
     GXLoadObject *idleAnims;
     GXLoadObject *loadData;
-    byte **script;
+    byte *PTR32 *script;
     byte *scriptPtr;
 
     player->gob_state = PS_OldMan;

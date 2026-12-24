@@ -67,7 +67,7 @@ byte *SCRIPT_MoveToHotSpot(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0CAB0 */
 byte *SCRIPT_SetLoadObject(byte *script, GXObject *obj)
 {
-    obj->gob_objectLoadData = (GXLoadObject *)iScriptFuncValue;
+    obj->gob_objectLoadData = IntToPtr(iScriptFuncValue);
     return script;
 }
 
@@ -756,7 +756,7 @@ byte *SCRIPT_PlaySoundNoPosition(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E10C */
 byte *SCRIPT_LinkObject2(byte *script, GXObject *obj)
 {
-    obj->gob_field[*script] = (int)pScriptCreator;
+    obj->gob_field[*script] = PtrToInt(pScriptCreator);
     return script + 1;
 }
 
@@ -819,7 +819,7 @@ byte *SCRIPT_SubWorkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E330 */
 byte *SCRIPT_GetObjectLoadData(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = (int)obj->gob_objectLoadData;
+    iScriptFuncValue = PtrToInt(obj->gob_objectLoadData);
     return script;
 }
 
@@ -973,6 +973,12 @@ byte *SCRIPT_SetFrameIndex(byte *script, GXObject *obj)
     return script;
 }
 
+/* The object whose address is in a field, stored by SCRIPT_LinkObject2 */
+static GXObject *SCRIPT_GetLinkedObject(GXObject *obj, int field)
+{
+    return IntToPtr(obj->gob_field[field]);
+}
+
 /* 0x418F50
    Script function 65 (b link, b field, i value): field of the object whose pointer is in field link = value.
    Unused.
@@ -983,7 +989,7 @@ byte *SCRIPT_SetLinkField(byte *script, GXObject *obj)
     GXObject *linked;
     int field;
 
-    linked = (GXObject *)obj->gob_field[script[0]];
+    linked = SCRIPT_GetLinkedObject(obj, script[0]);
     field = script[1];
     script += 2;
     linked->gob_field[field] = SCRIPT_ReadInt32(&script);
@@ -996,7 +1002,7 @@ byte *SCRIPT_SetLinkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E9B4 */
 byte *SCRIPT_GetLinkField(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = ((GXObject *)obj->gob_field[script[0]])->gob_field[script[1]];
+    iScriptFuncValue = SCRIPT_GetLinkedObject(obj, script[0])->gob_field[script[1]];
     return script + 2;
 }
 
@@ -1006,7 +1012,7 @@ byte *SCRIPT_GetLinkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0EA10 */
 byte *SCRIPT_PutLinkField(byte *script, GXObject *obj)
 {
-    ((GXObject *)obj->gob_field[script[0]])->gob_field[script[1]] = iScriptFuncValue;
+    SCRIPT_GetLinkedObject(obj, script[0])->gob_field[script[1]] = iScriptFuncValue;
     return script + 2;
 }
 
@@ -1018,7 +1024,7 @@ byte *SCRIPT_PutLinkField(byte *script, GXObject *obj)
 byte *SCRIPT_PrintWithFont(byte *script, GXObject *obj)
 {
     TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, *script, 0, OBT_SCENERY, -1,
-                             (char *)obj->gob_field[script[1]], (MenuItem *)obj);
+                             IntToPtr(obj->gob_field[script[1]]), (MenuItem *)obj);
     return script + 2;
 }
 

@@ -225,7 +225,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
    type */
 void RezBossInit(RezBoss *obj, int bRemove)
 {
-    byte **labels;
+    byte *PTR32 *labels;
     int i;
 
     if (obj->rez_part != RZP_BOSS) {
@@ -941,7 +941,7 @@ void ZoomCamDoit(void)
    of its own states; RZP_TURRET: turret with something to eat */
 void RezArenaTurretInit(RezTurret *obj, int bRemoved)
 {
-    byte **labels;
+    byte *PTR32 *labels;
     int i;
 
     if (obj->rtu_part == RZP_TURRET) {

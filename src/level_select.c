@@ -57,7 +57,7 @@ void GAME_ModeLevelSelect(void)
 {
     LevelSelectEntry *entries;
     CDIO_Directory backDir;
-    void **ppBackBlocks;
+    void *PTR32 *ppBackBlocks;
     GXLoadObject *backLoadData;
     GXObject backObj;
     int nLevels;

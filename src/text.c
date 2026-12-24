@@ -133,7 +133,7 @@ void TXT_DrawPrintFP(int x, int y, char *txt, ...)
     char buf[100];
 
     va_start(args, txt);
-    TXT_FormatString(buf, txt, (uint *)args);
+    TXT_FormatString(buf, txt, args);
     va_end(args);
     TXT_DrawPrintP(x, y, buf);
 }

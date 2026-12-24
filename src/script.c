@@ -146,7 +146,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 GOB_PutObjectInfrontOfObject(newObj, obj);
                 obj = newObj;
             }
-            SCRIPT_SetFlags((int)newObj);
+            SCRIPT_SetFlags(PtrToInt(newObj));
             next = args + 3;
             break;
         case SOP_SKIP16:
@@ -164,7 +164,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* offset: variable inside the script data. BUG: the code for odd addresses forgets the sign of the
                offset. Unused */
             next = args + 2;
-            n = ((uint)args & 1) == 0 ? *(short *)args : *(ushort *)args;
+            n = ((UINT_PTR)args & 1) == 0 ? *(short *)args : *(ushort *)args;
             if ((script[0] & ~SOP_COMMAND) == SOP_ST_VAR) {
                 *(int *)(args - 2 + n) = iScriptAcc;
                 break;

@@ -53,9 +53,9 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
 /* Appends a primitive to tile lists A and B */
 static void RM_LinkPrims(uint **ppTailA, uint **ppTailB, uint *tagA, uint *tagB)
 {
-    **ppTailA = (uint)tagA;
+    **ppTailA = PtrToUint(tagA);
     *ppTailA = tagA;
-    **ppTailB = (uint)tagB;
+    **ppTailB = PtrToUint(tagB);
     *ppTailB = tagB;
 }
 
@@ -157,9 +157,8 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                     ppTailB = &pTileHiTailB;
                     pLastTPage = &aLastTPage[1];
                 }
-                if ((image->cdu_image.cdi_flags & IMG_DEPTH_MASK) != TEX_16BIT) {
-                    clut = DRAW_CacheClut(tile->mt_plut);
-                }
+                /* 16-bit pictures have no palette */
+                clut = (image->cdu_image.cdi_flags & IMG_DEPTH_MASK) != TEX_16BIT ? DRAW_CacheClut(tile->mt_plut) : 0;
                 /* The copy for list B is moved by half of the camera movement */
                 if ((tileID & (ID_FLIP_X | ID_FLIP_Y)) == 0) {
                     sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
@@ -225,7 +224,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
 
 /* 0x440430
    M1Block of map cell (x,y), no bounds check; empty cells return blocks[0] */
-M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
+M1Block *RM_GetBlockAt(RM_Map *map, M1Block *PTR32 *blocks, int x, int y)
 {
     RM_Screen *screen;
     ushort blockID;
@@ -291,9 +290,9 @@ void RM_LinkHiPriCels(void)
 
 /* 0x4405B0
    Uploads the tile textures (level part 2) to VRAM and frees the part. List of sets, each a list of TexCell */
-void RM_LoadTextures(void **blockList, uint rootPtr)
+void RM_LoadTextures(void *PTR32 *blockList, uint rootPtr)
 {
-    TexCell ***sets;
+    TexCell *PTR32 *PTR32 *sets;
     TexCell *cell;
     RectT rect;
     int nCells;

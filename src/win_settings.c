@@ -18,7 +18,7 @@ static const uint auDefaultKeys[NUM_KEY_BINDINGS] = {DEFAULT_KEY(KF_EXTENDED | 0
                                                      DEFAULT_KEY(0x2e, 'C'),
                                                      DEFAULT_KEY(0x2f, 'V')};
 
-static void WIN_InitSettingsPage(PROPSHEETPAGEA_V1 *page, int idTemplate, char *title, void *proc)
+static void WIN_InitSettingsPage(PROPSHEETPAGEA_V1 *page, int idTemplate, char *title, DLGPROC proc)
 {
     page->dwSize = sizeof(PROPSHEETPAGEA_V1);
     page->dwFlags = PSP_USETITLE | PSP_HASHELP;
@@ -26,7 +26,7 @@ static void WIN_InitSettingsPage(PROPSHEETPAGEA_V1 *page, int idTemplate, char *
     page->pszTemplate = MAKEINTRESOURCEA(idTemplate);
     page->hIcon = NULL;
     page->pszTitle = title;
-    page->pfnDlgProc = (DLGPROC)proc;
+    page->pfnDlgProc = proc;
     page->lParam = 0;
 }
 
@@ -94,7 +94,7 @@ int WIN_ShowSettingsDialog(uint startPage)
     SND_SetSfxVolume(bOptionSfx != 0 ? nOptionSfxVolume : 0, 0);
     SND_SetVoiceVolume(bOptionVoice != 0 ? nOptionVoiceVolume : 0, 0);
     SND_SetMusicVolume(bOptionMusic != 0 ? nOptionMusicVolume : 0, 0);
-    return result;
+    return (int)result;
 }
 
 /* A page is shown: its picture, and no "?" button in the title bar of the window */
@@ -111,14 +111,14 @@ static void WIN_ShowSettingsPage(HWND hPage, int idBitmap)
 }
 
 /* The game draws the picture and the triangles of the dialogs itself. Returns the old window procedure */
-static WNDPROC WIN_SubclassDlgItem(HWND hDlg, int idItem, void *newProc)
+static WNDPROC WIN_SubclassDlgItem(HWND hDlg, int idItem, WNDPROC newProc)
 {
-    return (WNDPROC)SetWindowLongA(GetDlgItem(hDlg, idItem), GWL_WNDPROC, (LONG)newProc);
+    return (WNDPROC)SetWindowLongPtrA(GetDlgItem(hDlg, idItem), GWLP_WNDPROC, (LONG_PTR)newProc);
 }
 
 /* 0x407330
    "Display" page of the options */
-int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam)
+INT_PTR __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     CHAR text[128];
     char newText[128];
@@ -127,14 +127,14 @@ int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR
     switch (msg) {
     case WM_NOTIFY:
         /* Property sheet messages */
-        switch (lParam->code) {
+        switch (((NMHDR *)lParam)->code) {
         case PSN_HELP:
             WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_DISPLAY);
             break;
         case PSN_RESET:
             /* Cancel */
             iDlgDisplayMode = SIZE_CURRENT;
-            SetWindowLongA(hWnd, DWL_MSGRESULT, 1);
+            SetWindowLongPtrA(hWnd, DWLP_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
             /* Page left or OK */
@@ -151,8 +151,8 @@ int __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR
             if (IsDlgButtonChecked(hWnd, IDC_SIZE_FULLSCREEN) != 0) {
                 iDlgDisplayMode = SIZE_FULLSCREEN;
             }
-            SetWindowLongA(hWnd, DWL_MSGRESULT, lParam->code == PSN_APPLY);
-            return lParam->code != PSN_APPLY;
+            SetWindowLongPtrA(hWnd, DWLP_MSGRESULT, ((NMHDR *)lParam)->code == PSN_APPLY);
+            return ((NMHDR *)lParam)->code != PSN_APPLY;
         case PSN_SETACTIVE:
             WIN_ShowSettingsPage(hWnd, IDB_DISPLAY_PAGE);
             if (bDlgWindowSizeShown == 0) {
@@ -195,14 +195,14 @@ static void WIN_InitVolumeSlider(HWND hDlg, int idSlider, int percent)
 
 /* 0x407710
    "Sound" page: changes can be heard at once, Cancel brings the old values back */
-int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *lParam)
+INT_PTR __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     int id;
     int percent;
 
     switch (msg) {
     case WM_NOTIFY:
-        switch (lParam->code) {
+        switch (((NMHDR *)lParam)->code) {
         case PSN_HELP:
             WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_SOUND);
             break;
@@ -213,12 +213,12 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
             nDlgSfxVolume = nOptionSfxVolume;
             nDlgVoiceVolume = nOptionVoiceVolume;
             nDlgMusicVolume = nOptionMusicVolume;
-            SetWindowLongA(hDlg, DWL_MSGRESULT, 1);
+            SetWindowLongPtrA(hDlg, DWLP_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
             WIN_FreeDlgLogo();
-            SetWindowLongA(hDlg, DWL_MSGRESULT, lParam->code == PSN_APPLY);
-            return lParam->code != PSN_APPLY;
+            SetWindowLongPtrA(hDlg, DWLP_MSGRESULT, ((NMHDR *)lParam)->code == PSN_APPLY);
+            return ((NMHDR *)lParam)->code != PSN_APPLY;
         case PSN_SETACTIVE:
             WIN_ShowSettingsPage(hDlg, IDB_SOUND_PAGE);
             WIN_InitVolumeSlider(hDlg, IDC_SFX_SLIDER, nDlgSfxVolume);
@@ -286,7 +286,7 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
         break;
     case WM_VSCROLL:
         /* You hear the new volume at once */
-        percent = 100 - SendMessageA((HWND)lParam, TBM_GETPOS, 0, 0);
+        percent = 100 - (int)SendMessageA((HWND)lParam, TBM_GETPOS, 0, 0);
         id = GetDlgCtrlID((HWND)lParam);
         if (id == IDC_MUSIC_SLIDER) {
             nDlgMusicVolume = percent;
@@ -313,10 +313,10 @@ int __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, uint wParam, NMHDR *
 /* 0x407DE0
    Edit field of the Keyboard page: the next key becomes the binding. If another line has this key, that line
    gets the old key */
-int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
+LRESULT __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     KeyBinding *line;
-    LONG nLine;
+    int nLine;
     uint uKey;
     int i;
 
@@ -339,9 +339,9 @@ int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
     if (auBindableKeys[i] == 0) {
         return 0;
     }
-    nLine = GetWindowLongA(hWnd, GWL_USERDATA);
+    nLine = (int)GetWindowLongPtrA(hWnd, GWLP_USERDATA);
     line = &aKeyBindings[nLine];
-    uKey = wParam | KEY_SCAN_CODE(lParam);
+    uKey = (uint)wParam | KEY_SCAN_CODE((uint)lParam);
     for (i = 0; i < NUM_KEY_BINDINGS; i++) {
         if (i != nLine && aKeyBindings[i].kb_uKey == uKey) {
             /* Another line has this key: it gets the old one */
@@ -350,7 +350,7 @@ int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
             SetDlgItemTextA(hSettingsPage, aKeyBindings[i].kb_dlgItem, aKeyBindings[i].kb_szName);
         }
     }
-    GetKeyNameTextA(KEY_SCAN_CODE(lParam), line->kb_szName, sizeof(line->kb_szName) - 1);
+    GetKeyNameTextA(KEY_SCAN_CODE((uint)lParam), line->kb_szName, sizeof(line->kb_szName) - 1);
     line->kb_uKey = uKey;
     SetWindowTextA(hWnd, line->kb_szName);
     return 0;
@@ -358,7 +358,7 @@ int __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
 
 /* 0x407F80
    "Keyboard" page of the options */
-int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam)
+INT_PTR __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     KeyBinding *line;
     int i;
@@ -366,7 +366,7 @@ int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHD
     hSettingsPage = hWnd;
     switch (msg) {
     case WM_NOTIFY:
-        switch (lParam->code) {
+        switch (((NMHDR *)lParam)->code) {
         case PSN_HELP:
             WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_KEYBOARD);
             break;
@@ -376,11 +376,11 @@ int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHD
                 strcpy(aKeyBindings[i].kb_szName, aKeyBindings[i].kb_szOldName);
                 aKeyBindings[i].kb_uKey = aKeyBindings[i].kb_uOldKey;
             }
-            SetWindowLongA(hWnd, DWL_MSGRESULT, 1);
+            SetWindowLongPtrA(hWnd, DWLP_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
             WIN_FreeDlgLogo();
-            SetWindowLongA(hWnd, DWL_MSGRESULT, 0);
+            SetWindowLongPtrA(hWnd, DWLP_MSGRESULT, 0);
             return 1;
         case PSN_SETACTIVE:
             WIN_ShowSettingsPage(hWnd, IDB_KEYBOARD_PAGE);
@@ -399,7 +399,7 @@ int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHD
             SendDlgItemMessageA(hWnd, line->kb_dlgItem, WM_SETTEXT, 0, (LPARAM)line->kb_szName);
             /* The game reads the keys of the edit field itself */
             pfnOldEditProc = WIN_SubclassDlgItem(hWnd, line->kb_dlgItem, WIN_KeyEditWndProc);
-            SetWindowLongA(GetDlgItem(hWnd, line->kb_dlgItem), GWL_USERDATA, i);
+            SetWindowLongPtrA(GetDlgItem(hWnd, line->kb_dlgItem), GWLP_USERDATA, i);
         }
         return 1;
     case WM_COMMAND:
@@ -417,7 +417,7 @@ int __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHD
 
 /* 0x408350
    Edit field of the Controller page: ignores the keyboard */
-int __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
+LRESULT __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_SYSKEYDOWN) {
         return 0;
@@ -427,10 +427,10 @@ int __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, uint wParam, int lParam)
 
 /* 0x4083A0
    "Controller" page of the options */
-int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NMHDR *lParam)
+INT_PTR __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     KeyBinding *line;
-    LONG nLine;
+    int nLine;
     uint uButton;
     int i;
 
@@ -440,7 +440,7 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
         WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_CONTROLLER);
         break;
     case WM_NOTIFY:
-        switch (lParam->code) {
+        switch (((NMHDR *)lParam)->code) {
         case PSN_HELP:
             WinHelpA(hMainWindow, szHelpFilePath, HELP_CONTEXT, HELP_TOPIC_CONTROLLER);
             break;
@@ -452,11 +452,11 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
             }
             iDlgJoystickId = iJoystickId;
             hJoyPollWindow = NULL;
-            SetWindowLongA(hWnd, DWL_MSGRESULT, 1);
+            SetWindowLongPtrA(hWnd, DWLP_MSGRESULT, 1);
             break;
         case PSN_KILLACTIVE:
             WIN_FreeDlgLogo();
-            SetWindowLongA(hWnd, DWL_MSGRESULT, 0);
+            SetWindowLongPtrA(hWnd, DWLP_MSGRESULT, 0);
             hJoyPollWindow = NULL;
             return 1;
         case PSN_SETACTIVE:
@@ -489,7 +489,7 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
             SetDlgItemTextA(hWnd, line->kb_dlgItem, line->kb_szName);
             /* Edit fields ignore the keyboard */
             pfnOldEditProc = WIN_SubclassDlgItem(hWnd, line->kb_dlgItem, WIN_JoyEditWndProc);
-            SetWindowLongA(GetDlgItem(hWnd, line->kb_dlgItem), GWL_USERDATA, i);
+            SetWindowLongPtrA(GetDlgItem(hWnd, line->kb_dlgItem), GWLP_USERDATA, i);
         }
         return 1;
     case WM_COMMAND:
@@ -524,8 +524,8 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
         break;
     case WM_GEX_JOY_BUTTON:
         /* From WIN_VblankTimerProc: the button goes to the line with the focus */
-        if (GetFocus() != NULL && (void *)GetWindowLongA(GetFocus(), GWL_WNDPROC) == WIN_JoyEditWndProc) {
-            nLine = GetWindowLongA(GetFocus(), GWL_USERDATA);
+        if (GetFocus() != NULL && (WNDPROC)GetWindowLongPtrA(GetFocus(), GWLP_WNDPROC) == WIN_JoyEditWndProc) {
+            nLine = (int)GetWindowLongPtrA(GetFocus(), GWLP_USERDATA);
             line = &aJoyBindings[nLine];
             uButton = 1 << ((wParam - 1) & 31);
             for (i = 0; i < NUM_JOY_BINDINGS; i++) {
@@ -536,7 +536,7 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
                     SetDlgItemTextA(hWnd, aJoyBindings[i].kb_dlgItem, aJoyBindings[i].kb_szName);
                 }
             }
-            wsprintfA(line->kb_szName, szButtonNameFormat, wParam);
+            wsprintfA(line->kb_szName, szButtonNameFormat, (int)wParam);
             SetDlgItemTextA(hWnd, line->kb_dlgItem, line->kb_szName);
             line->kb_uKey = uButton;
         }
@@ -546,7 +546,7 @@ int __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, uint wParam, NM
 
 /* 0x408A30
    Draws the triangle next to a volume slider */
-LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
+LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     HDC hdc;
     int oldMapMode;
@@ -556,7 +556,7 @@ LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPA
     RECT rect;
     PAINTSTRUCT paint;
 
-    if (Msg == WM_PAINT) {
+    if (msg == WM_PAINT) {
         hdc = BeginPaint(hWnd, &paint);
         oldMapMode = SetMapMode(hdc, MM_TEXT);
         GetClientRect(hWnd, &rect);
@@ -575,10 +575,10 @@ LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPA
         EndPaint(hWnd, &paint);
         return 0;
     }
-    if (Msg == WM_ERASEBKGND) {
+    if (msg == WM_ERASEBKGND) {
         return 0;
     }
-    return CallWindowProcA(pfnOldVolumeWedgeProc, hWnd, Msg, wParam, lParam);
+    return CallWindowProcA(pfnOldVolumeWedgeProc, hWnd, msg, wParam, lParam);
 }
 
 /* A missing value changes nothing. The caller sets the size only once, before the first value */

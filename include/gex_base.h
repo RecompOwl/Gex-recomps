@@ -23,6 +23,21 @@
 #include <string.h>
 #include <ctype.h>
 
+/* A pointer that has 32 bits in the 64-bit program too. The game uses the level files in place and writes the addresses
+   into them, and the scripts reach the members of an object by their number: these structures must not change.
+   The program is linked with /LARGEADDRESSAWARE:NO, so all of its memory is below 2 GB and such a pointer can hold
+   every address.
+   Never call a function directly through such a member, MSVC reads 8 bytes then: copy it to a variable first */
+#ifdef _WIN64
+#ifndef _M_X64
+#error "Only x86 and x64 are supported"
+#endif
+#define PTR32 __ptr32
+#pragma warning(disable : 4244) /* MSVC: "possible loss of data" for every assignment to such a pointer */
+#else
+#define PTR32
+#endif
+
 /* These names are used by enums of the game */
 #undef RC_NONE
 

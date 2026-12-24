@@ -230,6 +230,8 @@ void ScriptObjStepY(GXObject *obj, int dy)
     int spotX;
     int spotY;
 
+    spotX = 0;
+    spotY = 0;
     obj->gob_ypos += dy;
     obj->gob_flags2 &= ~OB2_EVENT_WALLBREAK;
     /* Test at the foot hotspot instead of the position */

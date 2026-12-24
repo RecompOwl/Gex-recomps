@@ -13,3 +13,4 @@ AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
 AlignTrailingComments: false
 KeepEmptyLinesAtTheStartOfBlocks: false
+AttributeMacros: [PTR32]

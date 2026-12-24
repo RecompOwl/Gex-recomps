@@ -98,7 +98,7 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
    [OFFICIAL_ALPHA] name verified against alpha 0x11e18 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x11E18
    3DO retail (LaunchMe) address: 0x15C68 */
-M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y)
+M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block *PTR32 *blocks, int x, int y)
 {
     if (x < 0) {
         return &blkOffMapLeft;

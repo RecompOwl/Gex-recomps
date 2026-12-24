@@ -45,7 +45,7 @@ void OBI_SetIntroDistance(int distance)
    or the last checkpoint */
 void M1_ResetCameraAndPlayerState(M1Level *lev)
 {
-    int **introLists;
+    int *PTR32 *introLists;
     int camX;
     int camY;
     int i;
@@ -100,7 +100,7 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
         iDoorIdx = (byte)abReachedCheckpoints[iCurrentLevel];
     }
     /* One spawn tracker per object list of the map */
-    introLists = (int **)pLevData->lvl_map->rmp_objIntroLists;
+    introLists = (int *PTR32 *)pLevData->lvl_map->rmp_objIntroLists;
     nObjIntroListsCnt = 0;
     while (introLists[nObjIntroListsCnt] != NULL) {
         nObjIntroListsCnt++;

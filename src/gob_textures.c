@@ -40,9 +40,9 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
 
 /* 0x440E70
    Uploads the object textures (level part 3) to VRAM and frees the part. Two lists of sets, each ended by 0 */
-void GOB_LoadTextures(void **blockList, uint rootPtr)
+void GOB_LoadTextures(void *PTR32 *blockList, uint rootPtr)
 {
-    TexCell ***sets;
+    TexCell *PTR32 *PTR32 *sets;
     TexCell *cell;
     RectT rect;
     int nCells;

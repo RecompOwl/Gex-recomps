@@ -604,7 +604,7 @@ extern int bSceneUninitialized; /* 0x4626F4 */
 extern void *pGXDataFile; /* 0x4626F8 */
 extern int nObjIntroListsCnt; /* 0x4626FC */
 extern int bGXDataLoading; /* 0x462700 */
-extern void **ppGXDataBlocks; /* 0x462704 */
+extern void *PTR32 *ppGXDataBlocks; /* 0x462704 */
 extern void *pBlockMemA; /* 0x462708 */
 extern void *pBlockMemB; /* 0x46270C */
 extern int iFreeBlockHead; /* 0x462710 */
@@ -715,7 +715,7 @@ extern int bLoadFilePending; /* 0x463840 */
 extern int iLevelLoadStep; /* 0x463844 */
 extern AsyncLoad demoLoad; /* 0x463848 */
 extern E_LEVEL iLoadingLevel; /* 0x4638A4 */
-extern void **ppLoadFileBlocks; /* 0x4638A8 */
+extern void *PTR32 *ppLoadFileBlocks; /* 0x4638A8 */
 extern void *pLoadFileData; /* 0x4638AC */
 extern int iVoiceLoadingSituation; /* 0x4638B0 */
 extern int nVoiceCandidates; /* 0x4638B4 */
@@ -734,7 +734,7 @@ extern Controller *pControllersUnused; /* 0x463A28: Written, never read */
 extern int bIdleAnimsLoading; /* 0x463A2C */
 extern void *pIdleAnimsFile; /* 0x463A30 */
 extern int iIdleAnimsPart; /* 0x463A34 */
-extern void **ppIdleAnimsBlocks; /* 0x463A38 */
+extern void *PTR32 *ppIdleAnimsBlocks; /* 0x463A38 */
 extern ParallaxSlot aParallaxSlots[8]; /* 0x463A40 */
 extern int iLevelSelectRow; /* 0x463AA0 */
 extern int iBreathSpread; /* 0x463AA4 */
@@ -1266,7 +1266,7 @@ extern int iVoiceSituationOverride; /* 0x4A2AD8 */
 extern uint *pPrimBufEnd; /* 0x4A2ADC */
 extern uint *pPrimBufStart; /* 0x4A2AE0 */
 extern uint *pPrimBufCursor; /* 0x4A2AE4 */
-extern M1Block **pDrawBlockList; /* 0x4A2AE8 */
+extern M1Block *PTR32 *pDrawBlockList; /* 0x4A2AE8 */
 extern int iTxtDrawY; /* 0x4A2AEC */
 extern int iTxtDrawX; /* 0x4A2AF0 */
 extern FONTType *pLoadedFontType; /* 0x4A2AF4 */

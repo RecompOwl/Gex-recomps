@@ -1,9 +1,8 @@
 #include "gex.h"
 
 /* 0x444930
-   Small sprintf: %d %x %s %c with width, - and 0. args = address of the first argument on the stack of the
-   caller */
-int TXT_FormatString(char *dest, char *src, uint *args)
+   Small sprintf: %d %x %s %c with width, - and 0 */
+char *TXT_FormatString(char *dest, char *src, va_list args)
 {
     char buffer[12];
     char *text;
@@ -47,16 +46,15 @@ int TXT_FormatString(char *dest, char *src, uint *args)
         /* Text of the argument */
         if (c == 'c') {
             text = buffer;
-            buffer[0] = (char)*args;
+            buffer[0] = (char)va_arg(args, int);
             buffer[1] = '\0';
         }
         else if (c == 's') {
-            text = (char *)*args;
+            text = va_arg(args, char *);
         }
         else {
-            text = TXT_NumberToString(*args, buffer, c == 'x' ? 16 : 10);
+            text = TXT_NumberToString(va_arg(args, uint), buffer, c == 'x' ? 16 : 10);
         }
-        args++;
         length = (char)strlen(text);
         if (width == 0 || length >= width) {
             strcpy(dest + iDest, text);
@@ -85,7 +83,7 @@ int TXT_FormatString(char *dest, char *src, uint *args)
         }
     }
     dest[iDest] = '\0';
-    return (int)dest;
+    return dest;
 }
 
 /* 0x444BF0

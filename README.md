@@ -20,6 +20,8 @@ cmake -B build -A Win32
 cmake --build build --config Release
 ```
 
+`-A x64` instead of `-A Win32` makes a 64-bit program (see "The 64-bit program").
+
 ## Running
 
 The game needs its data files (`LEV`, `MUS`, `SFX`, `AVI`...) in the current directory and checks for the
@@ -67,6 +69,30 @@ from the 3DO versions. All other names were made up while reversing.
 - Colours have 5 bits per part. The game mostly has red in the lowest bits (`MAKE_RGB555`), Windows has it on top
   (`MAKE_WIN555`).
 
+## The 64-bit program
+
+The same source builds for x86 and x64. The data of the game stays 32-bit:
+
+- The level files are used in place: their block pointers are replaced by addresses, and there is only room
+  for 32 bits.
+- Scripts reach the members of an object by number (`gob_field[n]`), and keep addresses of objects in them.
+
+So all pointers in the structures of the level files, and in objects from `gob_field` on, are marked with `PTR32`
+(`gex_base.h`) and have 32 bits in both programs. The 64-bit program is linked with `/LARGEADDRESSAWARE:NO`: Windows
+then gives it only memory below 2 GB, and every address fits. All other pointers have the normal size.
+`gex_types.h` checks the sizes when it is compiled.
+
+Rules for changes:
+
+- A new pointer in one of those structures needs `PTR32`, a pointer to a list of such pointers is `type *PTR32 *`.
+- Do not call a function directly through a `PTR32` member. MSVC reads 8 bytes there and the program crashes.
+  Copy it to a local variable first, as `CLD_CollideWithRest` does.
+- An address in an `int` or `uint` goes through `PtrToInt`, `PtrToUint`, `IntToPtr` or `UIntToPtr`.
+- The offsets of `GXObject` and other structures with normal pointers differ from the original in the 64-bit
+  program. Hooks and tables of addresses for `GEX.exe` need the 32-bit one.
+
+Other processors (ARM64) are not supported.
+
 ## Differences from the original
 
 The program is meant to behave like the original, not to have the same machine code:
@@ -91,6 +117,9 @@ reaches. There the source does something defined:
 | `TXT_DrawObjectFontString` | writes an unset value to `gob_last_y` at the end | leaves it alone |
 | `PAR_DrawParallax` | uses an unset y until the first strip is visible | starts with the y of the window |
 | `GAME_ModeLevelSelect` | the counter of the blinking text has no start value | starts with 0 |
+| `DRAW_AddImageCels`, `RM_DrawScreen` | an unset palette number for 16-bit pictures, which have no palette | 0 |
+| `ScriptObjStepY` | moves an object by unset values if it wants a foot hot spot and its frame has none | does not move it |
+| `PAR_InitObject` | no start value for the free slot when all 8 slots are used | prints the error message that is meant for it |
 | `GFX_DrawCelList` | also draws the head of the list, with a code read from the memory behind it | starts with the first primitive |
 | `M1_NthBarRemoteLevel` | goes on practically forever for n = 0 | returns at once |
 | `SND_SetAppActive` | keeps the old pointer if the music buffer cannot be made again | sets it to NULL |

@@ -2,7 +2,7 @@
 
 /* 0x40B390
    Block pointer to address */
-void *BLOC_ResolvePtr(void **blockList, uint blockPtr)
+void *BLOC_ResolvePtr(void *PTR32 *blockList, uint blockPtr)
 {
     return (byte *)blockList[BLOCK_PTR_NUMBER(blockPtr)] + BLOCK_PTR_OFFSET(blockPtr);
 }
@@ -184,7 +184,7 @@ void BLOC_CloseBlockSupport(void)
    [OFFICIAL_ALPHA] name verified against alpha 0x6fec (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x06FEC
    3DO retail (LaunchMe) address: 0x0846C */
-void BLOC_FreeBlocks(void **blockList)
+void BLOC_FreeBlocks(void *PTR32 *blockList)
 {
     if (blockList == NULL) {
         return;
@@ -205,7 +205,7 @@ void BLOC_FreeBlocks(void **blockList)
    [OFFICIAL_ALPHA] name verified against alpha 0x7084 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x07084
    3DO retail (LaunchMe) address: 0x08524 */
-int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **pData)
+int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void *PTR32 **pBlockList, void **pData)
 {
     int i;
 

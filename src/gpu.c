@@ -132,7 +132,7 @@ void GFX_DrawCelList(P_TAG *list)
 {
     /* The first entry is only the head: a tag without a primitive. The original also calls DrawPrim for it, which reads
        the code behind the variable and finds nothing to draw there */
-    for (list = (P_TAG *)list->tag; ((uint)list & PRIM_LIST_END) != PRIM_LIST_END; list = (P_TAG *)list->tag) {
+    for (list = UIntToPtr(list->tag); (PtrToUint(list) & PRIM_LIST_END) != PRIM_LIST_END; list = UIntToPtr(list->tag)) {
         DrawPrim(list);
     }
 }
