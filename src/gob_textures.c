@@ -100,7 +100,7 @@ void GOB_LoadTextures(void **blockList, uint rootPtr)
 }
 
 /* 0x441010
-   Gives an object image with flag 0x40 its place in VRAM, one entry per image part
+   Gives an object image with IMG_STATIC_TEXTURE its place in VRAM, one entry per image part
    [OFFICIAL_STRING] function prints its own name in the PC build */
 void GOB_ExtraResolve(CD_UIMAGE *image)
 {

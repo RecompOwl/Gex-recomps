@@ -274,7 +274,7 @@ void M1_StartFromPassword(void)
     memset(abBarRemote, 0, sizeof(abBarRemote));
     memset(abLevelProgress, 0, sizeof(abLevelProgress));
     PlayerClearHeldRemotes();
-    /* Bad password: new game; level 3, bonus level 0x3E and the maps are open */
+    /* Bad password: new game; level 3, LV_BONUS_7 and the maps are open */
     if (M1_ApplyPassword(szPasswordEntry) == 0) {
         abLevelProgress[LV_MAP_GRAVE] = LVP_OPEN;
         abLevelProgress[LV_GRAVE4] = LVP_OPEN;

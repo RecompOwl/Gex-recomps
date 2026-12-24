@@ -242,7 +242,7 @@ void PlayerDoit(GXObject *obj)
         }
     }
     else {
-        /* States that hit (flag 0x80): same for the attack hitboxes */
+        /* States that hit (PSF_ATTACK_BOXES): same for the attack hitboxes */
         if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
             if (pAttackHitbox0->gob_pclo == NULL) {
                 CLD_SetObjectCollisionType(pAttackHitbox0, CLD_TYPE(OB_CLD_PLAYER));

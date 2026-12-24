@@ -17,7 +17,7 @@ void M1_DrawBackground(void)
 }
 
 /* 0x4099B0
-   Stops the music unless iCurrentLevel uses the same track and flag 0x100 keeps it. bForce: always stop */
+   Stops the music unless iCurrentLevel uses the same track and LVF_KEEP_MUSIC keeps it. bForce: always stop */
 void M1_StopLevelMusic(int bForce)
 {
     if (iMusicPlaying != 0) {

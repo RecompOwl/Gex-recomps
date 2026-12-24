@@ -110,11 +110,7 @@
 #define IMG_STATIC_TEXTURE 0x40
 
 /* Bits per pixel of a texture: iTexDepth, cdi_flags & IMG_DEPTH_MASK */
-enum E_TEXDEPTH {
-    TEX_4BIT = 0,
-    TEX_8BIT = 1,
-    TEX_16BIT = 2
-};
+enum E_TEXDEPTH { TEX_4BIT = 0, TEX_8BIT = 1, TEX_16BIT = 2 };
 
 /* Texture page: a part of the VRAM with 256 x 256 texels, and the depth of its texels. It starts at x = 0, 64, 128 ... and
    y = 0 or 256 */

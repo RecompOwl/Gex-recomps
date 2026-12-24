@@ -1,5 +1,11 @@
 #include "gex.h"
 
+/* Commands of an input recording */
+#define REC_BUTTONS 1 /* ticks, then 4 bytes of buttons */
+#define REC_AXIS 2 /* ticks, then the value of an axis */
+#define REC_END 3
+#define REC_OWN 0x80 /* set: number of a function in ir_opcodeFuncs */
+
 /* 0x40F300
    Clears the controller blocks. The second loop does nothing new (type = 0 again, from the last to the first)
    [OFFICIAL_ALPHA] name verified against alpha 0x7f7c (also a retail tracer name)
@@ -164,7 +170,7 @@ uint GetRecordedBits(InputRecording *rec)
 }
 
 /* 0x40F520
-   Input recording: a list of commands. 1 = buttons for a number of ticks, 0x80 and up = own functions
+   Input recording: a list of commands (REC_*)
    [OFFICIAL_ALPHA] name verified against alpha 0x7da0 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x07DA0
    3DO retail (LaunchMe) address: 0x0934C */
@@ -183,27 +189,24 @@ void PlayRecording(InputRecording *rec)
         opcode = rec->ir_pos[0];
         rec->ir_pos++;
         args = rec->ir_pos;
-        if ((opcode & 0x80) != 0) {
-            /* 0x80 and up: own function from the table */
-            func = (byte * (*)(byte *)) rec->ir_opcodeFuncs[opcode & 0x7f];
+        if ((opcode & REC_OWN) != 0) {
+            /* Own function from the table */
+            func = (byte * (*)(byte *)) rec->ir_opcodeFuncs[opcode & ~REC_OWN];
             rec->ir_pos = func(args);
         }
-        else if (opcode == 1) {
-            /* 1: ticks, then 4 bytes of buttons */
+        else if (opcode == REC_BUTTONS) {
             rec->ir_ticks = args[0];
             rec->ir_bits = (args[1] << 24) | (args[2] << 16) | (args[3] << 8) | args[4]; /* highest byte first */
             rec->ir_pos += 5;
             return;
         }
-        else if (opcode == 2) {
-            /* 2: ticks, then an axis value */
+        else if (opcode == REC_AXIS) {
             rec->ir_ticks = args[0];
             rec->ir_axis = args[1];
             rec->ir_pos += 2;
             return;
         }
-        else if (opcode == 3) {
-            /* 3: end */
+        else if (opcode == REC_END) {
             rec->ir_active = 0;
             return;
         }

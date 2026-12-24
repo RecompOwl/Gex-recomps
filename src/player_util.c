@@ -24,7 +24,7 @@ uint CAM_GetPlayerDirection(void)
 }
 
 /* 0x420770
-   SND_VoicePlay(vsit) when the object is within 60x40 px of Gex and faces away from him
+   SND_VoicePlay(vsit) when the object is within 60 x 40 px of Gex and faces away from him
    (SCRIPT_PlayVoiceIfGexSeesMe) */
 void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit)
 {
@@ -189,8 +189,8 @@ E_TILE M1_GetAttributeFlagsAt(int x, int y)
 }
 
 /* 0x420C40
-   Attribute flags of the tile at (x,y), only the solid and climbing bits (0xef008000)
-   0xc0000000 = plain climbable wall, 0 = free */
+   Attribute flags of the tile at (x,y), only the solid and climbing bits
+   TIL_WALL = plain climbable wall, 0 = free */
 E_TILE M1_GetSolidFlagsAt(M1Level *lev, int x, int y)
 {
     int attr;
@@ -219,7 +219,7 @@ int PlayerInWater(GXPlayer *player)
 }
 
 /* 0x420CE0
-   Speed divisor in water: 2, or 8 in attribute 0x52; 0 out of water */
+   Speed divisor in water: 2, or 8 in TA_WATER_SLOW; 0 out of water */
 int PlayerGetWaterSlowdown(GXPlayer *player)
 {
     int divisor;
@@ -286,7 +286,7 @@ void BubbleDraw(Bubble *obj)
 }
 
 /* 0x420E60
-   Draw func of a conveyor sand grain: animates, rides conveyor tiles 0x54/0x55, removed when it leaves them */
+   Draw func of a conveyor sand grain: animates, rides conveyor tiles TA_SAND_LEFT/RIGHT, removed when it leaves them */
 void SandDraw(SandGrain *obj)
 {
     bool bRemove;
@@ -325,7 +325,7 @@ void SandDraw(SandGrain *obj)
 }
 
 /* 0x420F30
-   1 in 4: adds a sand grain (type 0x5c, pSandLoadData) drawn by SandDraw */
+   1 in 4: adds a sand grain (OBT_PARTICLE with pSandLoadData) drawn by SandDraw */
 void PlayerSpawnSand(GXPlayer *player)
 {
     uint random;
@@ -348,7 +348,7 @@ void PlayerSpawnSand(GXPlayer *player)
 }
 
 /* 0x420FA0
-   Conveyor tiles under Gex: 0x2d/0x2e move him 3 px left/right, 0x54/0x55 move 1 px and throw sand; once per
+   Conveyor tiles under Gex: TA_CONVEYOR_LEFT/RIGHT move him 3 px, TA_SAND_LEFT/RIGHT 1 px and throw sand; once per
    frame */
 int PlayerApplyConveyors(GXPlayer *player)
 {
@@ -517,7 +517,7 @@ void PlayerCheckWalls(M1Level *lev, GXPlayer *player)
 }
 
 /* 0x4213F0
-   XVel += xAccl (with 0x2000 friction in states with flag 0x40), clamp to maxxVel, conveyors, tube pull, then
+   XVel += xAccl (with 0.125 px friction in some states), clamp to maxxVel, conveyors, tube pull, then
    xpos += xVel (slowed in water) */
 void PlayerMoveX(GXPlayer *player)
 {
@@ -616,7 +616,7 @@ int PlayerFollowGround(M1Level *lev, GXPlayer *player)
 
 /* 0x4215D0
    Airborne landing test from the box bottom: steps 6 px towards the ground with GOB_CheckLanding; on landing
-   requests the land sound (0x81) */
+   requests the land sound SFX_HARD_LANDING */
 int PlayerCheckLanding(GXPlayer *player)
 {
     FrameInfo fi;
@@ -658,7 +658,7 @@ int PlayerCheckLanding(GXPlayer *player)
 }
 
 /* 0x4216B0
-   Adds a splash (type 0x5c, pSplashLoadData) at the water surface above the object (SCRIPT_MakeSplash) */
+   Adds a splash (OBT_PARTICLE with pSplashLoadData) at the water surface above the object (SCRIPT_MakeSplash) */
 void GOB_MakeSplash(GXObject *obj)
 {
     Particle *splash;
@@ -741,7 +741,7 @@ int PlayerHasLowCeiling(GXPlayer *player)
 }
 
 /* 0x4218A0
-   1 = Gex clings to a wall in a tile with attribute 0x57 (tight spaces): he cannot leap off,
+   1 = Gex clings to a wall in a tile with TA_TIGHT (tight spaces): he cannot leap off,
    And his tongue and tail attacks are short */
 int PlayerAtNoLeapTile(GXPlayer *player)
 {

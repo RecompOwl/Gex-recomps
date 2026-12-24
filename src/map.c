@@ -381,7 +381,7 @@ static void RemoteBarOpenLevel(RemoteBar *bar)
     }
     else {
         picture = M1_FindTvPictureForLevel(bar->rba_targetTv->mtv_level);
-        /* The numbers of the map levels are 0x31-0x36 */
+        /* The map levels have the numbers 0x31 to 0x36: the lower digit is the world */
         world = LOW_NIBBLE(level);
         picture->mtp_level = level;
         picture->mtp_world = world;

@@ -1,5 +1,7 @@
 #include "gex.h"
 
+#define PAD_BUTTONS_SIZE 36 /* of one pad in the 3DO version */
+
 /* 0x417F00
    Reads 4 bytes (low byte first) from a script and moves the script pointer on */
 int SCRIPT_ReadInt32(byte **ppScript)
@@ -712,7 +714,7 @@ byte *SCRIPT_MakeSplash(byte *script, GXObject *obj)
 }
 
 /* 0x418B30
-   Script function 42 (w sound): sound at the object, volume 0x60.
+   Script function 42 (w sound): sound at the object, volume 96.
    [OFFICIAL_RETAIL] retail tracer name; script opcode table PC 0x458cc0 (+1 word) == retail 0x73088
    3DO retail (LaunchMe) address: 0x0DFD8 */
 byte *SCRIPT_PlaySound(byte *script, GXObject *obj)
@@ -882,7 +884,7 @@ byte *SCRIPT_VoiceFinished(byte *script, GXObject *obj)
 }
 
 /* 0x418D70
-   Script function 58 (b situation): voice line when Gex is within 60x40 px on the side the object does not
+   Script function 58 (b situation): voice line when Gex is within 60 x 40 px on the side the object does not
    look at.
    [OFFICIAL_RETAIL] retail tracer name; script opcode table PC 0x458cc0 (+1 word) == retail 0x73088
    3DO retail (LaunchMe) address: 0x0E5E8 */
@@ -1050,9 +1052,9 @@ byte *SCRIPT_ClearController(byte *script, GXObject *obj)
     byte *pressed;
     int n;
 
-    /* 36 bytes per pad, but this version has the buttons of one pad only. The last three buttons stay */
-    held = (byte *)&abPadHeld + script[0] * 36;
-    pressed = (byte *)&abPadPressed + script[0] * 36;
+    /* This version has the buttons of one pad only. The last three buttons stay */
+    held = (byte *)&abPadHeld + script[0] * PAD_BUTTONS_SIZE;
+    pressed = (byte *)&abPadPressed + script[0] * PAD_BUTTONS_SIZE;
     for (n = 0; n < offsetof(PadButtons, extra12); n++) {
         held[n] = 0;
         pressed[n] = 0;

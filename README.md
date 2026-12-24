@@ -39,10 +39,16 @@ These entries of `aLevelInfo` do not start with the GOG data files, and not in t
 | Path | Content |
 |---|---|
 | `include/gex_base.h` | Windows headers, base types, helper macros |
-| `include/gex_enums.h`, `gex_types.h` | enums, structures and function types |
+| `include/gex_units.h` | fixed point numbers, positions, tiles, angles, screen size (`FIXED`, `GEX_POS`, `GEX_ANGLE`...) |
+| `include/gex_draw.h` | colours, palettes, primitives and the places of the video memory |
+| `include/gex_ids.h` | sounds, voices, animations of Gex, tile attributes, hit areas |
+| `include/gex_enums.h`, `gex_types.h` | all other enums, structures and function types |
 | `include/gex_functions.h` | prototypes of all functions, by module |
 | `include/gex_globals.h`, `src/globals.c` | all variables; `globals.c` has their initial values |
+| `include/gex_inline.h` | small helpers that several files use |
 | `src/*.c` | the code, in the order of the exe |
+
+Formatted with clang-format (`.clang-format`), except the tables in `globals.c`.
 
 Every function starts with its address in the original exe, and so does every variable in `gex_globals.h`,
 so everything here can be found again in a disassembler or used for a hook.
@@ -50,6 +56,16 @@ so everything here can be found again in a disassembler or used for a hook.
 The split into files is a guess from the order of the functions; the exe has no information about it.
 Marks in the comments tell where a name comes from: `[OFFICIAL_ALPHA]` and `[OFFICIAL_RETAIL]` are names
 from the 3DO versions. All other names were made up while reversing.
+
+## Numbers
+
+- Positions, speeds and scales are 16.16 fixed point: `GEX_POS(32)` is 32 pixels, `FIXED(1.5)` one and a half.
+  Speeds are per tick, and there are 30 ticks in a second (`TICKS_PER_SECOND`).
+- A turn has 256 steps. `GEX_ANGLE(90)` is an angle of an object, `DEGREES(90)` the number for `UTL_Sin` and
+  `UTL_Cos`.
+- On walls Gex has one of 16 orientations: `ORIENT(degrees)`, with `ORIENT_FLIPPED` when he is mirrored.
+- Colours have 5 bits per part. The game mostly has red in the lowest bits (`MAKE_RGB555`), Windows has it on top
+  (`MAKE_WIN555`).
 
 ## Differences from the original
 

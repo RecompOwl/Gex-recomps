@@ -1,7 +1,7 @@
 #include "gex.h"
 
 /* 0x427D30
-   SideCrawl (0x3D): wall crawl: forward/back along the surface (5 px, 7 px with run); probes ahead for corners
+   SideCrawl: wall crawl: forward/back along the surface (5 px, 7 px with run); probes ahead for corners
    (Inside/Outside 45/90 transitions, Getup onto a floor, climb objects); the other direction UTurn;
    jump/tongue/tail; upright -> Stand/Duck */
 void PlayerSideCrawl(GXPlayer *player)

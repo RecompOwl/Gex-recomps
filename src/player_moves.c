@@ -1,7 +1,7 @@
 #include "gex.h"
 
 /* 0x414600
-   Lookup (0x06): holds the look-up pose while up is held; tail TailSlash, jump StandJumpStart, tongue TongueUp */
+   Lookup: holds the look-up pose while up is held; tail TailSlash, jump StandJumpStart, tongue TongueUp */
 void PlayerLookup(GXPlayer *player)
 {
     /* Pad read once a frame (PlayerDoit2 may run twice) */
@@ -40,7 +40,7 @@ void PlayerLookup(GXPlayer *player)
 }
 
 /* 0x4146D0
-   Begin of Lookup (0x06): look-up animation (group 0x37), x motion stopped */
+   Begin of Lookup: look-up animation, x motion stopped */
 void InitPlayerLookup(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -54,7 +54,7 @@ void InitPlayerLookup(GXPlayer *player)
 }
 
 /* 0x414710
-   TongueUp (0x27): upward tongue: stops early when the tip hits a solid ceiling; 10 frames then Lookup or
+   TongueUp: upward tongue: stops early when the tip hits a solid ceiling; 10 frames then Lookup or
    Swallow */
 void PlayerTongueUp(GXPlayer *player)
 {
@@ -114,7 +114,7 @@ void PlayerTongueUp(GXPlayer *player)
 }
 
 /* 0x414890
-   Begin of TongueUp (0x27): tongue straight up (group 0x37 frame 2) */
+   Begin of TongueUp: tongue straight up */
 void InitPlayerTongueUp(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -136,7 +136,7 @@ void InitPlayerTongueUp(GXPlayer *player)
 }
 
 /* 0x414900
-   DuckTongueLash (0x1F): crouched tongue: breath or spit on the way, eaten object -> DuckSwallow; tail
+   DuckTongueLash: crouched tongue: breath or spit on the way, eaten object -> DuckSwallow; tail
    DuckSpin, jump with room above */
 void PlayerDuckTongueLash(GXPlayer *player)
 {
@@ -190,7 +190,7 @@ void PlayerDuckTongueLash(GXPlayer *player)
 }
 
 /* 0x414A30
-   Begin of DuckTongueLash (0x1F): crouched tongue attack (group 0x36) */
+   Begin of DuckTongueLash: crouched tongue attack */
 void InitPlayerDuckTongueLash(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -206,7 +206,7 @@ void InitPlayerDuckTongueLash(GXPlayer *player)
 }
 
 /* 0x414A80
-   DuckSwallow (0x20): crouched swallow, 4 frames; then starts a pending power-up animation and returns to Duck */
+   DuckSwallow: crouched swallow, 4 frames; then starts a pending power-up animation and returns to Duck */
 void PlayerDuckSwallow(GXPlayer *player)
 {
     int value;
@@ -241,7 +241,7 @@ void PlayerDuckSwallow(GXPlayer *player)
 }
 
 /* 0x414B60
-   Begin of DuckSwallow (0x20): crouched swallow (group 0x34): PlayerSwallowEatenObject */
+   Begin of DuckSwallow: crouched swallow: PlayerSwallowEatenObject */
 void InitPlayerDuckSwallow(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -256,7 +256,7 @@ void InitPlayerDuckSwallow(GXPlayer *player)
 }
 
 /* 0x414BB0
-   DuckSpin (0x21): spin wind-up (half-speed frames), tail hitboxes on, breaks tiles; then DuckSpinAround */
+   DuckSpin: spin wind-up (half-speed frames), tail hitboxes on, breaks tiles; then DuckSpinAround */
 void PlayerDuckSpin(GXPlayer *player)
 {
     int value;
@@ -290,7 +290,7 @@ void PlayerDuckSpin(GXPlayer *player)
 }
 
 /* 0x414C90
-   Begin of DuckSpin (0x21): crouched tail spin wind-up (group 0x33) */
+   Begin of DuckSpin: crouched tail spin wind-up */
 void InitPlayerDuckSpin(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -307,7 +307,7 @@ void InitPlayerDuckSpin(GXPlayer *player)
 }
 
 /* 0x414CE0
-   DuckSpinAround (0x22): crouched spin: loops frames 3-8 while tail is held again, breaking tiles; then
+   DuckSpinAround: crouched spin: loops frames 3-8 while tail is held again, breaking tiles; then
    DuckUnspin */
 void PlayerDuckSpinAround(GXPlayer *player)
 {
@@ -356,8 +356,7 @@ void PlayerDuckSpinAround(GXPlayer *player)
 }
 
 /* 0x414E20
-   Begin of DuckSpinAround (0x22): crouched spin (group 0x55 frame 3), sprite turned 90 degrees, spin sound
-   0x67 */
+   Begin of DuckSpinAround: crouched spin, sprite turned 90 degrees, SFX_TAIL_SPIN */
 void InitPlayerDuckSpinAround(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -371,7 +370,7 @@ void InitPlayerDuckSpinAround(GXPlayer *player)
 }
 
 /* 0x414E80
-   DuckUnspin (0x23): spin wind-down to frame 5, then Duck */
+   DuckUnspin: spin wind-down to frame 5, then Duck */
 void PlayerDuckUnspin(GXPlayer *player)
 {
     int value;
@@ -405,7 +404,7 @@ void PlayerDuckUnspin(GXPlayer *player)
 }
 
 /* 0x414F60
-   Begin of DuckUnspin (0x23): end of the crouched spin (group 0x33 frame 2) */
+   Begin of DuckUnspin: end of the crouched spin */
 void InitPlayerDuckUnspin(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -417,7 +416,7 @@ void InitPlayerDuckUnspin(GXPlayer *player)
 }
 
 /* 0x414FA0
-   FaceSwallow (0x30): face-wall swallow, 4 frames, then FaceStick; tail goes to DuckSpin (not FaceSpin) */
+   FaceSwallow: face-wall swallow, 4 frames, then FaceStick; tail goes to DuckSpin (not FaceSpin) */
 void PlayerFaceSwallow(GXPlayer *player)
 {
     if ((abPadPressed.tail != 0 || abPadPressed.jump != 0) && abPadPressed.tongue == 0) {
@@ -442,7 +441,7 @@ void PlayerFaceSwallow(GXPlayer *player)
 }
 
 /* 0x415040
-   Begin of FaceSwallow (0x30): swallow on a face wall (group 0x47): PlayerSwallowEatenObject */
+   Begin of FaceSwallow: swallow on a face wall: PlayerSwallowEatenObject */
 void InitPlayerFaceSwallow(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -455,7 +454,7 @@ void InitPlayerFaceSwallow(GXPlayer *player)
 }
 
 /* 0x415080
-   SideSwallow (0x3C): wall swallow, 4 frames, then the pending power-up animation and SideCrawl */
+   SideSwallow: wall swallow, 4 frames, then the pending power-up animation and SideCrawl */
 void PlayerSideSwallow(GXPlayer *player)
 {
     if ((abPadPressed.tail != 0 || abPadPressed.jump != 0) && abPadPressed.tongue == 0) {
@@ -482,7 +481,7 @@ void PlayerSideSwallow(GXPlayer *player)
 }
 
 /* 0x415120
-   Begin of SideSwallow (0x3C): swallow on a wall (group 0x57) */
+   Begin of SideSwallow: swallow on a wall */
 void InitPlayerSideSwallow(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -497,7 +496,7 @@ void InitPlayerSideSwallow(GXPlayer *player)
 }
 
 /* 0x415170
-   RezPortal (0x02): shrinks Gex with the portal (aRezPortalScale); then the bonus exit records the remotes,
+   RezPortal: shrinks Gex with the portal (aRezPortalScale); then the bonus exit records the remotes,
    others set the game mode and iCurrentLevel and end the level */
 void PlayerRezPortal(GXPlayer *player)
 {
@@ -553,7 +552,7 @@ void PlayerRezPortal(GXPlayer *player)
 }
 
 /* 0x4152F0
-   Begin of RezPortal (0x02): level exit: rez out through the portal (group 0x30, sound SFX_REZ_OUT, fade) */
+   Begin of RezPortal: level exit: rez out through the portal (sound SFX_REZ_OUT, fade) */
 void InitPlayerRezPortal(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -585,7 +584,7 @@ void InitPlayerRezPortal(GXPlayer *player)
 }
 
 /* 0x4153E0
-   RezInFromPortal (0x01): portal shrinks (every other entry of aRezInPortalScale, 7 frames), then Falling */
+   RezInFromPortal: portal shrinks (every other entry of aRezInPortalScale, 7 frames), then Falling */
 void PlayerRezInFromPortal(GXPlayer *player)
 {
     player->gob_work0--;
@@ -608,7 +607,7 @@ void PlayerRezInFromPortal(GXPlayer *player)
 }
 
 /* 0x415480
-   Begin of RezInFromPortal (0x01): level start: rez in through a portal (group 0x30, sound SFX_REZ_IN, fade-in), or StartFromCamera at a camera checkpoint ('Bad Start Door Type') */
+   Begin of RezInFromPortal: level start: rez in through a portal (sound SFX_REZ_IN, fade-in), or StartFromCamera at a camera checkpoint ('Bad Start Door Type') */
 void InitPlayerRezInFromPortal(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -645,7 +644,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
 }
 
 /* 0x4155A0
-   StartFromCamera (0x55): stands 43 frames, then Stand */
+   StartFromCamera: stands 43 frames, then Stand */
 void PlayerStartFromCamera(GXPlayer *player)
 {
     player->gob_work0++;
@@ -655,7 +654,7 @@ void PlayerStartFromCamera(GXPlayer *player)
 }
 
 /* 0x4155C0
-   Begin of StartFromCamera (0x55): level start at a camera checkpoint: standing, facing left */
+   Begin of StartFromCamera: level start at a camera checkpoint: standing, facing left */
 void InitPlayerStartFromCamera(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -667,7 +666,7 @@ void InitPlayerStartFromCamera(GXPlayer *player)
 }
 
 /* 0x415600
-   Launch (0x53): waits on the launcher while bLaunchRequest; then flies as StandJump */
+   Launch: waits on the launcher while bLaunchRequest; then flies as StandJump */
 void PlayerLaunch(GXPlayer *player)
 {
     if (bLaunchRequest == 0 || PlayerFollowGround(pLevData, player) == 0) {
@@ -679,7 +678,7 @@ void PlayerLaunch(GXPlayer *player)
 }
 
 /* 0x415650
-   Begin of Launch (0x53): thrown up by a launcher: iLaunchYVel held 5 frames (8 with bJumpPowerUp),
+   Begin of Launch: thrown up by a launcher: iLaunchYVel held 5 frames (8 with bJumpPowerUp),
    iLaunchXVel */
 void InitPlayerLaunch(GXPlayer *player)
 {
@@ -704,7 +703,7 @@ void InitPlayerLaunch(GXPlayer *player)
 }
 
 /* 0x4156E0
-   LaunchTailBounce (0x54): waits while bLaunchRequest; then rises as BounceRise */
+   LaunchTailBounce: waits while bLaunchRequest; then rises as BounceRise */
 void PlayerLaunchTailBounce(GXPlayer *player)
 {
     if (bLaunchRequest == 0 || PlayerFollowGround(pLevData, player) == 0) {
@@ -715,7 +714,7 @@ void PlayerLaunchTailBounce(GXPlayer *player)
 }
 
 /* 0x415720
-   Begin of LaunchTailBounce (0x54): launcher hit during a tail bounce (group 0x2e frame 8) */
+   Begin of LaunchTailBounce: launcher hit during a tail bounce */
 void InitPlayerLaunchTailBounce(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -733,7 +732,7 @@ void InitPlayerLaunchTailBounce(GXPlayer *player)
 }
 
 /* 0x415790
-   ShrinkToTube (0x56): jumps to the tube mouth (iSuctionX/Y) at 3/4 size, then GoThruTube */
+   ShrinkToTube: jumps to the tube mouth (iSuctionX/Y) at 3/4 size, then GoThruTube */
 void PlayerShrinkToTube(GXPlayer *player)
 {
     if (player->gob_work0 == 0) {
@@ -750,7 +749,7 @@ void PlayerShrinkToTube(GXPlayer *player)
 }
 
 /* 0x4157E0
-   Begin of ShrinkToTube (0x56): sucked into a tube: sound 0xec */
+   Begin of ShrinkToTube: sucked into a tube: sound SFX_TUBE_IN */
 void InitPlayerShrinkToTube(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -762,7 +761,7 @@ void InitPlayerShrinkToTube(GXPlayer *player)
 }
 
 /* 0x415820
-   GoThruTube (0x57): follows tube tiles (TA_TUBE_LEFT... direction, TA_TUBE_JUNCTION_LEFT... junction chosen with the
+   GoThruTube: follows tube tiles (TA_TUBE_LEFT... direction, TA_TUBE_JUNCTION_LEFT... junction chosen with the
    pad, TA_TUBE_PLAIN straight on, TA_TUBE_WALL_LEFT... direction); leaving the tube -> Falling; camera kept centred */
 void PlayerGoThruTube(GXPlayer *player)
 {
@@ -871,7 +870,7 @@ void PlayerGoThruTube(GXPlayer *player)
 }
 
 /* 0x415B20
-   Begin of GoThruTube (0x57): travelling in a tube (group 0x30), centred on the tube cell, direction
+   Begin of GoThruTube: travelling in a tube, centred on the tube cell, direction
    iTubeEntryDir */
 void InitPlayerGoThruTube(GXPlayer *player)
 {
@@ -888,13 +887,13 @@ void InitPlayerGoThruTube(GXPlayer *player)
 }
 
 /* 0x415B80
-   ComeOutTube (0x58): unused (empty) */
+   ComeOutTube: unused (empty) */
 void PlayerComeOutTube(GXPlayer *player)
 {
 }
 
 /* 0x415B90
-   Begin of ComeOutTube (0x58): unused: only sets the state */
+   Begin of ComeOutTube: unused: only sets the state */
 void InitPlayerComeOutTube(GXPlayer *player)
 {
     PlayerBeginState(player);

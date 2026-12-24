@@ -6,7 +6,7 @@
 #define TALLY_TEXT_LIVES 3
 
 /* 0x40CF60
-   Object type 256 init: tally screen after a level (level 0x44) */
+   Object type 256 init: tally screen after a level (LV_TALLY) */
 void TallyInit(Tally *obj)
 {
     bPlayerAutoWalk = 1;

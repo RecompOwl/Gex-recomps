@@ -27,7 +27,7 @@ static byte *SCRIPT_Branch(byte *args, int condition)
 /* 0x435D90
    Runs the script of one object until a command ends the tick. Returns where to go on next tick (0 = script
    ended).
-   A command is one byte (E_SOP). Below 0x80 it is a MOVE: 7-bit signed x, then 7-bit signed y in pixels; bit 7
+   A command is one byte (E_SOP). Without SOP_COMMAND it is a MOVE: 7-bit signed x, then 7-bit signed y in pixels; bit 7
    of the
    second byte set = go on in the same tick. Otherwise bits 0-6 are the command and its arguments follow,
    unaligned.

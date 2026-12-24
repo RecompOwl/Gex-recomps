@@ -144,21 +144,10 @@
 #define HELP_TOPIC_KEYBOARD 104
 
 /* Pages of the options window */
-enum E_SETTINGSPAGE {
-    PAGE_DISPLAY,
-    PAGE_SOUND,
-    PAGE_CONTROLLER,
-    PAGE_KEYBOARD,
-    NUM_SETTINGS_PAGES
-};
+enum E_SETTINGSPAGE { PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLLER, PAGE_KEYBOARD, NUM_SETTINGS_PAGES };
 
 /* iDlgDisplayMode: the four choices of the "Display" page */
-enum E_WINDOWSIZE {
-    SIZE_CURRENT,
-    SIZE_SMALL,
-    SIZE_LARGE,
-    SIZE_FULLSCREEN
-};
+enum E_WINDOWSIZE { SIZE_CURRENT, SIZE_SMALL, SIZE_LARGE, SIZE_FULLSCREEN };
 
 /* iScreenMode */
 enum E_SCREENMODE {
@@ -174,11 +163,7 @@ enum E_SCREENMODE {
 #define DISPLAY_640X480 0x640480
 
 /* iPaused. The window thread asks for the pause, the game thread draws one more frame and waits */
-enum E_PAUSE {
-    PAUSE_OFF = 0,
-    PAUSE_REQUESTED = 1,
-    PAUSE_ACTIVE = 2
-};
+enum E_PAUSE { PAUSE_OFF = 0, PAUSE_REQUESTED = 1, PAUSE_ACTIVE = 2 };
 
 /* ERR_SpawnErrorBox */
 enum E_ERRORBOX {

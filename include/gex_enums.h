@@ -20,18 +20,10 @@ typedef enum E_CAMMODE {
     CAM_TUBE = 5
 } E_CAMMODE;
 
-typedef enum E_ColorMode {
-    ColorMode_Palette8 = 8,
-    ColorMode_RGB555 = 1365,
-    ColorMode_RGB565 = 1381
-} E_ColorMode;
+typedef enum E_ColorMode { ColorMode_Palette8 = 8, ColorMode_RGB555 = 1365, ColorMode_RGB565 = 1381 } E_ColorMode;
 
 /* eExitTransition */
-typedef enum E_EXITTRANS {
-    ET_TV_STATIC = 0,
-    ET_FADE = 1,
-    ET_NONE = 3
-} E_EXITTRANS;
+typedef enum E_EXITTRANS { ET_TV_STATIC = 0, ET_FADE = 1, ET_NONE = 3 } E_EXITTRANS;
 
 /* iGameMode */
 typedef enum E_GAMEMODE {
@@ -245,12 +237,7 @@ enum E_MAPTV_values {
 };
 typedef unsigned int E_MAPTV; /* flags use bit 31: must be unsigned */
 
-typedef enum E_MBF {
-    MBF_READY = 1,
-    MBF_WAIT_FOR_KEY = 2,
-    MBF_FREEZE_SCENE = 4,
-    MBF_REMOVE_WHEN_CLOSED = 8
-} E_MBF;
+typedef enum E_MBF { MBF_READY = 1, MBF_WAIT_FOR_KEY = 2, MBF_FREEZE_SCENE = 4, MBF_REMOVE_WHEN_CLOSED = 8 } E_MBF;
 
 typedef enum E_MIF {
     MIF_ONLY_AFTER_BOSS = 0x80000000,
@@ -710,12 +697,7 @@ typedef enum E_REZCMD {
     RC_NEXT_PHASE = 255
 } E_REZCMD;
 
-typedef enum E_REZPART {
-    RZP_BOSS = 0x40,
-    RZP_TURRET = 0x80,
-    RZP_TV_PIECE = 0x200,
-    RZP_ENERGY = 0x400
-} E_REZPART;
+typedef enum E_REZPART { RZP_BOSS = 0x40, RZP_TURRET = 0x80, RZP_TV_PIECE = 0x200, RZP_ENERGY = 0x400 } E_REZPART;
 
 /* Events of the object scripts (goe_eventType). Names from apszScriptEventNames */
 typedef enum E_SEVENT {
@@ -1171,11 +1153,7 @@ typedef enum E_REMOTEKIND {
 #define REMOTE_TURN_FRAMES 38 /* frames of the animation of a remote: one turn */
 
 /* M1_GetLevelRemoteState */
-typedef enum E_REMOTESTATE {
-    LRS_NOT_TAKEN = 0,
-    LRS_TAKEN = 1,
-    LRS_CARRIED = 2
-} E_REMOTESTATE;
+typedef enum E_REMOTESTATE { LRS_NOT_TAKEN = 0, LRS_TAKEN = 1, LRS_CARRIED = 2 } E_REMOTESTATE;
 
 /* rem_dropState: how the remote of a boss appears. All others have 0 */
 typedef enum E_REMOTEDROP {
@@ -1197,12 +1175,7 @@ typedef enum E_CAMDOORSTATE {
 } E_CAMDOORSTATE;
 
 /* Animations of the camera (checkpoint) */
-typedef enum E_CAMDOORANIM {
-    CDA_OPENS = 0,
-    CDA_SHOOTS = 1,
-    CDA_REACHED = 2,
-    CDA_FLASH = 3
-} E_CAMDOORANIM;
+typedef enum E_CAMDOORANIM { CDA_OPENS = 0, CDA_SHOOTS = 1, CDA_REACHED = 2, CDA_FLASH = 3 } E_CAMDOORANIM;
 
 /* Commands in aiCameraFlashScales. All other values are sizes */
 #define CFS_TO_WHITE 0
@@ -1219,12 +1192,7 @@ typedef enum E_TALLYSTEP {
 } E_TALLYSTEP;
 
 /* cst_side: screen edge at which a CamStop holds the camera */
-typedef enum E_CAMSTOPSIDE {
-    CSS_LEFT = 0,
-    CSS_RIGHT = 1,
-    CSS_TOP = 2,
-    CSS_BOTTOM = 3
-} E_CAMSTOPSIDE;
+typedef enum E_CAMSTOPSIDE { CSS_LEFT = 0, CSS_RIGHT = 1, CSS_TOP = 2, CSS_BOTTOM = 3 } E_CAMSTOPSIDE;
 
 /* Where Gex may be on the screen while he crawls on walls (auCamSideWindowFlags) */
 typedef enum E_CAMSIDEWINDOW {
@@ -1237,18 +1205,10 @@ typedef enum E_CAMSIDEWINDOW {
 #define AUTOSCROLL_STOPPED 0x7fffffff /* iAutoscrollSpeedX/Y: the camera stands still. 0 = it follows Gex */
 
 /* gob_state of a platform */
-typedef enum E_PLATSTATE {
-    PST_ON_PATH = 0,
-    PST_FALLS = 1,
-    PST_STOPPED = 2
-} E_PLATSTATE;
+typedef enum E_PLATSTATE { PST_ON_PATH = 0, PST_FALLS = 1, PST_STOPPED = 2 } E_PLATSTATE;
 
 /* gob_platHitType: how an object touches gob_platform */
-typedef enum E_PLATHIT {
-    PHT_NONE = -1,
-    PHT_ON_TOP = 0,
-    PHT_END_OF_CONTOUR = 4
-} E_PLATHIT;
+typedef enum E_PLATHIT { PHT_NONE = -1, PHT_ON_TOP = 0, PHT_END_OF_CONTOUR = 4 } E_PLATHIT;
 
 /* Points of a platform path (ObjPath) */
 #define PATH_END (-127)
@@ -1256,38 +1216,18 @@ typedef enum E_PLATHIT {
 #define PATH_STEP(d) (((d) << 25) >> 9)
 
 /* iStartDoorType */
-typedef enum E_DOORTYPE {
-    DOOR_NONE = -1,
-    DOOR_PORTAL = 0,
-    DOOR_CAMERA = 1
-} E_DOORTYPE;
+typedef enum E_DOORTYPE { DOOR_NONE = -1, DOOR_PORTAL = 0, DOOR_CAMERA = 1 } E_DOORTYPE;
 #define DOOR_ARRIVED (-2) /* iArrivalDoor: the door knows that Gex has arrived */
 #define PORTAL_SPINS ((int)0x80000000) /* pdo_spinFlag */
 
 /* iTouchedSolidSide and the solid platforms: side of the platform that was hit */
-typedef enum E_PLATSIDE {
-    PLS_TOP = 0,
-    PLS_LEFT = 1,
-    PLS_RIGHT = 2,
-    PLS_BOTTOM = 3
-} E_PLATSIDE;
+typedef enum E_PLATSIDE { PLS_TOP = 0, PLS_LEFT = 1, PLS_RIGHT = 2, PLS_BOTTOM = 3 } E_PLATSIDE;
 
 /* Direction in a suction tube. The tile attributes of tubes have the same order */
-typedef enum E_TUBEDIR {
-    TUBE_LEFT = 0,
-    TUBE_RIGHT = 1,
-    TUBE_UP = 2,
-    TUBE_DOWN = 3,
-    NUM_TUBE_DIRS = 4
-} E_TUBEDIR;
+typedef enum E_TUBEDIR { TUBE_LEFT = 0, TUBE_RIGHT = 1, TUBE_UP = 2, TUBE_DOWN = 3, NUM_TUBE_DIRS = 4 } E_TUBEDIR;
 
 /* iBreathElement: index of the breath tables */
-typedef enum E_BREATH {
-    BE_FIRE = 0,
-    BE_ELECTRIC = 1,
-    BE_ICE = 2,
-    BE_FOURTH = 3
-} E_BREATH;
+typedef enum E_BREATH { BE_FIRE = 0, BE_ELECTRIC = 1, BE_ICE = 2, BE_FOURTH = 3 } E_BREATH;
 
 /* Objects are drawn in ten layers (alstActiveObjs, OB_LAYER_MASK), the last one is in front of all others */
 #define NUM_LAYERS 10
@@ -1341,12 +1281,7 @@ typedef enum E_TVPICTURE {
 #define MSO_DISAPPEARS 2
 
 /* mpl_move: what Gex does on the map. Below MM_JUMP_END = ticks left of the jump into or out of a TV */
-typedef enum E_MAPMOVE {
-    MM_JUMP_END = -2,
-    MM_ARRIVES = -1,
-    MM_STANDS = 0,
-    MM_WALKS = 1
-} E_MAPMOVE;
+typedef enum E_MAPMOVE { MM_JUMP_END = -2, MM_ARRIVES = -1, MM_STANDS = 0, MM_WALKS = 1 } E_MAPMOVE;
 
 /* mpl_dir: directions on the map, clockwise */
 typedef enum E_MAPDIR {
@@ -1402,45 +1337,20 @@ typedef enum E_PSPAD {
 #define PAD_BITS_END 0xffffffff /* last entry of auPadBits */
 
 /* Directions in ctl_bits */
-typedef enum E_PADDIR {
-    PADDIR_LEFT = 1,
-    PADDIR_RIGHT = 2,
-    PADDIR_UP = 4,
-    PADDIR_DOWN = 8
-} E_PADDIR;
+typedef enum E_PADDIR { PADDIR_LEFT = 1, PADDIR_RIGHT = 2, PADDIR_UP = 4, PADDIR_DOWN = 8 } E_PADDIR;
 #define PADDIR_MASK 0xf
 
 /* Kinds of SharedDataObj */
-typedef enum E_SHAREDDATA {
-    SDK_BREAKABLE = 1,
-    SDK_SPLASH = 2,
-    SDK_SAND = 3,
-    SDK_MESSAGE_BOX = 4
-} E_SHAREDDATA;
+typedef enum E_SHAREDDATA { SDK_BREAKABLE = 1, SDK_SPLASH = 2, SDK_SAND = 3, SDK_MESSAGE_BOX = 4 } E_SHAREDDATA;
 
 /* Direction into which a bumper throws Gex */
-typedef enum E_BUMPSIDE {
-    BUMP_RIGHT = 0,
-    BUMP_LEFT = 1,
-    BUMP_DOWN = 2,
-    BUMP_UP = 3
-} E_BUMPSIDE;
+typedef enum E_BUMPSIDE { BUMP_RIGHT = 0, BUMP_LEFT = 1, BUMP_DOWN = 2, BUMP_UP = 3 } E_BUMPSIDE;
 
 /* Steps of the light of a bumper */
-typedef enum E_BUMPSTEP {
-    BFS_FIRST = 0,
-    BFS_BLINK = 1,
-    BFS_LAST = 2
-} E_BUMPSTEP;
+typedef enum E_BUMPSTEP { BFS_FIRST = 0, BFS_BLINK = 1, BFS_LAST = 2 } E_BUMPSTEP;
 
 /* iBonusState */
-typedef enum E_BONUSSTATE {
-    BNS_NONE = 0,
-    BNS_INTRO = 1,
-    BNS_RUNNING = 2,
-    BNS_TIME_UP = 3,
-    BNS_WON = 4
-} E_BONUSSTATE;
+typedef enum E_BONUSSTATE { BNS_NONE = 0, BNS_INTRO = 1, BNS_RUNNING = 2, BNS_TIME_UP = 3, BNS_WON = 4 } E_BONUSSTATE;
 
 /* Flags of a suction tube */
 #define STF_PUSH 1 /* blows Gex away instead of pulling him in */
@@ -1508,23 +1418,14 @@ typedef enum E_MENUCOMMAND {
     MTC_DESELECT = 4,
     MTC_RESET_COLOURS = 8,
     MTC_GET_ABOVE = 0x10, /* returns the id of the text above */
-    MTC_GET_BELOW = 0x20  /* returns the id of the text below */
+    MTC_GET_BELOW = 0x20 /* returns the id of the text below */
 } E_MENUCOMMAND;
 
 /* Texts of the title menu */
-typedef enum E_TITLEITEM {
-    TITLE_START = 1,
-    TITLE_EXIT = 2,
-    TITLE_PASSWORD = 3,
-    TITLE_PASSWORD_HELP = 4
-} E_TITLEITEM;
+typedef enum E_TITLEITEM { TITLE_START = 1, TITLE_EXIT = 2, TITLE_PASSWORD = 3, TITLE_PASSWORD_HELP = 4 } E_TITLEITEM;
 
 /* gob_state of the title screen */
-typedef enum E_TITLESTATE {
-    TTS_WAIT,
-    TTS_LOGO,
-    TTS_LOGO_AND_GEX
-} E_TITLESTATE;
+typedef enum E_TITLESTATE { TTS_WAIT, TTS_LOGO, TTS_LOGO_AND_GEX } E_TITLESTATE;
 
 /* Pictures of the title screen object */
 #define TITLE_FRAME_GEX 3
@@ -1575,45 +1476,25 @@ typedef enum E_OPTIONSANIM {
 #define PWB_CARTOON2 2
 
 /* Password: state of level 8 (cartoon 2) */
-typedef enum E_PASSCARTOON2 {
-    PWC_CLOSED,
-    PWC_FINISHED,
-    PWC_OPEN
-} E_PASSCARTOON2;
+typedef enum E_PASSCARTOON2 { PWC_CLOSED, PWC_FINISHED, PWC_OPEN } E_PASSCARTOON2;
 
 /* Lowest bits of mb_state of a message box. The upper half is the height of a line of text */
-typedef enum E_MSGBOXSTATE {
-    MBS_CLOSED,
-    MBS_NEW,
-    MBS_GROWS,
-    MBS_OPEN,
-    MBS_SHRINKS,
-    MBS_JUST_CLOSED
-} E_MSGBOXSTATE;
+typedef enum E_MSGBOXSTATE { MBS_CLOSED, MBS_NEW, MBS_GROWS, MBS_OPEN, MBS_SHRINKS, MBS_JUST_CLOSED } E_MSGBOXSTATE;
 #define MBS_MASK 0xfU
 #define MBS_TOUCHED 0x10U
 #define MBS_UNUSED_BITS 0xf0000000
 
 /* MsgBoxSplitLine */
-typedef enum E_MSGBOXLINE {
-    MBL_LAST = 1,
-    MBL_NORMAL = 2,
-    MBL_CENTRED = 4
-} E_MSGBOXLINE;
+typedef enum E_MSGBOXLINE { MBL_LAST = 1, MBL_NORMAL = 2, MBL_CENTRED = 4 } E_MSGBOXLINE;
 
 #define MSGBOX_STYLE_PICTURE 4
 /* Letters in a message box */
 #define MSGBOX_LETTER_HEIGHT 7
 
 /* Sun snake: its parts. All others are parts of the body */
-typedef enum E_SNAKEPART {
-    SNP_HEAD = 0,
-    SNP_WINGS = 2,
-    SNP_TAIL = 7,
-    NUM_SNAKE_PARTS
-} E_SNAKEPART;
+typedef enum E_SNAKEPART { SNP_HEAD = 0, SNP_WINGS = 2, SNP_TAIL = 7, NUM_SNAKE_PARTS } E_SNAKEPART;
 #define SNAKE_CONTROLLER 3 /* snk_role */
-#define SNA_DEBRIS 3       /* animation of the splinters */
+#define SNA_DEBRIS 3 /* animation of the splinters */
 #define NUM_SNAKE_HOLES 100
 #define MAX_VISIBLE_HOLES 5
 #define SNAKE_MAX_HEIGHT 96 /* pixels above the wall, for the shadow */
@@ -1629,7 +1510,7 @@ typedef enum E_SNAKESTAGE {
 
 /* iSunSnakeState */
 typedef enum E_SNAKESTATE {
-    SSS_HUNT,       /* chooses two holes */
+    SSS_HUNT, /* chooses two holes */
     SSS_JUMP,
     SSS_WAIT,
     SSS_FIRST_JUMP,
@@ -1640,19 +1521,13 @@ typedef enum E_SNAKESTATE {
 } E_SNAKESTATE;
 
 /* Rez: animations of the things that belong to him */
-typedef enum E_REZANIM {
-    RZA_BOMB_BURST = 12,
-    RZA_BOMB = 13,
-    RZA_REMOTE = 14,
-    RZA_BOLT = 17,
-    RZA_BEAM = 18
-} E_REZANIM;
+typedef enum E_REZANIM { RZA_BOMB_BURST = 12, RZA_BOMB = 13, RZA_REMOTE = 14, RZA_BOLT = 17, RZA_BEAM = 18 } E_REZANIM;
 
 /* rez_order: orders of his script to the code */
 typedef enum E_REZORDER {
     RZO_THROW_REMOTE = 1,
     RZO_DROP_BOMB = 2, /* rez_orderValue = x */
-    RZO_SHOOT = 3,     /* direction 1 to 3 */
+    RZO_SHOOT = 3, /* direction 1 to 3 */
     RZO_REMOTE_IS_BACK = 4,
     RZO_COUNT_VAR_1 = 5, /* iScriptVar1 counts the ticks from now on */
     RZO_COUNT_VAR_2 = 6,
@@ -1707,14 +1582,7 @@ typedef enum E_BOSSSTATE {
 #define NUM_ZOOM_HISTORY 16
 
 /* Order of the three objects a, b, c on one axis, the smallest position first */
-typedef enum E_ZOOMORDER {
-    ZO_ABC = 1,
-    ZO_ACB,
-    ZO_BAC,
-    ZO_BCA,
-    ZO_CAB,
-    ZO_CBA
-} E_ZOOMORDER;
+typedef enum E_ZOOMORDER { ZO_ABC = 1, ZO_ACB, ZO_BAC, ZO_BCA, ZO_CAB, ZO_CBA } E_ZOOMORDER;
 
 /* The axis that needs the larger zoom */
 typedef enum E_ZOOMAXIS {
@@ -1739,10 +1607,7 @@ typedef enum E_MORORDER {
 } E_MORORDER;
 
 /* mor_answer: tells the script how far the code is */
-typedef enum E_MORANSWER {
-    MOA_SKULLS_FLY = 200,
-    MOA_DONE = 201
-} E_MORANSWER;
+typedef enum E_MORANSWER { MOA_SKULLS_FLY = 200, MOA_DONE = 201 } E_MORANSWER;
 
 #define NUM_SKULLS 6
 #define SKULL_ANGLE_STEP (DEGREES(360) / NUM_SKULLS + 1)
@@ -1750,19 +1615,14 @@ typedef enum E_MORANSWER {
 #define SKULL_FRAME_EMPTY 0
 #define SKULL_FRAME_WHOLE 1
 #define SKULL_START_RADIUS GEX_POS(24)
-#define SKULL_MAX_TILT 52                /* angle 0-255 */
+#define SKULL_MAX_TILT 52 /* angle 0-255 */
 #define SKULLS_BELOW_SCREEN GEX_POS(220) /* iSkullOffsetY */
 #define NUM_WHEEL_FRAMES 10
 /* Speed of a standing wheel. Not 0: then the camera would follow Gex (iAutoscrollSpeedX) */
 #define WHEEL_STANDS 1
 
 /* iTurtlePath: paths of the neck of Toxic Turtle (index of aiTurtleReachX/Y) */
-typedef enum E_TURTLEPATH {
-    TNP_STRAIGHT = 1,
-    TNP_UP = 2,
-    TNP_DOWN_FORWARD = 3,
-    TNP_DOWN = 4
-} E_TURTLEPATH;
+typedef enum E_TURTLEPATH { TNP_STRAIGHT = 1, TNP_UP = 2, TNP_DOWN_FORWARD = 3, TNP_DOWN = 4 } E_TURTLEPATH;
 #define NUM_NECK_PARTS 10
 /* Animations */
 #define TTA_HEAD 12
@@ -1808,7 +1668,7 @@ typedef enum E_LOADSTEP {
 
 #define NUM_LEVEL_TILES 700
 #define SECTOR_SIZE 2048
-#define BLOCK_ANIM_END 0xffff     /* blk_tileID at the end of a list of blocks */
+#define BLOCK_ANIM_END 0xffff /* blk_tileID at the end of a list of blocks */
 #define VALUE_IS_POINTER 0x80000000 /* flag in the type of the start values of an object */
 /* Objects are created and removed that far outside of the screen */
 #define OBJECT_INTRO_DISTANCE GEX_POS(160)
@@ -1819,14 +1679,7 @@ typedef enum E_LOADSTEP {
 #define SEQUENCE_CREDITS 68
 
 /* Colour of PAL_RgbToHsv and PAL_HsvToRgb */
-enum E_COLOURPART {
-    COL_R = 0,
-    COL_G = 1,
-    COL_B = 2,
-    COL_HUE = 3,
-    COL_SATURATION = 4,
-    COL_VALUE = 5
-};
+enum E_COLOURPART { COL_R = 0, COL_G = 1, COL_B = 2, COL_HUE = 3, COL_SATURATION = 4, COL_VALUE = 5 };
 
 /* Index of aiCoarseAngles */
 #define COA_RIGHT 1

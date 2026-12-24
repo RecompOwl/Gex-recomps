@@ -371,7 +371,7 @@ struct BlockLoad {
     int bld_unused;
 };
 
-/* Read of one 0x2000-byte block */
+/* Read of one block */
 struct BlockRead {
     BlockLoad *brd_load;
     void *brd_block;

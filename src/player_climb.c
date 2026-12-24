@@ -1,8 +1,8 @@
 #include "gex.h"
 
 /* 0x411160
-   Begin of SideCrawl (0x3D): clinging to a wall (group 0x49 frame 4), snapped to the tile edge; on a climb
-   object PlatSideCrawl; sound 0x6b */
+   Begin of SideCrawl: clinging to a wall, snapped to the tile edge; on a climb
+   object PlatSideCrawl; sound SFX_CRAWL_STEP */
 void InitPlayerSideCrawl(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -100,7 +100,7 @@ static bool PlayerCrawlsIntoFloor(int x, int y)
 }
 
 /* 0x411380
-   PlatSideCrawl (0x50): crawl on pClimbObject (moves with it): to its ends Getup/Outside90, into tiles
+   PlatSideCrawl: crawl on pClimbObject (moves with it): to its ends Getup/Outside90, into tiles
    Inside90; falls when it is gone */
 void PlayerPlatSideCrawl(GXPlayer *player)
 {
@@ -273,7 +273,7 @@ void PlayerPlatSideCrawl(GXPlayer *player)
 }
 
 /* 0x411A40
-   Begin of PlatSideCrawl (0x50): clinging to a climb object (group 0x49 frame 4), sound 0x6b */
+   Begin of PlatSideCrawl: clinging to a climb object, sound SFX_CRAWL_STEP */
 void InitPlayerPlatSideCrawl(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -288,7 +288,7 @@ void InitPlayerPlatSideCrawl(GXPlayer *player)
 }
 
 /* 0x411A90
-   SideInside45Trans (0x3E): 4 frames moved by aSideIn45Steps, then the new orientation and SideCrawl */
+   SideInside45Trans: 4 frames moved by aSideIn45Steps, then the new orientation and SideCrawl */
 void PlayerSideInside45Trans(GXPlayer *player)
 {
     uint orient;
@@ -318,7 +318,7 @@ void PlayerSideInside45Trans(GXPlayer *player)
 }
 
 /* 0x411B90
-   Begin of SideInside45Trans (0x3E): crawling into a 45-degree slope (group 0x4f) */
+   Begin of SideInside45Trans: crawling into a 45-degree slope */
 void InitPlayerSideInside45Trans(GXPlayer *player)
 {
     uint orient;
@@ -337,19 +337,19 @@ void InitPlayerSideInside45Trans(GXPlayer *player)
 }
 
 /* 0x411C40
-   SideInside45TransBackward (0x3F): unused in this build (empty) */
+   SideInside45TransBackward: unused in this build (empty) */
 void PlayerSideInside45TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x411C50
-   Begin of SideInside45TransBackward (0x3F): unused in this build (empty) */
+   Begin of SideInside45TransBackward: unused in this build (empty) */
 void InitPlayerSideInside45TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x411C60
-   SideOutside45Trans (0x40): 4 frames moved by aSideOut45Steps, then the new orientation and SideCrawl */
+   SideOutside45Trans: 4 frames moved by aSideOut45Steps, then the new orientation and SideCrawl */
 void PlayerSideOutside45Trans(GXPlayer *player)
 {
     uint orient;
@@ -379,7 +379,7 @@ void PlayerSideOutside45Trans(GXPlayer *player)
 }
 
 /* 0x411D70
-   Begin of SideOutside45Trans (0x40): crawling over a 45-degree edge (group 0x50) */
+   Begin of SideOutside45Trans: crawling over a 45-degree edge */
 void InitPlayerSideOutside45Trans(GXPlayer *player)
 {
     uint orient;
@@ -398,19 +398,19 @@ void InitPlayerSideOutside45Trans(GXPlayer *player)
 }
 
 /* 0x411E20
-   SideOutside45TransBackward (0x41): unused in this build (empty) */
+   SideOutside45TransBackward: unused in this build (empty) */
 void PlayerSideOutside45TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x411E30
-   Begin of SideOutside45TransBackward (0x41): unused in this build (empty) */
+   Begin of SideOutside45TransBackward: unused in this build (empty) */
 void InitPlayerSideOutside45TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x411E40
-   SideInside90Trans (0x42): concave corner: 4 frames moved by aSideIn90Steps, then the new orientation,
+   SideInside90Trans: concave corner: 4 frames moved by aSideIn90Steps, then the new orientation,
    snapped to the tile or climb object (gob_work4/5), and SideCrawl */
 void PlayerSideInside90Trans(GXPlayer *player)
 {
@@ -457,7 +457,7 @@ void PlayerSideInside90Trans(GXPlayer *player)
 }
 
 /* 0x411FD0
-   Begin of SideInside90Trans (0x42), never used: only prints 'Error:InitPlayerSideInside90Trans, invalid'. The
+   Begin of SideInside90Trans, never used: only prints 'Error:InitPlayerSideInside90Trans, invalid'. The
    real begin is StartPlayerSideInside90Trans
    [OFFICIAL_STRING] */
 void InitPlayerSideInside90Trans(GXPlayer *player)
@@ -541,19 +541,19 @@ void StartPlayerSideInside90TransOnObject(GXPlayer *player, int alongX, int alon
 }
 
 /* 0x412270
-   SideInside90TransBackward (0x43): unused in this build (empty) */
+   SideInside90TransBackward: unused in this build (empty) */
 void PlayerSideInside90TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x412280
-   Begin of SideInside90TransBackward (0x43): unused in this build (empty) */
+   Begin of SideInside90TransBackward: unused in this build (empty) */
 void InitPlayerSideInside90TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x412290
-   SideOutside90Trans (0x44): 4 frames moved by aSideOut90Steps, then the new orientation and SideCrawl */
+   SideOutside90Trans: 4 frames moved by aSideOut90Steps, then the new orientation and SideCrawl */
 void PlayerSideOutside90Trans(GXPlayer *player)
 {
     uint orient;
@@ -591,7 +591,7 @@ void PlayerSideOutside90Trans(GXPlayer *player)
 }
 
 /* 0x4123C0
-   Begin of SideOutside90Trans (0x44): crawling round a convex corner (group 0x52), tile or climb object corner */
+   Begin of SideOutside90Trans: crawling round a convex corner, tile or climb object corner */
 void InitPlayerSideOutside90Trans(GXPlayer *player)
 {
     uint orient;
@@ -615,19 +615,19 @@ void InitPlayerSideOutside90Trans(GXPlayer *player)
 }
 
 /* 0x4124A0
-   SideOutside90TransBackward (0x45): unused in this build (empty) */
+   SideOutside90TransBackward: unused in this build (empty) */
 void PlayerSideOutside90TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x4124B0
-   Begin of SideOutside90TransBackward (0x45): unused in this build (empty) */
+   Begin of SideOutside90TransBackward: unused in this build (empty) */
 void InitPlayerSideOutside90TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x4124C0
-   SideGetup (0x46): climb-up frames moved by aSideGetupX/Y; then Stand (on pClimbObject as platform) */
+   SideGetup: climb-up frames moved by aSideGetupX/Y; then Stand (on pClimbObject as platform) */
 void PlayerSideGetup(GXPlayer *player)
 {
     int dx;
@@ -661,7 +661,7 @@ void PlayerSideGetup(GXPlayer *player)
 }
 
 /* 0x4125B0
-   Begin of SideGetup (0x46): climbing up from a wall onto the floor above (group 0x4d) */
+   Begin of SideGetup: climbing up from a wall onto the floor above */
 void InitPlayerSideGetup(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -678,7 +678,7 @@ void InitPlayerSideGetup(GXPlayer *player)
 }
 
 /* 0x412630
-   SideUTurn (0x47): 4 turn frames, then the aSideUTurnOrient orientation and SideCrawl; jump leaves */
+   SideUTurn: 4 turn frames, then the aSideUTurnOrient orientation and SideCrawl; jump leaves */
 void PlayerSideUTurn(GXPlayer *player)
 {
     uint orient;
@@ -709,7 +709,7 @@ void PlayerSideUTurn(GXPlayer *player)
 }
 
 /* 0x412750
-   Begin of SideUTurn (0x47): turning round on a wall (group 0x4e); gob_work1 = orientation | UTURN_NUDGE when
+   Begin of SideUTurn: turning round on a wall; gob_work1 = orientation | UTURN_NUDGE when
    Gex must move away from a corner */
 void InitPlayerSideUTurn(GXPlayer *player)
 {
@@ -736,13 +736,13 @@ void InitPlayerSideUTurn(GXPlayer *player)
 }
 
 /* 0x412800
-   PlatSideGetup (0x4F): unused in this build (empty) */
+   PlatSideGetup: unused in this build (empty) */
 void PlayerPlatSideGetup(GXPlayer *player)
 {
 }
 
 /* 0x412810
-   Begin of PlatSideGetup (0x4F): unused: only sets the state */
+   Begin of PlatSideGetup: unused: only sets the state */
 void InitPlayerPlatSideGetup(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -751,13 +751,13 @@ void InitPlayerPlatSideGetup(GXPlayer *player)
 }
 
 /* 0x412830
-   PlatSideOutside90Trans (0x51): unused in this build (empty) */
+   PlatSideOutside90Trans: unused in this build (empty) */
 void PlayerPlatSideOutside90Trans(GXPlayer *player)
 {
 }
 
 /* 0x412840
-   Begin of PlatSideOutside90Trans (0x51): unused: only sets the state */
+   Begin of PlatSideOutside90Trans: unused: only sets the state */
 void InitPlayerPlatSideOutside90Trans(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -766,19 +766,19 @@ void InitPlayerPlatSideOutside90Trans(GXPlayer *player)
 }
 
 /* 0x412860
-   PlatSideOutside90TransBackward (0x52): unused in this build (empty) */
+   PlatSideOutside90TransBackward: unused in this build (empty) */
 void PlayerPlatSideOutside90TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x412870
-   Begin of PlatSideOutside90TransBackward (0x52): unused in this build (empty) */
+   Begin of PlatSideOutside90TransBackward: unused in this build (empty) */
 void InitPlayerPlatSideOutside90TransBackward(GXPlayer *player)
 {
 }
 
 /* 0x412880
-   SideTongueLash (0x3A): wall tongue, 12 frames, then SideCrawl or SideSwallow; tail SideSpin, jump leaves */
+   SideTongueLash: wall tongue, 12 frames, then SideCrawl or SideSwallow; tail SideSpin, jump leaves */
 void PlayerSideTongueLash(GXPlayer *player)
 {
     if ((abPadPressed.tail == 0 && abPadPressed.jump == 0) || abPadPressed.tongue != 0) {
@@ -816,7 +816,7 @@ void PlayerSideTongueLash(GXPlayer *player)
 }
 
 /* 0x412960
-   Begin of SideTongueLash (0x3A): tongue on a wall (group 0x4a); holding away from the wall uses
+   Begin of SideTongueLash: tongue on a wall; holding away from the wall uses
    SideTongueLash90 */
 void InitPlayerSideTongueLash(GXPlayer *player)
 {
@@ -863,7 +863,7 @@ int PlayerFaceInputAngle(GXPlayer *player)
 }
 
 /* 0x412A50
-   FaceSpin (0x33): face spin wind-up, hitboxes on, breaks tiles; then FaceSpinAround; jump or bScriptNoCrawl
+   FaceSpin: face spin wind-up, hitboxes on, breaks tiles; then FaceSpinAround; jump or bScriptNoCrawl
    leaves the wall */
 void PlayerFaceSpin(GXPlayer *player)
 {
@@ -892,7 +892,7 @@ void PlayerFaceSpin(GXPlayer *player)
 }
 
 /* 0x412AF0
-   Begin of FaceSpin (0x33): tail spin wind-up on a face wall (group 0x45) */
+   Begin of FaceSpin: tail spin wind-up on a face wall */
 void InitPlayerFaceSpin(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -907,13 +907,13 @@ void InitPlayerFaceSpin(GXPlayer *player)
 }
 
 /* 0x412B30
-   FaceWiggle (0x36): unused (empty) */
+   FaceWiggle: unused (empty) */
 void PlayerFaceWiggle(GXPlayer *player)
 {
 }
 
 /* 0x412B40
-   Begin of FaceWiggle (0x36): unused (empty) */
+   Begin of FaceWiggle: unused (empty) */
 void InitPlayerFaceWiggle(GXPlayer *player)
 {
 }
@@ -978,8 +978,8 @@ void PlayerFaceSpinAround(GXPlayer *player)
 }
 
 /* 0x412D00
-   Begin of FaceSpinAround (0x34): face spin: saves the angle and position (gob_work4/5), nudges onto the wall,
-   spin sound 0x67 */
+   Begin of FaceSpinAround: face spin: saves the angle and position (gob_work4/5), nudges onto the wall,
+   spin sound SFX_TAIL_SPIN */
 void InitPlayerFaceSpinAround(GXPlayer *player)
 {
     int dx;
@@ -1047,7 +1047,7 @@ void PlayerFaceUnspin(GXPlayer *player)
 }
 
 /* 0x412EE0
-   Begin of FaceUnspin (0x35): end of the face spin (group 0x45 frame 5): ends facing the held direction */
+   Begin of FaceUnspin: end of the face spin: ends facing the held direction */
 void InitPlayerFaceUnspin(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1061,7 +1061,7 @@ void InitPlayerFaceUnspin(GXPlayer *player)
 }
 
 /* 0x412F40
-   SideTongueLash90 (0x3B): tongue out from the wall at half speed, 7 frames */
+   SideTongueLash90: tongue out from the wall at half speed, 7 frames */
 void PlayerSideTongueLash90(GXPlayer *player)
 {
     if ((abPadPressed.tail == 0 && abPadPressed.jump == 0) || abPadPressed.tongue != 0) {
@@ -1104,8 +1104,8 @@ void PlayerSideTongueLash90(GXPlayer *player)
 }
 
 /* 0x413050
-   Begin of SideTongueLash90 (0x3B): tongue straight out from the wall (group 0x53); short version at a 0x57
-   tile */
+   Begin of SideTongueLash90: tongue straight out from the wall; short version at a
+   TA_TIGHT tile */
 void InitPlayerSideTongueLash90(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1165,8 +1165,8 @@ void PlayerSideSpin(GXPlayer *player)
 }
 
 /* 0x413170
-   Begin of SideSpin (0x48): tail on a wall: towards the wall SideSlap, away from it SideTailWhap, else a spin
-   (group 0x55) */
+   Begin of SideSpin: tail on a wall: towards the wall SideSlap, away from it SideTailWhap, else a spin
+   */
 void InitPlayerSideSpin(GXPlayer *player)
 {
     int wallDirCw;
@@ -1229,7 +1229,7 @@ void PlayerSideSpinAround(GXPlayer *player)
 }
 
 /* 0x413350
-   Begin of SideSpinAround (0x49): wall spin (group 0x55 frame 3), sound 0x67 */
+   Begin of SideSpinAround: wall spin, sound SFX_TAIL_SPIN */
 void InitPlayerSideSpinAround(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1257,7 +1257,7 @@ void PlayerSideUnspin(GXPlayer *player)
 }
 
 /* 0x413470
-   Begin of SideUnspin (0x4A): end of the wall spin (group 0x55 frame 9) */
+   Begin of SideUnspin: end of the wall spin */
 void InitPlayerSideUnspin(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1289,7 +1289,7 @@ void PlayerSideSlap(GXPlayer *player)
 }
 
 /* 0x4135A0
-   Begin of SideSlap (0x4B): tail slap into the wall (group 0x4b), voice 0x47 or sound 0x66 */
+   Begin of SideSlap: tail slap into the wall, voice VS_TAIL_ATTACK or sound SFX_TAIL_WHIP */
 void InitPlayerSideSlap(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1321,7 +1321,7 @@ void PlayerSideTailWhap(GXPlayer *player)
 }
 
 /* 0x4136D0
-   Begin of SideTailWhap (0x4C): tail whip away from the wall (group 0x4c), voice 0x47 or sound 0x66 */
+   Begin of SideTailWhap: tail whip away from the wall, voice VS_TAIL_ATTACK or sound SFX_TAIL_WHIP */
 void InitPlayerSideTailWhap(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1337,7 +1337,7 @@ void InitPlayerSideTailWhap(GXPlayer *player)
 }
 
 /* 0x413730
-   SideJump (0x4D): flies off the wall at a fixed speed, spinning upright; 3 frames then Falling; lands in
+   SideJump: flies off the wall at a fixed speed, spinning upright; 3 frames then Falling; lands in
    StopFall */
 void PlayerSideJump(GXPlayer *player)
 {
@@ -1390,7 +1390,7 @@ void PlayerSideJump(GXPlayer *player)
 }
 
 /* 0x4138B0
-   Begin of SideJump (0x4D): leap off a wall (group 0x56) in the held direction (aSideJump), voice VS_SIDE_JUMP;
+   Begin of SideJump: leap off a wall in the held direction (aSideJump), voice VS_SIDE_JUMP;
    x1.5 with speed; at a TA_TIGHT tile still on the wall: refused */
 void InitPlayerSideJump(GXPlayer *player)
 {
@@ -1451,7 +1451,7 @@ void InitPlayerSideJump(GXPlayer *player)
 }
 
 /* 0x413AC0
-   FaceTongueLash (0x2F): face-wall tongue at half speed; 8 frames then FaceStick or FaceSwallow; tail
+   FaceTongueLash: face-wall tongue at half speed; 8 frames then FaceStick or FaceSwallow; tail
    FaceSpin, jump leaves */
 void PlayerFaceTongueLash(GXPlayer *player)
 {
@@ -1489,7 +1489,7 @@ void PlayerFaceTongueLash(GXPlayer *player)
 }
 
 /* 0x413BA0
-   Begin of FaceTongueLash (0x2F): tongue on a face wall (group 0x44) */
+   Begin of FaceTongueLash: tongue on a face wall */
 void InitPlayerFaceTongueLash(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1503,7 +1503,7 @@ void InitPlayerFaceTongueLash(GXPlayer *player)
 }
 
 /* 0x413BE0
-   TailBounce (0x03): tail spring frames 3-8 with hitboxes on and tile breaking, then BounceRise */
+   TailBounce: tail spring frames 3-8 with hitboxes on and tile breaking, then BounceRise */
 void PlayerTailBounce(GXPlayer *player)
 {
     bAltHitboxActive = 1;
@@ -1527,8 +1527,8 @@ void PlayerTailBounce(GXPlayer *player)
 }
 
 /* 0x413C80
-   Begin of TailBounce (0x03): bounce dive landing (group 0x2e frame 3): stops, puffs both sides, voice 0x14 or
-   sound 0x69, bPlayerLanded */
+   Begin of TailBounce: bounce dive landing: stops, puffs both sides, voice VS_TAIL_BOUNCE or
+   sound SFX_TAIL_BOUNCE, bPlayerLanded */
 void InitPlayerTailBounce(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1553,7 +1553,7 @@ void InitPlayerTailBounce(GXPlayer *player)
 }
 
 /* 0x413D60
-   BounceFall (0x04): bounce dive while down is held: hitboxes on; hitting a breakable tile or the ground
+   BounceFall: bounce dive while down is held: hitboxes on; hitting a breakable tile or the ground
    springs (TailBounce / StopFall); releasing down -> BounceUnFall */
 void PlayerBounceFall(GXPlayer *player)
 {
@@ -1594,7 +1594,7 @@ void PlayerBounceFall(GXPlayer *player)
 }
 
 /* 0x413E60
-   Begin of BounceFall (0x04): bounce dive (group 0x2e), frame from the fall speed */
+   Begin of BounceFall: bounce dive, frame from the fall speed */
 void InitPlayerBounceFall(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1615,14 +1615,14 @@ void InitPlayerBounceFall(GXPlayer *player)
 }
 
 /* 0x413ED0
-   BounceUnFall (0x59): goes straight to Fall */
+   BounceUnFall: goes straight to Fall */
 void PlayerBounceUnFall(GXPlayer *player)
 {
     InitPlayerFall(player);
 }
 
 /* 0x413EE0
-   Begin of BounceUnFall (0x59): bounce dive cancelled */
+   Begin of BounceUnFall: bounce dive cancelled */
 void InitPlayerBounceUnFall(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1632,7 +1632,7 @@ void InitPlayerBounceUnFall(GXPlayer *player)
 }
 
 /* 0x413F10
-   BounceRise (0x05): rising after a bounce; down held when falling again dives again (BounceFall), else Fall;
+   BounceRise: rising after a bounce; down held when falling again dives again (BounceFall), else Fall;
    lands in Stand */
 void PlayerBounceRise(GXPlayer *player)
 {
@@ -1673,7 +1673,7 @@ void PlayerBounceRise(GXPlayer *player)
 }
 
 /* 0x414030
-   Begin of BounceRise (0x05): bounce spring: yVel -10 px (-14 with up+jump held) for 5 frames, adds the
+   Begin of BounceRise: bounce spring: yVel -10 px (-14 with up+jump held) for 5 frames, adds the
    platform speed */
 void InitPlayerBounceRise(GXPlayer *player)
 {
@@ -1708,7 +1708,7 @@ void InitPlayerBounceRise(GXPlayer *player)
 }
 
 /* 0x4140F0
-   AirToSideCrawl (0x37): 5 frames, then SideCrawl */
+   AirToSideCrawl: 5 frames, then SideCrawl */
 void PlayerAirToSideCrawl(GXPlayer *player)
 {
     player->gob_work0++;
@@ -1723,7 +1723,7 @@ void PlayerAirToSideCrawl(GXPlayer *player)
 }
 
 /* 0x414130
-   Begin of AirToSideCrawl (0x37): grabbing a wall from the air (group 0x59), snapped to the wall ('Bad Initial
+   Begin of AirToSideCrawl: grabbing a wall from the air, snapped to the wall ('Bad Initial
    Side Stick Angle') */
 void InitPlayerAirToSideCrawl(GXPlayer *player)
 {
@@ -1761,7 +1761,7 @@ void InitPlayerAirToSideCrawl(GXPlayer *player)
 }
 
 /* 0x414240
-   PlatAirToSideCrawl (0x4E): follows the climb object for 5 frames, then PlatSideCrawl */
+   PlatAirToSideCrawl: follows the climb object for 5 frames, then PlatSideCrawl */
 void PlayerPlatAirToSideCrawl(GXPlayer *player)
 {
     PlayerFollowClimbObject(player);
@@ -1777,7 +1777,7 @@ void PlayerPlatAirToSideCrawl(GXPlayer *player)
 }
 
 /* 0x414290
-   Begin of PlatAirToSideCrawl (0x4E): grabbing a climb object from the air (group 0x59) */
+   Begin of PlatAirToSideCrawl: grabbing a climb object from the air */
 void InitPlayerPlatAirToSideCrawl(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1797,7 +1797,7 @@ void InitPlayerPlatAirToSideCrawl(GXPlayer *player)
 }
 
 /* 0x414330
-   AirToFaceCrawl (0x38): 4 frames, then FaceStick */
+   AirToFaceCrawl: 4 frames, then FaceStick */
 void PlayerAirToFaceCrawl(GXPlayer *player)
 {
     player->gob_work0++;
@@ -1812,7 +1812,7 @@ void PlayerAirToFaceCrawl(GXPlayer *player)
 }
 
 /* 0x414370
-   Begin of AirToFaceCrawl (0x38): jumping onto a face wall (group 0x5b): sprite raised 32 px */
+   Begin of AirToFaceCrawl: jumping onto a face wall: sprite raised 32 px */
 void InitPlayerAirToFaceCrawl(GXPlayer *player)
 {
     PlayerBeginState(player);
@@ -1825,7 +1825,7 @@ void InitPlayerAirToFaceCrawl(GXPlayer *player)
 }
 
 /* 0x4143B0
-   FaceCrawlToAir (0x39): flies off the face wall at a fixed speed for 3 frames, then Falling; lands in
+   FaceCrawlToAir: flies off the face wall at a fixed speed for 3 frames, then Falling; lands in
    StopFall */
 void PlayerFaceCrawlToAir(GXPlayer *player)
 {
@@ -1867,7 +1867,7 @@ void PlayerFaceCrawlToAir(GXPlayer *player)
 }
 
 /* 0x4144E0
-   Begin of FaceCrawlToAir (0x39): jumping off a face wall (group 0x5a) in the held direction (x 4 px, y 2/4/8
+   Begin of FaceCrawlToAir: jumping off a face wall in the held direction (x 4 px, y 2/4/8
    px; x1.5 with speed) */
 void InitPlayerFaceCrawlToAir(GXPlayer *player)
 {
