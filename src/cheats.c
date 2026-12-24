@@ -5,40 +5,18 @@
 void M1_CheatKeyTyped(char key)
 {
     char *word;
-    char *typed;
-    int n;
-    uint cheat;
-    char c;
+    char lowerKey;
+    int cheat;
 
-    typed = acCheatKeys + 63;
-    word = acCheatKeys + 62;
-    for (n = 0; n < 63; n++) {
-        /* Shift the typed keys by one; newest key first, so the words are stored backwards */
-        c = *word;
-        word--;
-        *typed = c;
-        typed--;
-    }
-    n = tolower((int)key);
+    /* The newest key comes first, so the cheat words are stored backwards */
+    memmove(acCheatKeys + 1, acCheatKeys, sizeof(acCheatKeys) - 1);
+    lowerKey = (char)tolower((int)key);
     u8CheatToActivate = CHEAT_NONE;
-    acCheatKeys[0] = (char)n;
-    for (cheat = 0; cheat < 11; cheat++) {
-        /* Compare with all 11 words; 0xb = no cheat */
-        typed = acCheatKeys;
+    acCheatKeys[0] = lowerKey;
+    for (cheat = 0; cheat < (int)_countof(apszCheatWords); cheat++) {
         word = apszCheatWords[cheat];
-        if (*word == '\0') {
+        if (strncmp(word, acCheatKeys, strlen(word)) == 0) {
             u8CheatToActivate = (E_CHEAT)cheat;
-        }
-        else {
-            for (; *word != '\0'; word++) {
-                if (*word != *typed) {
-                    break;
-                }
-                typed++;
-            }
-            if (*word == '\0') {
-                u8CheatToActivate = (E_CHEAT)cheat;
-            }
         }
     }
 }

@@ -24,7 +24,7 @@ void GXINP_ReadPads(void)
     bits = ReadController(0);
     uPadState = bits;
     RemapInputBits(bits, abPadMap, (byte *)&abPadHeld);
-    iPadDirection = (int)abPadDirection[bits & 0xf];
+    iPadDirection = (int)abPadDirection[bits & PADDIR_MASK];
     newBits = FilterInputForJustOn(0, bits);
     RemapInputBits(newBits, abPadMap, (byte *)&abPadPressed);
     uJumpHeld = (uint)(byte)abPadHeld.jump;

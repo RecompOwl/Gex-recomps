@@ -82,7 +82,7 @@ void MsgBoxInit(MsgBox *obj)
     else {
         /* Own graphics = picture of the box; the font comes from the object table */
         obj->mb_picture = loadData;
-        obj->mb_font = paObjectLoadDataTable[((uint)obj->mb_font & 0xffff) - 1].gte_loadData;
+        obj->mb_font = paObjectLoadDataTable[WIRED_ENTRY((uint)obj->mb_font) - 1].gte_loadData;
     }
     obj->gob_objectLoadData = obj->mb_font;
 }

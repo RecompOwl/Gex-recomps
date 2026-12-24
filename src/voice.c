@@ -12,16 +12,16 @@ void SND_VoiceClearPool(void)
 }
 
 /* 0x41F860
-   Ring of the 32 newest clips that may be loaded next, each with its situation */
+   Ring of the newest clips that may be loaded next, each with its situation */
 void SND_VoiceAddCandidate(int fileNo, int vsit)
 {
     aiVoiceCandidateFile[iVoiceCandidateHead] = fileNo;
     aiVoiceCandidateSituation[iVoiceCandidateHead] = vsit;
     iVoiceCandidateHead++;
-    if (iVoiceCandidateHead >= 32) {
+    if (iVoiceCandidateHead >= (int)_countof(aiVoiceCandidateFile)) {
         iVoiceCandidateHead = 0;
     }
-    if (nVoiceCandidates < 32) {
+    if (nVoiceCandidates < (int)_countof(aiVoiceCandidateFile)) {
         nVoiceCandidates++;
     }
 }
@@ -33,7 +33,7 @@ void SND_VoiceOnPlay(void)
 }
 
 /* 0x41F8C0
-   Makes all clips of a voice situation (0..0x76) candidates */
+   Makes all clips of a voice situation candidates */
 void SND_VoiceAddSituation(int vsit)
 {
     ushort *clips;
@@ -45,7 +45,7 @@ void SND_VoiceAddSituation(int vsit)
         return;
     }
     situation = iVoiceSituationOverride != 0 ? iVoiceSituationOverride : vsit;
-    if (situation <= 0 || situation > 118) {
+    if (situation <= 0 || situation >= (int)_countof(apVoiceSituationClips)) {
         DEBUG_PrintToDebugger("ERROR: vsit #%ld out of range!!!\n", situation);
         return;
     }
@@ -54,7 +54,7 @@ void SND_VoiceAddSituation(int vsit)
         return;
     }
     for (i = 0; clips[i] != 0; i++) {
-        if (clips[i] < 48 || clips[i] > 515) {
+        if (clips[i] < FIRST_VOICE_CLIP || clips[i] > LAST_VOICE_CLIP) {
             DEBUG_PrintToDebugger("ERROR: voicefx #%ld out of range!!!\n", clips[i]);
         }
         else {
@@ -79,7 +79,7 @@ void SND_VoicePreloadRandom(void)
         /* One of the newest entries, but not a clip from the last two loads */
         slot = iVoiceCandidateHead - UTL_ReallyRandom(nVoiceCandidates) - 1;
         if (slot < 0) {
-            slot += 32;
+            slot += _countof(aiVoiceCandidateFile);
         }
         fileNo = aiVoiceCandidateFile[slot];
         iVoiceLoadingSituation = aiVoiceCandidateSituation[slot];
@@ -128,7 +128,7 @@ int SND_VoicePlay(int vsit)
     SND_PlayVoiceBuffer(buffer);
     aiVoiceBufferSituation[buffer] = 0;
     nVoiceCooldown = 0;
-    bVoicePlaying = 90;
+    bVoicePlaying = 90; /* only tested for 0 */
     iVoiceBuffer = buffer;
     SND_VoiceOnPlay();
     return 1;

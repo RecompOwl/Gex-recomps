@@ -221,7 +221,7 @@ void LightningDoit(Lightning *obj)
     bStrikes = rand() % 900 <= obj->lgt_chance;
     if (bLightningWhite != 0) {
         /* Slowly back to normal */
-        PAL_StartFade(4, 0, 255, 0, 255, 0, 255);
+        PAL_StartFade(4, FADE_TO_NORMAL);
         bLightningWhite = 0;
     }
     else if (bStrikes) {
@@ -231,7 +231,7 @@ void LightningDoit(Lightning *obj)
         if (iLightningNext > NUM_THUNDERS - 1) {
             iLightningNext = 0;
         }
-        PAL_StartFade(1, 255, 0, 255, 0, 255, 0);
+        PAL_StartFade(1, FADE_TO_WHITE);
         bLightningWhite = 1;
     }
 }
@@ -288,7 +288,7 @@ void RedPulseInit(RedPulse *obj, int bRemove)
     if (pRedPulseController == (GXObject *)obj) {
         pRedPulseController = NULL;
         nRedPulsesOnScreen = 0;
-        PAL_StartFade(0, 0, 255, 0, 255, 0, 255);
+        PAL_StartFade(0, FADE_TO_NORMAL);
     }
 }
 
@@ -318,7 +318,7 @@ void RedPulseDoit(RedPulse *obj)
             bRedPulseUp = 1;
         }
         else {
-            PAL_StartFade(18, 0, 255, 0, 255, 0, 255);
+            PAL_StartFade(18, FADE_TO_NORMAL);
             bRedPulseUp = 0;
         }
     }

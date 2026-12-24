@@ -135,7 +135,7 @@ void CameraFlashDraw(CameraFlash *flash)
     value = aiCameraFlashScales[flash->cfl_step];
     switch (value) {
     case CFS_TO_WHITE:
-        PAL_StartFade(2, 255, 255, 255, 255, 255, 255);
+        PAL_StartFade(2, FADE_TO_WHITE);
         flash->cfl_ticks = 5;
         flash->cfl_step++;
         GOB_DisplayObjectScaleAndRotate((GXObject *)flash);
@@ -144,7 +144,7 @@ void CameraFlashDraw(CameraFlash *flash)
         GOB_DisplayObjectScaleAndRotate((GXObject *)flash);
         flash->cfl_ticks--;
         if (flash->cfl_ticks == 0) {
-            PAL_StartFade(15, 0, 255, 0, 255, 0, 255);
+            PAL_StartFade(15, FADE_TO_NORMAL);
             flash->cfl_ticks = 17;
             flash->cfl_step++;
         }

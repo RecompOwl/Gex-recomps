@@ -1,5 +1,11 @@
 #include "gex.h"
 
+/* Burning objects: that many colours of the palette (or of each row of it) get the colours of fire */
+#define MAX_BURNED_COLOURS 32
+/* Block of ice: shakes in its last ticks, then breaks */
+#define ICE_BLOCK_SHAKE_TICKS 20
+#define NUM_ICE_SHARDS 15
+
 /* 0x431820
    Tile callback of BreathCheckWallAt */
 int BreathWallHit(GXObject *obj, M1Block *block)
@@ -187,17 +193,17 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     }
     obj->gob_plut = obj->gob_workPLUT;
     obj->gob_yScale -= FIXED(1) / 256;
-    if (obj->brn_nColours != 32) {
+    if (obj->brn_nColours != MAX_BURNED_COLOURS) {
         obj->brn_nColours++;
     }
     if (paletteSet == 0 && (UTL_ReallyRandom32() & 7) == 0) {
-        y = obj->gob_ypos + obj->brn_centreY + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 0xf);
-        x = obj->gob_xpos + obj->brn_centreX + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 0xf);
+        y = obj->gob_ypos + obj->brn_centreY + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 15);
+        x = obj->gob_xpos + obj->brn_centreX + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 15);
         ember = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
         if (ember != NULL) {
             ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
             ember->gob_maxxVel = SPEED_NO_LIMIT;
-            ember->gob_xVel = (UTL_ReallyRandom32() & 0xf) * GEX_POS(0.5) - GEX_POS(3.5);
+            ember->gob_xVel = (UTL_ReallyRandom32() & 15) * GEX_POS(0.5) - GEX_POS(3.5);
             ember->gob_maxyVel = SPEED_NO_LIMIT;
             ember->gob_yVel = -UTL_ReallyRandom(GEX_POS(4));
             ember->gob_yAccl = GEX_POS(0.25);
@@ -232,8 +238,8 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
             /* 256 colours: 8 rows of 32, the first colours of each row burn */
             obj->gob_plut = oBurnPlut.colours;
             oBurnPlut.header = PLUT_NOT_CACHED | PLUT_IS_256;
-            for (row = 0; row < 256; row += 32) {
-                for (i = 0; i < 32; i++) {
+            for (row = 0; row < 256; row += MAX_BURNED_COLOURS) {
+                for (i = 0; i < MAX_BURNED_COLOURS; i++) {
                     oBurnPlut.colours[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
                 }
             }
@@ -681,7 +687,7 @@ void IceBlockDoit(IceBlock *obj)
     else {
         framesLeft = obj->ibl_ticksLeft - 1;
         obj->ibl_ticksLeft = framesLeft;
-        if (framesLeft < 20) {
+        if (framesLeft < ICE_BLOCK_SHAKE_TICKS) {
             obj->ibl_pFrozen->gob_xpos += (framesLeft & 1) == 0 ? GEX_POS(-1) : GEX_POS(1);
             if (obj->ibl_bCrackSound != 0) {
                 obj->ibl_bCrackSound = 0;
@@ -702,7 +708,7 @@ void IceBlockSpawnShards(IceBlock *obj)
 
     /* Every shard disappears 2 ticks before the last one */
     time = 25;
-    for (n = 0; n < 15; n++) {
+    for (n = 0; n < NUM_ICE_SHARDS; n++) {
         obj->ibl_bCrackSound = UTL_ReallyRandom(4) + 2;
         shard = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos, obj->gob_ypos, pPlayerObjectLoadData);
         if (shard != NULL) {
@@ -875,7 +881,7 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         obj->gob_pixc = PIXC_ICE;
         obj->ibl_bCrackSound = 1;
         obj->ibl_pFrozen = victim;
-        obj->ibl_ticksLeft = 120;
+        obj->ibl_ticksLeft = 4 * TICKS_PER_SECOND;
         /* Draw the block in front of the target and its children */
         if (victim->gob_type != OBT_LEAST_FAVORITE_MARTIAN) {
             while (victim->gob_child != NULL) {
@@ -979,7 +985,8 @@ void Breath369Clid(Breath *obj, CollideInfo *clid)
 
     if (clid->cld_small != 0) {
         above = CLD_CheckAboveContour((GXObject *)obj, clid);
-        if (above == 0 && (areaType = HIT_AREA_TYPE(obj->gob_phaClidWith)) != 5) {
+        areaType = above == 0 ? HIT_AREA_TYPE(obj->gob_phaClidWith) : HA_IGNORED;
+        if (areaType != HA_IGNORED) {
             if (areaType == HA_VULNERABLE || areaType == HA_BODY) {
                 obj->gob_pgobClidWith->gob_flags2 |= OB2_EVENT_FLAMED;
                 Breath369OnHit();

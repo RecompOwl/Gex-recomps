@@ -1,13 +1,13 @@
 #include "gex.h"
 
 /* 0x409880
-   Requests the Gex graphics: loose file 2 (LEV/GEX002.LEV) */
+   Requests the Gex graphics, a loose file */
 void GOB_LoadGXData(void)
 {
     if (pPlayerObjectLoadData == NULL) {
         DRAW_CacheClear(1);
         DEBUG_Printf("Loading GX Data\n");
-        BLOC_LoadBlocks(pRootDirectory, 2, &ppGXDataBlocks, &pGXDataFile);
+        BLOC_LoadBlocks(pRootDirectory, GFILE_GEX, &ppGXDataBlocks, &pGXDataFile);
         bGXDataLoading = 1;
     }
 }

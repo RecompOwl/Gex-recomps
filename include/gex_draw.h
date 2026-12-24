@@ -39,6 +39,7 @@
 #define RGB555_B(colour) (((colour) >> 10) & 31)
 #define MAKE_RGB555(r, g, b) ((r) | ((g) << 5) | ((b) << 10))
 /* The colours of DrawARect and GFX_DrawBackground have red and blue the other way round. Their parts with 8 bits */
+#define MAKE_RECT_COLOUR(r, g, b) MAKE_RGB555(b, g, r)
 #define RECT_COLOUR_R(colour) (RGB555_B(colour) << 3)
 #define RECT_COLOUR_G(colour) (RGB555_G(colour) << 3)
 #define RECT_COLOUR_B(colour) (RGB555_R(colour) << 3)
@@ -139,7 +140,8 @@ enum E_TEXDEPTH {
 #define RGB24_R(rgb) ((uchar)(rgb))
 #define RGB24_G(rgb) ((uchar)((rgb) >> 8))
 #define RGB24_B(rgb) ((uchar)((rgb) >> 16))
-/* The tag that ends a list of primitives */
+/* Tag of a primitive: address of the next one, its length in the highest byte */
+#define PRIM_ADDRESS_MASK 0xffffff
 #define PRIM_LIST_END 0xffffff
 /* Codes of the primitives */
 enum E_PRIM {
@@ -152,6 +154,11 @@ enum E_PRIM {
     PRIM_TILE_16 = 0x78,
     PRIM_DR_MODE = 0xe1
 };
+
+/* Colours for PAL_StartFade */
+#define FADE_TO_NORMAL 0, 255, 0, 255, 0, 255
+#define FADE_TO_BLACK 0, 0, 0, 0, 0, 0
+#define FADE_TO_WHITE 255, 255, 255, 255, 255, 255
 
 /* Size of a primitive for DRAW_AllocPrim, which counts in words of 32 bits */
 #define PRIM_WORDS(type) (sizeof(type) / 4)

@@ -1,14 +1,14 @@
 #include "gex.h"
 
 /* 0x409170
-   Opens a file for reading; asks to retry when it is missing. At most 8 files at once */
+   Opens a file for reading; asks to retry when it is missing. NULL when too many files are open */
 HANDLE CDIO_Open(CHAR *lpFileName)
 {
     HANDLE hFile;
     int slot;
 
     /* No free handle: stop in the debugger */
-    if (nFileHandles == 8) {
+    if (nFileHandles == _countof(apFileHandles)) {
         OutputDebugStringA(szErrCDIOOutOfFHandles);
         /* Breakpoint (int 3): stops in the debugger, else the program ends */
         __debugbreak();
@@ -35,7 +35,7 @@ void CDIO_FileClose(HANDLE hFile)
 {
     int slot;
 
-    for (slot = 0; slot < 8; slot++) {
+    for (slot = 0; slot < (int)_countof(apFileHandles); slot++) {
         if (apFileHandles[slot] == hFile) {
             CloseHandle(hFile);
             nFileHandles--;
@@ -106,8 +106,8 @@ int CDIO_OpenDirectory(CDIO_Directory *rootDir, CDIO_Directory *dir, int fileNo)
 {
     char fileName[256];
 
-    if (fileNo == 13) {
-        /* Number 13 is the idle animation file, already in memory: number of the last part, then the table */
+    if (fileNo == GFILE_IDLE) {
+        /* Already in memory: number of the last part, then the table */
         dir->cdd_lastPart = *(int *)pIdleFileData;
         dir->cdd_hFile = CDIO_IN_MEMORY;
         dir->cdd_entries = (CDIO_DirEntry *)((int *)pIdleFileData + 1);
@@ -216,7 +216,7 @@ void CDIO_CloseFileSystem(void)
 
     if (nFileHandles != 0) {
         DEBUG_PrintToDebugger("CDIO: have %d open Files on CloseFileSystem\n", nFileHandles);
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < (int)_countof(apFileHandles); i++) {
             if (apFileHandles[i] != NULL) {
                 CloseHandle(apFileHandles[i]);
                 apFileHandles[i] = NULL;

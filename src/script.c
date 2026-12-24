@@ -1,5 +1,29 @@
 #include "gex.h"
 
+/* Jump offsets are signed and count from their own first byte */
+#define JUMP_TARGET(offset) ((offset) + *(short *)(offset))
+
+/* Sets N and Z for a result */
+static void SCRIPT_SetSignFlags(int result)
+{
+    bScriptNegative = result < 0;
+    bScriptZero = result == 0;
+}
+
+/* Sets all four flags after loading a value */
+static void SCRIPT_SetFlags(int value)
+{
+    SCRIPT_SetSignFlags(value);
+    bScriptOverflow = 0;
+    bScriptCarry = 0;
+}
+
+/* The jump target when the condition is true, else the command behind the offset */
+static byte *SCRIPT_Branch(byte *args, int condition)
+{
+    return condition ? JUMP_TARGET(args) : args + 2;
+}
+
 /* 0x435D90
    Runs the script of one object until a command ends the tick. Returns where to go on next tick (0 = script
    ended).
@@ -33,11 +57,11 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     bContinue = true;
     do {
         args = script + 1;
-        if ((script[0] & 0x80) == 0) {
-            /* MOVE dx, dy: the shifts make 16.16 numbers of the 7-bit pixels */
-            obj->gob_xpos += (int)((uint)script[0] << 25) >> 9;
-            obj->gob_ypos += (int)((uint)script[1] << 25) >> 9;
-            if ((script[1] & 0x80) == 0) {
+        if ((script[0] & SOP_COMMAND) == 0) {
+            /* MOVE dx, dy */
+            obj->gob_xpos += SOP_MOVE_DISTANCE(script[0]);
+            obj->gob_ypos += SOP_MOVE_DISTANCE(script[1]);
+            if ((script[1] & SOP_MOVE_GOES_ON) == 0) {
                 bContinue = false;
             }
             script += 2;
@@ -45,7 +69,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         }
         next = args;
         oldAcc = iScriptAcc;
-        switch (script[0] & 0x7f) {
+        switch (script[0] & ~SOP_COMMAND) {
         case SOP_END:
             /* The script stops */
             next = NULL;
@@ -72,13 +96,13 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_GOTO:
             /* offset */
-            next = args + *(short *)args;
+            next = JUMP_TARGET(args);
             break;
         case SOP_CALL:
             /* offset: push the return address (no overflow check, 4 levels fit) */
             ctx->gas_stackDepth++;
             ctx->gas_stack[ctx->gas_stackDepth] = args + 2;
-            next = args + *(short *)args;
+            next = JUMP_TARGET(args);
             break;
         case SOP_RETURN:
             next = ctx->gas_stack[ctx->gas_stackDepth];
@@ -93,10 +117,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             iScriptFuncValue = iScriptAcc;
             next = apfnScriptFuncs[*(ushort *)args](args + 2, obj);
             iScriptAcc = iScriptFuncValue;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
-            bScriptOverflow = 0;
-            bScriptCarry = 0;
+            SCRIPT_SetFlags(iScriptAcc);
             break;
         case SOP_SPAWN:
             /* Removed command, stops the game */
@@ -125,10 +146,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 GOB_PutObjectInfrontOfObject(newObj, obj);
                 obj = newObj;
             }
-            bScriptNegative = (int)newObj < 0;
-            bScriptZero = newObj == NULL;
-            bScriptOverflow = 0;
-            bScriptCarry = 0;
+            SCRIPT_SetFlags((int)newObj);
             next = args + 3;
             break;
         case SOP_SKIP16:
@@ -138,10 +156,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_LD_GLOBAL:
             /* n: apScriptGlobals */
             iScriptAcc = *apScriptGlobals[args[0]];
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
-            bScriptOverflow = 0;
-            bScriptCarry = 0;
+            SCRIPT_SetFlags(iScriptAcc);
             next = args + 1;
             break;
         case SOP_LD_VAR:
@@ -149,29 +164,18 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* offset: variable inside the script data. BUG: the code for odd addresses forgets the sign of the
                offset. Unused */
             next = args + 2;
-            if (((uint)args & 1) == 0) {
-                n = *(short *)args;
-            }
-            else {
-                n = *(ushort *)args;
-            }
-            if ((script[0] & 0x7f) == SOP_ST_VAR) {
+            n = ((uint)args & 1) == 0 ? *(short *)args : *(ushort *)args;
+            if ((script[0] & ~SOP_COMMAND) == SOP_ST_VAR) {
                 *(int *)(args - 2 + n) = iScriptAcc;
                 break;
             }
             iScriptAcc = *(int *)(args - 2 + n);
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
-            bScriptOverflow = 0;
-            bScriptCarry = 0;
+            SCRIPT_SetFlags(iScriptAcc);
             break;
         case SOP_LD_FIELD:
             /* n (E_SFIELD) */
             iScriptAcc = obj->gob_field[args[0]];
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
-            bScriptOverflow = 0;
-            bScriptCarry = 0;
+            SCRIPT_SetFlags(iScriptAcc);
             next = args + 1;
             break;
         case SOP_LD_IMM:
@@ -182,30 +186,26 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_AND:
             /* value */
             iScriptAcc &= *(int *)args;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_OR:
             /* value */
             iScriptAcc |= *(int *)args;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_XOR:
             /* value */
             iScriptAcc ^= *(int *)args;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_ADD:
             /* value */
             operand = *(int *)args;
             iScriptAcc += operand;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             bScriptCarry = (uint)iScriptAcc < (uint)operand;
             /* Both numbers have the same sign, the result does not */
             bScriptOverflow = (oldAcc ^ operand) >= 0 && (oldAcc ^ iScriptAcc) < 0;
@@ -215,8 +215,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* value: adds the negated value */
             negated = -*(int *)args;
             iScriptAcc += negated;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             bScriptCarry = (uint)oldAcc < negated;
             bScriptOverflow = (int)(oldAcc ^ negated) >= 0 && (oldAcc ^ iScriptAcc) < 0;
             next = args + 4;
@@ -226,8 +225,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             operand = *(int *)args;
             negated = -iScriptAcc;
             iScriptAcc = operand + negated;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             bScriptCarry = (uint)operand < negated;
             bScriptOverflow = (int)(operand ^ negated) >= 0 && (operand ^ iScriptAcc) < 0;
             next = args + 4;
@@ -235,8 +233,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_MUL:
             /* value */
             iScriptAcc *= *(int *)args;
-            bScriptNegative = iScriptAcc < 0;
-            bScriptZero = iScriptAcc == 0;
+            SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_CMP:
@@ -254,59 +251,57 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* Flags of acc - temp. Unused */
             negated = -iScriptTemp;
             result = iScriptAcc + negated;
-            bScriptNegative = result < 0;
-            bScriptZero = result == 0;
+            SCRIPT_SetSignFlags(result);
             bScriptCarry = (uint)iScriptAcc < negated;
             bScriptOverflow = (int)(iScriptAcc ^ negated) >= 0 && (iScriptAcc ^ result) < 0;
             break;
         case SOP_TEST_FLAGS:
             /* mask: Z = none of these gob_flags is set */
             result = obj->gob_flags & *(uint *)args;
-            bScriptNegative = result < 0;
-            bScriptZero = result == 0;
+            SCRIPT_SetSignFlags(result);
             next = args + 4;
             break;
         case SOP_BEQ:
-            next = bScriptZero != 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptZero != 0);
             break;
         case SOP_BNE:
-            next = bScriptZero == 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptZero == 0);
             break;
         case SOP_BPL:
-            next = bScriptNegative == 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptNegative == 0);
             break;
         case SOP_BMI:
-            next = bScriptNegative != 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptNegative != 0);
             break;
         case SOP_BCS:
             /* Unused */
-            next = bScriptCarry != 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptCarry != 0);
             break;
         case SOP_BCC:
             /* Unused */
-            next = bScriptCarry == 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptCarry == 0);
             break;
         case SOP_BGT:
             /* This and the next three: signed */
-            next = bScriptZero == 0 && bScriptNegative == bScriptOverflow ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptZero == 0 && bScriptNegative == bScriptOverflow);
             break;
         case SOP_BGE:
-            next = bScriptNegative == bScriptOverflow ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptNegative == bScriptOverflow);
             break;
         case SOP_BLT:
             /* Unused */
-            next = bScriptNegative != bScriptOverflow ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptNegative != bScriptOverflow);
             break;
         case SOP_BLE:
-            next = bScriptZero != 0 || bScriptNegative != bScriptOverflow ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptZero != 0 || bScriptNegative != bScriptOverflow);
             break;
         case SOP_BHI:
             /* Unused */
-            next = bScriptZero == 0 && bScriptCarry != 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptZero == 0 && bScriptCarry != 0);
             break;
         case SOP_BLS:
             /* Unused */
-            next = bScriptZero != 0 || bScriptCarry == 0 ? args + *(short *)args : args + 2;
+            next = SCRIPT_Branch(args, bScriptZero != 0 || bScriptCarry == 0);
             break;
         case SOP_ST_GLOBAL:
             /* n */
@@ -329,7 +324,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_START_SCRIPT:
             /* n, offset: script 0 or 1 goes on there. Its wait counter and call stack are not reset, so a wait
                that is still running ends first */
-            obj->gob_scripts[args[0]].gas_scriptPtr = args + 1 + *(short *)(args + 1);
+            obj->gob_scripts[args[0]].gas_scriptPtr = JUMP_TARGET(args + 1);
             next = args + 3;
             break;
         case SOP_SWAP:
@@ -345,15 +340,15 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             next = args + 1 + args[0];
             break;
         case SOP_CLEAR_EVENTS:
-            /* All 12 slots. Unused */
-            for (n = 0; n < 12; n++) {
+            /* All slots. Unused */
+            for (n = 0; n < (int)_countof(obj->gob_events); n++) {
                 obj->gob_events[n].goe_eventType = SEV_NONE;
             }
             break;
         case SOP_ON_EVENT:
             /* slot, event, offset: run the script there when the event (E_SEVENT) happens */
             obj->gob_events[args[0]].goe_eventType = args[1];
-            obj->gob_events[args[0]].goe_eventScript = args + 2 + *(short *)(args + 2);
+            obj->gob_events[args[0]].goe_eventScript = JUMP_TARGET(args + 2);
             next = args + 4;
             break;
         case SOP_OFF_EVENT:

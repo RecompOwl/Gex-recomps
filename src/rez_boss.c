@@ -270,7 +270,7 @@ void RezBossInit(RezBoss *obj, int bRemove)
     iZoomMax = FIXED(2);
     iRezUnused = 6;
     if (bFading == 0) {
-        PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
+        PAL_StartFade(1, FADE_TO_BLACK);
     }
 }
 
@@ -337,12 +337,12 @@ static int RezRunCommand(RezBoss *rez, E_REZCMD cmd)
         break;
     case RC_FADE_IN:
         if (bFading == 0) {
-            PAL_StartFade(1, 0, 0, 0, 0, 0, 0);
+            PAL_StartFade(1, FADE_TO_BLACK);
         }
         break;
     case RC_FADE_TO_WHITE:
         if (bFading == 0) {
-            PAL_StartFade(2 * TICKS_PER_SECOND, 0, 255, 0, 255, 0, 255);
+            PAL_StartFade(2 * TICKS_PER_SECOND, FADE_TO_NORMAL);
         }
         break;
     case RC_LAST_VOICE:

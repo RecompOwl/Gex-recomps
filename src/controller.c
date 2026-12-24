@@ -318,7 +318,7 @@ void RemapInputBits(uint bits, byte *map, byte *out)
 {
     int i;
 
-    for (i = 0; auPadBits[i] != 0xffffffff; i++) {
+    for (i = 0; auPadBits[i] != PAD_BITS_END; i++) {
         out[map[i]] = (bits & auPadBits[i]) != 0;
     }
 }

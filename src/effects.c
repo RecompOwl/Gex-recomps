@@ -1,15 +1,13 @@
 #include "gex.h"
 
+#define MIDDLE(a, b) ((a) + (((b) - (a)) >> 1))
+
 /* 0x42E2B0
-   Draw function of the particles (type 92), which have no doit. gob_state = effects: 1 spins
-   (prt_spin/prt_spinAccl), 2 x scale (prt_xScaleVel/prt_xScaleAccl), 4 y scale (prt_yScaleVel/prt_yScaleAccl),
-   0x10 animated (prt_ticksPerFrame ticks a frame), 0x20 removed after the last frame. gob_flashTime = ticks to
-   live, 0 = no limit */
+   Draw function of the particles, which have no doit */
 void ParticleDraw(Particle *obj)
 {
-    int value;
-    uint angle;
     E_PARTICLE effects;
+    int origX;
     int origXScale;
     int origY;
     int origYScale;
@@ -22,21 +20,17 @@ void ParticleDraw(Particle *obj)
     }
     /* Particles move and change here, in the draw function */
     effects = obj->prt_effects;
-    if ((effects & 0xf) != 0) {
-        if ((effects & PTF_SPIN) != 0) {
-            obj->prt_spin += obj->prt_spinAccl;
-            angle = obj->prt_spin + obj->gob_angle;
-            obj->gob_angle = angle;
-            obj->gob_angle = GEX_ANGLE_WRAP(angle);
-        }
-        if ((effects & PTF_XSCALE) != 0) {
-            obj->prt_xScaleVel += obj->prt_xScaleAccl;
-            obj->gob_xScale += obj->prt_xScaleVel;
-        }
-        if ((effects & PTF_YSCALE) != 0) {
-            obj->prt_yScaleVel += obj->prt_yScaleAccl;
-            obj->gob_yScale += obj->prt_yScaleVel;
-        }
+    if ((effects & PTF_SPIN) != 0) {
+        obj->prt_spin += obj->prt_spinAccl;
+        obj->gob_angle = GEX_ANGLE_WRAP(obj->gob_angle + obj->prt_spin);
+    }
+    if ((effects & PTF_XSCALE) != 0) {
+        obj->prt_xScaleVel += obj->prt_xScaleAccl;
+        obj->gob_xScale += obj->prt_xScaleVel;
+    }
+    if ((effects & PTF_YSCALE) != 0) {
+        obj->prt_yScaleVel += obj->prt_yScaleAccl;
+        obj->gob_yScale += obj->prt_yScaleVel;
     }
     if ((effects & PTF_ANIMATED) != 0) {
         obj->prt_frameTicks++;
@@ -61,13 +55,13 @@ void ParticleDraw(Particle *obj)
         }
     }
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-        value = obj->gob_xpos;
+        origX = obj->gob_xpos;
         origY = obj->gob_ypos;
         origXScale = obj->gob_xScale;
         origYScale = obj->gob_yScale;
         ZOOM_ApplyToObjectShifted((GXObject *)obj);
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        obj->gob_xpos = value;
+        obj->gob_xpos = origX;
         obj->gob_ypos = origY;
         obj->gob_xScale = origXScale;
         obj->gob_yScale = origYScale;
@@ -81,7 +75,7 @@ void ParticleDraw(Particle *obj)
 }
 
 /* 0x42E480
-   Dust puff at Gex (particle type 3)
+   Dust puff at Gex. direction = OB_FLIPX or 0
    [OFFICIAL_ALPHA] name verified against alpha 0x1e6cc (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x1E6CC
    3DO retail (LaunchMe) address: 0x24914 */
@@ -91,9 +85,9 @@ void EFECT_AddPuff(int x, int y, int direction, int angle, int priority)
 
     node = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
     if (node != NULL) {
-        node->gob_flags = node->gob_flags | direction | (OB_ALLOWYCHANGE | OB_ALLOWXCHANGE);
+        node->gob_flags |= direction | OB_ALLOWXCHANGE | OB_ALLOWYCHANGE;
         node->gob_maxxVel = SPEED_NO_LIMIT;
-        node->gob_xVel = (direction & 0x80000000) == 0 ? GEX_POS(1) : GEX_POS(-1);
+        node->gob_xVel = (direction & OB_FLIPX) == 0 ? GEX_POS(1) : GEX_POS(-1);
         node->gob_xAccl = 0;
         node->gob_maxyVel = SPEED_NO_LIMIT;
         node->gob_yVel = GEX_POS(-0.5);
@@ -164,7 +158,7 @@ void Obj290Draw(GXObject *obj)
 }
 
 /* 0x42E5E0
-   Star of a hit (animation 0x19) that shrinks */
+   Star of a hit that shrinks */
 void EFECT_AddWhackStar(GXObject *obj, int x, int y)
 {
     Particle *star;
@@ -184,42 +178,25 @@ void EFECT_AddWhackStar(GXObject *obj, int x, int y)
 }
 
 /* 0x42E660
-   Whack star at the middle of two collision rects (or of the object when clid is NULL); used by bounces and
+   Whack star in the middle between two collision rects (or on the object when clid is NULL); used by bounces and
    SCRIPT_WhackWhack */
 void EFECT_AddWhackBetween(GXObject *obj, CollideInfo *clid)
 {
-    int midX;
-    int midY;
-    int leftX;
-    int otherX;
+    int x1;
+    int x2;
+    int y1;
+    int y2;
     FrameInfo edges;
-    int otherY;
 
     if (clid == NULL) {
         if (CLD_ComputeAngleEdges(obj, &edges) != 0) {
-            EFECT_AddWhackStar(obj, ((edges.fi_right - edges.fi_left) >> 1) + edges.fi_left,
-                               ((edges.fi_bottom - edges.fi_top) >> 1) + edges.fi_top);
+            EFECT_AddWhackStar(obj, MIDDLE(edges.fi_left, edges.fi_right), MIDDLE(edges.fi_top, edges.fi_bottom));
         }
+        return;
     }
-    else {
-        midX = clid->cld_g.fi_left;
-        midX += (clid->cld_g.fi_right - midX) >> 1;
-        midY = clid->cld_g.fi_top;
-        otherY = clid->cld_o.fi_top;
-        midY += (clid->cld_g.fi_bottom - midY) >> 1;
-        otherX = clid->cld_o.fi_left;
-        otherX += (clid->cld_o.fi_right - otherX) >> 1;
-        otherY += (clid->cld_o.fi_bottom - otherY) >> 1;
-        leftX = midX;
-        if (otherX < midX) {
-            leftX = otherX;
-            otherX = midX;
-        }
-        midX = midY;
-        if (otherY < midY) {
-            midX = otherY;
-            otherY = midY;
-        }
-        EFECT_AddWhackStar(obj, ((otherX - leftX) >> 1) + leftX, ((otherY - midX) >> 1) + midX);
-    }
+    x1 = MIDDLE(clid->cld_g.fi_left, clid->cld_g.fi_right);
+    y1 = MIDDLE(clid->cld_g.fi_top, clid->cld_g.fi_bottom);
+    x2 = MIDDLE(clid->cld_o.fi_left, clid->cld_o.fi_right);
+    y2 = MIDDLE(clid->cld_o.fi_top, clid->cld_o.fi_bottom);
+    EFECT_AddWhackStar(obj, MIDDLE(min(x1, x2), max(x1, x2)), MIDDLE(min(y1, y2), max(y1, y2)));
 }

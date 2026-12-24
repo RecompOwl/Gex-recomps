@@ -575,7 +575,7 @@ void InitPlayerRezPortal(GXPlayer *player)
     bPortalEffect = 1;
     /* To black, or to light blue when he only goes to another level of this world */
     if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) != 0 || iExitType == EXIT_LEVEL_FINISHED) {
-        PAL_StartFade(10, 0, 0, 0, 0, 0, 0);
+        PAL_StartFade(10, FADE_TO_BLACK);
     }
     else {
         PAL_StartFade(10, 127, 127, 123, 123, 255, 255);
@@ -632,7 +632,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         bSkipLevelFadeIn = 1;
         GOB_MakeSound((GXObject *)player, SFX_REZ_IN, SFX_FULL_VOLUME, 96);
         PlayerRezInFromPortal(player);
-        PAL_StartFade(7, 0, 255, 0, 255, 0, 255);
+        PAL_StartFade(7, FADE_TO_NORMAL);
     }
     else if (iStartDoorType == DOOR_CAMERA) {
         bIdleAfterRezIn = 0;

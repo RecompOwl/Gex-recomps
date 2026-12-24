@@ -216,6 +216,7 @@ typedef enum E_WORLD {
     WORLD_DOME = 7
 } E_WORLD;
 #define LEVEL_WORLD(level) (aLevelInfo[level].flags & LVF_WORLD_MASK)
+#define LVF_WORLD(world) ((int)(world))
 /* The map level of a world */
 #define WORLD_MAP(world) ((world) - WORLD_GRAVE + LV_MAP_GRAVE)
 
@@ -321,6 +322,9 @@ typedef unsigned int E_OB; /* flags use bit 31: must be unsigned */
 #define MAX_COLLIDE_OBJECTS 100 /* for a whole level */
 /* Collision priority as a number */
 #define CLD_PRIORITY(flags) (((flags) & OB_CLDPRIO_MASK) >> 4)
+#define OB_CLDPRIO(priority) ((priority) << 4)
+/* Layer: 0 = at the back */
+#define OB_LAYER(layer) (layer)
 
 typedef enum E_OB2 {
     OB2_HARMLESS = 0x4,
@@ -961,6 +965,10 @@ enum E_TILE_values {
     TIL_FACE_BL = 0x20000,
     TIL_FACE_TR = 0x40000,
     TIL_FACE_TL = 0x80000,
+    TIL_FACE = 0xf0000, /* all four quarters */
+    TIL_SWITCH_1 = 0x100000,
+    TIL_SWITCH_2 = 0x200000,
+    TIL_SWITCH_3 = 0x300000,
     TIL_SWITCH_MASK = 0x300000,
     TIL_OBJ_SOLID = 0x800000,
     TIL_CEIL_SOLID_TR = 0x1000000,
@@ -1391,6 +1399,7 @@ typedef enum E_PSPAD {
 #define PAD3DO_TRIANGLE 0x100000
 #define PAD3DO_R2 0x80000
 #define PAD3DO_L2 0x40000
+#define PAD_BITS_END 0xffffffff /* last entry of auPadBits */
 
 /* Directions in ctl_bits */
 typedef enum E_PADDIR {
@@ -1399,6 +1408,7 @@ typedef enum E_PADDIR {
     PADDIR_UP = 4,
     PADDIR_DOWN = 8
 } E_PADDIR;
+#define PADDIR_MASK 0xf
 
 /* Kinds of SharedDataObj */
 typedef enum E_SHAREDDATA {
@@ -1826,12 +1836,39 @@ enum E_COLOURPART {
 /* aiTableDistances and aiTableAngles have 17 x 17 entries: vectors from -8 to 8 */
 #define VECTOR_TABLE_INDEX(dx, dy) (((dy) + 8) * 17 + (dx) + 8)
 
+/* All level data lies in blocks. A pointer in it: number of the block in bits 20-30, place in the block in bits 1-19,
+   and bit 0 is set until BLOC_ResolvePtr has made an address of it */
+#define BLOCK_SIZE 0x2000
+#define NUM_BLOCKS (nBlockMemSize / BLOCK_SIZE)
+#define IS_BLOCK_PTR(pointer) (((uint)(pointer) & 1) != 0)
+#define BLOCK_PTR_NUMBER(pointer) (((pointer) >> 20) & 0x7ff)
+#define BLOCK_PTR_OFFSET(pointer) ((pointer) & 0xffffe)
+/* Labels at the start of a script: offsets in the file, later addresses */
+#define LAST_LABEL_OFFSET 0xffff
+/* Result of the program when the data of a level is too big */
+#define EXIT_LOAD_ERROR 10
+
+/* LEV/GEXnnn.LEV: files that do not belong to a level or a world */
+enum E_GEXFILE {
+    GFILE_FONT = 1,
+    GFILE_GEX = 2, /* graphics of Gex */
+    GFILE_LEVEL_SELECT = 3,
+    GFILE_IDLE = 13 /* idle animations: IDL/GEX000.IDL, always in memory */
+};
+
+/* Bit 7 of the first byte of a script command: set = E_SOP, clear = move by two 7-bit numbers of pixels */
+#define SOP_COMMAND 0x80
+/* Bit 7 of the second byte of a move: the script goes on in the same tick */
+#define SOP_MOVE_GOES_ON 0x80
+#define SOP_MOVE_DISTANCE(byte) GEX_POS((int)((uint)(byte) << 25) >> 25)
+
 /* Limits */
 #define MAX_OBJECTS 100
 #define REMOVE_DIST_NEVER GEX_POS(12288) /* gob_removeDist: so far away that the object stays */
 #define NUM_BREAKABLE_KINDS 4
 #define MAX_LIVES 99
 #define MAX_PAW_CONTAINERS 6
+#define PAW_TRAIL_LENGTH 9 /* paw prints on the pause screen */
 /* PS_Stand: Gex starts an idle animation after this many steps of the standing animation */
 #define IDLE_ANIM_STEPS 160
 /* The game stops when Gex is hit */

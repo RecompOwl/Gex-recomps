@@ -273,7 +273,7 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
         bSceneUninitialized = 0;
         if (bSkipLevelFadeIn != 1) {
             /* First frame: fade in (start doors do their own fade) */
-            PAL_StartFade(8, 0, 255, 0, 255, 0, 255);
+            PAL_StartFade(8, FADE_TO_NORMAL);
         }
     }
     /* F2 / New Game: go to the title */
@@ -491,7 +491,7 @@ void M1_ExitLevel(M1Level *lev)
         M1_StopLevelMusic(0);
     }
     if (eExitTransition == ET_FADE) {
-        PAL_StartFade(10, 0, 0, 0, 0, 0, 0);
+        PAL_StartFade(10, FADE_TO_BLACK);
         PAL_WaitForFade();
     }
     else if (eExitTransition != ET_NONE) {

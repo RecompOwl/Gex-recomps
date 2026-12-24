@@ -9,8 +9,6 @@
 #define DEFAULT_VOICE_VOLUME 100
 #define DEFAULT_MUSIC_VOLUME 80
 
-/* kb_uKey as in WM_KEYDOWN: the scan code in the upper half (bit 11 is always set here) */
-#define DEFAULT_KEY(scanCode, key) (((0x800 | (scanCode)) << 16) | (key))
 static const uint auDefaultKeys[NUM_KEY_BINDINGS] = {DEFAULT_KEY(KF_EXTENDED | 0x48, VK_UP),
                                                      DEFAULT_KEY(KF_EXTENDED | 0x50, VK_DOWN),
                                                      DEFAULT_KEY(KF_EXTENDED | 0x4b, VK_LEFT),

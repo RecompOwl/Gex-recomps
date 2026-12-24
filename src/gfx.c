@@ -6,9 +6,9 @@ void GFX_InitCelLists(void)
 {
     pCelListTailA = aCelListA;
     bCelListBuffer = 0;
-    aCelListA[0] &= 0xffffff;
+    aCelListA[0] &= PRIM_ADDRESS_MASK;
     pCelListTailB = aCelListB;
-    aCelListB[0] &= 0xffffff;
+    aCelListB[0] &= PRIM_ADDRESS_MASK;
     u16LastTPage = 0;
     pVramUploadQueue = NULL;
     pVramUploadTail = &pVramUploadQueue;
@@ -19,8 +19,8 @@ void GFX_InitCelLists(void)
    Ends both cel lists after the background, so that only the background gets drawn */
 void GFX_CloseBackgroundCelList(void)
 {
-    *pBgCelTailA |= 0xffffff;
-    *pBgCelTailB |= 0xffffff;
+    *pBgCelTailA |= PRIM_LIST_END;
+    *pBgCelTailB |= PRIM_LIST_END;
 }
 
 /* 0x43DB70
@@ -37,8 +37,8 @@ void GFX_RenderFrame(int bDraw)
     }
     pVramUploadQueue = NULL;
     pVramUploadTail = &pVramUploadQueue;
-    *pCelListTailA |= 0xffffff;
-    *pCelListTailB |= 0xffffff;
+    *pCelListTailA |= PRIM_LIST_END;
+    *pCelListTailB |= PRIM_LIST_END;
     /* Only after GFX_PresentFrame: draw cel list B, swap buffers */
     if (bFramePresented != 0) {
         pDrawnCelList = (P_TAG *)(aCelListB + (char)bCelListBuffer);
@@ -52,8 +52,8 @@ void GFX_RenderFrame(int bDraw)
     bFrameBuilt = 1;
     bFramePresented = 0;
     pCelListTailA = aCelListA + (char)bCelListBuffer;
-    *pCelListTailA &= 0xffffff;
+    *pCelListTailA &= PRIM_ADDRESS_MASK;
     pCelListTailB = aCelListB + (char)bCelListBuffer;
-    *pCelListTailB &= 0xffffff;
+    *pCelListTailB &= PRIM_ADDRESS_MASK;
     u16LastTPage = 0;
 }

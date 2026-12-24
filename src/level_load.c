@@ -307,7 +307,7 @@ void M1_RelocateLevel(M1Level *lev)
             tileNo = entry[0];
             if (tileNo >= NUM_LEVEL_TILES) {
                 DEBUG_Printf("Tile out of range!! (%ld), max tiles = %ld\n", tileNo, NUM_LEVEL_TILES);
-                exit(10);
+                exit(EXIT_LOAD_ERROR);
             }
             if (aLevelTiles[tileNo].mt_image != NULL) {
                 DEBUG_Printf("-----gTiles[%ld] already filled!\n", tileNo);

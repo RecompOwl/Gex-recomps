@@ -1,11 +1,10 @@
 #include "gex.h"
 
 /* 0x40B390
-   Block pointer to address: bits 20-30 block number, bits 1-19 offset in the block, bit 0 set = not resolved
-   yet */
+   Block pointer to address */
 void *BLOC_ResolvePtr(void **blockList, uint blockPtr)
 {
-    return (byte *)blockList[(blockPtr >> 20) & 0x7ff] + (blockPtr & 0xffffe);
+    return (byte *)blockList[BLOCK_PTR_NUMBER(blockPtr)] + BLOCK_PTR_OFFSET(blockPtr);
 }
 
 /* 0x40B3B0
@@ -36,7 +35,7 @@ void BLOC_Loaded(uint (*ioReq)[7])
     /* Drop finished reads from the ring */
     while (iBlockReadHead != iBlockReadTail && aBlockReads[iBlockReadHead].brd_bBusy == 0) {
         iBlockReadHead++;
-        if (iBlockReadHead == 9) {
+        if (iBlockReadHead == _countof(aBlockReads)) {
             iBlockReadHead = 0;
         }
         nBlockReads--;
@@ -44,7 +43,7 @@ void BLOC_Loaded(uint (*ioReq)[7])
 }
 
 /* 0x40B460
-   Reads queued parts into free 0x2000-byte blocks. On PC a part is complete when this returns
+   Reads queued parts into free blocks. On PC a part is complete when this returns
    [OFFICIAL_ALPHA] name verified against alpha 0x69f4 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x069F4
    3DO retail (LaunchMe) address: 0x07D14 */
@@ -61,32 +60,32 @@ int BLOC_BlockLoader(void)
            aBlockLoads[iBlockLoadClose].bld_nLoaded == aBlockLoads[iBlockLoadClose].bld_nBlocks) {
         CDIO_LevFileClose(&aBlockLoads[iBlockLoadClose].bld_file);
         iBlockLoadClose++;
-        if (iBlockLoadClose == 10) {
+        if (iBlockLoadClose == _countof(aBlockLoads)) {
             iBlockLoadClose = 0;
         }
         nBlockLoads--;
     }
-    /* At most 8 reads at a time (3DO); a started part is read completely anyway */
-    nRoom = min(8 - nBlockReads, nFreeBlocks);
+    /* Limited reads at a time (3DO); a started part is read completely anyway */
+    nRoom = min((int)_countof(aBlockReads) - 1 - nBlockReads, nFreeBlocks);
     while (nRoom != 0 && iBlockLoadCur != iBlockLoadTail) {
         load = &aBlockLoads[iBlockLoadCur];
         if (load->bld_bOpened == 0) {
             /* New load: open the part and count its blocks */
             load->bld_bOpened = 1;
             CDIO_LevFileOpen(load->bld_dir, &load->bld_file, load->bld_fileNo);
-            load->bld_nBlocks = (load->bld_file.size + 0x1fff) >> 13;
+            load->bld_nBlocks = (load->bld_file.size + BLOCK_SIZE - 1) / BLOCK_SIZE;
             load->bld_nToRead = load->bld_nBlocks;
             load->bld_nLoaded = 0;
-            /* Not enough free blocks: the game ends with exit code 10 */
+            /* Not enough free blocks: the game ends */
             if (nFreeBlocks < load->bld_nBlocks) {
                 DEBUG_PrintToDebugger("Error: Out Of Memory!!!: Blocks Free %ld, Needed %ld\n", nFreeBlocks,
                                       load->bld_nBlocks);
-                exit(10);
+                exit(EXIT_LOAD_ERROR);
             }
         }
         nRoom -= load->bld_nToRead;
         for (n = load->bld_nToRead; n != 0; n--) {
-            /* Take a free block and read 0x2000 bytes into it */
+            /* Take a free block and read into it */
             block = apFreeBlocks[iFreeBlockHead];
             DEBUG_Printf("load block %d to $%08lx\n", iBlockReadTail, block);
             read = &aBlockReads[iBlockReadTail];
@@ -98,22 +97,22 @@ int BLOC_BlockLoader(void)
             DEBUG_Printf("(%08lx) BlockLoad #%ld\n", block, iFreeBlockHead);
             load->bld_nToRead--;
             iBlockReadTail++;
-            if (iBlockReadTail == 9) {
+            if (iBlockReadTail == _countof(aBlockReads)) {
                 iBlockReadTail = 0;
             }
             nBlockReads++;
             iFreeBlockHead++;
-            if (iFreeBlockHead == nBlockMemSize / 0x2000 + 1) {
+            if (iFreeBlockHead == NUM_BLOCKS + 1) {
                 iFreeBlockHead = 0;
             }
             nFreeBlocks--;
             /* Read now, then call BLOC_Loaded directly */
-            CDIO_AsyncRead(&load->bld_file, &read->brd_request, block, 0x2000, NULL);
+            CDIO_AsyncRead(&load->bld_file, &read->brd_request, block, BLOCK_SIZE, NULL);
             BLOC_Loaded((void *)read->brd_request.arq_ioReq);
         }
         if (load->bld_nToRead == 0) {
             iBlockLoadCur++;
-            if (iBlockLoadCur == 10) {
+            if (iBlockLoadCur == _countof(aBlockLoads)) {
                 iBlockLoadCur = 0;
             }
         }
@@ -130,19 +129,20 @@ void **BLOC_AddBlocks(void **list, void *mem, int nBlocks)
     int i;
 
     for (i = 0; i < nBlocks; i++) {
-        list[i] = (byte *)mem + i * 0x2000;
+        list[i] = (byte *)mem + i * BLOCK_SIZE;
     }
     return nBlocks > 0 ? list + nBlocks : list;
 }
 
 /* 0x40B6F0
-   Allocates the block memory: 138 blocks of 0x2000 bytes for all level data
+   Allocates the memory for all level data: 138 blocks
    [OFFICIAL_ALPHA] name verified against alpha 0x6d90 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x06D90
    3DO retail (LaunchMe) address: 0x08138 */
 void BLOC_OpenBlockSupport(void)
 {
     void **list;
+    int nBlocksA;
 
     iBlockLoadTail = 0;
     iBlockLoadClose = 0;
@@ -151,17 +151,17 @@ void BLOC_OpenBlockSupport(void)
     iBlockReadTail = 0;
     iBlockReadHead = 0;
     nBlockReads = 0;
-    /* Rounded down to blocks of 0x2000 bytes */
-    iFreeBlockHead = 0;
-    iFreeBlockTail = nBlockMemSize / 0x2000;
     /* Ring of free blocks, one entry more than blocks */
-    nFreeBlocks = iFreeBlockTail;
-    apFreeBlocks = RIMP_Malloc(iFreeBlockTail * 4 + 4);
+    iFreeBlockHead = 0;
+    iFreeBlockTail = NUM_BLOCKS;
+    nFreeBlocks = NUM_BLOCKS;
+    apFreeBlocks = RIMP_Malloc((NUM_BLOCKS + 1) * sizeof(void *));
     /* Two pieces: 67 and 71 blocks */
-    pBlockMemA = RIMP_Malloc((nBlockMemSizeA / 0x2000) << 13);
-    pBlockMemB = RIMP_Malloc((nBlockMemSize / 0x2000 - nBlockMemSizeA / 0x2000) * 0x2000);
-    list = BLOC_AddBlocks(apFreeBlocks, pBlockMemA, nBlockMemSizeA / 0x2000);
-    BLOC_AddBlocks(list, pBlockMemB, nBlockMemSize / 0x2000 - nBlockMemSizeA / 0x2000);
+    nBlocksA = nBlockMemSizeA / BLOCK_SIZE;
+    pBlockMemA = RIMP_Malloc(nBlocksA * BLOCK_SIZE);
+    pBlockMemB = RIMP_Malloc((NUM_BLOCKS - nBlocksA) * BLOCK_SIZE);
+    list = BLOC_AddBlocks(apFreeBlocks, pBlockMemA, nBlocksA);
+    BLOC_AddBlocks(list, pBlockMemB, NUM_BLOCKS - nBlocksA);
     if (bBlockSupportOpened == 0) {
         bBlockSupportOpened = 1;
     }
@@ -186,20 +186,17 @@ void BLOC_CloseBlockSupport(void)
    3DO retail (LaunchMe) address: 0x0846C */
 void BLOC_FreeBlocks(void **blockList)
 {
-    void *block;
-
-    if (blockList != NULL) {
-        while (*blockList != NULL) {
-            block = *blockList;
-            blockList++;
-            apFreeBlocks[iFreeBlockTail] = block;
-            iFreeBlockTail++;
-            if (nBlockMemSize / 0x2000 - iFreeBlockTail == -1) {
-                iFreeBlockTail = 0;
-            }
-            /* The list lies in the first block itself, so it must not be reused before the end */
-            nFreeBlocks++;
+    if (blockList == NULL) {
+        return;
+    }
+    /* The list lies in the first block itself, so it must not be reused before the end */
+    for (; *blockList != NULL; blockList++) {
+        apFreeBlocks[iFreeBlockTail] = *blockList;
+        iFreeBlockTail++;
+        if (iFreeBlockTail == NUM_BLOCKS + 1) {
+            iFreeBlockTail = 0;
         }
+        nFreeBlocks++;
     }
 }
 
@@ -221,7 +218,7 @@ int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void ***pBlockList, void **
     aBlockLoads[i].bld_bOpened = 0;
     aBlockLoads[i].bld_unused = 0;
     iBlockLoadTail++;
-    if (iBlockLoadTail == 10) {
+    if (iBlockLoadTail == _countof(aBlockLoads)) {
         iBlockLoadTail = 0;
     }
     nBlockLoads++;

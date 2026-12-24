@@ -14,14 +14,19 @@ typedef struct CelStyle {
     ushort clut;
 } CelStyle;
 
+/* A longer half way in one frame is a jump and not a movement */
+#define MAX_HALF_STEP 100
+/* RezzifyPLUT: colours that change, all but the first and the last of 16 */
+#define NUM_STATIC_COLOURS 14
+
 /* Inlined in the original: half of the way since the last frame in pixels, for the second draw list. 0 if the object was
-   not shown in the last frame or moved more than 100 pixels */
+   not shown in the last frame or jumped */
 static __inline void GOB_GetHalfStep(GXObject *obj, short *dx, short *dy)
 {
     if ((obj->gob_flags2 & OB2_NO_INTERPOLATION) == 0 && obj->gob_lastShown - uTimer == -1) {
         *dx = GEX_POS_PIXEL(obj->gob_xpos - obj->gob_last_x) / 2 - i16CamHalfDX;
         *dy = GEX_POS_PIXEL(obj->gob_ypos - obj->gob_last_y) / 2 - i16CamHalfDY;
-        if (abs(*dx) + abs(*dy) <= 100) {
+        if (abs(*dx) + abs(*dy) <= MAX_HALF_STEP) {
             return;
         }
     }
@@ -261,7 +266,7 @@ int UTL_FixedMul(int a, int b)
 }
 
 /* 0x442E50
-   Rotates (*x, *y) by angle (0x1000000 = 360 deg) with the sine tables */
+   Rotates (*x, *y) by angle with the sine tables */
 void UTL_RotatePoint(int *x, int *y, int angle)
 {
     int sin;
@@ -440,7 +445,7 @@ void RezzifyPLUT(ushort *plut)
             group[3] = first;
         }
     }
-    memcpy(plut + 1, auStaticPlut, 14 * sizeof(ushort));
+    memcpy(plut + 1, auStaticPlut, NUM_STATIC_COLOURS * sizeof(ushort));
     plut[-1] = (ushort)NOT_CACHED;
 }
 

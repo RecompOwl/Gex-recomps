@@ -1,41 +1,37 @@
 #include "gex.h"
 
+#define HALF_WIDTH GEX_POS(SCREEN_WIDTH / 2)
+#define HALF_HEIGHT GEX_POS(SCREEN_HEIGHT / 2)
+
 /* 0x440850
    Transition between levels: TV static, closing bars and a spinning Gex, loading the next level meanwhile.
    Game over when no lives are left */
 void M1_LevelTransition(void)
 {
-    int bReady;
-
-    /* No lives left: game over (0x42) */
     if (nLives == 0) {
         iCurrentLevel = LV_GAME_OVER;
         M1_EndOfLevel();
         M1_BeginLoadingLevel();
-        if (M1_LevelLoadStep(pLevData) == 0) {
-            do {
-                WIN_GetVblankCount();
-                GFX_InitStaticNoise();
-                GFX_DrawBackground(0);
-                GFX_PresentFrame(1);
-                GFX_RenderFrame(1);
-                bReady = M1_LevelLoadStep(pLevData);
-            } while (bReady == 0);
+        while (M1_LevelLoadStep(pLevData) == 0) {
+            WIN_GetVblankCount();
+            GFX_InitStaticNoise();
+            GFX_DrawBackground(0);
+            GFX_PresentFrame(1);
+            GFX_RenderFrame(1);
         }
+        return;
     }
-    else {
-        /* Load the next level behind the effect; the load steps run between its parts */
-        M1_EndOfLevel();
-        M1_BeginLoadingLevel();
-        M1_LevelLoadStep(pLevData);
-        M1_TransitionWipe();
-        M1_LevelLoadStep(pLevData);
-        M1_TransitionGexAnim();
-        M1_LevelLoadStep(pLevData);
-        PAL_StartFade(6, 0, 0, 0, 0, 0, 0);
-        PAL_WaitForFade();
-        GFX_DrawBackground(1);
-    }
+    /* Load the next level behind the effect; the load steps run between its parts */
+    M1_EndOfLevel();
+    M1_BeginLoadingLevel();
+    M1_LevelLoadStep(pLevData);
+    M1_TransitionWipe();
+    M1_LevelLoadStep(pLevData);
+    M1_TransitionGexAnim();
+    M1_LevelLoadStep(pLevData);
+    PAL_StartFade(6, FADE_TO_BLACK);
+    PAL_WaitForFade();
+    GFX_DrawBackground(1);
 }
 
 /* 0x440930
@@ -50,14 +46,14 @@ void M1_TransitionWipe(void)
         GFX_InitStaticNoise();
         GFX_DrawBackground(0);
         GXINP_ReadPads();
-        DrawARect(cWipeCel0, 0, 0, GEX_POS(160), y, uWipeColour, PIXC_NORMAL);
-        DrawARect(cWipeCel1, GEX_POS(160), 0, GEX_POS(160), y, uWipeColour, PIXC_NORMAL);
-        DrawARect(cWipeCel2, 0, GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour, PIXC_NORMAL);
-        DrawARect(cWipeCel3, GEX_POS(160), GEX_POS(SCREEN_HEIGHT) - y, GEX_POS(160), y + GEX_POS(1), uWipeColour,
+        DrawARect(cWipeCel0, 0, 0, HALF_WIDTH, y, uWipeColour, PIXC_NORMAL);
+        DrawARect(cWipeCel1, HALF_WIDTH, 0, HALF_WIDTH, y, uWipeColour, PIXC_NORMAL);
+        DrawARect(cWipeCel2, 0, GEX_POS(SCREEN_HEIGHT) - y, HALF_WIDTH, y + GEX_POS(1), uWipeColour, PIXC_NORMAL);
+        DrawARect(cWipeCel3, HALF_WIDTH, GEX_POS(SCREEN_HEIGHT) - y, HALF_WIDTH, y + GEX_POS(1), uWipeColour,
                   PIXC_NORMAL);
         /* Bars close in on the middle, easing out */
-        y += (GEX_POS(120) - y) / iWipeEase;
-        if (y >= GEX_POS(119)) {
+        y += (HALF_HEIGHT - y) / iWipeEase;
+        if (y >= HALF_HEIGHT - GEX_POS(1)) {
             return;
         }
         GFX_PresentFrame(1);
@@ -70,12 +66,14 @@ void M1_TransitionWipe(void)
 void M1_TransitionGexAnim(void)
 {
     int frames;
+    int lineY;
     int barW;
     int zoom;
     GXObject gex;
     bool done;
     bool zoomPhase;
 
+    lineY = HALF_HEIGHT - GEX_POS(1);
     zoom = iGexZoomStart;
     barW = GEX_POS(1);
     frames = 0;
@@ -84,7 +82,7 @@ void M1_TransitionGexAnim(void)
     memset(&gex, 0, sizeof(gex));
     gex.gob_xScale = 1;
     gex.gob_yScale = 1;
-    gex.gob_xpos = GEX_POS(160);
+    gex.gob_xpos = SCREEN_MIDDLE_X;
     gex.gob_objectLoadData = pPlayerObjectLoadData;
     iCameraX = 0;
     iCameraY = 0;
@@ -92,7 +90,7 @@ void M1_TransitionGexAnim(void)
     i16CamHalfDX = 0;
     iCameraYFloored = 0;
     i16CamHalfDY = 0;
-    gex.gob_ypos = GEX_POS(120);
+    gex.gob_ypos = SCREEN_MIDDLE_Y;
     gex.gob_angle = GEX_ANGLE(315);
     /* Start in the middle of the screen */
     gex.gob_currentFrameGroup = GXA_FLIES_AT_SCREEN;
@@ -106,12 +104,12 @@ void M1_TransitionGexAnim(void)
         }
         GFX_DrawBackground(0);
         /* Everything black, except a line in the middle */
-        DrawARect(cShrinkCel0, 0, 0, GEX_POS(160), GEX_POS(119), uShrinkColour, PIXC_NORMAL);
-        DrawARect(cShrinkCel1, GEX_POS(160), 0, GEX_POS(160), GEX_POS(119), uShrinkColour, PIXC_NORMAL);
-        DrawARect(cShrinkCel2, 0, GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, PIXC_NORMAL);
-        DrawARect(cShrinkCel3, GEX_POS(160), GEX_POS(120), GEX_POS(160), GEX_POS(120), uShrinkColour, PIXC_NORMAL);
-        DrawARect(cShrinkCel4, 0, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, PIXC_NORMAL);
-        DrawARect(cShrinkCel5, GEX_POS(321) - barW, GEX_POS(119), barW, GEX_POS(1), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel0, 0, 0, HALF_WIDTH, lineY, uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel1, HALF_WIDTH, 0, HALF_WIDTH, lineY, uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel2, 0, HALF_HEIGHT, HALF_WIDTH, HALF_HEIGHT, uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel3, HALF_WIDTH, HALF_HEIGHT, HALF_WIDTH, HALF_HEIGHT, uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel4, 0, lineY, barW, GEX_POS(1), uShrinkColour, PIXC_NORMAL);
+        DrawARect(cShrinkCel5, GEX_POS(SCREEN_WIDTH + 1) - barW, lineY, barW, GEX_POS(1), uShrinkColour, PIXC_NORMAL);
         if (zoomPhase) {
             GOB_DisplayObjectScaleAndRotate(&gex);
             /* Phase 2: Gex spins and gets bigger */
@@ -126,8 +124,8 @@ void M1_TransitionGexAnim(void)
         }
         else {
             /* Phase 1: the line gets shorter from both sides, like an old TV */
-            barW += (GEX_POS(160) - barW) / iShrinkEase;
-            if (barW >= GEX_POS(159) || frames > 70) {
+            barW += (HALF_WIDTH - barW) / iShrinkEase;
+            if (barW >= HALF_WIDTH - GEX_POS(1) || frames > 70) {
                 zoomPhase = true;
                 frames = 0;
             }

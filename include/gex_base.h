@@ -81,9 +81,21 @@
 #define IDC_JOY_CONTROL_PANEL 1026
 #define IDC_CONTROLLER_LOGO 1043
 #define IDC_USE_JOYSTICK 1048
+#define IDC_JOY_JUMP 1034
+#define IDC_JOY_WHIP 1035
+#define IDC_JOY_LASH 1036
+#define IDC_JOY_RUN 1037
 
 /* "Keyboard" page */
 #define IDC_KEY_DEFAULTS 1028
+#define IDC_KEY_JUMP 1033
+#define IDC_KEY_WHIP 1034
+#define IDC_KEY_LASH 1035
+#define IDC_KEY_RUN 1036
+#define IDC_KEY_UP 1037
+#define IDC_KEY_LEFT 1038
+#define IDC_KEY_RIGHT 1039
+#define IDC_KEY_DOWN 1040
 #define IDC_KEYBOARD_LOGO 1044
 
 /* Texts in the string table */
@@ -177,6 +189,8 @@ enum E_ERRORBOX {
 
 /* aKeyBindings and aJoyBindings: up, down, left, right, jump, whip, lash (tongue), run. The joystick has only the last four */
 #define NUM_KEY_BINDINGS 8
+/* kb_uKey as in WM_KEYDOWN: the scan code in the upper half (bit 11 is always set here) */
+#define DEFAULT_KEY(scanCode, key) (((0x800 | (scanCode)) << 16) | (key))
 #define NUM_JOY_BINDINGS 4
 #define NO_JOYSTICK (-1)
 /* kb_uKey of a key: virtual key code, the upper half is the scan code as in the messages of Windows */

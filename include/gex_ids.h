@@ -74,6 +74,9 @@ typedef enum E_SFX {
 
 /* Volumes: as loud as set in the options. SND_PlaySound2D halves its number first */
 #define SFX_FULL_VOLUME 128
+/* Clips of Gex speaking: files of the world directory */
+#define FIRST_VOICE_CLIP 48
+#define LAST_VOICE_CLIP 515
 #define SFX_2D_FULL_VOLUME 255
 
 /* Animations of the maps (GEX074.LEV): Gex as seen from above and the bar with the remotes. 0-17 = the remotes */
@@ -275,5 +278,12 @@ typedef enum E_TILEATTR {
     TA_TUBE_WALL_DOWN = 0x77,
     TA_BREAKABLE_LOW = 0x78 /* like the first 3 of TA_BREAKABLE, but only the lower half can be hit */
 } E_TILEATTR;
+
+/* Animations of the status display. Digits: one frame for each */
+enum { HUDA_GEX = 1, HUDA_PAWS = 2, HUDA_DIGITS = 3, HUDA_FLY = 4 };
+
+/* Frames of HUDA_PAWS */
+#define PAW_EMPTY 0
+#define PAW_FULL 1
 
 #endif

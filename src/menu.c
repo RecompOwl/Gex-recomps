@@ -124,7 +124,8 @@ void SaveScreenItemDraw(void)
 void MNU_AdvanceTextColor(int amount)
 {
     if (uMenuTextColorPhase != NO_COLOUR_CYCLE) {
-        uMenuTextColorPhase = (uMenuTextColorPhase + amount) & 0x7fffffff;
+        /* Never NO_COLOUR_CYCLE */
+        uMenuTextColorPhase = (uMenuTextColorPhase + amount) & ~0x80000000;
     }
 }
 

@@ -1,11 +1,11 @@
 #include "gex.h"
 
 /* 0x437E50
-   16.16 fixed-point multiplication */
+   16.16 fixed-point multiplication: a * b >> 16 without 64-bit numbers */
 int UTL_FixMul(int a, int b)
 {
-    return ((b & 0xffff0000U) + (b & 0xffffU)) * (a >> 16) + (b >> 16) * (a & 0xffffU) +
-           ((int)((b & 0xffffU) * (a & 0xffffU)) >> 16);
+    return (uint)b * FIXED_INT(a) + (uint)FIXED_INT(b) * FIXED_FRACTION(a) +
+           FIXED_INT((int)((uint)FIXED_FRACTION(b) * FIXED_FRACTION(a)));
 }
 
 /* 0x437E90
@@ -15,15 +15,13 @@ int UTL_FixMul(int a, int b)
 void ASYNC_LoadFileToMem(CDIO_Directory *dir, int fileNo, AsyncLoad *load, void *dest, int destSize)
 {
     CDIO_File *file;
-    int rounded;
     int size;
 
     load->asl_state = 0;
     file = &load->asl_file;
     CDIO_LevFileOpen(dir, file, fileNo);
-    /* Whole 0x800-byte CD sectors */
-    rounded = file->size + 2047;
-    size = rounded / 2048 * 2048;
+    /* Whole CD sectors */
+    size = ROUND_UP(file->size, SECTOR_SIZE);
     /* Too big: load only what fits */
     if (destSize < size) {
         DEBUG_PrintToDebugger(szErrLoadTooBig, size, destSize);

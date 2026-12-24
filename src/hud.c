@@ -1,11 +1,5 @@
 #include "gex.h"
 
-/* Animations of the status display. Digits: one frame for each */
-enum { HUDA_GEX = 1, HUDA_PAWS = 2, HUDA_DIGITS = 3, HUDA_FLY = 4 };
-
-/* Frames of HUDA_PAWS */
-#define PAW_EMPTY 0
-#define PAW_FULL 1
 #define MAX_SCORE 9999999
 #define DIGIT_WIDTH GEX_POS(9)
 
