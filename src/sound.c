@@ -10,14 +10,14 @@ int SND_CreateBuffer(IDirectSound *ds, IDirectSoundBuffer **ppBuffer, uint nByte
 
     format.wf.nSamplesPerSec = sampleRate;
     format.wf.nAvgBytesPerSec = sampleRate;
-    format.wf.wFormatTag = 1;
+    format.wf.wFormatTag = WAVE_FORMAT_PCM;
     format.wf.nChannels = 1;
     format.wf.nBlockAlign = 1;
     format.wBitsPerSample = 8;
     desc.lpwfxFormat = (LPWAVEFORMATEX)&format;
     desc.dwReserved = 0;
     desc.dwBufferBytes = nBytes;
-    desc.dwSize = 20;
+    desc.dwSize = sizeof(DSBUFFERDESC1);
     desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN | DSBCAPS_CTRLFREQUENCY | DSBCAPS_LOCSOFTWARE;
     result = pDirectSound->lpVtbl->CreateSoundBuffer(pDirectSound, &desc, ppBuffer, NULL);
     if (result == DS_OK) {
@@ -153,27 +153,27 @@ void SND_UnloadLevelSounds(void)
 }
 
 /* 0x401B50
-   Plays sound effect snd (0x40..0x158). unused3, unused5 and unused6 are never read */
+   Plays a sound effect. unused3, unused5 and unused6 are never read */
 void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int unused6)
 {
     IDirectSoundBuffer *buffer;
     int dsVolume;
     uint sndNo;
 
-    /* Sound 0xE7: only every 5th one plays */
-    if (snd == 0xe7) {
+    /* This one is asked for all the time: only every 5th one plays */
+    if (snd == SFX_231) {
         nSoundE7Skipped++;
         if (nSoundE7Skipped != 5) {
             return;
         }
         nSoundE7Skipped = 0;
     }
-    /* Level 0x8A: no sound 0x46, only every 3rd 0x7A */
     if (iPlayingLevel == LV_SCIFI_SL69) {
-        if (snd == 0x46) {
+        /* Too many of them in this level */
+        if (snd == SFX_70) {
             return;
         }
-        if (snd == 0x7a) {
+        if (snd == SFX_INVINCIBILITY) {
             nSound7ASkipped++;
             if (nSound7ASkipped != 3) {
                 return;
@@ -181,13 +181,13 @@ void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int u
             nSound7ASkipped = 0;
         }
     }
-    sndNo = snd - 0x40;
+    sndNo = snd - FIRST_SFX;
     DEBUG_PrintToDebugger("Snd %d\n", sndNo);
-    if (bSfxEnabled == 0 || pDirectSound == NULL || sndNo >= 281) {
+    if (bSfxEnabled == 0 || pDirectSound == NULL || sndNo >= _countof(apSfxData)) {
         return;
     }
-    /* Volume 128 = as set in the options, 0 = 20 dB quieter; below -50 dB nothing plays */
-    dsVolume = iSfxVolume + (((volume - 128) * 2000) >> 7);
+    /* In 1/100 dB: SFX_FULL_VOLUME = as set in the options, 0 = 20 dB quieter; below -50 dB nothing plays */
+    dsVolume = iSfxVolume + (((volume - SFX_FULL_VOLUME) * 2000) >> 7);
     if (dsVolume <= -5000) {
         return;
     }
@@ -195,14 +195,14 @@ void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int u
     SND_ReleaseBuffer(&apSfxBuffers[iNextSfxBuffer]);
     if (SND_CreateBuffer(pDirectSound, &buffer, anSfxSize[sndNo], SFX_RATE) != 0) {
         if (SND_WriteBuffer(buffer, 0, apSfxData[sndNo], anSfxSize[sndNo]) != 0) {
-            /* Pan 128 = 20 dB, positive = right */
+            /* pan -128 to 128: left to right, the other side is up to 20 dB quieter */
             buffer->lpVtbl->SetVolume(buffer, dsVolume);
             buffer->lpVtbl->SetPan(buffer, (pan * 2000) >> 7);
             buffer->lpVtbl->Play(buffer, 0, 0, 0);
         }
         apSfxBuffers[iNextSfxBuffer] = buffer;
         iNextSfxBuffer++;
-        if (iNextSfxBuffer == 8) {
+        if (iNextSfxBuffer == _countof(apSfxBuffers)) {
             iNextSfxBuffer = 0;
         }
     }
@@ -215,7 +215,7 @@ void SND_PlayTestSound(int snd, int dsVolume)
     DWORD status;
     int sndNo;
 
-    sndNo = snd - 0x40;
+    sndNo = snd - FIRST_SFX;
     if (pDirectSound == NULL) {
         return;
     }
@@ -244,43 +244,47 @@ void SND_FinishLoadSounds(void **blockList)
     DEBUG_Printf("After SND_LoadSounds, freeblocks = %ld\n", nFreeBlocks);
 }
 
+/* Volume of DirectSound in 1/100 dB for a slider: 100 percent = 0 dB, each percent less = 0.25 dB quieter */
+static int SND_PercentToVolume(int percent)
+{
+    return percent == 0 ? DSBVOLUME_MIN : (percent - 100) * 25;
+}
+
 /* 0x401E20
-   Percent 100 = 0 dB, each percent less = 0.25 dB quieter, 0 = off */
+   Sets the volume of the sound effects; 0 = off. bPlayTest: play a sound with the new volume */
 void SND_SetSfxVolume(int percent, int bPlayTest)
 {
     int dsVolume;
 
+    dsVolume = SND_PercentToVolume(percent);
     if (percent == 0) {
-        iSfxVolume = DSBVOLUME_MIN;
-        return;
+        iSfxVolume = dsVolume;
     }
-    dsVolume = (percent - 100) * 25;
-    if (dsVolume != iSfxVolume) {
+    else if (dsVolume != iSfxVolume) {
         iSfxVolume = dsVolume;
         if (bPlayTest != 0) {
-            SND_PlayTestSound(0xe3, dsVolume);
+            SND_PlayTestSound(SFX_FLY, dsVolume);
         }
     }
 }
 
 /* 0x401E70
-   Like SND_SetSfxVolume */
+   Like SND_SetSfxVolume; 0 also switches speech off */
 void SND_SetVoiceVolume(int percent, int bPlayTest)
 {
     int dsVolume;
 
-    /* 0 also switches speech off */
+    dsVolume = SND_PercentToVolume(percent);
     if (percent == 0) {
-        iVoiceVolume = DSBVOLUME_MIN;
+        iVoiceVolume = dsVolume;
         bVoiceEnabled = 0;
         return;
     }
     bVoiceEnabled = 1;
-    dsVolume = (percent - 100) * 25;
     if (dsVolume != iVoiceVolume) {
         iVoiceVolume = dsVolume;
         if (bPlayTest != 0) {
-            SND_PlayTestSound(0x76, dsVolume);
+            SND_PlayTestSound(SFX_HURT, dsVolume);
         }
     }
 }
@@ -291,21 +295,20 @@ void SND_SetMusicVolume(int percent, int bPlayTest)
 {
     int dsVolume;
 
+    dsVolume = SND_PercentToVolume(percent);
     if (percent == 0) {
-        iMusicVolume = DSBVOLUME_MIN;
-        return;
+        iMusicVolume = dsVolume;
     }
-    dsVolume = (percent - 100) * 25;
-    if (dsVolume != iMusicVolume) {
+    else if (dsVolume != iMusicVolume) {
         iMusicVolume = dsVolume;
         if (bPlayTest != 0) {
-            SND_PlayTestSound(0x158, dsVolume);
+            SND_PlayTestSound(SFX_MUSIC_TEST, dsVolume);
         }
     }
 }
 
 /* 0x401F20
-   Loads all 281 sound effects (SFX\GEX.SFX, 8-bit mono, 11025 Hz) into memory; the sizes are in the program
+   Loads all sound effects (SFX\GEX.SFX, 8-bit mono, 11025 Hz) into memory; the sizes are in the program
    (anSfxSize) */
 void SND_LoadSfxFile(void)
 {
@@ -320,7 +323,7 @@ void SND_LoadSfxFile(void)
     CDIO_Read(hFile, pSfxFile, size);
     CDIO_FileClose(hFile);
     data = pSfxFile;
-    for (i = 0; i < 281; i++) {
+    for (i = 0; i < _countof(apSfxData); i++) {
         apSfxData[i] = data;
         data += anSfxSize[i];
     }
@@ -366,7 +369,7 @@ void SND_Shutdown(void)
         return;
     }
     SND_PauseStreamThread();
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < _countof(apSfxBuffers); i++) {
         SND_ReleaseBuffer(&apSfxBuffers[i]);
     }
     SND_ReleaseBuffer(&pVoiceBuffer);
@@ -397,7 +400,7 @@ static void SND_ReleaseDevice(void)
         bMusicWasOn = 1;
         pMusicBuffer->lpVtbl->GetCurrentPosition(pMusicBuffer, (DWORD *)&nMusicResumePos, &writePos);
     }
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < _countof(apSfxBuffers); i++) {
         SND_ReleaseBuffer(&apSfxBuffers[i]);
     }
     SND_ReleaseBuffer(&pVoiceBuffer);

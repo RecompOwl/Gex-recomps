@@ -196,7 +196,7 @@ E_TILE M1_GetSolidFlagsAt(M1Level *lev, int x, int y)
     int attr;
 
     attr = M1_GetAttributeAt(lev, x, y);
-    return aTileAttributes[attr].til_flags & (TIL_SOLID | TIL_CLIMB | TIL_NO_CORNER | TIL_SLOPE_UP_L | TIL_SLOPE_UP_R |
+    return aTileAttributes[attr].til_flags & (TIL_WALL | TIL_NO_CORNER | TIL_SLOPE_UP_L | TIL_SLOPE_UP_R |
                                               TIL_CEIL_SOLID_TL | TIL_CEIL_SOLID_TR | TIL_INSIDE_CORNER);
 }
 
@@ -814,8 +814,8 @@ int PlayerTryGrabWall(GXPlayer *player)
         }
         edgeX = iWallHitXVel < 0 ? fi.fi_left : fi.fi_right;
         /* The wall must be climbable 56 px and 8 px above the feet */
-        if (M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(56)) != (TIL_SOLID | TIL_CLIMB) ||
-            M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(8)) != (TIL_SOLID | TIL_CLIMB)) {
+        if (M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(56)) != TIL_WALL ||
+            M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(8)) != TIL_WALL) {
             return 0;
         }
         /* And its shape must allow it, 2 px outside the edge */
@@ -841,7 +841,7 @@ int PlayerTryGrabWall(GXPlayer *player)
         return 0;
     }
     fi.fi_top += player->gob_yVel - GEX_POS(4);
-    if (M1_GetSolidFlagsAt(pLevData, player->gob_xpos, fi.fi_top) != (TIL_SOLID | TIL_CLIMB)) {
+    if (M1_GetSolidFlagsAt(pLevData, player->gob_xpos, fi.fi_top) != TIL_WALL) {
         return 0;
     }
     player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? GEX_ANGLE(90) : GEX_ANGLE(270);
@@ -849,10 +849,10 @@ int PlayerTryGrabWall(GXPlayer *player)
     /* Only one side can be climbed: move him away from the end */
     tileLeft = M1_GetSolidFlagsAt(pLevData, player->gob_xpos - GEX_POS(24), fi.fi_top);
     tileRight = M1_GetSolidFlagsAt(pLevData, player->gob_xpos + GEX_POS(24), fi.fi_top);
-    if (tileLeft == (TIL_SOLID | TIL_CLIMB) && tileRight != (TIL_SOLID | TIL_CLIMB)) {
+    if (tileLeft == TIL_WALL && tileRight != TIL_WALL) {
         player->gob_xpos -= GEX_POS_WHOLE_IN_TILE(player->gob_xpos - GEX_POS(8)) + GEX_POS(1);
     }
-    else if (tileLeft != (TIL_SOLID | TIL_CLIMB) && tileRight == (TIL_SOLID | TIL_CLIMB)) {
+    else if (tileLeft != TIL_WALL && tileRight == TIL_WALL) {
         player->gob_xpos += GEX_POS(33) - GEX_POS_WHOLE_IN_TILE(player->gob_xpos + GEX_POS(8));
     }
     InitPlayerAirToSideCrawl(player);

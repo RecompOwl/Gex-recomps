@@ -48,6 +48,49 @@ static __inline void SKULL_PutInCircle(int i)
     }
 }
 
+/* Next number of a random generator: shift register with feedback */
+static __inline uint UTL_NextRandom(uint seed)
+{
+    return (int)seed > 0 ? seed * 2 : (seed * 2) ^ 0x1d872b41;
+}
+
+/* Waiting on a wall: next picture every 4 ticks */
+static __inline void PlayerAnimateSideWait(GXPlayer *player)
+{
+    if (player->gob_currentFrameGroup != GXA_SIDE_WAIT) {
+        player->gob_currentFrameGroup = GXA_SIDE_WAIT;
+        player->gob_currentFrameIndex = 0;
+        player->gob_work0 = 0;
+    }
+    player->gob_work0 += FIXED(0.25);
+    if (player->gob_work0 > FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
+        player->gob_currentFrameIndex++;
+    }
+}
+
+/* Crawling on a wall: 8 pictures, a step can be heard at the end */
+static __inline void PlayerAnimateSideCrawl(GXPlayer *player)
+{
+    if (player->gob_currentFrameGroup != GXA_SIDE_CRAWL) {
+        player->gob_currentFrameGroup = GXA_SIDE_CRAWL;
+        player->gob_currentFrameIndex = 0;
+        player->gob_work0 = 0;
+    }
+    player->gob_work0 += FIXED(1);
+    if (player->gob_work0 > FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex < 0) {
+            iPlayerSoundRequest = SFX_CRAWL_STEP;
+            player->gob_currentFrameIndex = 7;
+        }
+        if (player->gob_currentFrameIndex > 7) {
+            iPlayerSoundRequest = SFX_CRAWL_STEP;
+        }
+    }
+}
+
 /* The two scripts of the graphics file; false = it has none */
 static __inline bool GOB_LoadScripts(GXObject *obj)
 {

@@ -22,7 +22,7 @@ void SND_FillMusicHalf(int half)
     while (nLeft != 0) {
         if (nMusicRingBytes == 0) {
             /* Nothing left to play: silence */
-            memset(dst, 0x80, nLeft);
+            memset(dst, PCM8_SILENCE, nLeft);
             break;
         }
         /* At the end of the ring go on at its start */
@@ -67,17 +67,17 @@ void SND_UpdateMusicBuffer(void)
 }
 
 /* 0x402790
-   Keeps about 56 KB of the music file in abMusicRing, 8 KB per call */
+   Keeps at least MUSIC_READ_AHEAD bytes of the music file in abMusicRing, reads MUSIC_READ_SIZE per call */
 void SND_ReadMusicAhead(void)
 {
     DWORD nChunk;
     DWORD nLeft;
     DWORD nRead;
 
-    if (hMusicFile == NULL || nMusicRingBytes >= 0xe000) {
+    if (hMusicFile == NULL || nMusicRingBytes >= MUSIC_READ_AHEAD) {
         return;
     }
-    nLeft = 0x2000;
+    nLeft = MUSIC_READ_SIZE;
     while (nLeft != 0) {
         nChunk = min(nLeft, MUSIC_RING_SIZE - nMusicRingWrite);
         if (ReadFile(hMusicFile, abMusicRing + nMusicRingWrite, nChunk, &nRead, NULL) == 0) {
@@ -88,7 +88,7 @@ void SND_ReadMusicAhead(void)
         }
         if (nRead != nChunk) {
             /* End of file: stop reading, or go on at the loop point */
-            if (iMusicLoopOffset == -1) {
+            if (iMusicLoopOffset == MUSIC_NO_LOOP) {
                 CloseHandle(hMusicFile);
                 hMusicFile = NULL;
                 nLeft = nRead;
@@ -107,7 +107,7 @@ void SND_ReadMusicAhead(void)
 }
 
 /* 0x4028B0
-   Fills part of the music buffer with silence (0x80) */
+   Fills part of the music buffer with silence */
 void SND_SilenceMusicBuffer(uint offset, uint nBytes)
 {
     void *part1;
@@ -119,7 +119,7 @@ void SND_SilenceMusicBuffer(uint offset, uint nBytes)
         OutputDebugStringA("DS Lock 2 failed\n");
         return;
     }
-    memset(part1, 0x80, nBytes);
+    memset(part1, PCM8_SILENCE, nBytes);
     pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
 }
 
@@ -154,7 +154,7 @@ void SND_StartMusicStream(void)
     }
     pMusicBuffer->lpVtbl->Stop(pMusicBuffer);
     pMusicBuffer->lpVtbl->SetCurrentPosition(pMusicBuffer, 0);
-    /* Also gets here with -1 when music is stopped twice: no such file, no harm */
+    /* Also gets here with MUSIC_STOP when music is stopped twice: no such file, no harm */
     wsprintfA(szPath, "MUS\\GEX%.3d.MUS", iStreamMusicRequest);
     hMusicFile =
         CreateFileA(szPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
@@ -164,7 +164,7 @@ void SND_StartMusicStream(void)
         hMusicFile = NULL;
         return;
     }
-    if (ReadFile(hMusicFile, abMusicRing, 0xe000, &nRead, NULL) == 0) {
+    if (ReadFile(hMusicFile, abMusicRing, MUSIC_READ_AHEAD, &nRead, NULL) == 0) {
         OutputDebugStringA("DS Read 2 failed\n");
         CloseHandle(hMusicFile);
         hMusicFile = NULL;
@@ -178,11 +178,11 @@ void SND_StartMusicStream(void)
     }
     memcpy(part1, abMusicRing, MUSIC_HALF);
     pMusicBuffer->lpVtbl->Unlock(pMusicBuffer, part1, nPart1, part2, nPart2);
-    /* 56 KB are read, the first half second is in the buffer */
-    nMusicRingWrite = 0xe000;
+    /* The first half second is in the buffer already */
+    nMusicRingWrite = MUSIC_READ_AHEAD;
     nMusicRingRead = MUSIC_HALF;
     iMusicHalfToFill = 1;
-    nMusicRingBytes = 0xe000 - MUSIC_HALF;
+    nMusicRingBytes = MUSIC_READ_AHEAD - MUSIC_HALF;
     pMusicBuffer->lpVtbl->SetVolume(pMusicBuffer, iMusicVolumeSet);
     pMusicBuffer->lpVtbl->Play(pMusicBuffer, 0, 0, DSBPLAY_LOOPING);
 }
@@ -208,8 +208,7 @@ uint __stdcall SND_StreamThreadProc(LPVOID lpThreadParameter)
             iStreamVoiceRequest = 0;
         }
         else {
-            if (iStreamMusicRequest == -1 && pMusicBuffer != NULL) {
-                /* Stop the music */
+            if (iStreamMusicRequest == MUSIC_STOP && pMusicBuffer != NULL) {
                 pMusicBuffer->lpVtbl->Release(pMusicBuffer);
                 pMusicBuffer = NULL;
                 iStreamMusicRequest = 0;
@@ -337,13 +336,9 @@ void SND_PlayMusicTrack(int bLoop)
 {
     int i;
 
-    for (i = 0; i < 39; i++) {
+    for (i = 0; i < _countof(aMusicTracks); i++) {
         if (aMusicTracks[i].track == iMusicTrack) {
-            iMusicLoopOffset = aMusicTracks[i].loopOffset;
-            if (bLoop == 0) {
-                /* Play once */
-                iMusicLoopOffset = -1;
-            }
+            iMusicLoopOffset = bLoop != 0 ? aMusicTracks[i].loopOffset : MUSIC_NO_LOOP;
             iStreamMusicRequest = iMusicTrack;
             return;
         }
@@ -376,7 +371,7 @@ void SND_StartLevelMusic(void)
 void SND_StopMusic(void)
 {
     if (bMusicEnabled != 0) {
-        iStreamMusicRequest = -1;
+        iStreamMusicRequest = MUSIC_STOP;
     }
 }
 

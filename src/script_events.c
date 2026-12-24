@@ -29,7 +29,7 @@ void ScriptObjStepX(GXObject *obj, int dx)
     if (obj->gob_oldContourDist == 0 && dx != 0) {
         /* Walking: follow the ground, event contourGone if it ends */
         dist = GOB_GetNearestContourDist(pLevData, obj);
-        if (dist < -0xfffff || dist >= GEX_POS(16)) {
+        if (dist <= GEX_POS(-16) || dist >= GEX_POS(16)) {
             obj->gob_oldContourDist = dist;
             obj->gob_flags2 |= OB2_EVENT_CONTOURGONE;
         }
@@ -267,201 +267,129 @@ int SCRIPT_EventHitPlat(void)
     return 0;
 }
 
+/* An event has happened. With iDebugLevel > 1 the game wrote its name */
+static int ScriptObjReportEvent(GXObject *obj, char *name)
+{
+    if (iDebugLevel > 1) {
+        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
+        DEBUG_Printf(name);
+    }
+    return 1;
+}
+
+/* One of the hit events in gob_flags */
+static int ScriptObjHasHitEvent(GXObject *obj, E_OB event, char *name)
+{
+    return (obj->gob_flags & OB_EVENTMASK) == event ? ScriptObjReportEvent(obj, name) : 0;
+}
+
+/* One of the events with an own flag in gob_flags2. It is over when a script has seen it */
+static int ScriptObjTakeEvent(GXObject *obj, E_OB2 event, char *name)
+{
+    if ((obj->gob_flags2 & event) == 0) {
+        return 0;
+    }
+    ScriptObjReportEvent(obj, name);
+    obj->gob_flags2 &= ~event;
+    return 1;
+}
+
 /* 0x4389B0
    Script event: 1 when the object touched a wall on its right */
 int SCRIPT_EventHitRight(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_HITRIGHT) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hitright\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_HITRIGHT, "event_hitright\n");
 }
 
 /* 0x438A00
    Script event: 1 when the object touched a wall on its left */
 int SCRIPT_EventHitLeft(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_HITLEFT) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hitleft\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_HITLEFT, "event_hitleft\n");
 }
 
 /* 0x438A50
    Script event: 1 when the object landed on the ground */
 int SCRIPT_EventHitGround(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_HITGROUND) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hitground\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_HITGROUND, "event_hitground\n");
 }
 
 /* 0x438AA0
    Script event: 1 when the object came to a slope going up */
 int SCRIPT_EventHit45Up(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_HIT45UP) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hit45up\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_HIT45UP, "event_hit45up\n");
 }
 
 /* 0x438AF0
    Script event: 1 when the object came to a slope going down */
 int SCRIPT_EventHit45Down(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_HIT45DOWN) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hit45down\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_HIT45DOWN, "event_hit45down\n");
 }
 
 /* 0x438B40
    Script event: 1 when the object reached a ledge on the right */
 int SCRIPT_EventLedgeRight(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_LEDGERIGHT) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_ledgeright\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_LEDGERIGHT, "event_ledgeright\n");
 }
 
 /* 0x438B90
    Script event: 1 when the object reached a ledge on the left */
 int SCRIPT_EventLedgeLeft(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_LEDGELEFT) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_ledgeleft\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_LEDGELEFT, "event_ledgeleft\n");
 }
 
 /* 0x438BE0
-   Script event: 1 for the tile event '45right' */
+   Script event: 1 when the ground ahead goes down on the right (TIL_SLOPE_UP_L) */
 int SCRIPT_Event45Right(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_45RIGHT) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_45right\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_45RIGHT, "event_45right\n");
 }
 
 /* 0x438C30
-   Script event: 1 for the tile event '45left' */
+   Script event: 1 when the ground ahead goes down on the left (TIL_SLOPE_UP_R) */
 int SCRIPT_Event45Left(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_45LEFT) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_45left\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_45LEFT, "event_45left\n");
 }
 
 /* 0x438C80
    Script event: 1 when the object was called by another script */
 int SCRIPT_EventPCall(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENT_PCALL) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_pCall\n");
-    }
-    return 1;
+    return (obj->gob_flags & OB_EVENT_PCALL) != 0 ? ScriptObjReportEvent(obj, "event_pCall\n") : 0;
 }
 
 /* 0x438CD0
    Script event: 1 when the object touched the ceiling */
 int SCRIPT_EventHitCeiling(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENTMASK) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hitCeiling\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENTMASK, "event_hitCeiling\n");
 }
 
 /* 0x438D20
-   Script event: 1 for the tile event 'topWall' (upper end of a wall) */
+   Script event: 1 when the object is at the upper end of a wall */
 int SCRIPT_EventTopWall(GXObject *obj)
 {
-    if ((obj->gob_flags & OB_EVENTMASK) != OB_EVENT_TOPWALL) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_topWall\n");
-    }
-    return 1;
+    return ScriptObjHasHitEvent(obj, OB_EVENT_TOPWALL, "event_topWall\n");
 }
 
 /* 0x438D70
    Script event: 1 when the object was hit by something Gex spat */
 int SCRIPT_EventGotSpit(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_EVENT_SPIT) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_gotSpit\n");
-    }
-    return 1;
+    return (obj->gob_flags2 & OB2_EVENT_SPIT) != 0 ? ScriptObjReportEvent(obj, "event_gotSpit\n") : 0;
 }
 
 /* 0x438DC0
-   Script event: 1 when the object reached the end of its path (clears the event) */
+   Script event: 1 when the object reached the end of its path */
 int SCRIPT_EventEndPath(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_EVENT_ENDPATH) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_endPath\n");
-    }
-    obj->gob_flags2 &= ~OB2_EVENT_ENDPATH;
-    return 1;
+    return ScriptObjTakeEvent(obj, OB2_EVENT_ENDPATH, "event_endPath\n");
 }
 
 /* 0x438E20
@@ -479,48 +407,24 @@ int SCRIPT_EventHitMonster(void)
 }
 
 /* 0x438E40
-   Script event: 1 when the object landed on the contour of an object (clears the event) */
+   Script event: 1 when the object landed on the contour of an object */
 int SCRIPT_EventHitContour(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_EVENT_HITCONTOUR) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_hitContour\n");
-    }
-    obj->gob_flags2 &= ~OB2_EVENT_HITCONTOUR;
-    return 1;
+    return ScriptObjTakeEvent(obj, OB2_EVENT_HITCONTOUR, "event_hitContour\n");
 }
 
 /* 0x438EA0
-   Script event: 1 when the contour under it is gone (clears the event) */
+   Script event: 1 when the contour under it is gone */
 int SCRIPT_EventContourGone(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_EVENT_CONTOURGONE) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_contourGone\n");
-    }
-    obj->gob_flags2 &= ~OB2_EVENT_CONTOURGONE;
-    return 1;
+    return ScriptObjTakeEvent(obj, OB2_EVENT_CONTOURGONE, "event_contourGone\n");
 }
 
 /* 0x438F00
-   Script event: 1 when the object was hit by fire breath (clears the event) */
+   Script event: 1 when the object was hit by fire breath */
 int SCRIPT_EventFlamed(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_EVENT_FLAMED) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_flamed\n");
-    }
-    obj->gob_flags2 &= ~OB2_EVENT_FLAMED;
-    return 1;
+    return ScriptObjTakeEvent(obj, OB2_EVENT_FLAMED, "event_flamed\n");
 }
 
 /* 0x438F60
@@ -532,40 +436,21 @@ int SCRIPT_EventButtonPressed(GXObject *obj)
          abPadHeld.tail == 0 && abPadHeld.jump == 0 && abPadHeld.tongue == 0)) {
         return 0;
     }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_buttonpressed\n");
-    }
-    return 1;
+    return ScriptObjReportEvent(obj, "event_buttonpressed\n");
 }
 
 /* 0x438FE0
    Script event: 1 when no voice line is playing */
 int SCRIPT_EventVoiceFinished(GXObject *obj)
 {
-    if (SND_VoiceIsIdle() == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_voicefinished\n");
-    }
-    return 1;
+    return SND_VoiceIsIdle() != 0 ? ScriptObjReportEvent(obj, "event_voicefinished\n") : 0;
 }
 
 /* 0x439020
-   Script event: 1 when a wall near it broke (clears the event) */
+   Script event: 1 when a wall near it broke */
 int SCRIPT_EventWallBreak(GXObject *obj)
 {
-    if ((obj->gob_flags2 & OB2_EVENT_WALLBREAK) == 0) {
-        return 0;
-    }
-    if (iDebugLevel > 1) {
-        DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf("event_wallBreak\n");
-    }
-    obj->gob_flags2 &= ~OB2_EVENT_WALLBREAK;
-    return 1;
+    return ScriptObjTakeEvent(obj, OB2_EVENT_WALLBREAK, "event_wallBreak\n");
 }
 
 /* 0x439080
@@ -575,21 +460,24 @@ int SCRIPT_EventRemoved(void)
     return 0;
 }
 
+/* Speed after one tick, not more than the limit in both directions */
+static int ScriptObjGetSpeed(int vel, int accl, int maxVel)
+{
+    vel += accl;
+    if (vel > maxVel) {
+        return maxVel;
+    }
+    if (vel < -maxVel) {
+        return -maxVel;
+    }
+    return vel;
+}
+
 /* 0x439090
    Velocity += acceleration, limited to gob_maxxVel, then ScriptObjStepX */
 void ScriptObjMoveX(GXObject *obj)
 {
-    int limited;
-    int vel;
-    int maxVel;
-
-    vel = obj->gob_xAccl + obj->gob_xVel;
-    maxVel = obj->gob_maxxVel;
-    obj->gob_xVel = vel;
-    limited = maxVel;
-    if (maxVel < vel || (limited = -maxVel, -vel != maxVel && vel <= limited)) {
-        obj->gob_xVel = limited;
-    }
+    obj->gob_xVel = ScriptObjGetSpeed(obj->gob_xVel, obj->gob_xAccl, obj->gob_maxxVel);
     ScriptObjStepX(obj, obj->gob_xVel);
 }
 
@@ -597,16 +485,6 @@ void ScriptObjMoveX(GXObject *obj)
    Velocity += acceleration, limited to gob_maxyVel, then ScriptObjStepY */
 void ScriptObjMoveY(GXObject *obj)
 {
-    int limited;
-    int vel;
-    int maxVel;
-
-    vel = obj->gob_yAccl + obj->gob_yVel;
-    maxVel = obj->gob_maxyVel;
-    obj->gob_yVel = vel;
-    limited = maxVel;
-    if (maxVel < vel || (limited = -maxVel, -vel != maxVel && vel <= limited)) {
-        obj->gob_yVel = limited;
-    }
+    obj->gob_yVel = ScriptObjGetSpeed(obj->gob_yVel, obj->gob_yAccl, obj->gob_maxyVel);
     ScriptObjStepY(obj, obj->gob_yVel);
 }

@@ -8,6 +8,7 @@ typedef enum E_SFX {
     SFX_MENU_SELECT = 66,
     SFX_MENU_LEAVE = 68,
     SFX_MENU_MOVE = 69,
+    SFX_70 = 70,
     SFX_REMOTE_BAR = 72,
     SFX_REMOTE_ACCEPTED = 99,
     SFX_REMOTE_LASER = 100,
@@ -55,6 +56,7 @@ typedef enum E_SFX {
     SFX_CAMERA_CLOSES = 196,
     SFX_BUBBLE = 220,
     SFX_FLY = 227,
+    SFX_231 = 231,
     SFX_TUBE_IN = 236,
     SFX_TUBE_TURN = 237,
     SFX_TUBE_OUT = 238,
@@ -65,8 +67,10 @@ typedef enum E_SFX {
     SFX_SNAKE_LANDS = 318,
     SFX_SNAKE_JUMPS = 319,
     SFX_SNAKE_WINGS = 320,
-    SFX_SNAKE_DIES = 324
+    SFX_SNAKE_DIES = 324,
+    SFX_MUSIC_TEST = 344
 } E_SFX;
+#define FIRST_SFX 64
 
 /* Volumes: as loud as set in the options. SND_PlaySound2D halves its number first */
 #define SFX_FULL_VOLUME 128
@@ -238,6 +242,7 @@ typedef enum E_TILEATTR {
     TA_EMPTY = 0,
     TA_SOLID = 1,
     TA_DEADLY = 4,
+    TA_INSIDE_CORNER = 0x15,
     TA_CONVEYOR_LEFT = 0x2d,
     TA_CONVEYOR_RIGHT = 0x2e,
     /* Centres of the four kinds of breakable blocks (3 x 3 tiles) */

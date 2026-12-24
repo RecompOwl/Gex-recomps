@@ -91,6 +91,11 @@
 #define STREAM_RATE 22050
 #define MUSIC_HALF 11025
 #define MUSIC_RING_SIZE 65536
+#define MUSIC_READ_SIZE 0x2000 /* bytes per ReadFile */
+#define MUSIC_READ_AHEAD 0xe000 /* that much is always read before it is played */
+#define PCM8_SILENCE 0x80
+#define MUSIC_NO_LOOP (-1) /* iMusicLoopOffset */
+#define MUSIC_STOP (-1) /* iStreamMusicRequest */
 
 /* CDIO_Directory.cdd_hFile when it is no open file: the root (loose LEV files) or the idle animation file in memory */
 #define CDIO_ROOT ((HANDLE)1)

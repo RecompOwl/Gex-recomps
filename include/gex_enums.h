@@ -970,7 +970,9 @@ enum E_TILE_values {
     TIL_BREAKABLE = 0x10000000,
     TIL_NO_CORNER = 0x20000000,
     TIL_CLIMB = 0x40000000,
-    TIL_SOLID = 0x80000000
+    TIL_SOLID = 0x80000000,
+    /* A wall or ceiling Gex can crawl on */
+    TIL_WALL = 0xc0000000
 };
 typedef unsigned int E_TILE; /* flags use bit 31: must be unsigned */
 /* Number of the block switch (1-3) that changes this tile */
@@ -1083,7 +1085,7 @@ typedef enum PlayerState {
 #define LOOKS_LEFT ORIENT(270)
 #define LOOKS_RIGHT (ORIENT_FLIPPED | ORIENT(90))
 
-#define ORIENT_ANGLE(orient) (((orient) & 7) << 21)
+#define ORIENT_ANGLE(orient) (((orient) & 7) * GEX_ANGLE(45))
 
 /* Sides in auCrushSides (where the wall is when Gex climbs) and aSideJump (which way he leaps) */
 #define SIDE_LEFT 0x1000
@@ -1100,6 +1102,12 @@ typedef enum PlayerState {
 
 /* gob_work1 in PS_SideUTurn: orientation, and this bit: 5 px back in every frame */
 #define UTURN_NUDGE 0x10
+#define ORIENT_MASK 0xf
+
+/* StartPlayerSideInside90Trans: what x and y of Gex are set to at the end of the corner */
+#define SNAP_NOT 0
+#define SNAP_TO_TILE 1
+#define SNAP_TO_OBJECT 2 /* edge of the climb object */
 
 /* iPadDirection, aSideWallDir: directions clockwise */
 typedef enum E_DIR {
@@ -1799,6 +1807,24 @@ typedef enum E_LOADSTEP {
 /* abLevelSequence: the first screen of the gallery and of the credits */
 #define SEQUENCE_GALLERY 0
 #define SEQUENCE_CREDITS 68
+
+/* Colour of PAL_RgbToHsv and PAL_HsvToRgb */
+enum E_COLOURPART {
+    COL_R = 0,
+    COL_G = 1,
+    COL_B = 2,
+    COL_HUE = 3,
+    COL_SATURATION = 4,
+    COL_VALUE = 5
+};
+
+/* Index of aiCoarseAngles */
+#define COA_RIGHT 1
+#define COA_DOWN 2
+#define COA_SIDEWAYS 4 /* more sideways than up or down */
+#define COA_STRAIGHT 8 /* one direction is more than twice as long as the other */
+/* aiTableDistances and aiTableAngles have 17 x 17 entries: vectors from -8 to 8 */
+#define VECTOR_TABLE_INDEX(dx, dy) (((dy) + 8) * 17 + (dx) + 8)
 
 /* Limits */
 #define MAX_OBJECTS 100

@@ -124,17 +124,7 @@ void PlayerSideCrawl(GXPlayer *player)
             InitPlayerSideUTurn(player);
             return;
         }
-        /* Idle animation */
-        if (player->gob_currentFrameGroup != GXA_SIDE_WAIT) {
-            player->gob_currentFrameGroup = GXA_SIDE_WAIT;
-            player->gob_currentFrameIndex = 0;
-            player->gob_work0 = 0;
-        }
-        player->gob_work0 += FIXED(0.25);
-        if (player->gob_work0 > FIXED(1)) {
-            player->gob_work0 -= FIXED(1);
-            player->gob_currentFrameIndex++;
-        }
+        PlayerAnimateSideWait(player);
         return;
     }
     newX = player->gob_xpos + dirX * speed;
@@ -148,21 +138,21 @@ void PlayerSideCrawl(GXPlayer *player)
         switch (orient) {
         case ORIENT(45):
         case ORIENT_FLIPPED | ORIENT(225):
-            sameSlope = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
+            sameSlope = TIL_WALL | TIL_CEIL_SOLID_TL;
             break;
         case ORIENT(135):
         case ORIENT_FLIPPED | ORIENT(315):
-            sameSlope = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
+            sameSlope = TIL_WALL | TIL_CEIL_SOLID_TR;
             break;
         case ORIENT(225):
         case ORIENT_FLIPPED | ORIENT(45):
-            sameSlope = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_R;
+            sameSlope = TIL_WALL | TIL_SLOPE_UP_R;
             break;
         default:
-            sameSlope = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_L;
+            sameSlope = TIL_WALL | TIL_SLOPE_UP_L;
         }
         ahead = M1_GetSolidFlagsAt(pLevData, probeX, probeY);
-        if (ahead == (TIL_SOLID | TIL_CLIMB)) {
+        if (ahead == TIL_WALL) {
             InitPlayerSideInside45Trans(player);
             return;
         }
@@ -188,32 +178,32 @@ void PlayerSideCrawl(GXPlayer *player)
         }
         switch (orient) {
         case ORIENT(0):
-            inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
-            outside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_L;
+            inside45 = TIL_WALL | TIL_CEIL_SOLID_TL;
+            outside45 = TIL_WALL | TIL_SLOPE_UP_L;
             break;
         case ORIENT(90):
-            inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
-            outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
+            inside45 = TIL_WALL | TIL_CEIL_SOLID_TR;
+            outside45 = TIL_WALL | TIL_CEIL_SOLID_TL;
             break;
         case ORIENT(180):
-            inside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_R;
-            outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
+            inside45 = TIL_WALL | TIL_SLOPE_UP_R;
+            outside45 = TIL_WALL | TIL_CEIL_SOLID_TR;
             break;
         case ORIENT_FLIPPED | ORIENT(0):
-            inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
-            outside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_R;
+            inside45 = TIL_WALL | TIL_CEIL_SOLID_TR;
+            outside45 = TIL_WALL | TIL_SLOPE_UP_R;
             break;
         case ORIENT_FLIPPED | ORIENT(180):
-            inside45 = TIL_SOLID | TIL_CLIMB | TIL_SLOPE_UP_L;
-            outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
+            inside45 = TIL_WALL | TIL_SLOPE_UP_L;
+            outside45 = TIL_WALL | TIL_CEIL_SOLID_TL;
             break;
         default:
-            inside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TL;
-            outside45 = TIL_SOLID | TIL_CLIMB | TIL_CEIL_SOLID_TR;
+            inside45 = TIL_WALL | TIL_CEIL_SOLID_TL;
+            outside45 = TIL_WALL | TIL_CEIL_SOLID_TR;
         }
         ahead = M1_GetSolidFlagsAt(pLevData, probeX, probeY);
-        if (ahead == (TIL_SOLID | TIL_CLIMB | TIL_INSIDE_CORNER)) {
-            StartPlayerSideInside90Trans(player, 1, 1);
+        if (ahead == (TIL_WALL | TIL_INSIDE_CORNER)) {
+            StartPlayerSideInside90Trans(player, SNAP_TO_TILE, SNAP_TO_TILE);
             return;
         }
         if (ahead == inside45) {
@@ -224,7 +214,7 @@ void PlayerSideCrawl(GXPlayer *player)
             InitPlayerSideOutside45Trans(player);
             return;
         }
-        if (ahead != (TIL_SOLID | TIL_CLIMB) && ahead != 0) {
+        if (ahead != TIL_WALL && ahead != 0) {
             return;
         }
         /* 1 pixel away from the wall */
@@ -233,8 +223,8 @@ void PlayerSideCrawl(GXPlayer *player)
         if (dirY <= 0) {
             beside = dirY < 0 ? M1_GetSolidFlagsAt(pLevData, xAway, probeY)
                               : M1_GetSolidFlagsAt(pLevData, probeX, player->gob_ypos + GEX_POS(1));
-            if (beside == (TIL_SOLID | TIL_CLIMB)) {
-                StartPlayerSideInside90Trans(player, 1, 1);
+            if (beside == TIL_WALL) {
+                StartPlayerSideInside90Trans(player, SNAP_TO_TILE, SNAP_TO_TILE);
                 return;
             }
             if (ahead == 0) {
@@ -250,7 +240,7 @@ void PlayerSideCrawl(GXPlayer *player)
         }
         else if (ahead == 0) {
             beside = M1_GetSolidFlagsAt(pLevData, xAway, probeY);
-            if (beside != (TIL_SOLID | TIL_CLIMB) && beside != TIL_SOLID &&
+            if (beside != TIL_WALL && beside != TIL_SOLID &&
                 M1_GetBlockAt(pLevData, player->gob_xpos, probeY)->blk_contourID == 0) {
                 InitPlayerSideOutside90Trans(player);
             }
@@ -275,22 +265,5 @@ void PlayerSideCrawl(GXPlayer *player)
     }
     player->gob_xpos = newX;
     player->gob_ypos = newY;
-    /* Crawl animation, 8 frames */
-    if (player->gob_currentFrameGroup != GXA_SIDE_CRAWL) {
-        player->gob_currentFrameGroup = GXA_SIDE_CRAWL;
-        player->gob_currentFrameIndex = 0;
-        player->gob_work0 = 0;
-    }
-    player->gob_work0 += FIXED(1);
-    if (player->gob_work0 > FIXED(1)) {
-        player->gob_work0 -= FIXED(1);
-        player->gob_currentFrameIndex++;
-        if (player->gob_currentFrameIndex < 0) {
-            iPlayerSoundRequest = SFX_CRAWL_STEP;
-            player->gob_currentFrameIndex = 7;
-        }
-        if (player->gob_currentFrameIndex > 7) {
-            iPlayerSoundRequest = SFX_CRAWL_STEP;
-        }
-    }
+    PlayerAnimateSideCrawl(player);
 }
