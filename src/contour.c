@@ -59,13 +59,13 @@ int M1_GetAttributeAt(M1Level *lev, int x, int y)
 {
     RM_Map *map;
 
-    map = lev->lvl_map;
     if (x < 0) {
         return TA_SOLID;
     }
     if (y < 0) {
         return TA_EMPTY;
     }
+    map = lev->lvl_map;
     if (x >= map->rmp_width) {
         return TA_SOLID;
     }

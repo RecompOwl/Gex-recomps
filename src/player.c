@@ -923,7 +923,6 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
         /* obj = the object Gex collided with. Which of Gex's hit areas was touched? */
         obj = player->gob_pgobClidWith;
         ownArea = HIT_AREA_TYPE(player->gob_phaClid);
-        otherArea = HIT_AREA_TYPE(obj->gob_phaClid);
         if (ownArea == HA_MOUTH) {
             /* Mouth: catch the object if the mouth is empty and Gex can eat it (OB_EDIBLE) */
             if (pEatenObject == NULL && (obj->gob_flags & OB_EDIBLE) != 0) {
@@ -933,10 +932,11 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
                 PlayerHoldEatenObject(player);
             }
         }
-        else {
+        else if (ownArea == HA_ATTACK && player->gob_state == PS_BounceFall) {
             /* The tail: only matters in BounceFall */
-            if (ownArea == HA_ATTACK && otherArea != HA_VULNERABLE_NO_BOUNCE && otherArea != HA_ATTACK_NO_BOUNCE &&
-                otherArea != HA_BODY_NO_BOUNCE && player->gob_state == PS_BounceFall) {
+            otherArea = HIT_AREA_TYPE(obj->gob_phaClid);
+            if (otherArea != HA_VULNERABLE_NO_BOUNCE && otherArea != HA_ATTACK_NO_BOUNCE &&
+                otherArea != HA_BODY_NO_BOUNCE) {
                 type = obj->gob_flags & OB_CLDTYPE_MASK;
                 frame = GOB_GetFrame(obj);
                 oldFrame = GOB_GetOldFrame(obj);

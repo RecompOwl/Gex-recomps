@@ -335,12 +335,12 @@ static int RezRunCommand(RezBoss *rez, E_REZCMD cmd)
     case RC_CAM_RIGHT_END:
         RezSetCamera(cmd, FIXED(2), FIXED(2));
         break;
-    case RC_FADE_IN:
+    case RC_BLACK:
         if (bFading == 0) {
             PAL_StartFade(1, FADE_TO_BLACK);
         }
         break;
-    case RC_FADE_TO_WHITE:
+    case RC_FADE_IN:
         if (bFading == 0) {
             PAL_StartFade(2 * TICKS_PER_SECOND, FADE_TO_NORMAL);
         }

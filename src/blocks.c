@@ -12,8 +12,11 @@ void M1_SwapToAlternateBlock(int x, int y)
     ushort *cell;
     M1Block *block;
 
+    if (x < 0 || y < 0) {
+        return;
+    }
     map = pLevData->lvl_map;
-    if (x < 0 || y < 0 || x >= map->rmp_width || y >= map->rmp_height) {
+    if (x >= map->rmp_width || y >= map->rmp_height) {
         return;
     }
     cell = RM_GetCellAt(map, x, y);
