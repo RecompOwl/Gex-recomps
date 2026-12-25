@@ -151,7 +151,7 @@ struct GXAniScript {
     byte *gas_scriptPtr;  /* next command, 0 = stopped */
     uint gas_waitCount;  /* ticks to skip before the next command */
     int gas_stackDepth;  /* 0 = empty; grows by 1 before each push */
-    byte *gas_stack[5];  /* return addresses; [0] is never used, so 4 nested calls fit. No overflow check */
+    byte *gas_stack[5];  /* return addresses; [0] is never used, so 4 nested calls fit */
 };
 
 typedef void ObjectInitFunc(GXObject *obj, int bRemoved);

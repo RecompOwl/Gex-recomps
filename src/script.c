@@ -188,12 +188,23 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             next = JUMP_TARGET(args);
             break;
         case SOP_CALL:
-            /* offset: push the return address (no overflow check, 4 levels fit) */
+            /* offset: push the return address. More than 4 calls inside each other end the script, the original writes
+               behind the stack */
+            if (ctx->gas_stackDepth >= (int)COUNT_OF(ctx->gas_stack) - 1) {
+                next = NULL;
+                bContinue = false;
+                break;
+            }
             ctx->gas_stackDepth++;
             ctx->gas_stack[ctx->gas_stackDepth] = args + 2;
             next = JUMP_TARGET(args);
             break;
         case SOP_RETURN:
+            if (ctx->gas_stackDepth <= 0) {
+                next = NULL;
+                bContinue = false;
+                break;
+            }
             next = ctx->gas_stack[ctx->gas_stackDepth];
             ctx->gas_stackDepth--;
             break;
@@ -412,7 +423,9 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_START_SCRIPT:
             /* n, offset: script 0 or 1 goes on there. Its wait counter and call stack are not reset, so a wait
                that is still running ends first */
-            obj->gob_scripts[args[0]].gas_scriptPtr = JUMP_TARGET(args + 1);
+            if (args[0] < COUNT_OF(obj->gob_scripts)) {
+                obj->gob_scripts[args[0]].gas_scriptPtr = JUMP_TARGET(args + 1);
+            }
             next = args + 3;
             break;
         case SOP_SWAP:
@@ -435,13 +448,17 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_ON_EVENT:
             /* slot, event, offset: run the script there when the event (E_SEVENT) happens */
-            obj->gob_events[args[0]].goe_eventType = args[1];
-            obj->gob_events[args[0]].goe_eventScript = JUMP_TARGET(args + 2);
+            if (args[0] < COUNT_OF(obj->gob_events)) {
+                obj->gob_events[args[0]].goe_eventType = args[1];
+                obj->gob_events[args[0]].goe_eventScript = JUMP_TARGET(args + 2);
+            }
             next = args + 4;
             break;
         case SOP_OFF_EVENT:
             /* slot */
-            obj->gob_events[args[0]].goe_eventType = SEV_NONE;
+            if (args[0] < COUNT_OF(obj->gob_events)) {
+                obj->gob_events[args[0]].goe_eventType = SEV_NONE;
+            }
             next = args + 1;
             break;
         case SOP_CREATE_DONE:

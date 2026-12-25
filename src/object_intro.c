@@ -179,8 +179,8 @@ int OBI_CheckRemoveObject(GXObject *obj)
         return 1;
     }
     /* Farther than gob_removeDist outside the screen: remove; its map entry may spawn again */
-    if (obj->gob_xpos < iCameraX - dist || obj->gob_xpos > iCameraX + GEX_POS(SCREEN_WIDTH) + dist ||
-        obj->gob_ypos < iCameraY - dist || obj->gob_ypos > iCameraY + GEX_POS(SCREEN_HEIGHT) + dist) {
+    if (obj->gob_xpos < WRAP_SUB(iCameraX, dist) || obj->gob_xpos > WRAP_ADD(iCameraX + GEX_POS(SCREEN_WIDTH), dist) ||
+        obj->gob_ypos < WRAP_SUB(iCameraY, dist) || obj->gob_ypos > WRAP_ADD(iCameraY + GEX_POS(SCREEN_HEIGHT), dist)) {
         GOB_RemoveMapObject(obj);
         return 1;
     }

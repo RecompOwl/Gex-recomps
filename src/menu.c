@@ -192,7 +192,7 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
             baseY = obj->gob_ypos;
             if (bWaves) {
                 /* Every letter on its own height, 3 pixels up and down */
-                wave = GEX_POS_PIXEL((obj->gob_xpos + baseY + wavePhase) * 23);
+                wave = GEX_POS_PIXEL(WRAP_MUL(obj->gob_xpos + baseY + wavePhase, 23));
                 obj->gob_ypos = baseY + UTL_Sin((*text - ' ') * 13 + wave) * 3;
                 obj->gob_last_y = obj->gob_ypos;
             }
