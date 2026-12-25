@@ -109,10 +109,21 @@ ObjPath *PART_ConvertPath(LevelPart *part, uint pos)
         return path;
     }
     path = PART_AllocShared(part, PS_PATH, pos, sizeof(*path));
-    /* First the place of the last point, from the start of the path. Then PATH_END, the points and PATH_END again. In half
-       of the files the place is one point too low: there a platform that goes backwards leaves the last point out */
+    /* First the place of the last point, from the start of the path. Then PATH_END, the points and PATH_END again. In
+       more than half of the paths the place is one point too low: there a platform that goes backwards leaves the last
+       point out */
     lastPoint = PART_GetU16(part, pos) / 2 - 2;
     for (nPoints = 0; (signed char)*PART_GetBytes(part, pos + 4 + nPoints * 2, 1) != PATH_END; nPoints++) {
+    }
+    if (nPoints == 0) {
+        /* A path without points (level 25): one step to nowhere, the platform stays in its place. The original walks out of
+           the path */
+        points = PART_Alloc(part, 3 * sizeof(PathPoint));
+        points[0].pp_dx = PATH_END;
+        points[2].pp_dx = PATH_END;
+        path->pth_points = &points[1];
+        path->pth_lastPoint = path->pth_points;
+        return path;
     }
     points = PART_Alloc(part, (nPoints + 2) * sizeof(PathPoint));
     data = PART_GetBytes(part, pos + 2, (nPoints + 2) * 2);
