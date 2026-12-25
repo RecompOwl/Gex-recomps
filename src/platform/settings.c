@@ -2,6 +2,9 @@
 #include "gex.h"
 
 #include <SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #define DEFAULT_SFX_VOLUME 100
 #define DEFAULT_VOICE_VOLUME 100
@@ -175,4 +178,8 @@ void SYS_SaveSettings(void)
                 SDL_GameControllerGetStringForButton((SDL_GameControllerButton)oSettings.set_aPadButtons[i]));
     }
     fclose(file);
+#ifdef __EMSCRIPTEN__
+    /* The page keeps this folder in the browser */
+    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function() {}););
+#endif
 }

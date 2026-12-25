@@ -40,13 +40,29 @@ behaviour while the game runs.
 | Linux x64 with gcc and clang | played on a virtual display, all recordings |
 | Linux ARM64, ARM32 and x86 with gcc | all recordings, in an emulator (QEMU) |
 | Windows ARM64 with clang | compiled only |
+| WebAssembly with Emscripten | all recordings in Node.js, started and tried in Firefox |
 
 The processor has to be little-endian; all usual ones are.
+
+### WebAssembly
+
+With an active [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
+
+```
+emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release
+cmake --build build-web
+python -m http.server -d build-web 8000
+```
+
+Open `http://localhost:8000/gex.html` and choose the folder of your game. The page reads the files in the browser and sends
+nothing away; none of them are in the build. `gex.html?level=1` starts a level. The settings stay in the browser.
+
+`-DGEX_NODE=ON` makes a program for Node.js instead, for the tests.
 
 ## Running
 
 Start the program in the folder of Gex, or put it there. It needs `GEX.exe` (all texts of the game are read from it) and the
-folders `LEV`, `MUS`, `SFX`, `AVI`. Upper and lower case of the names do not matter.
+folders `LEV`, `MUS`, `SFX`, `VFX`, `IDL` and `AVI`. Upper and lower case of the names do not matter.
 
 ```
 gex [--folder <folder of Gex>] [--skip-videos] [--level <number>] [--debug]

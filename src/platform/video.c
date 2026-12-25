@@ -2,6 +2,9 @@
 #include "gex.h"
 
 #include <SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 static SDL_Window *pWindow;
 static SDL_Renderer *pRenderer;
@@ -150,6 +153,10 @@ void VID_ShowTrueColour(const uint *pixels, int width, int height)
 /* Box with OK and Cancel; true = OK. Also when it cannot be shown */
 bool VID_AskUser(const char *question)
 {
+#ifdef __EMSCRIPTEN__
+    /* SDL has no message box with two buttons there */
+    return EM_ASM_INT({ return window.confirm(UTF8ToString($0)); }, question) != 0;
+#else
     static const SDL_MessageBoxButtonData aButtons[2] = {
         {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel"},
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "OK"},
@@ -171,6 +178,7 @@ bool VID_AskUser(const char *question)
     }
     SDL_ShowCursor(oSettings.set_bFullscreen != 0 ? SDL_DISABLE : SDL_ENABLE);
     return button == 1;
+#endif
 }
 
 void VID_ShowError(const char *text)
