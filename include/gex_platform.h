@@ -37,7 +37,7 @@ enum E_BINDING { BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT, BIND_JUMP, BIND_WHIP
 #define VOLUME_SILENT (-10000)
 
 /* Channels of the mixer */
-enum E_CHANNEL { CHN_MUSIC, CHN_VOICE, CHN_VIDEO, CHN_SFX, NUM_SFX_CHANNELS = 8, NUM_CHANNELS = CHN_SFX + NUM_SFX_CHANNELS };
+enum E_CHANNEL { CHN_MUSIC, CHN_VOICE, CHN_VIDEO_LEFT, CHN_VIDEO_RIGHT, CHN_SFX, NUM_SFX_CHANNELS = 8, NUM_CHANNELS = CHN_SFX + NUM_SFX_CHANNELS };
 
 /* Texts of the original program: numbers in its string table */
 enum E_TEXTNUMBER {
@@ -91,6 +91,7 @@ void VID_SetFullscreen(bool bFullscreen);
 void VID_SetWindowSize(int width, int height);
 void VID_RememberWindow(void);
 void VID_Show(const ushort *pixels, int width, int height, int lineLength);
+void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
 bool VID_AskUser(const char *question);
 void VID_ShowError(const char *text);
@@ -110,11 +111,22 @@ int WIN_PollKeyboardAndJoystick(int nPad);
 void AUD_Open(void);
 void AUD_Close(void);
 bool AUD_Play(int channel, const byte *samples, uint nSamples, int rate, int loopOffset, int volume, int pan);
+void AUD_PlayStereo(int channel, const byte *left, const byte *right, uint nSamples, int rate);
 void AUD_Stop(int channel);
 void AUD_SetVolume(int channel, int volume);
 bool AUD_IsPlaying(int channel);
 uint AUD_GetPosition(int channel);
 void AUD_Pause(bool bPause);
+
+/* indeo3.c, cinepak.c: decoders. The pictures have the colours 0xRRGGBB */
+typedef struct Indeo3 Indeo3;
+Indeo3 *IV3_Open(int width, int height);
+void IV3_Close(Indeo3 *dec);
+bool IV3_Decode(Indeo3 *dec, const byte *data, uint size, uint *picture);
+typedef struct Cinepak Cinepak;
+Cinepak *CVID_Open(int width, int height);
+void CVID_Close(Cinepak *dec);
+bool CVID_Decode(Cinepak *dec, const byte *data, uint size, uint *picture);
 
 /* video_player.c */
 void VID_PlayVideo(const char *fileName);

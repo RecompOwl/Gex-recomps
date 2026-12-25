@@ -132,6 +132,21 @@ void VID_Show(const ushort *pixels, int width, int height, int lineLength)
     VID_Repaint();
 }
 
+/* Shows a picture with the colours 0xRRGGBB */
+void VID_ShowTrueColour(const uint *pixels, int width, int height)
+{
+    int i;
+
+    if (pRenderer == NULL || !VID_SetPictureSize(width, height)) {
+        return;
+    }
+    for (i = 0; i < width * height; i++) {
+        puPicture[i] = 0xff000000u | pixels[i];
+    }
+    SDL_UpdateTexture(pTexture, NULL, puPicture, width * (int)sizeof(*puPicture));
+    VID_Repaint();
+}
+
 /* Box with OK and Cancel; true = OK. Also when it cannot be shown */
 bool VID_AskUser(const char *question)
 {

@@ -159,6 +159,17 @@ bool AUD_Play(int channel, const byte *samples, uint nSamples, int rate, int loo
     return true;
 }
 
+/* Two rows of samples that start at the same moment, on this channel and the next one */
+void AUD_PlayStereo(int channel, const byte *left, const byte *right, uint nSamples, int rate)
+{
+    if (uDevice != 0) {
+        SDL_LockAudioDevice(uDevice);
+        AUD_Play(channel, left, nSamples, rate, MUSIC_NO_LOOP, 0, VOLUME_SILENT);
+        AUD_Play(channel + 1, right, nSamples, rate, MUSIC_NO_LOOP, 0, -VOLUME_SILENT);
+        SDL_UnlockAudioDevice(uDevice);
+    }
+}
+
 void AUD_Stop(int channel)
 {
     if (uDevice != 0) {
