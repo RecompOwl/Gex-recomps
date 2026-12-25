@@ -292,9 +292,9 @@ static void GOB_ConvertScripts(LevelPart *part, GXLoadObject *data, uint pos)
         }
         nTooLate &= offset;
     }
-    /* 16 unused levels (4, 5, 12, 14, 17 to 19, 23 to 26, 38 to 40, 42, 45) have an older format: all offsets are 1 too high, and the first script would
-       not start directly behind the list. The original does not know that. There these scripts do nonsense and write outside
-       of the object */
+    /* 16 unused levels (4, 5, 12, 14, 17 to 19, 23 to 26, 38 to 40, 42, 45) have an older format: all offsets are 1 too high,
+       and the first script would not start directly behind the list. The original does not know that. There these scripts do
+       nonsense and write outside of the object */
     if (nScripts == 0 || PART_GetU32(part, pos) != (nScripts + 1) * 4 + 1u) {
         nTooLate = 0;
     }
