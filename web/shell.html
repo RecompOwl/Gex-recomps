@@ -51,7 +51,7 @@ var Module = {
     FS.mount(IDBFS, {}, SETTINGS);
     FS.syncfs(true, () => { ready = true; update(); });
   },
-  quit(status, reason) { stopped("The game has ended."); throw reason; },
+  onExit() { stopped("The game has ended."); },
   onAbort() { stopped("The game has crashed; the console of the browser has the details."); },
 };
 

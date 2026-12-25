@@ -5,6 +5,11 @@
 #include "gex.h"
 
 #include <SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+/* A normal exit does not tell the page that the game is over */
+#define exit emscripten_force_exit
+#endif
 
 static bool bShowDebugText;
 
