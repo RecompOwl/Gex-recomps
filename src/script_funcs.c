@@ -34,9 +34,8 @@ byte *SCRIPT_CheckTileAtPos(byte *script, GXObject *obj)
 {
     int attr;
 
-    attr =
-        M1_GetAttributeAt(pLevData, GOB_GetField(obj, script[0]) + obj->gob_xpos,
-                          GOB_GetField(obj, script[1]) + obj->gob_ypos);
+    attr = M1_GetAttributeAt(pLevData, GOB_GetField(obj, script[0]) + obj->gob_xpos,
+                             GOB_GetField(obj, script[1]) + obj->gob_ypos);
     iScriptFuncValue = aTileAttributes[attr].til_flags;
     return script + 2;
 }

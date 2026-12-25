@@ -71,8 +71,7 @@ int M1_BreakTilesAt(int x, int y)
     /* The centre tile says which graphics the pieces use */
     kind = M1_GetAttributeAt(pLevData, left + TILE_SIZE, top + TILE_SIZE) - TA_BREAKABLE_CENTRE;
     if (kind < 0 || kind >= NUM_BREAKABLE_KINDS) {
-        DEBUG_Printf("Error: Breakable center not found at (%d, %d)\n", left / TILE_SIZE + 1,
-                              top / TILE_SIZE + 1);
+        DEBUG_Printf("Error: Breakable center not found at (%d, %d)\n", left / TILE_SIZE + 1, top / TILE_SIZE + 1);
         return 1;
     }
     if (apBreakableLoadData[kind] == NULL) {

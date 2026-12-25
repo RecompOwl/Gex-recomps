@@ -534,8 +534,8 @@ void GOB_DisplayObject(GXObject *obj)
             continue;
         }
         DRAW_AddImageCels(img->gximg_image, (short)GEX_POS_PIXEL(x), (short)GEX_POS_PIXEL(y),
-                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? (uint)objPixc : img->gximg_pixc, flip,
-                          interpDx, interpDy);
+                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? (uint)objPixc : img->gximg_pixc,
+                          flip, interpDx, interpDy);
     }
 }
 

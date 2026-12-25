@@ -50,7 +50,8 @@ static const NumberSetting aNumberSettings[] = {
     {"music_volume", &oSettings.set_nMusicVolume, 0, 100},
 };
 
-static const char *const apszBindingNames[NUM_BINDINGS] = {"up", "down", "left", "right", "jump", "whip", "lash", "run"};
+static const char *const apszBindingNames[NUM_BINDINGS] = {"up",   "down", "left", "right",
+                                                           "jump", "whip", "lash", "run"};
 
 static FILE *SYS_OpenSettings(const char *mode)
 {

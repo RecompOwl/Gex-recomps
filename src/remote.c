@@ -251,7 +251,7 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
     doorId = obj->cdr_doorId;
     if (doorId <= 0) {
         DEBUG_Printf("ERROR: Camera at (%d, %d) has no id!!!\n", GEX_POS_PIXEL(obj->gob_xpos),
-                              GEX_POS_PIXEL(obj->gob_ypos));
+                     GEX_POS_PIXEL(obj->gob_ypos));
         return;
     }
     /* Remember this camera as the restart point of the level */
@@ -272,12 +272,12 @@ void RemoteInit(Remote *obj, int bRemoved)
 
     if (obj->rem_level < 0) {
         DEBUG_Printf("ERROR:Remote at %d, %d has bad level id #%d\n", GEX_POS_PIXEL(obj->gob_xpos),
-                              GEX_POS_PIXEL(obj->gob_ypos), obj->rem_level);
+                     GEX_POS_PIXEL(obj->gob_ypos), obj->rem_level);
         return;
     }
     if (obj->rem_kind < 0 || obj->rem_kind > RK_LAST) {
         DEBUG_Printf("ERROR:Remote at %d, %d has bad remote id #%d\n", GEX_POS_PIXEL(obj->gob_xpos),
-                              GEX_POS_PIXEL(obj->gob_ypos), obj->rem_kind);
+                     GEX_POS_PIXEL(obj->gob_ypos), obj->rem_kind);
         return;
     }
     abLevelRemotes[iCurrentLevel] |= abRemoteKindBit[obj->rem_kind];

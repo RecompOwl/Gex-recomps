@@ -113,7 +113,8 @@ static void SYS_KeyDown(const SDL_KeyboardEvent *event)
             break;
         }
     }
-    KEY_Pressed(SYS_TranslateKey(event->keysym.sym), event->repeat == 0 ? (int)event->keysym.scancode : SDL_SCANCODE_UNKNOWN);
+    KEY_Pressed(SYS_TranslateKey(event->keysym.sym),
+                event->repeat == 0 ? (int)event->keysym.scancode : SDL_SCANCODE_UNKNOWN);
 }
 
 static void SYS_HandleEvent(const SDL_Event *event)
@@ -127,7 +128,8 @@ static void SYS_HandleEvent(const SDL_Event *event)
         break;
     case SDL_KEYUP:
         /* Letters of the cheat codes. Any other key ends the word */
-        M1_CheatKeyTyped(event->key.keysym.sym >= ' ' && event->key.keysym.sym <= '~' ? (char)event->key.keysym.sym : '\0');
+        M1_CheatKeyTyped(event->key.keysym.sym >= ' ' && event->key.keysym.sym <= '~' ? (char)event->key.keysym.sym
+                                                                                      : '\0');
         break;
     case SDL_CONTROLLERDEVICEADDED:
         PAD_DeviceAdded(event->cdevice.which);
@@ -334,8 +336,9 @@ static void SYS_FindGame(const char *folder)
     bFound = programFolder != NULL && SYS_FindGameFolder(programFolder);
     SDL_free(programFolder);
     if (!bFound) {
-        ERR_Fatal("The files of the game are missing. Start this program in the folder of Gex, or with --folder and the "
-                  "folder of Gex");
+        ERR_Fatal(
+            "The files of the game are missing. Start this program in the folder of Gex, or with --folder and the "
+            "folder of Gex");
     }
 }
 

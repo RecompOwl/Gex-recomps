@@ -6,8 +6,8 @@ static void MNU_AddOptionsItem(MenuItem *itemStart, MenuItem *itemPassword, Menu
     MenuItem *itemOptions;
     int lineHeight;
 
-    itemOptions = (MenuItem *)GOB_AddObject(OBT_MENU_FONT, itemExit->gob_xpos, itemExit->gob_ypos,
-                                            itemExit->gob_objectLoadData);
+    itemOptions =
+        (MenuItem *)GOB_AddObject(OBT_MENU_FONT, itemExit->gob_xpos, itemExit->gob_ypos, itemExit->gob_objectLoadData);
     if (itemOptions == NULL) {
         return;
     }

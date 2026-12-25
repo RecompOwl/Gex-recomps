@@ -14,7 +14,7 @@
 #define PLANE_V 1
 #define PLANE_U 2
 #define COLOUR_DIVISOR 4 /* size of the colour planes */
-#define BLOCK_PIXELS 4   /* cells are measured in blocks */
+#define BLOCK_PIXELS 4 /* cells are measured in blocks */
 #define STRIP_WIDTH (160 / BLOCK_PIXELS)
 #define PREDICTION_START 0x40 /* the line above the picture */
 #define PIXEL_MASK 0x7f
@@ -90,7 +90,7 @@ static void IV3_MakePairs(Indeo3 *dec)
 {
     const Codebook *book;
     const DeltaGroup *group;
-    signed char(*pair)[2];
+    signed char (*pair)[2];
     int i;
     int n;
 
@@ -151,7 +151,8 @@ Indeo3 *IV3_Open(int width, int height)
     int i;
     int k;
 
-    if (width < 16 || width > MAX_WIDTH || height < 16 || height > MAX_HEIGHT || (width | height) % (BLOCK_PIXELS * COLOUR_DIVISOR) != 0) {
+    if (width < 16 || width > MAX_WIDTH || height < 16 || height > MAX_HEIGHT ||
+        (width | height) % (BLOCK_PIXELS * COLOUR_DIVISOR) != 0) {
         return NULL;
     }
     dec = calloc(1, sizeof(*dec));
@@ -215,7 +216,8 @@ static int IV3_GetTreeCode(Indeo3 *dec)
 /* First pixel of a cell. Line -1 exists */
 static byte *IV3_GetPixels(const Plane *plane, int buffer, const Cell *cell)
 {
-    return plane->pln_buffers[buffer] + (cell->cel_y * BLOCK_PIXELS + 1) * plane->pln_width + cell->cel_x * BLOCK_PIXELS;
+    return plane->pln_buffers[buffer] + (cell->cel_y * BLOCK_PIXELS + 1) * plane->pln_width +
+           cell->cel_x * BLOCK_PIXELS;
 }
 
 /* The piece of the previous picture that a cell comes from. NULL = outside */
@@ -253,8 +255,8 @@ static void IV3_CopyCell(Indeo3 *dec, const Plane *plane, const Cell *cell, cons
 
 /* One line of a block. deltas: differences for its 4 pixels, or pairs of pixels. ref: prediction. bFirstLine: the first line of
    the cell */
-static void IV3_PutLine(const CellMode *mode, byte *dst, const byte *ref, int pitch, const signed char *deltas, bool bFirstLine,
-                        bool bTopOfPicture)
+static void IV3_PutLine(const CellMode *mode, byte *dst, const byte *ref, int pitch, const signed char *deltas,
+                        bool bFirstLine, bool bTopOfPicture)
 {
     byte *lower;
     int delta;
@@ -393,8 +395,9 @@ static void IV3_DecodeBlocks(Indeo3 *dec, const Plane *plane, const Cell *cell, 
                 }
                 if (!bLeave) {
                     for (code = line; code < line + nRunLines; code++) {
-                        IV3_PutLine(mode, dst + x * BLOCK_PIXELS + code * lineStep, ref + x * BLOCK_PIXELS + code * lineStep,
-                                    pitch, aDeltas, y == 0 && code == 0, cell->cel_y == 0);
+                        IV3_PutLine(mode, dst + x * BLOCK_PIXELS + code * lineStep,
+                                    ref + x * BLOCK_PIXELS + code * lineStep, pitch, aDeltas, y == 0 && code == 0,
+                                    cell->cel_y == 0);
                     }
                 }
             }
@@ -424,7 +427,8 @@ static void IV3_DecodeCell(Indeo3 *dec, const Plane *plane, const Cell *cell, co
     mode.cmo_bDoubleWidth = number == 10;
     mode.cmo_bCopied = number >= 10 && vector != NULL;
     /* Modes 3 and 4 are only for intra cells, mode 11 is only for the others */
-    if (!(number <= 1 || ((number == 3 || number == 4) && vector == NULL) || number == 10 || (number == 11 && vector != NULL)) ||
+    if (!(number <= 1 || ((number == 3 || number == 4) && vector == NULL) || number == 10 ||
+          (number == 11 && vector != NULL)) ||
         (mode.cmo_bDoubleHeight && cell->cel_height % 2 != 0) || (mode.cmo_bDoubleWidth && cell->cel_width % 2 != 0)) {
         dec->iv3_bDamaged = true;
         return;
@@ -672,8 +676,8 @@ bool IV3_Decode(Indeo3 *dec, const byte *data, uint size, uint *picture)
         if (offset >= size) {
             return false;
         }
-        IV3_DecodePlane(dec, &dec->iv3_planes[i], i == PLANE_Y ? STRIP_WIDTH : STRIP_WIDTH / COLOUR_DIVISOR, header + offset,
-                        header + size);
+        IV3_DecodePlane(dec, &dec->iv3_planes[i], i == PLANE_Y ? STRIP_WIDTH : STRIP_WIDTH / COLOUR_DIVISOR,
+                        header + offset, header + size);
     }
     if (dec->iv3_bDamaged) {
         return false;

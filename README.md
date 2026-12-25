@@ -1,46 +1,77 @@
-# Gex decompilation
+# Gex for many systems
 
-C source of the Windows 95 version of Gex (the exe of the GOG release), as a reference for modders.
-It comes from the Ghidra project of the GexTrainer mod and builds into a program that runs with the
-original data files.
+A port of the Windows 95 version of Gex (the release of GOG) in plain C with SDL2. It is made from the decompiled source on
+the branch `pure` and runs with the original data files, which you need.
 
-The `pure` branch holds only what is in the original exe: no fixes, no features. Bugs of the game are
-kept and marked with a comment.
+It plays like the original: the same speed, the same movement, the same picture. What crashed or could hang is fixed, see
+"Differences from the original".
+
+| Branch | Content |
+|---|---|
+| `pure`, `main` | reference: only what is in the original exe, with its bugs. Windows only |
+| `sdl` | this port |
 
 ## Building
 
-You need Visual Studio (C++ desktop workload), CMake 3.20 or newer and, once, Python 3.
+You need CMake 3.16 or newer and a C11 compiler. If SDL2 is not installed, CMake downloads version 2.32.10 and builds it into
+the program.
 
-Dialogs, texts, icons and bitmaps belong to the game and are not in this repository. Copy them out of
-your own `GEX.exe` first, or the program will not start:
+Linux (Debian, Ubuntu):
 
 ```
-python tools/extract_resources.py "C:\GOG Games\Gex\GEX.exe" resources/gex.res
-cmake -B build -A Win32
+sudo apt install build-essential cmake libsdl2-dev
+cmake -B build
+cmake --build build
+```
+
+Windows with Visual Studio, 64 or 32 bits with `-A x64` or `-A Win32`:
+
+```
+cmake -B build -A x64
 cmake --build build --config Release
 ```
 
-`-A x64` instead of `-A Win32` makes a 64-bit program (see "The 64-bit program").
+Options: `-DGEX_BUNDLED_SDL=ON` always downloads SDL2, `-DGEX_SANITIZE=ON` (gcc and clang) reports memory errors and undefined
+behaviour while the game runs.
+
+| Tested | How |
+|---|---|
+| Windows x64 and x86 with MSVC, x64 with clang and clang-cl | played, all recordings |
+| Linux x64 with gcc and clang | played on a virtual display, all recordings |
+| Linux ARM64, ARM32 and x86 with gcc | all recordings, in an emulator (QEMU) |
+| Windows ARM64 with clang | compiled only |
+
+The processor has to be little-endian; all usual ones are.
 
 ## Running
 
-The game needs its data files (`LEV`, `MUS`, `SFX`, `AVI`...) in the current directory and checks for the
-text that `Loader.exe` passes to it. From the game folder:
+Start the program in the folder of Gex, or put it there. It needs `GEX.exe` (all texts of the game are read from it) and the
+folders `LEV`, `MUS`, `SFX`, `AVI`. Upper and lower case of the names do not matter.
 
 ```
-path\to\gex.exe XAchWieGutDasKeinerWeis
+gex [--folder <folder of Gex>] [--skip-videos] [--level <number>] [--debug]
 ```
 
-It uses the same registry settings as the original (`HKCU\Software\Microsoft\Games\GEX`).
+`--level` starts one of the 144 levels at once (`E_LEVEL` in `include/gex_enums.h`), `--debug` shows the debug texts of the
+developers.
 
-These entries of `aLevelInfo` do not start with the GOG data files, and not in the original either: 23 to 26, 32 to 34,
-38, 40, 43 to 45, 48, 61 and 141 to 143.
+| Key | |
+|---|---|
+| arrows, X, Z, C, V | move, jump, tail, tongue, run |
+| F2 | new game |
+| F3, Pause | pause |
+| F4, Alt+Enter | fullscreen |
+| F5, F6 | small and large window |
+| Esc | quit, or back |
+
+Gamepads work with the usual layout. The title menu has a line for the options: sound, picture, and the keys and buttons. The
+settings are in `%APPDATA%\GexDecomp\gex.ini` or `~/.local/share/GexDecomp/gex.ini`, a text file.
 
 ## Layout
 
 | Path | Content |
 |---|---|
-| `include/gex_base.h` | Windows headers, base types, helper macros |
+| `include/gex_base.h` | base types, helper macros |
 | `include/gex_units.h` | fixed point numbers, positions, tiles, angles, screen size (`FIXED`, `GEX_POS`, `GEX_ANGLE`...) |
 | `include/gex_draw.h` | colours, palettes, primitives and the places of the video memory |
 | `include/gex_ids.h` | sounds, voices, animations of Gex, tile attributes, hit areas |
@@ -48,16 +79,16 @@ These entries of `aLevelInfo` do not start with the GOG data files, and not in t
 | `include/gex_functions.h` | prototypes of all functions, by module |
 | `include/gex_globals.h`, `src/globals.c` | all variables; `globals.c` has their initial values |
 | `include/gex_inline.h` | small helpers that several files use |
-| `src/*.c` | the code, in the order of the exe |
+| `include/gex_platform.h`, `src/platform/` | everything that needs SDL2 or the system: window, sound, input, files, settings, videos |
+| `src/level_part.c`, `src/gob_data.c`, `src/level_load.c` | read the level files into C structures |
+| `src/trace.c`, `tests/` | recordings for the tests |
+| `src/*.c` | the game |
 
 Formatted with clang-format (`.clang-format`), except the tables in `globals.c`.
 
-Every function starts with its address in the original exe, and so does every variable in `gex_globals.h`,
-so everything here can be found again in a disassembler or used for a hook.
-
-The split into files is a guess from the order of the functions; the exe has no information about it.
-Marks in the comments tell where a name comes from: `[OFFICIAL_ALPHA]` and `[OFFICIAL_RETAIL]` are names
-from the 3DO versions. All other names were made up while reversing.
+Functions and variables of the original have their address in the exe in the comment, so they can be found again in a
+disassembler or used for a hook. Everything without an address is new. Marks in the comments tell where a name comes from:
+`[OFFICIAL_ALPHA]` and `[OFFICIAL_RETAIL]` are names from the 3DO versions. All other names were made up while reversing.
 
 ## Numbers
 
@@ -66,60 +97,51 @@ from the 3DO versions. All other names were made up while reversing.
 - A turn has 256 steps. `GEX_ANGLE(90)` is an angle of an object, `DEGREES(90)` the number for `UTL_Sin` and
   `UTL_Cos`.
 - On walls Gex has one of 16 orientations: `ORIENT(degrees)`, with `ORIENT_FLIPPED` when he is mirrored.
-- Colours have 5 bits per part. The game mostly has red in the lowest bits (`MAKE_RGB555`), Windows has it on top
-  (`MAKE_WIN555`).
+- Colours have 5 bits per part. The game mostly has red in the lowest bits (`MAKE_RGB555`).
 
-## The 64-bit program
+## Files and memory
 
-The same source builds for x86 and x64. The data of the game stays 32-bit:
+The original reads a level file as one block and uses it in place, with the addresses written into it. That only works with 32
+bits. Here `PART_*` functions read the numbers from the file, with a check of the place, and make normal structures. Nothing in
+the program depends on the size of a pointer.
 
-- The level files are used in place: their block pointers are replaced by addresses, and there is only room
-  for 32 bits.
-- Scripts reach the members of an object by number (`gob_field[n]`), and keep addresses of objects in them.
-
-So all pointers in the structures of the level files, and in objects from `gob_field` on, are marked with `PTR32`
-(`gex_base.h`) and have 32 bits in both programs. The 64-bit program is linked with `/LARGEADDRESSAWARE:NO`: Windows
-then gives it only memory below 2 GB, and every address fits. All other pointers have the normal size.
-`gex_types.h` checks the sizes when it is compiled.
-
-Rules for changes:
-
-- A new pointer in one of those structures needs `PTR32`, a pointer to a list of such pointers is `type *PTR32 *`.
-- Do not call a function directly through a `PTR32` member. MSVC reads 8 bytes there and the program crashes.
-  Copy it to a local variable first, as `CLD_CollideWithRest` does.
-- An address in an `int` or `uint` goes through `PtrToInt`, `PtrToUint`, `IntToPtr` or `UIntToPtr`.
-- The offsets of `GXObject` and other structures with normal pointers differ from the original in the 64-bit
-  program. Hooks and tables of addresses for `GEX.exe` need the 32-bit one.
-
-Other processors (ARM64) are not supported.
+Scripts are still the bytes from the file. They reach the members of an object by number (`E_SFIELD`), and keep objects and
+graphics as numbers (`SCRIPT_NumberOfObject`).
 
 ## Differences from the original
 
-The program is meant to behave like the original, not to have the same machine code:
+Bugs that only change the game a little are kept and marked with `BUG` in the comments. These crashes and hangs are fixed:
 
-- The C runtime functions are those of your compiler.
-- Loops, inlined string functions and inlined helpers were rewritten to be readable. Helpers that the
-  original compiler copied into their callers are functions again (`gex_inline.h`, `static` functions).
-  Everything without an address in the comment is such a helper.
-- The original finds the end of some arrays by the address of the next variable. Those places use the
-  size of the array.
-- The software GPU (`gpu*.c`) draws pixel by pixel instead of with unrolled loops. Its scratch
-  variables are gone (0x4A2F54, 0x4A2F68, 0x4A2B24 to 0x4A2B40, 0x4A33A4, 0x4A33A8, 0x4610C8, 0x4610D0).
-- Coordinates and numbers of scripts are compared directly where the original subtracts them first. The result
-  could differ only for places more than 32767 pixels apart, or numbers of that size.
-- A call whose result is never used was left out (`M1_GetAttributeFlagsAt` in `PlayerJumpTongueLashUp`).
-
-Some places of the original read a variable that was never set, or run into an error that the game never
-reaches. There the source does something defined:
-
-| Function | Original | Here |
+| Where | Original | Here |
 |---|---|---|
-| `TXT_DrawObjectFontString` | writes an unset value to `gob_last_y` at the end | leaves it alone |
-| `PAR_DrawParallax` | uses an unset y until the first strip is visible | starts with the y of the window |
-| `GAME_ModeLevelSelect` | the counter of the blinking text has no start value | starts with 0 |
-| `DRAW_AddImageCels`, `RM_DrawScreen` | an unset palette number for 16-bit pictures, which have no palette | 0 |
-| `ScriptObjStepY` | moves an object by unset values if it wants a foot hot spot and its frame has none | does not move it |
-| `PAR_InitObject` | no start value for the free slot when all 8 slots are used | prints the error message that is meant for it |
-| `GFX_DrawCelList` | also draws the head of the list, with a code read from the memory behind it | starts with the first primitive |
-| `M1_NthBarRemoteLevel` | goes on practically forever for n = 0 | returns at once |
-| `SND_SetAppActive` | keeps the old pointer if the music buffer cannot be made again | sets it to NULL |
+| Levels 23, 24, 26, 38, 40, 45 | crash: they have no textures for their objects | start, without these pictures |
+| Levels 32 to 34, 43, 44, 48, 61, 141 to 143 | crash: they have no map | the title comes |
+| Level 25 | crash: a platform has a path without points | the platform stays in its place |
+| 16 unused levels with an older format of the scripts | scripts start one byte too early, so enemies do nothing or go wrong | work |
+| All 100 objects are used | parts of bosses, bombs and so on use an object that was never made | they get one from a reserve of 50 |
+| A map with a wrong TV or without the boss, collision classes 12 to 15 | writes or reads at wrong addresses | ignored |
+| Scripts | can write outside of the object, call functions that do not exist and run forever | only the script stops |
+| After 256 different graphics for scripts in one session | scripts get no graphics any more | the numbers start again in each level |
+| `UTL_ReallyRandom(0)` | division by 0, for example for flames on an enemy with an empty picture | 0 |
+| Toxic Turtle: the unused attack with the head | crash without a hot spot for the neck | no attack |
+| Transitions and fades | as fast as the computer | 60 steps in a second |
+
+There is also an options screen, any key or button skips a video, and the 3DO and PlayStation functions that do nothing on the PC
+are gone.
+
+The original reads variables that were never set in some places. There the port uses a fixed value; the comments say so.
+
+The videos have their own decoders for Cinepak and Indeo 3. Compared with the codecs of Windows, the colours differ by
+0.3 of 255 on average.
+
+## Tests
+
+`src/trace.c` plays a level with generated input and writes a line for every tick: a checksum of the picture, of all objects
+and of the sounds. `tests/play_levels.py` does this for all levels and compares the result:
+
+```
+python tests/play_levels.py build/gex "C:/GOG Games/Gex"
+```
+
+`tests/checksums.txt` belongs to the current source and is the same on all systems. It was compared with `pure` tick by tick:
+only the levels with the fixes above differ.

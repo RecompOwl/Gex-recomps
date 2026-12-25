@@ -570,8 +570,7 @@ void PlayerDisplay(GXObject *playerObj)
                         if (iBreathElement != BE_ELECTRIC) {
                             /* Fire, ice, fourth breath: mix every colour half and half with the current one */
                             for (i = 0; i < nColours; i++) {
-                                breathPlut[i] =
-                                    RGB555_HALF(plut[i]) + (RGB555_HALF(colour) | RGB555_TRANSPARENT);
+                                breathPlut[i] = RGB555_HALF(plut[i]) + (RGB555_HALF(colour) | RGB555_TRANSPARENT);
                             }
                             breathPlut[0] = 0;
                         }

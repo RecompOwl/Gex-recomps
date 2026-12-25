@@ -120,7 +120,8 @@ static bool AVI_ReadChunks(Video *video, uint fileSize)
         else if (id == FOURCC('s', 't', 'r', 'f')) {
             AVI_ReadFormat(video, kind, data, size);
         }
-        else if ((id >> 16 == FOURCC('d', 'c', 0, 0) || id >> 16 == FOURCC('d', 'b', 0, 0)) && video->vid_nFrames < MAX_FRAMES) {
+        else if ((id >> 16 == FOURCC('d', 'c', 0, 0) || id >> 16 == FOURCC('d', 'b', 0, 0)) &&
+                 video->vid_nFrames < MAX_FRAMES) {
             video->vid_frames[video->vid_nFrames].vfr_data = data;
             video->vid_frames[video->vid_nFrames].vfr_size = size;
             video->vid_nFrames++;
@@ -179,7 +180,8 @@ static void AVI_DecodeFrame(Video *video, uint n)
 static void AVI_StartSound(Video *video)
 {
     if (video->vid_nSides == 1) {
-        AUD_Play(CHN_VIDEO_LEFT, video->vid_samples[0], video->vid_nSamplesUsed, video->vid_sampleRate, MUSIC_NO_LOOP, 0, 0);
+        AUD_Play(CHN_VIDEO_LEFT, video->vid_samples[0], video->vid_nSamplesUsed, video->vid_sampleRate, MUSIC_NO_LOOP,
+                 0, 0);
     }
     else if (video->vid_nSides == 2) {
         AUD_PlayStereo(CHN_VIDEO_LEFT, video->vid_samples[0], video->vid_samples[1], video->vid_nSamplesUsed,

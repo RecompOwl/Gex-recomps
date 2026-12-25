@@ -192,8 +192,8 @@ int OBI_CheckRemoveObject(GXObject *obj)
    [OFFICIAL_ALPHA] name verified against alpha 0x16bf0 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x16BF0
    3DO retail (LaunchMe) address: 0x1B6CC */
-void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen, int dxWrap,
-                                      int dyWrap, int dpixIntro, int dpixRemove)
+void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen,
+                                      int dxWrap, int dyWrap, int dpixIntro, int dpixRemove)
 {
     obj->oit_pAddFunc = pAddFunc;
     obj->oit_dxWrap = dxWrap;
@@ -215,8 +215,9 @@ void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *
    [OFFICIAL_ALPHA] name verified against alpha 0x16cb0 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x16CB0
    3DO retail (LaunchMe) address: 0x1B76C */
-ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc, int cxScreen,
-                                              int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove)
+ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc,
+                                              int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro,
+                                              int dpixRemove)
 {
     ObjectIntroTracker *pOit;
 

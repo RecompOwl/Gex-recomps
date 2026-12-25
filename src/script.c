@@ -80,7 +80,7 @@ int SCRIPT_GetGlobal(uint number)
 int SCRIPT_GetArrayElement(uint number, int index)
 {
     return number == SGL_abBonusEntered && index >= 0 && index < (int)COUNT_OF(abBonusEntered) ? abBonusEntered[index]
-                                                                                                : 0;
+                                                                                               : 0;
 }
 
 static void SCRIPT_SetGlobal(uint number, int value)

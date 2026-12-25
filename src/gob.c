@@ -295,8 +295,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     memset(obj, 0, sizeof(*obj));
     layer = OIN_LAYER(intro->oin_FlagsNLoadID) + 1;
     if (layer >= LAYER_FRONT) {
-        DEBUG_Printf("Error: Object type %d has too high a priority %d\n",
-                              OIN_TYPE(intro->oin_IndexByYNType), layer);
+        DEBUG_Printf("Error: Object type %d has too high a priority %d\n", OIN_TYPE(intro->oin_IndexByYNType), layer);
         /* Give the object back. BUG: it was not counted yet, so nActiveObjects is wrong now */
         GOB_AddToFreeList(obj);
         nActiveObjects--;

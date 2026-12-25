@@ -1,8 +1,8 @@
 #include "gex.h"
 
 /* The buttons of the pad without the directions */
-static const byte abAssignableButtons[8] = {
-    PADI_TONGUE, PADI_JUMP, PADI_TAIL, PADI_RUN, PADI_RIGHT_SHIFT, PADI_EXTRA_12, PADI_EXTRA_13, PADI_EXTRA_14};
+static const byte abAssignableButtons[8] = {PADI_TONGUE,      PADI_JUMP,     PADI_TAIL,     PADI_RUN,
+                                            PADI_RIGHT_SHIFT, PADI_EXTRA_12, PADI_EXTRA_13, PADI_EXTRA_14};
 
 static void MNU_ResetPadMap(void)
 {

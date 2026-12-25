@@ -348,8 +348,7 @@ DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image)
         DRAW_UnlinkSlot(slot);
         slot->dcs_owner = &image->cdu_image.cdi_cacheSlot;
         image->cdu_image.cdi_cacheSlot = (short)(slot - aImageCacheSlots);
-        DRAW_QueueSlotUpload(slot, image->cdu_parts, pixels, size,
-                             image->cdu_image.cdi_flags & IMG_DEPTH_MASK);
+        DRAW_QueueSlotUpload(slot, image->cdu_parts, pixels, size, image->cdu_image.cdi_flags & IMG_DEPTH_MASK);
     }
     DRAW_LinkSlotFirst(&lstDrawCacheSlots, slot);
     return slot;

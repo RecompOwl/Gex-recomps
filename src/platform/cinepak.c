@@ -117,8 +117,8 @@ static void CVID_ReadPiece(BitReader *in, Piece *piece, bool bGrey)
     u = bGrey ? 0 : (signed char)CVID_GetByte(in);
     v = bGrey ? 0 : (signed char)CVID_GetByte(in);
     for (i = 0; i < 4; i++) {
-        piece->pce_colours[i] = CVID_Clamp(aLuma[i] + 2 * v) << 16 | CVID_Clamp(aLuma[i] - u / 2 - v) << 8 |
-                                CVID_Clamp(aLuma[i] + 2 * u);
+        piece->pce_colours[i] =
+            CVID_Clamp(aLuma[i] + 2 * v) << 16 | CVID_Clamp(aLuma[i] - u / 2 - v) << 8 | CVID_Clamp(aLuma[i] + 2 * u);
     }
 }
 
@@ -158,8 +158,8 @@ static void CVID_PutV4(uint *dst, int pitch, const Piece *piece)
     dst[pitch + 1] = piece->pce_colours[3];
 }
 
-static bool CVID_ReadBlocks(const Cinepak *dec, const Strip *strip, uint chunk, const byte *data, const byte *end, int top,
-                            int bottom, uint *picture)
+static bool CVID_ReadBlocks(const Cinepak *dec, const Strip *strip, uint chunk, const byte *data, const byte *end,
+                            int top, int bottom, uint *picture)
 {
     BitReader in = {data, end, 0, 0, false};
     uint *dst;
@@ -230,7 +230,8 @@ bool CVID_Decode(Cinepak *dec, const byte *data, uint size, uint *picture)
         stripSize = CVID_ReadU16(data + 2);
         /* The height is behind the place of the top left corner. Every strip has the full width */
         bottom = top + CVID_ReadU16(data + 8);
-        if (stripSize < STRIP_HEADER_SIZE || (ptrdiff_t)stripSize > end - data || bottom > dec->cvd_height || bottom % 4 != 0) {
+        if (stripSize < STRIP_HEADER_SIZE || (ptrdiff_t)stripSize > end - data || bottom > dec->cvd_height ||
+            bottom % 4 != 0) {
             return false;
         }
         stripEnd = data + stripSize;
@@ -245,7 +246,8 @@ bool CVID_Decode(Cinepak *dec, const byte *data, uint size, uint *picture)
                 CVID_ReadCodebook(strip, chunk, data + CHUNK_HEADER_SIZE, data + chunkSize);
             }
             else if ((chunk & CHUNK_KIND_MASK) == CHUNK_BLOCKS &&
-                     !CVID_ReadBlocks(dec, strip, chunk, data + CHUNK_HEADER_SIZE, data + chunkSize, top, bottom, picture)) {
+                     !CVID_ReadBlocks(dec, strip, chunk, data + CHUNK_HEADER_SIZE, data + chunkSize, top, bottom,
+                                      picture)) {
                 return false;
             }
             data += chunkSize;

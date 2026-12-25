@@ -423,8 +423,7 @@ static void M1_ConvertObjects(LevelPart *part, RM_Map *map, uint pos)
     map->rmp_nObjects = n;
     map->rmp_objects = PART_Alloc(part, n * sizeof(GXObjecTableEntry));
     for (i = 0; i < n; i++) {
-        map->rmp_objects[i].gte_loadData =
-            GOB_ResolveObjectData(part, PART_Follow(part, pos + i * FILE_OBJECT_SIZE));
+        map->rmp_objects[i].gte_loadData = GOB_ResolveObjectData(part, PART_Follow(part, pos + i * FILE_OBJECT_SIZE));
         map->rmp_objects[i].gte_initData =
             M1_ConvertStartValues(part, PART_Follow(part, pos + i * FILE_OBJECT_SIZE + 4));
     }

@@ -655,8 +655,7 @@ void UnfreezeObjectTree(FrozenObj *obj)
     obj->gob_drawFunc = obj->frz_drawFunc;
     obj->gob_clidFunc = obj->frz_clidFunc;
     obj->gob_flags = obj->frz_flags;
-    CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, CLD_TYPE(obj->frz_flags),
-                           obj->gob_pCheckClidFunc);
+    CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, CLD_TYPE(obj->frz_flags), obj->gob_pCheckClidFunc);
 }
 
 /* 0x432D10

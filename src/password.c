@@ -185,7 +185,8 @@ void PASS_PutBits(byte *pBits, int value, int bitPos, int nBits)
     int nFree;
     int nHere;
 
-    DEBUG_Printf("Put value %d %d %d %2x (addr = %p)\n", value, bitPos, nBits, pBits[bitPos / 8], (void *)&pBits[bitPos / 8]);
+    DEBUG_Printf("Put value %d %d %d %2x (addr = %p)\n", value, bitPos, nBits, pBits[bitPos / 8],
+                 (void *)&pBits[bitPos / 8]);
     if (1 << nBits <= value) {
         DEBUG_Printf("Error: numbits %d too small for value %d\n", nBits, value);
     }
