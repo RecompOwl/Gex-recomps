@@ -123,3 +123,11 @@ reaches. There the source does something defined:
 | `GFX_DrawCelList` | also draws the head of the list, with a code read from the memory behind it | starts with the first primitive |
 | `M1_NthBarRemoteLevel` | goes on practically forever for n = 0 | returns at once |
 | `SND_SetAppActive` | keeps the old pointer if the music buffer cannot be made again | sets it to NULL |
+
+## Credits
+
+Thanks to:
+
+- [keeganator](https://github.com/keeganatorr)
+- [hydrolox](https://github.com/hydroloxed)
+- [Longestboi](https://github.com/Longestboi)
