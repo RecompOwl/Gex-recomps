@@ -3,6 +3,7 @@
 /* Jump offsets are signed and count from their own first byte */
 #define JUMP_TARGET(offset) ((offset) + (short)UTL_ReadU16(offset))
 #define ARG_INT(args) ((int)UTL_ReadU32(args))
+#define MAX_COMMANDS_PER_TICK 100000 /* no working script comes near it */
 
 /* Graphics that scripts have in the accumulator or in a field */
 #define MAX_GRAPHICS_NUMBERS 256
@@ -136,6 +137,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     int operand;
     int result;
     int n;
+    int nCommands;
     bool bContinue;
 
     /* Still waiting */
@@ -144,6 +146,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         return script;
     }
     bContinue = true;
+    nCommands = 0;
     do {
         args = script + 1;
         if ((script[0] & SOP_COMMAND) == 0) {
@@ -215,13 +218,22 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_FUNC:
             /* number: call a script function (E_SFUNC); its result becomes the accumulator */
             iScriptFuncValue = iScriptAcc;
-            next = apfnScriptFuncs[UTL_ReadU16(args)](args + 2, obj);
+            n = UTL_ReadU16(args);
+            if (n >= (int)COUNT_OF(apfnScriptFuncs)) {
+                SCRIPT_Error("FUNC");
+                next = NULL;
+                bContinue = false;
+                break;
+            }
+            next = apfnScriptFuncs[n](args + 2, obj);
             iScriptAcc = iScriptFuncValue;
             SCRIPT_SetFlags(iScriptAcc);
             break;
         case SOP_SPAWN:
-            /* Removed command, stops the game */
+            /* Removed command. The original stops the program here */
             SCRIPT_Error("SPAWN");
+            next = NULL;
+            bContinue = false;
             break;
         case SOP_SETPOS:
         case SOP_SETPOS_B:
@@ -467,14 +479,20 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         }
         script = next;
+        nCommands++;
+        if (nCommands > MAX_COMMANDS_PER_TICK) {
+            /* It never waits. The original hangs then */
+            SCRIPT_Error("ENDLESS");
+            script = NULL;
+            bContinue = false;
+        }
     } while (bContinue);
     return script;
 }
 
 /* 0x436C90
-   Prints a script error to the debugger and ends the program */
+   Prints a script error. The original also ends the program, here only the script stops */
 void SCRIPT_Error(char *message)
 {
     DEBUG_Printf("SCRIPT ERROR: %s\n", message);
-    exit(-1);
 }
