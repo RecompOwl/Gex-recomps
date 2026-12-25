@@ -23,12 +23,6 @@ static inline int UTL_Cos(int angle)
     return UTL_Sin(angle + DEGREES(90));
 }
 
-/* Text of a menu */
-static inline MenuItem *MNU_FindItem(int id)
-{
-    return (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
-}
-
 /* 1 / iZoom */
 static inline int ZOOM_GetInverse(void)
 {

@@ -614,34 +614,6 @@ ushort DRAW_CacheClut(ushort *plut)
     return slot->dcs_tpage;
 }
 
-/* 0x43EE60
-   Drops a PLUT from the CLUT cache */
-void DRAW_UncacheClut(ushort *plut)
-{
-    DrawCacheSlot *slots;
-    short *pSlotNo;
-
-    pSlotNo = (short *)&plut[-1];
-    if (*pSlotNo >= 0) {
-        slots = (byte)plut[-2] == PLUT_IS_16 ? aClut16Slots : aClut256Slots;
-        slots[*pSlotNo].dcs_owner = NULL;
-        *pSlotNo = NOT_CACHED;
-    }
-}
-
-/* 0x43EEA0
-   Drops an image from the texture cache */
-void DRAW_UncacheImage(CD_UIMAGE *image)
-{
-    short slotNo;
-
-    slotNo = image->cdu_image.cdi_cacheSlot;
-    if (slotNo >= 0) {
-        aImageCacheSlots[slotNo].dcs_owner = NULL;
-        image->cdu_image.cdi_cacheSlot = NOT_CACHED;
-    }
-}
-
 static void DRAW_ForgetOwnersIn(DrawCacheSlot *slots, int nSlots, const void *mem, size_t size)
 {
     int i;

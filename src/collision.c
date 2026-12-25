@@ -667,8 +667,10 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
     other = obj->gob_pgobClidWith;
     if (clid->cld_type == 1) {
         /* Rotated: clid has no boxes, compute them */
-        CLD_ComputeAngleEdges(obj, &fi);
-        CLD_ComputeAngleEdges(other, &fiOther);
+        if (CLD_ComputeAngleEdges(obj, &fi) == 0 || CLD_ComputeAngleEdges(other, &fiOther) == 0) {
+            /* No picture or an empty box. The original goes on with values that were never set */
+            return 0;
+        }
     }
     else {
         fi = clid->cld_g;

@@ -83,6 +83,7 @@ void SaveScreenItemDraw(GXObject *obj);
 void MNU_AdvanceTextColor(int amount);
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text, MenuItem *obj);
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
+MenuItem *MNU_FindItem(int id);
 void SaveScreenPanelInit(GXObject *obj, int bRemoved);
 void SaveScreenPanelDoit(GXObject *obj);
 void SaveScreenPanelDraw(GXObject *obj);
@@ -1116,8 +1117,6 @@ DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image);
 void DRAW_ClearOverlappingSlots(RectT *rect, int bForever);
 void DRAW_AllocStaticVram(RectT *rect);
 ushort DRAW_CacheClut(ushort *plut);
-void DRAW_UncacheClut(ushort *plut);
-void DRAW_UncacheImage(CD_UIMAGE *image);
 void DRAW_ForgetOwners(const void *mem, size_t size);
 
 /* gfx_frame.c */

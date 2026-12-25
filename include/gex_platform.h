@@ -113,9 +113,7 @@ void AUD_Close(void);
 bool AUD_Play(int channel, const byte *samples, uint nSamples, int rate, int loopOffset, int volume, int pan);
 void AUD_PlayStereo(int channel, const byte *left, const byte *right, uint nSamples, int rate);
 void AUD_Stop(int channel);
-void AUD_SetVolume(int channel, int volume);
 bool AUD_IsPlaying(int channel);
-uint AUD_GetPosition(int channel);
 void AUD_Pause(bool bPause);
 
 /* indeo3.c, cinepak.c: decoders. The pictures have the colours 0xRRGGBB */

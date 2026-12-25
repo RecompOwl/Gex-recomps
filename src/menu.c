@@ -157,6 +157,9 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     if (obj == NULL) {
         obj = (MenuItem *)GOB_FindByTypeAndId(type, itemId);
     }
+    if (obj == NULL) {
+        return;
+    }
     charWidth = fontId == FONT_LARGE ? GEX_POS(16) : GEX_POS(11);
     savedXScale = obj->gob_xScale;
     savedYScale = obj->gob_yScale;
@@ -241,6 +244,22 @@ GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id)
         }
     }
     return NULL;
+}
+
+/* Line of a menu with this number. A line that is missing in the level is an empty one, the original crashes */
+MenuItem *MNU_FindItem(int id)
+{
+    static MenuItem oMissingItem;
+    static char szNoText[1];
+    MenuItem *item;
+
+    item = (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
+    if (item == NULL) {
+        memset(&oMissingItem, 0, sizeof(oMissingItem));
+        oMissingItem.mi_text = szNoText;
+        item = &oMissingItem;
+    }
+    return item;
 }
 
 /* 0x40C170

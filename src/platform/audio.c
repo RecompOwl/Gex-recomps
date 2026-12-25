@@ -179,16 +179,6 @@ void AUD_Stop(int channel)
     }
 }
 
-void AUD_SetVolume(int channel, int volume)
-{
-    if (uDevice != 0) {
-        SDL_LockAudioDevice(uDevice);
-        aChannels[channel].chn_volume = volume;
-        AUD_SetGains(&aChannels[channel]);
-        SDL_UnlockAudioDevice(uDevice);
-    }
-}
-
 bool AUD_IsPlaying(int channel)
 {
     bool bPlaying;
@@ -200,20 +190,6 @@ bool AUD_IsPlaying(int channel)
     bPlaying = aChannels[channel].chn_samples != NULL;
     SDL_UnlockAudioDevice(uDevice);
     return bPlaying;
-}
-
-/* Number of the sample that is played now */
-uint AUD_GetPosition(int channel)
-{
-    uint pos;
-
-    if (uDevice == 0) {
-        return 0;
-    }
-    SDL_LockAudioDevice(uDevice);
-    pos = aChannels[channel].chn_pos;
-    SDL_UnlockAudioDevice(uDevice);
-    return pos;
 }
 
 /* Music and voice wait until AUD_Pause(false) */

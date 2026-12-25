@@ -7,7 +7,7 @@ byte *SCRIPT_RunForObject(GXObject *obj, GXAniScript *ctx, byte *script, int eve
 {
     if (bScriptTraceEnabled != 0 && obj->gob_type == iScriptTraceType) {
         /* Debug trace of one object type; never switched on */
-        DEBUG_Printf("Script for '%s' at %p\n", apszScriptEventNames[event], script);
+        DEBUG_Printf("Script for '%s' at %p\n", event > 0 ? apszScriptEventNames[event] : "tick", script);
     }
     return SCRIPT_Interpret(obj, ctx, script);
 }
