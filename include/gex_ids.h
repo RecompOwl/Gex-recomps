@@ -5,6 +5,7 @@
 
 /* Sound effects: SND_PlaySound2D, GOB_MakeSound, iPlayerSoundRequest */
 typedef enum E_SFX {
+    SFX_TITLE_FLIGHT = 65,
     SFX_MENU_SELECT = 66,
     SFX_MENU_LEAVE = 68,
     SFX_MENU_MOVE = 69,
@@ -74,6 +75,7 @@ typedef enum E_SFX {
 
 /* Volumes: as loud as set in the options. SND_PlaySound2D halves its number first */
 #define SFX_FULL_VOLUME 128
+#define SOUND_SIDE_FULL 256 /* one side of SND_PlaySound */
 /* Clips of Gex speaking: files of the world directory */
 #define FIRST_VOICE_CLIP 48
 #define LAST_VOICE_CLIP 515
@@ -92,7 +94,7 @@ typedef enum E_MAPANIM {
     GMA_WALK_UP = 26,
     GMA_WALK_DOWN = 27,
     GMA_WALK_LEFT = 28,
-    GMA_PASSWORD = 29,
+    GMA_VIDEO_TAPE = 29,
     GMA_LASER_SPARK = 30,
     GMA_LASER = 31
 } E_MAPANIM;

@@ -2,8 +2,7 @@
 
 /* Sizes of the structures in the file */
 #define FILE_HIT_AREA_SIZE 16
-#define FILE_IMAGE_HEADER_SIZE 20
-#define FILE_IMAGE_PART_SIZE 8
+#define FILE_IMAGE_HEADER_SIZE 16
 
 /* Hit areas of a frame: a list that ends with HIT_AREA_END */
 static GXHitArea *GOB_ConvertHitAreas(LevelPart *part, uint pos)
@@ -139,11 +138,10 @@ ObjPath *PART_ConvertPath(LevelPart *part, uint pos)
     return path;
 }
 
-/* A palette. Its place in the cache is noted in front of the colours, so all users must have the same one */
+/* A palette. Nothing in the file says how many colours it has: always takes the largest number */
 ushort *PART_ConvertPalette(LevelPart *part, uint pos)
 {
     ushort *palette;
-    int nWords;
     int i;
 
     if (pos == 0) {
@@ -151,25 +149,19 @@ ushort *PART_ConvertPalette(LevelPart *part, uint pos)
     }
     palette = PART_Find(part, PS_PALETTE, pos);
     if (palette == NULL) {
-        nWords = PLUT_HEADER + ((byte)PART_GetU16(part, pos) == PLUT_IS_16 ? 16 : 256);
-        palette = PART_AllocShared(part, PS_PALETTE, pos, nWords * sizeof(ushort));
-        for (i = 0; i < nWords; i++) {
+        palette = PART_AllocShared(part, PS_PALETTE, pos, NUM_PLUT_COLOURS * sizeof(ushort));
+        for (i = 0; i < NUM_PLUT_COLOURS && pos + i * 2 + 2 <= part->lpt_size; i++) {
             palette[i] = PART_GetU16(part, pos + i * 2);
         }
     }
-    return palette + PLUT_HEADER;
+    return palette;
 }
 
 /* A picture. The pixels stay in the part */
 CD_UIMAGE *PART_ConvertImage(LevelPart *part, uint pos)
 {
     CD_UIMAGE *image;
-    CD_IMAGEPART *imagePart;
     byte *data;
-    uint partPos;
-    uint pixelPos;
-    int nParts;
-    int i;
 
     if (pos == 0) {
         return NULL;
@@ -180,34 +172,11 @@ CD_UIMAGE *PART_ConvertImage(LevelPart *part, uint pos)
     }
     image = PART_AllocShared(part, PS_IMAGE, pos, sizeof(*image));
     data = PART_GetBytes(part, pos, FILE_IMAGE_HEADER_SIZE);
-    image->cdu_image.cdi_width = UTL_ReadU32(data);
-    image->cdu_image.cdi_height = UTL_ReadU32(data + 4);
-    image->cdu_image.cdi_xOffset = UTL_ReadU32(data + 8);
-    image->cdu_image.cdi_yOffset = UTL_ReadU32(data + 12);
-    image->cdu_image.cdi_flags = data[16];
-    image->cdu_image.cdi_cacheSlot = (short)UTL_ReadU16(data + 18);
-    /* The list ends with a part without pixels */
-    partPos = pos + FILE_IMAGE_HEADER_SIZE;
-    for (nParts = 0; PART_GetU16(part, partPos + nParts * FILE_IMAGE_PART_SIZE) != 0; nParts++) {
-    }
-    image->cdu_nParts = nParts;
-    image->cdu_parts = PART_Alloc(part, nParts * sizeof(CD_IMAGEPART));
-    pixelPos = partPos + (nParts + 1) * FILE_IMAGE_PART_SIZE;
-    image->cdu_size = part->lpt_size - pixelPos;
-    image->cdu_pixels = PART_GetBytes(part, pixelPos, 0);
-    for (i = 0; i < nParts; i++) {
-        data = PART_GetBytes(part, partPos + i * FILE_IMAGE_PART_SIZE, FILE_IMAGE_PART_SIZE);
-        imagePart = &image->cdu_parts[i];
-        /* In the file it counts from the start of the image */
-        imagePart->cdp_offset = (int)(pos + UTL_ReadU16(data) - pixelPos);
-        if (imagePart->cdp_offset < 0) {
-            ERR_Fatal("Part %d of a level file has a damaged image (position %x)", part->lpt_number, pos);
-        }
-        imagePart->cdp_width = data[2];
-        imagePart->cdp_height = data[3];
-        imagePart->cdp_x = (short)UTL_ReadU16(data + 4);
-        imagePart->cdp_y = (short)UTL_ReadU16(data + 6);
-    }
+    image->cdu_image.cdi_width = (int)UTL_ReadU32(data);
+    image->cdu_image.cdi_height = (int)UTL_ReadU32(data + 4);
+    image->cdu_image.cdi_xOffset = (int)UTL_ReadU32(data + 8);
+    image->cdu_image.cdi_yOffset = (int)UTL_ReadU32(data + 12);
+    CEL_InitSource(&image->cdu_source, data + FILE_IMAGE_HEADER_SIZE, part->lpt_size - pos - FILE_IMAGE_HEADER_SIZE);
     return image;
 }
 
@@ -221,8 +190,8 @@ static GXObImage *GOB_ConvertFrameImage(LevelPart *part, uint pos)
         return image;
     }
     image = PART_AllocShared(part, PS_FRAME_IMAGE, pos, sizeof(*image));
-    image->gximg_yOffset = (short)PART_GetU16(part, pos);
-    image->gximg_xOffset = (short)PART_GetU16(part, pos + 2);
+    image->gximg_xOffset = (short)PART_GetU16(part, pos);
+    image->gximg_yOffset = (short)PART_GetU16(part, pos + 2);
     image->gximg_flags = PART_GetU32(part, pos + 4);
     image->gximg_image = PART_ConvertImage(part, PART_Follow(part, pos + 8));
     image->gximg_pixc = PART_GetU32(part, pos + 16);
@@ -265,7 +234,7 @@ static GXObFrame *GOB_ConvertFrame(LevelPart *part, uint pos)
     n = 0;
     for (i = 0; i < nImages; i++) {
         image = GOB_ConvertFrameImage(part, PART_Follow(part, imagesPos + i * 4));
-        if (image->gximg_image != NULL && GOB_ExtraResolve(image->gximg_image)) {
+        if (image->gximg_image != NULL) {
             frame->gxfrm_images[n] = image;
             n++;
         }
@@ -276,32 +245,19 @@ static GXObFrame *GOB_ConvertFrame(LevelPart *part, uint pos)
 /* The scripts of the graphics. The file has a list of such lists, but only the first one is used */
 static void GOB_ConvertScripts(LevelPart *part, GXLoadObject *data, uint pos)
 {
-    uint offset;
-    uint nTooLate;
     int nScripts;
     int i;
 
     if (pos == 0) {
         return;
     }
-    nTooLate = 1;
-    for (nScripts = 0;; nScripts++) {
-        offset = PART_GetU32(part, pos + nScripts * 4);
-        if (offset == 0 || offset > LAST_LABEL_OFFSET) {
-            break;
-        }
-        nTooLate &= offset;
-    }
-    /* 16 unused levels (4, 5, 12, 14, 17 to 19, 23 to 26, 38 to 40, 42, 45) have an older format: all offsets are 1 too high,
-       and the first script would not start directly behind the list. The original does not know that. There these scripts do
-       nonsense and write outside of the object */
-    if (nScripts == 0 || PART_GetU32(part, pos) != (nScripts + 1) * 4 + 1u) {
-        nTooLate = 0;
+    for (nScripts = 0; (PART_GetU32(part, pos + nScripts * 4) & SCRIPT_PLACE_VALID) != 0; nScripts++) {
     }
     data->gxlob_nScripts = nScripts;
     data->gxlob_scripts = PART_Alloc(part, nScripts * sizeof(byte *));
     for (i = 0; i < nScripts; i++) {
-        data->gxlob_scripts[i] = PART_GetBytes(part, pos + PART_GetU32(part, pos + i * 4) - nTooLate, 1);
+        data->gxlob_scripts[i] =
+            PART_GetBytes(part, pos + (PART_GetU32(part, pos + i * 4) & ~SCRIPT_PLACE_VALID), 1);
     }
 }
 
@@ -395,11 +351,6 @@ void GOB_DrawObjectList(GXObject *obj)
             if (obj->gob_drawFunc != NULL) {
                 obj->gob_drawFunc(obj);
             }
-            if ((obj->gob_flags2 & OB2_LAST_POS_SET) == 0) {
-                obj->gob_last_x = obj->gob_xpos;
-                obj->gob_last_y = obj->gob_ypos;
-            }
-            obj->gob_lastShown = uTimer;
             nextObj = (GXObject *)obj->gob_node.nd_next;
         }
         else {

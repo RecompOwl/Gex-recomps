@@ -4,15 +4,9 @@
    Loads the Gex graphics, a loose file. The original loads them in the background */
 void GOB_LoadGXData(void)
 {
-    CDIO_Directory dir;
-
     if (pPlayerObjectLoadData == NULL) {
-        DRAW_CacheClear(1);
         DEBUG_Printf("Loading GX Data\n");
-        memset(&dir, 0, sizeof(dir));
-        CDIO_OpenDirectory(&dir, GFILE_GEX);
-        pGXDataPart = PART_Load(&dir, 0);
-        CDIO_CloseDirectory(&dir);
+        pGXDataPart = PART_Load(pRootDirectory, GFILE_GEX);
         if (pGXDataPart == NULL) {
             ERR_Fatal("The graphics of Gex are missing");
         }

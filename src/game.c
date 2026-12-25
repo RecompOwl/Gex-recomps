@@ -50,51 +50,67 @@ void GAME_Run(void)
 {
     static FONTType font;
 
-    GFX_InitCelLists();
-    SND_Init();
     GFX_OpenGraphics();
-    GFX_ShowBannerOnce();
-    pDemoPlaybackBuffer = RIMP_Malloc(DEMO_FILE_SIZE);
-    PAL_ResetFade();
     TXT_LoadFont(&font, GFILE_FONT);
     GOB_InitObjects();
     CLD_InitCollides();
     PlayerInitData();
     GAME_RunLevelLoop();
-    /* The original does not free the level here: after the end of the game its files are still "open", and the next level
-       reads tables that RIMP_FreeAll freed */
+    /* The original does not free the level here: after the end of the game its directories are still "open", and the next
+       level reads tables that are gone. A level that has only been started counts too */
+    bLevelLoaded = 1;
     M1_EndOfLevel();
     GOB_FreeIdleAnims();
     GOB_FreeGXData();
-    GFX_CloseGraphics();
-    M1_StopLevelMusic(1);
+    SND_StopMusic();
+    SND_FreeVoice();
     RIMP_FreeAll();
 }
 
-/* 0x40B0A0
-   Starts the modules that are only needed once, then runs the parts of the program (iAppState). The first game begins
-   in startLevel, normally the title */
+/* 0x58E8 */
+static byte *SPLASH_FadeInImage(int fileNo)
+{
+    byte *image;
+
+    image = GFX_LoadBackImage(pRootDirectory, fileNo);
+    GFX_CopyImageToScreen(image);
+    GFX_PresentFrame();
+    GFX_FadeFromBlack(15);
+    return image;
+}
+
+/* 0x5A30
+   Shows the pictures in front of the first video, 3 seconds each */
+static void SPLASH_ShowAll(void)
+{
+    byte *image;
+    int i;
+
+    GFX_OpenGraphics();
+    for (i = 0; aiSplashFiles[i] >= 0 && bQuitGame == 0; i++) {
+        image = SPLASH_FadeInImage(aiSplashFiles[i]);
+        WIN_WaitVblanks(3 * VBLANKS_PER_SECOND);
+        GFX_FadeToBlack(15);
+        RIMP_Free(image);
+    }
+}
+
+/* 0x6030
+   Runs the parts of the program (iAppState). The first game begins in startLevel, normally the title */
 int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
 {
-    DRAW_InitPrimBuffer();
-    GFX_InitCelLists();
-    GFX_Init();
-    iLevelSelectMenu = 0;
-    iMsgBoxStyle = 0;
     if (bSkipIntro) {
         iAppState = APP_GAME;
     }
     while (bQuitGame == 0) {
         switch (iAppState) {
         case APP_LOGO_VIDEO:
-            VID_PlayVideo("AVI/GEX000.AVI");
+            SPLASH_ShowAll();
+            VID_PlayVideo("logothin");
             iAppState = APP_INTRO_VIDEO;
             break;
         case APP_INTRO_VIDEO:
-            if (bNewGameRequested == 0) {
-                VID_PlayVideo("AVI/GEX001.AVI");
-            }
-            bNewGameRequested = 0;
+            VID_PlayVideo("gexiall");
             iAppState = APP_GAME;
             break;
         case APP_GAME:
@@ -106,10 +122,11 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
             iGameMode = GM_PLAY_LEVEL;
             break;
         case APP_3:
-            iAppState = APP_GAME;
+            VID_PlayVideo("bask");
+            iAppState = APP_LOGO_VIDEO;
             break;
         case APP_END_VIDEO:
-            VID_PlayVideo("AVI/GEX002.AVI");
+            VID_PlayVideo("gexoall");
             iAppState = APP_END_SEQUENCE;
             break;
         case APP_END_SEQUENCE:
@@ -118,19 +135,17 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
             GAME_Run();
             break;
         default:
+            bQuitGame = 1;
             break;
         }
     }
     return 0;
 }
 
-/* 0x40B2D0
-   Waits here while the window is paused */
+/* Waits here while the window is in the background */
 void GAME_WaitWhilePaused(void)
 {
-    while (iPaused == PAUSE_ACTIVE && bQuitGame == 0) {
+    while (iPaused != 0 && bQuitGame == 0) {
         SYS_Wait();
-        /* Forget the keys */
-        WIN_PollKeyboardAndJoystick();
     }
 }

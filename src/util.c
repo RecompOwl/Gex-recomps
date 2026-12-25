@@ -38,7 +38,7 @@ int UTL_ReallyRandom(int range)
    3DO retail (LaunchMe) address: 0x06D78 */
 void DrawRect(int x, int y, int w, int h, uint rgb555, uint pixc)
 {
-    DrawARect(&cUnusedCel, x, y, w, h, rgb555, pixc);
+    DrawARect(x, y, w, h, rgb555, pixc);
 }
 
 static int UTL_ClampColour(int value)
@@ -178,33 +178,34 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
     int color[6];
     int satChange;
     int valueChange;
-    int nColours;
     int i;
 
     satChange = saturation * 255 / 100;
     valueChange = value * 255 / 100;
-    PLUT_MarkAsNew(dst, PLUT_KIND(src));
     if (hue == 0 && satChange == 0 && valueChange == 0) {
         return;
     }
-    nColours = PLUT_KIND(dst) == PLUT_IS_16 ? 16 : 256;
     /* For greys at the start of the palette. Never set in the original */
     color[COL_HUE] = 0;
-    for (i = 0; i < nColours; i++) {
+    for (i = 0; i < NUM_PLUT_COLOURS; i++) {
         if (src[i] == 0) {
             /* Stays transparent */
             dst[i] = 0;
             continue;
         }
-        color[COL_R] = RGB555_R(src[i]) * 255 / 31;
-        color[COL_G] = RGB555_G(src[i]) * 255 / 31;
-        color[COL_B] = RGB555_B(src[i]) * 255 / 31;
+        color[COL_R] = RGB555_RED(src[i]) * 255 / 31;
+        color[COL_G] = RGB555_GREEN(src[i]) * 255 / 31;
+        color[COL_B] = RGB555_BLUE(src[i]) * 255 / 31;
         PAL_RgbToHsv(color);
         color[COL_HUE] = (color[COL_HUE] + 360 + hue) % 360;
         color[COL_SATURATION] = UTL_MoveColourValue(color[COL_SATURATION], satChange);
         color[COL_VALUE] = UTL_MoveColourValue(color[COL_VALUE], valueChange);
         PAL_HsvToRgb(color);
-        dst[i] = (ushort)(RGB555_TRANSPARENT | MAKE_RGB555(color[COL_R] >> 3, color[COL_G] >> 3, color[COL_B] >> 3));
+        dst[i] = RGB555_COLOUR(color[COL_R] >> 3, color[COL_G] >> 3, color[COL_B] >> 3);
+        if (dst[i] == 0) {
+            /* Not transparent: the darkest blue */
+            dst[i] = 4;
+        }
     }
 }
 
@@ -248,23 +249,23 @@ int UTL_FixMul(int a, int b)
                  (uint)FIXED_INT((int)((uint)FIXED_FRACTION(b) * FIXED_FRACTION(a))));
 }
 
-/* Numbers in files, lowest byte first, at any address */
+/* Numbers in files, highest byte first, at any address */
 ushort UTL_ReadU16(const byte *data)
 {
-    return (ushort)(data[0] | data[1] << 8);
+    return (ushort)(data[0] << 8 | data[1]);
 }
 
 uint UTL_ReadU32(const byte *data)
 {
-    return data[0] | (uint)data[1] << 8 | (uint)data[2] << 16 | (uint)data[3] << 24;
+    return (uint)data[0] << 24 | (uint)data[1] << 16 | (uint)data[2] << 8 | data[3];
 }
 
 void UTL_WriteU32(byte *data, uint value)
 {
-    data[0] = (byte)value;
-    data[1] = (byte)(value >> 8);
-    data[2] = (byte)(value >> 16);
-    data[3] = (byte)(value >> 24);
+    data[0] = (byte)(value >> 24);
+    data[1] = (byte)(value >> 16);
+    data[2] = (byte)(value >> 8);
+    data[3] = (byte)value;
 }
 
 /* rand() of the C library that the original was built with, for the same sequence on every system */

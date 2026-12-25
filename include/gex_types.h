@@ -45,17 +45,11 @@ typedef struct GXObjectEvent GXObjectEvent;
 typedef struct BumperBounce BumperBounce;
 typedef struct CDIO_Directory CDIO_Directory;
 typedef struct CD_IMAGE CD_IMAGE;
-typedef struct CD_IMAGEPART CD_IMAGEPART;
 typedef struct CD_UIMAGE CD_UIMAGE;
-typedef struct ClipRect ClipRect;
 typedef struct FrameInfo FrameInfo;
 typedef struct CollideInfo CollideInfo;
 typedef struct CollideObject CollideObject;
 typedef struct CrawlProbe CrawlProbe;
-typedef struct RectT RectT;
-typedef struct DR_MODE DR_MODE;
-typedef struct DrawCacheSlot DrawCacheSlot;
-typedef struct DrawTexInfo DrawTexInfo;
 typedef struct FONTType FONTType;
 typedef struct FaceNudge FaceNudge;
 typedef struct FontGlyph FontGlyph;
@@ -85,7 +79,6 @@ typedef struct M1TileAnims M1TileAnims;
 typedef struct GXAnim GXAnim;
 typedef struct PartMemory PartMemory;
 typedef struct PartEntry PartEntry;
-typedef struct TileCelList TileCelList;
 typedef struct MusicTestEntry MusicTestEntry;
 typedef struct MusicTrack MusicTrack;
 typedef struct PathPoint PathPoint;
@@ -93,8 +86,6 @@ typedef struct ObjPath ObjPath;
 typedef struct ObjectIntro ObjectIntro;
 typedef struct ObjectIntroTracker ObjectIntroTracker;
 typedef struct OptionsGexAnim OptionsGexAnim;
-typedef struct POLY_FT4 POLY_FT4;
-typedef struct P_TAG P_TAG;
 typedef struct PadButtons PadButtons;
 typedef struct ParaObject ParaObject;
 typedef struct ParaStrip ParaStrip;
@@ -102,29 +93,16 @@ typedef struct Parallax Parallax;
 typedef struct ParallaxSlot ParallaxSlot;
 typedef struct PowerUpAnimStep PowerUpAnimStep;
 typedef struct ProjectileAim ProjectileAim;
-typedef struct QuadVertex QuadVertex;
 typedef struct RM_Map RM_Map;
 typedef struct RM_SRow RM_SRow;
 typedef struct RM_Screen RM_Screen;
-typedef struct SPRT SPRT;
 typedef struct SideJumpDef SideJumpDef;
 typedef struct SunSnakeTrail SunSnakeTrail;
 typedef struct SwirlFit SwirlFit;
-typedef struct TILE TILE;
 typedef struct TileData TileData;
 typedef struct TubeMove TubeMove;
-typedef struct VramUpload VramUpload;
 typedef struct XYPair XYPair;
 
-
-/* Start of every primitive, a primitive is one thing to draw. They are linked in a list, code tells what it is (E_PRIM) */
-struct P_TAG {
-    P_TAG *next;
-    uchar r0; /* brightness, or colour of a TILE */
-    uchar g0;
-    uchar b0;
-    uchar code;
-};
 
 struct IntPoint {
     int x;
@@ -168,12 +146,15 @@ struct BumperBounce {
     int bb_request;
 };
 
-/* Opened LEV or IDL file, all of it in memory. It starts with the number of the last part and a table with 4 dwords for each
-   part: number, size, position, 0. Part 0 is empty */
+/* A directory in the bigfile. The numbers of its entries start with 1 */
+typedef struct CdEntry {
+    uint size; /* 0 = no such file */
+    uint offset; /* in the bigfile */
+} CdEntry;
+
 struct CDIO_Directory {
-    byte *cdd_data; /* NULL = not open */
-    uint cdd_size;
-    int cdd_lastPart;
+    int cdd_nEntries; /* 0 = not open */
+    CdEntry *cdd_entries;
 };
 
 /* A part of a level file and the structures made from it (level_part.c) */
@@ -205,40 +186,17 @@ typedef enum E_PARTSTRUCT {
     PS_PARALLAX_OBJECT
 } E_PARTSTRUCT;
 
+/* Size of a picture and its place, seen from the object or tile (16.16) */
 struct CD_IMAGE {
     int cdi_width;
     int cdi_height;
     int cdi_xOffset;
     int cdi_yOffset;
-    uchar cdi_flags;
-    uchar cdi_pad;
-    short cdi_cacheSlot;
-};
-
-/* A picture is made of parts, each is one primitive. Place in the picture and size in pixels */
-struct CD_IMAGEPART {
-    int cdp_offset; /* of its pixels in cdu_pixels (packed images: when unpacked) */
-    uchar cdp_width;
-    uchar cdp_height;
-    short cdp_x;
-    short cdp_y;
 };
 
 struct CD_UIMAGE {
     CD_IMAGE cdu_image;
-    int cdu_nParts;
-    CD_IMAGEPART *cdu_parts;
-    const byte *cdu_pixels; /* packed with IMG_PACKED */
-    uint cdu_size; /* bytes that can be read there: up to the end of the file */
-};
-
-struct ClipRect {
-    int cr_x0;
-    int cr_x1;
-    int cr_y0;
-    int cr_y1;
-    int cr_w;
-    int cr_h;
+    CelSource cdu_source;
 };
 
 struct FrameInfo {
@@ -276,59 +234,24 @@ struct CrawlProbe {
     E_TILE flags;
 };
 
-struct RectT {
-    short x;
-    short y;
-    short width;
-    short height;
-};
 
 
-
-/* Texture page for the following primitives */
-struct DR_MODE {
-    P_TAG tag;
-    uint mode;
-};
-
-/* texture cache slot (20 bytes): LRU list links, owner = &image->cdi_cacheSlot (reset to -1 on eviction), VRAM x/y, tpage (or CLUT id for CLUT slots), u, v */
-struct DrawCacheSlot {
-    DrawCacheSlot *dcs_next;
-    DrawCacheSlot *dcs_prev;
-    short *dcs_owner;
-    short dcs_x;
-    short dcs_y;
-    ushort dcs_tpage;
-    uchar dcs_u;
-    uchar dcs_v;
-};
-
-/* static VRAM texture (level tiles at 0x460e08, objects at 0x460f6c, indexed by cdi_cacheSlot): tpage, u, v, VRAM x/y */
-struct DrawTexInfo {
-    ushort dti_tpage;
-    uchar dti_u;
-    uchar dti_v;
-    short dti_x;
-    short dti_y;
-};
-
-/* one character: rectangle in the font image, in pixels */
+/* A letter: all in 16.16 pixels */
 struct FontGlyph {
-    short fgl_u;
-    short fgl_v;
-    short fgl_width;
-    short fgl_height;
+    int fgl_advance; /* to the next letter */
+    int fgl_xOffset; /* below 0: nothing to draw */
+    int fgl_yOffset;
+    uint fgl_pixc;
+    CelSource fgl_source;
 };
 
-/* The font, from the file LEV/GEX001.LEV. Its picture is in the VRAM */
 struct FONTType {
-    ushort colours[PLUT_HEADER + 16];
-    ushort *plut; /* the first colour of colours */
-    FontGlyph glyphs[NUM_FONT_GLYPHS]; /* characters 0x20..0x7f; TXT_DrawPrint maps a-z to A-Z */
+    ushort plut[NUM_PLUT_COLOURS];
+    FontGlyph glyphs[NUM_FONT_GLYPHS]; /* characters 0x20..0x7f */
     byte firstChar;
     byte lastChar;
     int charHeight;
-    int charXAdjust;
+    int charXAdjust; /* 16.16 */
 };
 
 struct FaceNudge {
@@ -387,8 +310,8 @@ struct GXObFrame {
 };
 
 struct GXObImage {
-    short gximg_yOffset;
     short gximg_xOffset;
+    short gximg_yOffset;
     E_OB gximg_flags; /* OB_FLIPX, OB_FLIPY */
     CD_UIMAGE *gximg_image;
     ushort *gximg_plut;
@@ -438,6 +361,7 @@ struct GXObject {
         E_MBF mb_flags; /* MsgBox */
         int rba_pieceXStep; /* RemoteBar */
         int smv_frameSpeed; /* SineMover */
+        int svp_question; /* SavePanel: SVQ_* */
     };
     union {
         int gob_maxxVel;
@@ -650,6 +574,26 @@ struct GXObject {
             int opt_selectedId;
             E_MIKIND opt_selectedKind;
             int opt_gexAnim;
+        };
+        struct { /* SaveItem */
+            int svi_id;    /* E_SAVEITEM */
+            int svi_left;  /* the items around it, -1 = none */
+            int svi_right;
+            int svi_up;
+            int svi_down;
+            int svi_kind;   /* E_SAVEITEMKIND */
+            int svi_copyTo; /* copy button: the first target */
+            uint svi_blink;
+        };
+        struct { /* SavePanel */
+            int svp_bNew;      /* -1: not set up yet */
+            int svp_selected;  /* E_SAVEITEM */
+            int svp_left;      /* where the directions lead */
+            int svp_right;
+            int svp_up;
+            int svp_down;
+            int svp_kind;      /* E_SAVEITEMKIND of the selected item */
+            int svp_copyItem;  /* copying: the target before the question, the source after it */
         };
         struct { /* ParallaxObject */
             int pob_part;
@@ -908,7 +852,7 @@ struct GXObject {
     };
     GXObject *gob_platform;
     int gob_platHitType;
-    ushort gob_workPLUT[PLUT_HEADER + 32]; /* recoloured palette, see GOB_StartWorkPlut */
+    ushort gob_workPLUT[NUM_PLUT_COLOURS]; /* recoloured palette */
     GXObject *gob_parent;
     GXObject *gob_child;
     GXObject *gob_sibling;
@@ -996,6 +940,8 @@ typedef GXObject RezMonitor;
 typedef GXObject RezTurret;
 typedef GXObject RezTv;
 typedef GXObject SandGrain;
+typedef GXObject SaveItem;
+typedef GXObject SavePanel;
 typedef GXObject Scenery;
 typedef GXObject ScorePopup;
 typedef GXObject SharedDataObj;
@@ -1025,6 +971,16 @@ struct HsvShift {
     int hsv_saturation;
     int hsv_value;
 };
+
+/* Codes of the pad (codes.c). Each letter is a button: L R U D A B C P */
+#define MAX_CODE_LENGTH 20
+typedef struct InputCodes {
+    const char *const *icd_codes; /* NULL at the end */
+    uint icd_lastBits;
+    int icd_bBetween; /* only the right shift button is held */
+    int icd_length;
+    char icd_entered[MAX_CODE_LENGTH + 1]; /* the last buttons */
+} InputCodes;
 
 struct IcePiece {
     int x;
@@ -1175,56 +1131,19 @@ struct OptionsGexAnim {
     int speed;  /* 16.16 frames per game frame */
 };
 
-/* PSY-Q POLY_FT4, code 0x2c (|2 semi): textured quad, 10 words; used for flipped, scaled and rotated images */
-struct POLY_FT4 {
-    P_TAG tag;
-    short x0;
-    short y0;
-    uchar u0;
-    uchar v0;
-    ushort clut;
-    short x1;
-    short y1;
-    uchar u1;
-    uchar v1;
-    ushort tpage;
-    short x2;
-    short y2;
-    uchar u2;
-    uchar v2;
-    ushort pad1;
-    short x3;
-    short y3;
-    uchar u3;
-    uchar v3;
-    ushort pad2;
-};
-
-/* Drawing lists for the tiles, behind and in front of the objects. They are put into the lists of the frame when their turn
-   comes. A and B as in DRAW_LinkPrims */
-struct TileCelList {
-    P_TAG tcl_headA; /* only its link is used */
-    P_TAG *tcl_tailA;
-    P_TAG tcl_headB;
-    P_TAG *tcl_tailB;
-};
-
 struct PadButtons {
     char left;
     char right;
     char up;
     char down;
     char tongue;
-    char jump;
     char tail;
+    char jump;
     char stop;
     char run;
     char rightShift;
     char pause;
     char stop2;
-    char extra12;
-    char extra13;
-    char extra14;
 };
 
 struct ParaObject {
@@ -1287,13 +1206,6 @@ struct ProjectileAim {
     int pra_angle;
 };
 
-struct QuadVertex {
-    int qv_x;
-    int qv_y;
-    int qv_u;
-    int qv_v;
-};
-
 struct RM_Map {
     int rmp_width;
     int rmp_height;
@@ -1318,18 +1230,6 @@ struct RM_Screen {
 
 
 
-/* PSY-Q SPRT, code 0x64 (|2 semi-transparent): textured rectangle, 5 words */
-struct SPRT {
-    P_TAG tag;
-    short x0;
-    short y0;
-    uchar u0;
-    uchar v0;
-    ushort clut;
-    short w;
-    short h;
-};
-
 typedef int ScriptEventTest(GXObject *obj);
 
 typedef byte *ScriptFunc(byte *script, GXObject *obj);
@@ -1339,8 +1239,6 @@ struct SideJumpDef {
     int turn;
     int bYFirst;
 };
-
-typedef void SprtFunc(SPRT *prim);
 
 /* last places of a part of the Sun Snake; the next part follows with a delay */
 struct SunSnakeTrail {
@@ -1355,15 +1253,6 @@ struct SwirlFit {
     int swf_yScale;
     int swf_xOffset;
     int swf_yOffset;
-};
-
-/* PSY-Q TILE, code 0x60 (|2 semi): flat rectangle; 0x68/0x70/0x78 are TILE_1/8/16 */
-struct TILE {
-    P_TAG tag;
-    short x0;
-    short y0;
-    short w;
-    short h;
 };
 
 typedef int TileHitFunc(GXObject *obj, M1Block *block);
@@ -1388,13 +1277,6 @@ struct TubeMove {
 };
 
 typedef void VoidFunc(void);
-
-/* queued LoadImage: copied into VRAM by GFX_RenderFrame before drawing */
-struct VramUpload {
-    VramUpload *vu_next;
-    RectT vu_rect;
-    const void *vu_src;
-};
 
 struct XYPair {
     int xy_x;

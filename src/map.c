@@ -10,6 +10,14 @@
 #define TVF_SYMBOL_BIG 165
 #define TVF_SYMBOL_SMALL 151
 
+/* Codes for the open bar */
+static const char *const apszMapCodes[] = {
+    "LCDDPRRAD", /* turns on all TVs of this map */
+    "LCDLRRURR", /* level select */
+    NULL,
+};
+static InputCodes oMapCodes = {.icd_codes = apszMapCodes}; /* 0x7C954 */
+
 /* 0x429A00
    Level TV on the map (type 220) for level mtv_level. With MTV_ONLY_WHEN_OPEN only when the level is open */
 void MapTvInit(MapTv *obj, int bRemoved)
@@ -233,8 +241,8 @@ static void RemoteBarIdle(RemoteBar *bar)
 
     remote = PlayerTakeHeldRemote();
     if (remote == RK_NONE) {
-        /* No new remote: wait for tail-whip/Tab to open the bar */
-        if (abPadPressed.tail != 0 || iLastKey == KEY_TAB) {
+        /* No new remote: wait for P to open the bar */
+        if (abPadPressed.pause != 0) {
             bRemoteBarBusy = 1;
             bar->rba_targetY = BAR_OPEN_Y;
             bar->gob_state = RB_OPENS;
@@ -243,7 +251,7 @@ static void RemoteBarIdle(RemoteBar *bar)
         }
         RemoteBarSlide(bar);
         bRemoteBarBusy = 0;
-        if (bar->rba_nRemotes != 0 && bar->rba_y == BAR_HIDDEN_Y && bGuideTurnOnTvShown == 0 && bShowGuideBoxes != 0) {
+        if (bar->rba_nRemotes != 0 && bar->rba_y == BAR_HIDDEN_Y && bGuideTurnOnTvShown == 0) {
             bGuideTurnOnTvShown = 1;
             MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideTurnOnTV, 1);
         }
@@ -252,12 +260,9 @@ static void RemoteBarIdle(RemoteBar *bar)
         }
     }
     else if (remote == RK_VIDEO_TAPE) {
-        /* Shows the password, then it flies to the marked TV */
-        if (bProgressCheatUsed != 0) {
-            return;
-        }
+        /* The video tape flies to the TV with the recorder, then the game is saved */
         bar->rba_targetY = BAR_HIDDEN_Y;
-        bar->gob_state = RB_PASSWORD;
+        bar->gob_state = RB_SAVES;
         SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         tv = M1_FindMarkedTv();
         if (tv == NULL) {
@@ -266,10 +271,10 @@ static void RemoteBarIdle(RemoteBar *bar)
         }
         else {
             bar->rba_pieceXStep = GEX_POS_STEP(GEX_POS(160), tv->gob_xpos, BAR_FLY_TICKS);
-            bar->rba_pieceYStep = GEX_POS_STEP(GEX_POS(80), tv->gob_ypos, BAR_FLY_TICKS);
+            bar->rba_pieceYStep = GEX_POS_STEP(GEX_POS(120), tv->gob_ypos, BAR_FLY_TICKS);
         }
         bar->rba_pieceX = GEX_POS(160);
-        bar->rba_pieceY = GEX_POS(80);
+        bar->rba_pieceY = GEX_POS(120);
         bar->rba_pieceScale = FIXED(1);
         bar->rba_pieceTicks = BAR_FLY_TICKS + 30;
     }
@@ -300,16 +305,15 @@ static void RemoteBarIdle(RemoteBar *bar)
     }
 }
 
-/* Fires the chosen remote at the TV of its level (or at the TV of another world), then the bar closes. 0 = no TV for it
-   here */
-static int RemoteBarFire(RemoteBar *bar)
+/* Fires the chosen remote at the TV of its level (or at the TV of another world), then the bar closes */
+static void RemoteBarFire(RemoteBar *bar)
 {
     E_LEVEL level;
     MapTv *tv;
 
     level = M1_NthBarRemoteLevel(0, bar->rba_firstSlot + bar->rba_selected);
     if (iCurrentLevel == level) {
-        return 0;
+        return;
     }
     /* With run and right shift held the level starts at its beginning */
     if (abPadHeld.run != 0 && abPadHeld.rightShift != 0) {
@@ -321,7 +325,7 @@ static int RemoteBarFire(RemoteBar *bar)
     }
     if (tv == NULL) {
         DEBUG_Printf("ERROR: Remote is not for TV in this level!!!\n");
-        return 0;
+        return;
     }
     SND_PlaySound2D(SFX_REMOTE_ACCEPTED, SFX_2D_FULL_VOLUME);
     bar->rba_firedLevel = level;
@@ -329,37 +333,15 @@ static int RemoteBarFire(RemoteBar *bar)
     bar->rba_targetTv = tv;
     bar->gob_state = RB_CLOSES_TO_FIRE;
     SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-    return 1;
 }
 
-/* Choose a remote with left/right; JUMP/Enter fires it, tail-whip/Tab/Esc closes the bar */
-static void RemoteBarChoose(RemoteBar *bar)
+static void RemoteBarCheckCodes(RemoteBar *bar)
 {
     MapTv *tv;
     GXObject *obj;
 
-    if (abPadPressed.tail != 0 || iLastKey == KEY_TAB || iLastKey == KEY_ESCAPE) {
-        bar->rba_targetY = BAR_HIDDEN_Y;
-        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-        bar->gob_state = RB_CLOSES;
-    }
-    else if (abPadPressed.left != 0) {
-        bar->rba_selected = max(bar->rba_selected - 1, 0);
-    }
-    else if (abPadPressed.right != 0) {
-        bar->rba_selected = min(bar->rba_selected + 1, bar->rba_nRemotes);
-    }
-    else if (abPadPressed.jump != 0 || iLastKey == KEY_ENTER) {
-        /* The first place is the help */
-        if (bar->rba_selected == 0) {
-            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
-        }
-        else if (bar->rba_nRemotes != 0 && RemoteBarFire(bar) == 0) {
-            return;
-        }
-    }
-    if (u8CheatToActivate == CHEAT_OPEN_TVS) {
-        u8CheatToActivate = CHEAT_NONE;
+    switch (CheckInputCodes(uPadState, &oMapCodes)) {
+    case 1:
         /* Each TV found gets another type for the moment, so the search goes on to the next one */
         while ((tv = (MapTv *)M1_FindObjectByType(OBT_MAP_TV)) != NULL) {
             if (tv->mtv_level >= 0) {
@@ -373,13 +355,39 @@ static void RemoteBarChoose(RemoteBar *bar)
         bar->rba_targetY = BAR_HIDDEN_Y;
         bar->gob_state = RB_CLOSES;
         SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-        bProgressCheatUsed = 1;
-    }
-    else if (u8CheatToActivate == CHEAT_LEVEL_SELECT) {
-        eExitTransition = ET_FADE;
-        bProgressCheatUsed = 1;
-        u8CheatToActivate = CHEAT_NONE;
+        break;
+    case 2:
         iGameMode = GM_LEVEL_SELECT;
+        eExitTransition = ET_FADE;
+    }
+}
+
+/* Choose a remote with left/right; A fires it, P closes the bar */
+static void RemoteBarChoose(RemoteBar *bar)
+{
+    if (abPadHeld.rightShift != 0) {
+        RemoteBarCheckCodes(bar);
+        return;
+    }
+    if (abPadPressed.pause != 0) {
+        bar->rba_targetY = BAR_HIDDEN_Y;
+        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
+        bar->gob_state = RB_CLOSES;
+    }
+    else if (abPadPressed.left != 0) {
+        bar->rba_selected = max(bar->rba_selected - 1, 0);
+    }
+    else if (abPadPressed.right != 0) {
+        bar->rba_selected = min(bar->rba_selected + 1, bar->rba_nRemotes);
+    }
+    else if (abPadPressed.tongue != 0) {
+        /* The first place is the help */
+        if (bar->rba_selected == 0) {
+            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
+        }
+        else if (bar->rba_nRemotes != 0) {
+            RemoteBarFire(bar);
+        }
     }
 }
 
@@ -426,7 +434,7 @@ void RemoteBarDoit(RemoteBar *bar)
     case RB_OPENS:
         /* The bar slides in; show the controls hint once */
         if (RemoteBarSlide(bar) != 0) {
-            if (bar->rba_nRemotes != 0 && bGuideControlsShown == 0 && bShowGuideBoxes != 0) {
+            if (bar->rba_nRemotes != 0 && bGuideControlsShown == 0) {
                 bGuideControlsShown = 1;
                 MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
             }
@@ -455,15 +463,12 @@ void RemoteBarDoit(RemoteBar *bar)
             RemoteBarOpenLevel(bar);
         }
         break;
-    case RB_PASSWORD:
+    case RB_SAVES:
         RemoteBarSlide(bar);
         if (bar->rba_pieceTicks == 0) {
+            SAVE_Store(1);
             bar->gob_state = RB_CLOSED;
             break;
-        }
-        if (bar->rba_pieceTicks == BAR_FLY_TICKS + 5) {
-            /* The game waits here until a key is pressed */
-            MNU_InGameDialogBox(bar->gob_xpos, bar->gob_ypos - GEX_POS(24), pszPressAnyKey, 0);
         }
         bar->rba_pieceTicks--;
         if (bar->rba_pieceTicks <= BAR_FLY_TICKS) {
@@ -546,7 +551,6 @@ int RemoteBarSlide(RemoteBar *bar)
    Draws the bar, its remotes and the laser from the remote to the TV */
 void RemoteBarDraw(RemoteBar *bar)
 {
-    char text[16];
     int y;
     int eighth;
     int halfW;
@@ -556,17 +560,13 @@ void RemoteBarDraw(RemoteBar *bar)
     int x;
     int level;
     int xScale;
-    int width;
     int i;
 
     bar->gob_ypos = bar->rba_y;
     bar->gob_currentFrameGroup = GMA_BAR;
-    bar->gob_flags2 |= OB2_NO_INTERPOLATION;
     bar->gob_currentFrameIndex = 0;
     bar->gob_xpos = 0;
-    bar->gob_pixc = PIXC_MIX(18);
     GOB_DisplayObject((GXObject *)bar);
-    bar->gob_pixc = 0;
     /* Laser from the remote to the TV: a picture stretched to this length in changing colours, and a spark on the TV */
     if (bar->rba_laserTicks != 0) {
         bar->rba_laserTicks--;
@@ -681,21 +681,14 @@ void RemoteBarDraw(RemoteBar *bar)
         }
         GOB_DisplayObject((GXObject *)bar);
     }
-    if (bar->gob_state == RB_PASSWORD) {
+    if (bar->gob_state == RB_SAVES) {
         bar->gob_xScale = bar->rba_pieceScale;
         bar->gob_yScale = bar->rba_pieceScale;
         bar->gob_xpos = bar->rba_pieceX;
         bar->gob_ypos = bar->rba_pieceY;
-        bar->gob_currentFrameGroup = GMA_PASSWORD;
+        bar->gob_currentFrameGroup = GMA_VIDEO_TAPE;
         bar->gob_currentFrameIndex = 0;
         GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
-        if (bar->rba_pieceScale == FIXED(1)) {
-            M1_MakePassword(text);
-            width = TXT_PixelLength(text);
-            DrawARect(NULL, bar->gob_xpos + (GEX_POS(-8) - width) / 2 + GEX_POS(6), bar->gob_ypos - GEX_POS(9),
-                      width + GEX_POS(8), GEX_POS(13), 0, PIXC_MIX(31));
-            TXT_DrawPrintFP(bar->gob_xpos - width / 2 + GEX_POS(6), bar->gob_ypos - GEX_POS(6), text);
-        }
         bar->gob_xScale = FIXED(1);
         bar->gob_yScale = FIXED(1);
     }
@@ -1066,7 +1059,7 @@ void MapPlayerInit(MapPlayer *player, int bRemoved)
     SND_VoiceAddSituation(VS_MAP_REZ_WORLD);
     MapPlayerSpeak(player);
     /* First map of a new game: explains how to enter a level */
-    if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0 && bShowGuideBoxes != 0) {
+    if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0) {
         bGuideEnterLevelShown = 1;
         MNU_InGameDialogBox(GEX_POS(160), GEX_POS(100), pszGuideEnterLevel, 3);
     }
@@ -1118,7 +1111,7 @@ static void MapPlayerStartPath(MapPlayer *obj, MapNode *node)
     obj->mpl_move = MM_WALKS;
 }
 
-/* Jump button: into the TV he stands at */
+/* A button: into the TV he stands at */
 static void MapPlayerEnterTv(MapPlayer *obj)
 {
     MapTv *tv;
@@ -1184,6 +1177,12 @@ void MapPlayerDoit(MapPlayer *obj)
         obj->mpl_tvId = MapPlayerPlaceAtTv(obj, 0);
         SND_PlaySound2D(SFX_MAP_FALL_OUT, SFX_2D_FULL_VOLUME);
         tv = M1_GetTv(obj->mpl_tvId);
+        if (tv->mtv_level < LV_GRAVE1 || (abLevelProgress[tv->mtv_level] & LVP_OPEN) == 0) {
+            SND_PlaySound2D(SFX_TV_LOCKED, SFX_2D_FULL_VOLUME);
+        }
+        else {
+            SND_PlaySound2D(aiTvSounds[LEVEL_WORLD(tv->mtv_level)], SFX_2D_FULL_VOLUME);
+        }
         bMapJumpingIn = 1;
         if ((tv->mtv_flags & MTV_SLOW_JUMP) == 0) {
             obj->mpl_move = MM_JUMP_END - 14;
@@ -1243,7 +1242,7 @@ void MapPlayerDoit(MapPlayer *obj)
         if (bRemoteBarBusy != 0) {
             return;
         }
-        if (abPadPressed.pause == 0 && (abPadPressed.jump != 0 || iLastKey == KEY_ENTER)) {
+        if (abPadPressed.pause == 0 && abPadPressed.tongue != 0) {
             MapPlayerEnterTv(obj);
             return;
         }
@@ -1523,7 +1522,6 @@ void MapPlayerDraw(MapPlayer *obj)
         else {
             obj->gob_yScale -= jumpTick * iMapJumpScaleStep;
         }
-        obj->gob_lastShown = 0;
     }
     else if (obj->mpl_move == MM_WALKS && obj->mpl_steps > 5) {
         /* Trail is full: draw him at its oldest position */
@@ -1557,15 +1555,15 @@ void MapPlayerDraw(MapPlayer *obj)
             /* Arrived: the TV makes its sound */
             tv = M1_GetTv(obj->mpl_tvId);
             level = tv->mtv_level;
-            if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_FINISHED) != 0) {
-                SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
-            }
-            else if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_OPEN) != 0) {
+            if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_OPEN) != 0) {
                 kind = LEVEL_WORLD(level);
                 SND_PlaySound2D(aiTvSounds[kind], SFX_2D_FULL_VOLUME);
                 if (kind == WORLD_REZ) {
                     SND_VoicePlay(VS_MAP_REZ_WORLD);
                 }
+            }
+            else if (level >= LV_GRAVE1 && (abLevelProgress[level] & LVP_FINISHED) != 0) {
+                SND_PlaySound2D(SFX_LEVEL_FINISHED, SFX_2D_FULL_VOLUME);
             }
             else {
                 SND_PlaySound2D(SFX_TV_LOCKED, SFX_2D_FULL_VOLUME);
@@ -1581,9 +1579,9 @@ void MapPlayerDraw(MapPlayer *obj)
             MapPlayerChooseTurn(obj);
         }
         MapPlayerTurnStep(obj);
-        /* Uses up the rest of the trail. The original also reads aMapTrail[4] and [-1]: other variables, usually 0 */
+        /* Uses up the rest of the trail */
         step = obj->mpl_steps;
-        if (step >= 0 && step < COUNT_OF(aMapTrail) && aMapTrail[step].x != 0) {
+        if (step >= 0 && step < COUNT_OF(aMapTrail)) {
             obj->gob_xpos = aMapTrail[step].x;
             obj->gob_ypos = aMapTrail[step].y;
         }

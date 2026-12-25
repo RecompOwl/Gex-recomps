@@ -21,7 +21,7 @@ static uint uLastBits;
 /* Button of each entry of abPadMap and PadButtons (E_PADINDEX) */
 static const uint auPadBits[NUM_PAD_BUTTONS] = {
     PADBIT_LEFT,       PADBIT_RIGHT,       PADBIT_UP,    PADBIT_DOWN, PADBIT_A,        PADBIT_B,  PADBIT_C, PADBIT_X,
-    PADBIT_LEFT_SHIFT, PADBIT_RIGHT_SHIFT, PADBIT_START, PADBIT_X,    PADBIT_TRIANGLE, PADBIT_L2, PADBIT_R2};
+    PADBIT_LEFT_SHIFT, PADBIT_RIGHT_SHIFT, PADBIT_START, PADBIT_X};
 
 /* 0x40F520
    Next tick of the recording
@@ -120,18 +120,15 @@ bool IsInputPlaying(void)
 /* The demos are recordings, each in its own file */
 void PAD_LoadDemo(int fileNo)
 {
-    CDIO_Directory dir;
     byte *data;
     uint size;
 
-    memset(&dir, 0, sizeof(dir));
-    CDIO_OpenDirectory(&dir, fileNo);
-    data = CDIO_GetPart(&dir, 0, &size);
+    data = CDIO_LoadPart(pRootDirectory, fileNo, &size);
     memset(pDemoPlaybackBuffer, 0, DEMO_FILE_SIZE);
     if (data != NULL) {
         memcpy(pDemoPlaybackBuffer, data, min(size, DEMO_FILE_SIZE));
     }
-    CDIO_CloseDirectory(&dir);
+    RIMP_Free(data);
 }
 
 /* 0x41FC40

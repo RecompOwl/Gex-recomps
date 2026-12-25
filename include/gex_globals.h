@@ -4,18 +4,10 @@
 #include "gex_types.h"
 #include "gex_functions.h"
 
-extern ClipRect clipRect; /* 0x450008: Drawing area in VRAM: x from/to, y from/to, width, height */
-extern int anSfxSize[281]; /* 0x451048 */
-extern int nSoundE7Skipped; /* 0x4514AC */
-extern int nSound7ASkipped; /* 0x4514B0 */
-extern MusicTrack aMusicTracks[39]; /* 0x451530 */
-extern uint uNextFrameTime; /* 0x4517E8 */
 extern ushort aPausedImage[3726]; /* 0x4517F0 */
 extern ushort aBannerImage[3360]; /* 0x453510 */
 extern int bVideoPlaying;
 extern int bInputActive; /* 0x454FC0 */
-extern E_CHEAT u8CheatToActivate; /* 0x455B38 */
-extern char *apszCheatWords[11]; /* 0x455B40 */
 extern int iObiIntroDistance; /* 0x455B70 */
 extern int iObiRemoveDistance; /* 0x455B74 */
 extern CDIO_Directory *pWorldDirectory; /* 0x455B78 */
@@ -53,9 +45,7 @@ extern int bLoadScenesEnabled; /* 0x455C44 */
 extern int bPauseAllowed; /* 0x455C48 */
 extern int iFreezeTime; /* 0x455C4C */
 extern int iDebugLevel; /* 0x455C54 */
-extern int nMaxCels; /* 0x455C58 */
-extern int nMaxCelsLimit; /* 0x455C5C */
-extern byte abLevelSequence[71]; /* 0x455C68 */
+extern byte abLevelSequence[68]; /* 0x455C68 */
 extern int bPlayerAutoWalk; /* 0x456018 */
 extern int iQueuedMusicTrack; /* 0x45601C */
 extern int bMusicTestPlaying; /* 0x456020 */
@@ -63,7 +53,7 @@ extern uint uMenuTextColorPhase; /* 0x456034 */
 extern MusicTestEntry aMusicTest[20]; /* 0x456038 */
 extern char *apszOffOn[2]; /* 0x4560E0 */
 extern OptionsGexAnim aOptionsGexAnims[6]; /* 0x456160 */
-extern byte abSavedPadMap[8]; /* 0x4561C0 */
+extern byte abSavedPadMap[5]; /* 0x7C660 */
 extern uint auTextFlashPixc[11]; /* 0x4561C8: Fading in of menu text, one step every 4 frames */
 extern int iTallyStepSpeed; /* 0x4561F4: 0x1999 = one step every 10 ticks */
 extern int iTallyTopOffset; /* 0x4561F8 */
@@ -75,16 +65,10 @@ extern uint uMsgBoxRgb555; /* 0x456220: Colour of message boxes (was named Color
 extern uint uMsgBoxPixc; /* 0x456224: Blend setting of message boxes, bit 0x80 = half transparent */
 extern int nMsgBoxGrowTicks; /* 0x456228 */
 extern char szFormatInt[3]; /* 0x4562A8 */
-extern byte bTitleMenuShown; /* 0x456334 */
-extern char bWrongPassword; /* 0x456338 */
 extern char bPassScreenDrawn; /* 0x45633C */
 extern int aiDemoLevel[3]; /* 0x456340 */
 extern uint auInvincibilityPixc[68]; /* 0x456888: Transparency of the invincibility swirl, 8 ticks per entry, 0 = end: 66 x 8 ticks = 17.6 seconds */
 extern uint auGhostPixc[8]; /* 0x456998: Transparency of the ghosts of the speed power-up, last one = newest */
-extern ushort apBreathColours_0[34]; /* 0x4569B8 */
-extern ushort apBreathColours_1[56]; /* 0x456A00 */
-extern ushort apBreathColours_2[34]; /* 0x456A70 */
-extern ushort apBreathColours_3[7]; /* 0x456AB8 */
 extern ushort *apBreathColours[4]; /* 0x456AC8: Colours of Gex while a breath is ready, by iBreathElement: 0 fire, 1 electric, 2 ice, 3 fourth breath (type 177). First 2 values = palette header, then one 15-bit colour per tick, 0xffff = start again */
 extern E_LEVEL iExitDestLevel; /* 0x456AD8 */
 extern int iDoorIdx; /* 0x456ADC */
@@ -338,9 +322,9 @@ extern ushort apVoiceSituationClips_111[4]; /* 0x459F10 */
 extern ushort apVoiceSituationClips_112[4]; /* 0x459F18 */
 extern ushort apVoiceSituationClips_113[5]; /* 0x459F20 */
 extern ushort *apVoiceSituationClips[119]; /* 0x459F30 */
-extern byte abPadMap[15]; /* 0x45A178 */
-extern LevelSelectEntry aLevelSelectPlanetX[10]; /* 0x45A408 */
-extern LevelSelectEntry aLevelSelectMain[36]; /* 0x45A458: ends with a NULL name */
+extern byte abPadMap[12]; /* 0x45A178 */
+extern LevelSelectEntry aLevelSelectPlanetX[11]; /* 0x45A408 */
+extern LevelSelectEntry aLevelSelectMain[71]; /* 0x45A458: ends with a NULL name */
 extern int anLevelSelectRows[2]; /* 0x45A578 */
 extern LevelSelectEntry *apLevelSelectLists[2]; /* 0x45A580 */
 extern int aiSinQuarter[65]; /* 0x45A5C8 */
@@ -376,9 +360,8 @@ extern byte abPasswordBossLevels[4]; /* 0x45ABCC */
 extern byte abPasswordPlanetX[8]; /* 0x45ABD0 */
 extern char acPasswordLetters[16]; /* 0x45ABD8: The 16 letters of a password, no end character. Letter = 4 bits */
 extern int iRezDomeState; /* 0x45ACC0: The Rez dome of the map: -1 closed (Rezopolis not open yet), 1 opens now (it explodes), 0 open. Script global 57 */
-extern int bProgressCheatUsed; /* 0x45ACC4 */
 extern uint auTvBlinkPixc[2]; /* 0x45ACC8 */
-extern int aiTvPicFirstFrame[12]; /* 0x45ACD0 */
+extern int aiTvPicFirstFrame[11]; /* 0x45ACD0 */
 extern int anTvPicFrames[12]; /* 0x45AD00 */
 extern int aiTvBurstFirstFrameBig[10]; /* 0x45AD30 */
 extern int aiTvBurstFirstFrameSmall[10]; /* 0x45AD58 */
@@ -425,12 +408,11 @@ extern int nRezWaitTicks; /* 0x45B134 */
 extern int nRezTicks; /* 0x45B138 */
 extern int nRezPartTicks; /* 0x45B13C */
 extern int iBreathLookBack; /* 0x45B150 */
-extern ushort auBurnPalette[91]; /* 0x45B158 */
 extern ushort *apBurnPalettes[2]; /* 0x45B210 */
-extern ushort auShockPlutWhite[PLUT_HEADER + 16]; /* 0x45B218 */
-extern ushort auShockPlutBlack[PLUT_HEADER + 16]; /* 0x45B240 */
+extern ushort auShockPlutWhite[NUM_PLUT_COLOURS]; /* 0x45B218 */
+extern ushort auShockPlutBlack[NUM_PLUT_COLOURS]; /* 0x45B240 */
 extern IntPoint aIceShardVel[15]; /* 0x45B268 */
-extern ushort auFrozenPlut[PLUT_HEADER + 32]; /* 0x45B2E0 */
+extern ushort auFrozenPlut[NUM_PLUT_COLOURS]; /* 0x45B2E0 */
 extern IcePiece aIcePieces[8]; /* 0x45B328 */
 extern CollideInfo *pScriptClidArg; /* 0x45B570 */
 extern char *apszScriptEventNames[27]; /* 0x45B57C */
@@ -465,7 +447,7 @@ extern int aiTurtleReachX[5]; /* 0x45C9A8 */
 extern int aiTurtleReachY[5]; /* 0x45C9C0 */
 extern int iTurtleNextPath; /* 0x45C9D4 */
 extern int nTurtleAttacks; /* 0x45C9D8 */
-extern GXObjectData aObjectTypeTable[401]; /* 0x45CA38 */
+extern GXObjectData aObjectTypeTable[391]; /* 0x45CA38 */
 extern ScriptEventTest *apfnScriptEvents[27]; /* 0x45F00C: Tests of the script events 1-26 (E_SEVENT), called once a tick by SCRIPT_RunObjectScripts. The tests of 1, 13, 16, 18, 19 (collisions) and 26 are always 0: ScriptObjClid and ScriptObjInit run those. */
 extern int aiTableAngles[289]; /* 0x45F200 */
 extern int aiTableDistances[289]; /* 0x45F688 */
@@ -487,22 +469,7 @@ extern int iSkullRadius; /* 0x460028 */
 extern int bSkullTiltGrows; /* 0x46002C */
 extern int iSkullTilt; /* 0x460030 */
 extern int nWheelFrameTicks; /* 0x460034 */
-extern P_TAG *pDrawnCelList; /* 0x460038 */
-extern short u16StaticVramX; /* 0x460040 */
-extern short u16StaticVramY; /* 0x460042 */
-extern uint aPixcBrightness[32]; /* 0x460048 */
-extern short u16StaticVramColW; /* 0x4600C8 */
-extern ushort auStaticNoisePixels[NOISE_WIDTH / 4 * NOISE_HEIGHT];
-extern CD_UIMAGE oStaticNoise; /* 0x460258: TV static, 64 x 32, 4 bits per pixel */
-extern char bStaticNoise; /* 0x460674 */
-extern uint uBackgroundRgb; /* 0x460678 */
-extern char bFramePresented; /* 0x46067C */
-extern ushort apStaticPalettes_0[19]; /* 0x460688 */
-extern ushort apStaticPalettes_1[19]; /* 0x4606B0 */
-extern ushort apStaticPalettes_2[19]; /* 0x4606D8 */
-extern ushort *apStaticPalettes[3]; /* 0x460700 */
 extern uint uStaticNoiseSeed; /* 0x46070C */
-extern DrawTexInfo *pTileTexInfo; /* 0x460E08 */
 extern int uWipeColour; /* 0x460F48 */
 extern int iWipeEase; /* 0x460F4C */
 extern int uShrinkColour; /* 0x460F50 */
@@ -512,11 +479,7 @@ extern int iGexZoomEnd; /* 0x460F5C */
 extern int iGexZoomStart; /* 0x460F60 */
 extern int iGexZoomScale; /* 0x460F64 */
 extern int iGexZoomStep; /* 0x460F68 */
-extern DrawTexInfo *pObjTexInfo; /* 0x460F6C */
 extern ushort auStaticPlut[16]; /* 0x4610A0: moving greys of the static effect (OB2_REZZIFY) */
-extern SprtFunc *apfnDrawSprt[4]; /* 0x4610D8 */
-extern SprtFunc *apfnDrawSprtSemi[4]; /* 0x4610E8 */
-extern int iMusicTrack; /* 0x4626A0 */
 extern int iLevelStartGameMode; /* 0x4626F0 */
 extern int bSceneUninitialized; /* 0x4626F4 */
 extern int nObjIntroListsCnt; /* 0x4626FC */
@@ -526,8 +489,6 @@ extern int nOptionsVoiceTimer; /* 0x462C68 */
 extern int iOptionsLastVoice; /* 0x462C6C */
 extern char bMusicTestUsed; /* 0x462C70 */
 extern int iTitleBlink; /* 0x462C78 */
-extern int iPasswordCursor; /* 0x462C7C */
-extern uint uWrongPasswordUntil; /* 0x462C80 */
 extern int nTitleIdleTicks; /* 0x462C84 */
 extern int aCamXSpeedHistory[32]; /* 0x462CB0 */
 extern E_CAMMODE iCamMode; /* 0x462D30 */
@@ -562,14 +523,14 @@ extern int iFaceSpinAngle; /* 0x462E80 */
 extern GXObject *pAttackHitbox0; /* 0x462E84 */
 extern GXObject *pAttackHitbox1; /* 0x462E88 */
 extern int iSwirlFrame; /* 0x462E8C */
-extern ushort auBreathPlut[PLUT_HEADER + 256]; /* 0x462E90: Copy of the palette of Gex, changed every tick while a breath is ready */
+extern ushort auBreathPlut[NUM_PLUT_COLOURS]; /* 0x462E90: Copy of the palette of Gex, changed every tick while a breath is ready */
 extern int aiGhostYScale[8]; /* 0x463098 */
 extern int aiGhostXScale[8]; /* 0x4630B8 */
 extern GXObject *pAltHitbox0; /* 0x4630D8 */
 extern GXObject *pAltHitbox1; /* 0x4630DC */
-extern ushort auSphereFrontPlut[PLUT_HEADER + 256]; /* 0x4630E0 */
+extern ushort auSphereFrontPlut[NUM_PLUT_COLOURS]; /* 0x4630E0 */
 extern int nPlayerPuffs; /* 0x4632E4 */
-extern ushort auSphereBackPlut[PLUT_HEADER + 256]; /* 0x4632E8 */
+extern ushort auSphereBackPlut[NUM_PLUT_COLOURS]; /* 0x4632E8 */
 extern int aiGhostAngle[8]; /* 0x4634F0 */
 extern int aiGhostFrameGroup[8]; /* 0x463510 */
 extern int aiGhostY[8]; /* 0x463530 */
@@ -603,11 +564,9 @@ extern int iLevelLoadStep; /* 0x463844 */
 extern E_LEVEL iLoadingLevel; /* 0x4638A4 */
 extern int iVoiceLoadingSituation; /* 0x4638B0 */
 extern int nVoiceCandidates; /* 0x4638B4 */
-extern int iVoiceBuffer; /* 0x4638B8 */
 extern int nVoiceCooldown; /* 0x4638BC */
 extern int bVoiceLoading; /* 0x4638C0 */
 extern int bVoiceSituationChanged; /* 0x4638C4 */
-extern int aiVoiceBufferFile[2]; /* 0x4638C8 */
 extern int iVoiceCandidateHead; /* 0x4638D0 */
 extern int aiVoiceCandidateFile[32]; /* 0x4638D8 */
 extern int aiVoiceCandidateSituation[32]; /* 0x463958 */
@@ -631,7 +590,6 @@ extern int bLandedOnTile; /* 0x463ACC */
 extern int bTurnErrorContinue; /* 0x463AD0 */
 extern int bOnConveyor; /* 0x463AD4 */
 extern uint uFacePlatformTimer; /* 0x463AD8 */
-extern byte cUnusedCel; /* 0x463AE0 */
 extern uint uRandomSeed; /* 0x463AEC */
 extern uint uRandomSeed32; /* 0x463AF0 */
 extern byte abPasswordBits[10]; /* 0x463AF8 */
@@ -674,8 +632,7 @@ extern int iZoomViewTop; /* 0x463F14 */
 extern int iZoomViewRight; /* 0x463F98 */
 extern int aZoomHistory[16]; /* 0x463FA0 */
 extern int bBreathHitWall; /* 0x463FE0 */
-extern ushort auPulsePlut[PLUT_HEADER + 16]; /* 0x464210 */
-extern ushort auBurnPlut[PLUT_HEADER + 256]; /* 0x463FE8 */
+extern ushort auPulsePlut[NUM_PLUT_COLOURS]; /* 0x464210 */
 extern GXAniScript RemovedScriptCtx; /* 0x4641F0: Shared context of the event 26 REMOVED (ScriptObjInit) */
 extern GXAniScript EventScriptCtx; /* 0x464258: Shared context of the event scripts run by SCRIPT_RunObjectScripts. It is never reset: an event script that waits would delay the next event of any object. */
 extern int bScriptTraceEnabled; /* 0x464278 */
@@ -694,8 +651,8 @@ extern int iScriptTemp; /* 0x4642C8: Script machine: second register, only used 
 extern int nRezOutsInARow; /* 0x4642D0 */
 extern uint uLastRezOutTime; /* 0x4642D4 */
 extern uint uRezStaticTime; /* 0x4642D8 */
-extern ushort auRezPlut[PLUT_HEADER + 256]; /* 0x4642E0: palette of random black and white, new every tick */
-extern GXObject *apTurtleNeck[10]; /* 0x4644E8 */
+extern ushort auRezPlut[NUM_PLUT_COLOURS]; /* 0x4642E0: palette of random black and white, new every tick */
+extern GXObject *apTurtleNeck[8]; /* 0x4644E8 */
 extern GXObject *pTurtle; /* 0x464510 */
 extern GXObject *pTurtleHead; /* 0x464518 */
 extern int nSunSnakeTicks; /* 0x464520 */
@@ -748,80 +705,19 @@ extern Morphina *pMorphina; /* 0x464E14 */
 extern int bWheelSpins; /* 0x464E18 */
 extern int iSkullOffsetY; /* 0x464E1C */
 extern int bSkullsWaitForAim; /* 0x464E20 */
-extern DrawCacheSlot lstClut16Slots; /* 0x464E28 */
-extern VramUpload *pVramUploadQueue; /* 0x464E48 */
-extern DrawCacheSlot aClut256Slots[64]; /* 0x464E58 */
-extern DrawCacheSlot lstDrawCacheSlots; /* 0x465358 */
-extern DrawCacheSlot aClut16Slots[384]; /* 0x465370 */
-extern int bCelListBuffer; /* 0x467170 */
-extern P_TAG aCelListA[2]; /* 0x467178 */
-extern P_TAG aCelListB[2]; /* 0x467180 */
-extern DrawCacheSlot aImageCacheSlots[660]; /* 0x467188 */
-extern DrawCacheSlot lstClut256Slots; /* 0x46A518 */
-extern ushort *pStaticNoisePlut; /* 0x46A534 */
-extern int iFadeB; /* 0x46A640 */
-extern int iFadeG; /* 0x46A644 */
-extern int iFadeR; /* 0x46A648 */
-extern int iFadeStepB; /* 0x46A64C */
-extern int iFadeStepR; /* 0x46A650 */
-extern int iFadeStepG; /* 0x46A654 */
-extern int iFadeTargetB; /* 0x46A658 */
-extern int iFadeTargetG; /* 0x46A65C */
-extern int iFadeTargetR; /* 0x46A660 */
 extern uchar u8FontU; /* 0x46A664 */
 extern uchar u8FontV; /* 0x46A668 */
 extern ushort u16FontTPage; /* 0x46A66C */
-extern DrawTexInfo aTileTexInfo[700]; /* 0x46A678 */
-extern TileCelList tileHiList; /* 0x46BC58 */
-extern TileCelList tileLoList; /* 0x46BC64 */
-extern int nTileTexInfo; /* 0x46BC78 */
-extern uint cShrinkCel0[3]; /* 0x46BC80 */
-extern uint cShrinkCel1[3]; /* 0x46BC8C */
-extern uint cShrinkCel2[3]; /* 0x46BC98 */
-extern uint cShrinkCel3[3]; /* 0x46BCA4 */
-extern uint cShrinkCel4[3]; /* 0x46BCB0 */
-extern uint cShrinkCel5[3]; /* 0x46BCBC */
-extern uint cWipeCel0[3]; /* 0x46BCC8 */
-extern uint cWipeCel1[3]; /* 0x46BCD4 */
-extern uint cWipeCel2[3]; /* 0x46BCE0 */
-extern uint cWipeCel3[3]; /* 0x46BCEC */
-extern int nObjTexInfo; /* 0x46BCF8 */
-extern DrawTexInfo aObjTexInfo[1000]; /* 0x46BD00 */
 extern uint uStaticPlutTime; /* 0x47EDB0 */
 extern int iSprtTintR; /* 0x47EDB4 */
 extern int bSprtTint; /* 0x47EDB8 */
 extern int iSprtTintG; /* 0x47EDBC */
 extern int iSprtTintB; /* 0x47EDC0 */
-extern char acCheatKeys[64]; /* 0x47EF30 */
-extern ushort *pDibBits; /* 0x487F70 */
 extern int bGameActive; /* 0x487F88 */
-extern char *pszPassword; /* 0x487FD0 */
-extern int iLastKey; /* 0x487FD4 */
-extern char *pszStart; /* 0x487FE0 */
-extern char *pszWRONG; /* 0x487FE4 */
-extern char *pszRestartConfirmation; /* 0x487FE8 */
-extern char *pszExit; /* 0x487FEC */
-extern char *pszUpDown; /* 0x487FF0 */
 extern char *pszGuideTurnOnTV; /* 0x487FF4 */
-extern int bTypingPassword; /* 0x487FF8 */
-extern char *pszCancel; /* 0x487FFC */
-extern char *pszEnterPassword; /* 0x488000 */
-extern char *pszDemo; /* 0x488008 */
-extern char *pszEnter; /* 0x48A010 */
-extern char *pszExitConfirmation; /* 0x48A014 */
-extern char *pszUsePassword; /* 0x48A018 */
-extern char *pszEsc; /* 0x48A01C */
 extern char *pszGuideControls; /* 0x48A020 */
-extern char *pszPressAnyKey; /* 0x48A024 */
 extern char *pszGuideEnterLevel; /* 0x48A028 */
-extern char *pszPressJump; /* 0x48A02C */
-extern int iMusicVolume; /* 0x48A030 */
-extern int aiStreamVoiceFile[2]; /* 0x49A078 */
-extern byte *apSfxData[281]; /* 0x49F6B0 */
-extern int iNextSfxBuffer; /* 0x49FB18 */
-extern int iSfxVolume; /* 0x49FB20 */
-extern int iVoiceVolume; /* 0x49FB50 */
-extern byte *pSfxFile; /* 0x49FB54 */
+extern int iMusicVolume; /* 0x72AB8: 0-256 */
 extern int iScriptFuncValue; /* 0x49FB90: In: accumulator when a script function is called. Out: its result, copied back into iScriptAcc */
 extern GXObject *pScriptCreator; /* 0x49FB94: Object that ran the last CREATE command. The commands after it work on the new object until CREATE_DONE */
 extern byte *pRezSequence; /* 0x49FB98 */
@@ -830,8 +726,6 @@ extern int iWallHitPoints; /* 0x4A01E0 */
 extern int bTileHitInFront; /* 0x4A01E4 */
 extern int iWallHitY; /* 0x4A01E8 */
 extern int iWallProbePoints; /* 0x4A01EC */
-extern char szPasswordEntry[12]; /* 0x4A0200 */
-extern int bShowGuideBoxes; /* 0x4A0210 */
 extern int bJumpPowerUp; /* 0x4A0214 */
 extern int iPlayerSoundRequest; /* 0x4A0218 */
 extern int bWalkGroundChecked; /* 0x4A021C */
@@ -855,15 +749,13 @@ extern int bIdleAfterRezIn; /* 0x4A0260 */
 extern int bSpeedPowerUp; /* 0x4A0264 */
 extern int iBreathColour; /* 0x4A0268 */
 extern int iLevelSelectMenu; /* 0x4A026C */
-extern short i16ParInterpDx; /* 0x4A0270 */
-extern short i16ParInterpDy; /* 0x4A0272 */
 extern PadButtons abPadHeld; /* 0x4A0280 */
 extern PadButtons abPadPressed; /* 0x4A028F */
 extern int iPadDirection; /* 0x4A02A0 */
 extern int bSpinPlatforms; /* 0x4A02A8 */
 extern uint uPadState; /* 0x4A02C8: All pad bits of this tick (before remapping): 1 left?, see RemapInputBits. Script global 11 */
 extern uint uJumpHeld; /* 0x4A02CC: Jump button held. Script global 56: the springs use it for the higher jump */
-extern int aiVoiceBufferSituation[2]; /* 0x4A02D0 */
+extern int iVoiceBufferSituation; /* 0x4A02D0 */
 extern int iBossTallyVariant; /* 0x4A02DC */
 extern int iLevelVoiceSituation; /* 0x4A02E0 */
 extern M1Tile aLevelTiles[700]; /* 0x4A02F0 */
@@ -937,8 +829,6 @@ extern int bGameDrawingDisabled; /* 0x4A288C */
 extern int iBounceRequest; /* 0x4A2890 */
 extern ListType alstActiveObjs[10]; /* 0x4A28A0 */
 extern int bSavedVoiceEnabled; /* 0x4A2918 */
-extern int bSavedSfxEnabled; /* 0x4A291C */
-extern int bSavedMusicEnabled; /* 0x4A2920 */
 extern int iPreservedPlayerY; /* 0x4A2928 */
 extern int iPreservedPlayerX; /* 0x4A292C */
 extern RM_Map *pObjectMap; /* 0x4A2934 */
@@ -951,7 +841,6 @@ extern int iPaused; /* 0x4A294C */
 extern uint uBackgroundColor; /* 0x4A2950 */
 extern int bLevelLoaded; /* 0x4A2954 */
 extern int bPlayingLoadScene; /* 0x4A2958 */
-extern int bBannerShown; /* 0x4A295C */
 extern int bWorldMapMode; /* 0x4A2960 */
 extern E_LEVEL iCurrentLevel; /* 0x4A2964 */
 extern void *pDemoPlaybackBuffer; /* 0x4A2968 */
@@ -994,8 +883,6 @@ extern int bQuitGame; /* 0x4A2A80 */
 extern int iLevelRespawnMusic; /* 0x4A2A88 */
 extern byte bNewGameRequested; /* 0x4A2A8C */
 extern int iCameraShakeX; /* 0x4A2A90 */
-extern short i16CamHalfDY; /* 0x4A2A94 */
-extern short i16CamHalfDX; /* 0x4A2A96 */
 extern E_LEVEL iPlayingLevel; /* 0x4A2A98 */
 extern int iBufferedCameraX; /* 0x4A2A9C */
 extern int iBonusReturnDoor; /* 0x4A2AA0 */
@@ -1008,41 +895,50 @@ extern int bParallaxEnabled; /* 0x4A2ACC */
 extern int bIntroducingObjectsDisabled; /* 0x4A2AD0 */
 extern GXLoadObject *pPlayerObjectLoadData; /* 0x4A2AD4 */
 extern int iVoiceSituationOverride; /* 0x4A2AD8 */
-extern byte *pPrimBufEnd; /* 0x4A2ADC */
-extern byte *pPrimBufStart; /* 0x4A2AE0 */
-extern byte *pPrimBufCursor; /* 0x4A2AE4 */
-extern M1Block **pDrawBlockList; /* 0x4A2AE8 */
 extern int iTxtDrawY; /* 0x4A2AEC */
 extern int iTxtDrawX; /* 0x4A2AF0 */
 extern FONTType *pLoadedFontType; /* 0x4A2AF4 */
-extern uchar u8FadeB; /* 0x4A2AF8 */
-extern uchar u8FadeG; /* 0x4A2AF9 */
-extern uchar u8FadeR; /* 0x4A2AFA */
-extern uint uFadeRgb; /* 0x4A2AFC */
 extern int bFading; /* 0x4A2B00 */
 extern int iStaticPalette; /* 0x4A2B04: palette of the TV static background: 0, 1 or 2 (script global 62) */
-extern P_TAG *pBgCelTailA; /* 0x4A2B0C */
-extern P_TAG *pBgCelTailB; /* 0x4A2B10 */
-extern P_TAG *pCelListTailB; /* 0x4A2B14 */
-extern P_TAG *pCelListTailA; /* 0x4A2B18 */
-extern VramUpload **pVramUploadTail; /* 0x4A2B1C */
-extern ushort u16LastTPage; /* 0x4A2B20 */
-extern uchar aColorModTable[1024]; /* 0x4A2B50 */
-extern int iDrawU; /* 0x4A2F58 */
-extern int iDrawV; /* 0x4A2F5C */
-extern int iDrawX; /* 0x4A2F60 */
-extern int iDrawY; /* 0x4A2F64 */
-extern ushort *pDrawClut; /* 0x4A2F6C */
-extern int iShadedClutId; /* 0x4A2F70 */
-extern int iShadedClutB; /* 0x4A2F74 */
-extern ushort *pTexPage; /* 0x4A2F78 */
-extern int iShadedClutG; /* 0x4A2F7C */
-extern int iShadedClutR; /* 0x4A2F80 */
-extern int nDrawH; /* 0x4A2F88 */
-extern int nDrawW; /* 0x4A2F8C */
-extern uchar iTexDepth; /* 0x4A2F90 */
-extern ushort aShadedClut[512]; /* 0x4A2FA0 */
-extern ushort *pVram; /* 0x4A33AC */
 
+/* Drawing */
+extern GexCel aCels[MAX_CELS]; /* 0x86E08: the picture of this tick */
+extern GexCel *pNextCel; /* 0x7D150: end of this list */
+extern GexCel *pCelsForPause; /* 0x72A18: end of the list in the last tick, for a new picture of the same cels */
+extern int iBackScreen; /* 0x7D1DC: number of the screen that the next picture is drawn into: 0 or 1 */
+extern int iFrontScreen; /* 0x7D1E0: number of the screen that is shown */
+extern uint uLastClearColour; /* 0x7D1D0: colour of the background, NO_CLEAR_COLOUR = TV static */
+extern uint *apStaticNoiseColours[3]; /* 0x73250: colours of the TV static, 2 pixels in each number */
+extern PalEntry aPalCurrent[NUM_PAL_ENTRIES]; /* 0x83E88: brightness of the 32 levels of each colour */
+extern PalEntry aPalTarget[NUM_PAL_ENTRIES]; /* 0x84008: at the end of the fade */
+extern PalEntry aPalStep[NUM_PAL_ENTRIES]; /* 0x84188 */
+extern int bPalFadeInWait; /* 0x7CB38: a fade runs while the game waits for it: change both screens */
+
+/* The picture turns and shrinks into a TV */
+extern int bPortalEffect; /* 0x72A1C */
+extern int iPortalXScale; /* 0x72A20 */
+extern int iPortalYScale; /* 0x72A24 */
+extern int iPortalAngle; /* 0x72A28 */
+extern int iPortalScreenX; /* 0x72A2C: this point of the screen stays where it is */
+extern int iPortalScreenY; /* 0x72A30 */
+extern int iPortalOffsetX; /* 0x72A34 */
+extern int iPortalOffsetY; /* 0x72A38 */
+
+/* The bigfile */
+extern CDIO_Directory *pRootDirectory;
+extern int iSaveSlot; /* 0x7C6E0: slot of the running game, -1 = none */
+extern int bSavingDisabled; /* 0x7C6E4 */
+extern int anSaveSlotRemotes[3]; /* 0x7C4E4: remotes on each tape */
+extern int bDebugMessages; /* 0x72A64 */
+extern int bSkewWithStart; /* 0x72A60 */
+extern int bPad2Rotates; /* 0x72A68: second pad: functions of the developers */
+extern int bPad2Delays; /* 0x72A6C */
+extern int bPad2ScalesGex; /* 0x72A70 */
+extern int bPad2FreezesScroll; /* 0x72A74 */
+extern int bPad2GivesPowerUps; /* 0x72A78 */
+extern int bExitWithStartStop; /* 0x72A7C */
+extern int bScreenshotsEnabled; /* 0x7A684 */
+extern int aiSplashFiles[2]; /* 0x72C14: pictures at the start */
+extern int iPassTitleShift; /* 0x7C23C: Gex flies higher and higher over the title */
 
 #endif

@@ -92,6 +92,9 @@
 
 /* The game does this many steps a second (uTimer counts them) */
 #define TICKS_PER_SECOND 30
+/* The TV shows 60 pictures a second */
+#define VBLANKS_PER_SECOND 60
+#define VBLANKS_PER_TICK (VBLANKS_PER_SECOND / TICKS_PER_SECOND)
 
 /* The visible picture, in pixels */
 #define SCREEN_WIDTH 320

@@ -1,10 +1,10 @@
 #include "gex.h"
 
-/* The buttons of the pad without the directions */
-static const byte abAssignableButtons[8] = {PADI_TONGUE,      PADI_JUMP,     PADI_TAIL,     PADI_RUN,
-                                            PADI_RIGHT_SHIFT, PADI_EXTRA_12, PADI_EXTRA_13, PADI_EXTRA_14};
+/* The buttons that the options can change */
+static const byte abAssignableButtons[NUM_ASSIGNABLE_BUTTONS] = {PADI_TONGUE, PADI_TAIL, PADI_JUMP, PADI_RUN,
+                                                                 PADI_RIGHT_SHIFT};
 
-static void MNU_ResetPadMap(void)
+void MNU_ResetPadMap(void)
 {
     int i;
 
@@ -13,7 +13,7 @@ static void MNU_ResetPadMap(void)
     }
 }
 
-/* 0x40B950
+/* 0x57A6C
    Menus use the standard buttons: saves the button assignment of the player and sets the default */
 void MNU_SaveAndResetPadMap(void)
 {
@@ -25,7 +25,7 @@ void MNU_SaveAndResetPadMap(void)
     MNU_ResetPadMap();
 }
 
-/* 0x40B9F0
+/* 0x57B10
    Brings back the button assignment saved by MNU_SaveAndResetPadMap */
 void MNU_RestorePadMap(void)
 {
@@ -40,7 +40,9 @@ void MNU_RestorePadMap(void)
    Object type 109 init: menu zoom transition, starts with a small picture */
 void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved)
 {
+    bBackgroundStatic = 1;
     eExitTransition = ET_FADE;
+    MNU_SaveAndResetPadMap();
     obj->mz_width = SCREEN_WIDTH / 5;
     obj->mz_height = SCREEN_WIDTH / 5;
     obj->gob_xScale = FIXED(5);
@@ -84,8 +86,8 @@ void MnuZoomTransitionDraw(MnuZoom *obj)
             obj->mz_frame += FIXED(1) / 8;
         }
         else {
-            /* Finished: leave the menu and start */
-            iAppState = APP_GAME;
+            /* Finished: the videos start again */
+            iAppState = APP_LOGO_VIDEO;
             iGameMode = GM_END;
             MNU_RestorePadMap();
         }
@@ -98,25 +100,6 @@ void MnuZoomTransitionDraw(MnuZoom *obj)
             obj->mz_bLastPart = 1;
         }
     }
-}
-
-/* 0x40BC20
-   Object type 110 init: emptied. Item of the save screen in level 67 (three video decks with play, erase,
-   copy) */
-void SaveScreenItemInit(GXObject *obj, int bRemoved)
-{
-}
-
-/* 0x40BC30
-   Object type 110 doit: emptied, see SaveScreenItemInit */
-void SaveScreenItemDoit(GXObject *obj)
-{
-}
-
-/* 0x40BC40
-   Object type 110 draw: emptied. With GOB_DisplayObject here the save screen shows up */
-void SaveScreenItemDraw(GXObject *obj)
-{
 }
 
 /* 0x40BC50
@@ -143,7 +126,6 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     int baseY;
     int savedX;
     int savedY;
-    int savedLastY;
     int savedXScale;
     int savedYScale;
     int savedFrame;
@@ -172,7 +154,6 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     }
     savedX = obj->gob_xpos;
     savedY = obj->gob_ypos;
-    savedLastY = obj->gob_last_y;
     savedFrame = obj->gob_currentFrameIndex;
     obj->gob_xpos = x;
     obj->gob_ypos = y;
@@ -191,13 +172,11 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
         else {
             advance = charWidth;
             obj->gob_currentFrameIndex = *text - ' ';
-            obj->gob_flags2 |= OB2_NO_INTERPOLATION;
             baseY = obj->gob_ypos;
             if (bWaves) {
                 /* Every letter on its own height, 3 pixels up and down */
                 wave = GEX_POS_PIXEL(WRAP_MUL(obj->gob_xpos + baseY + wavePhase, 23));
                 obj->gob_ypos = baseY + UTL_Sin((*text - ' ') * 13 + wave) * 3;
-                obj->gob_last_y = obj->gob_ypos;
             }
             GOB_DisplayObject((GXObject *)obj);
             if (bWaves) {
@@ -205,7 +184,6 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
             }
         }
         obj->gob_xpos += advance;
-        obj->gob_last_x += advance;
     }
     if (bFades || bWaves) {
         obj->gob_pixc = savedPixc;
@@ -218,9 +196,6 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
             obj->mi_flags += MIF_FADE_TICK;
         }
     }
-    /* Bug in the game: the old last_y goes into last_x, and last_y gets a variable that was never set (left out here). No
-       effect, menu text is not interpolated */
-    obj->gob_last_x = savedLastY;
     obj->gob_xpos = savedX;
     obj->gob_ypos = savedY;
     obj->gob_xScale = savedXScale;
@@ -262,24 +237,6 @@ MenuItem *MNU_FindItem(int id)
     return item;
 }
 
-/* 0x40C170
-   Object type 122 init: emptied. Background panel of the save screen in level 67 */
-void SaveScreenPanelInit(GXObject *obj, int bRemoved)
-{
-}
-
-/* 0x40C180
-   Object type 122 doit: emptied */
-void SaveScreenPanelDoit(GXObject *obj)
-{
-}
-
-/* 0x40C190
-   Object type 122 draw: emptied */
-void SaveScreenPanelDraw(GXObject *obj)
-{
-}
-
 /* 0x40C1A0
    Works on a text of the title menu (E_MENUCOMMAND) */
 int MNU_TextCommand(int id, uint uCommands)
@@ -318,23 +275,26 @@ void MenuItemInit(MenuItem *item, int bRemoved)
     if (item->mi_kind == MIK_ON_OFF) {
         switch (item->mi_id) {
         case OPTI_SFX:
-            item->mi_value = bSavedSfxEnabled != 0;
+            item->mi_value = bSfxEnabled != 0;
             break;
         case OPTI_MUSIC:
-            item->mi_value = bSavedMusicEnabled != 0;
+            item->mi_value = bMusicEnabled != 0;
             break;
         case OPTI_VOICE:
-            item->mi_value = bSavedVoiceEnabled != 0;
+            item->mi_value = bVoiceEnabled != 0;
             break;
         default:
             item->mi_value = 1;
         }
     }
-    if (iCurrentLevel == LV_GLUE3 && (item->mi_id == 2 || item->mi_id == 1)) {
+    if (item->mi_id == 2 || item->mi_id == 1) {
         item->gob_currentFrameIndex = MENU_SELECTED;
     }
     else {
         item->gob_currentFrameIndex = MENU_NORMAL;
+    }
+    if (item->mi_kind == MIK_BUTTON) {
+        MenuItemInitButton(item);
     }
 }
 
@@ -353,7 +313,6 @@ void MNU_DrawTextObject(MenuItem *obj)
     int savedFrame;
     int phaseStep;
 
-    obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     if (OBI_CheckRemoveObject((GXObject *)obj) != 0) {
         return;
     }

@@ -1,24 +1,22 @@
-/* Mixer: plays samples with 8 bits (128 = silence) from memory, at most one on each channel. The original uses DirectSound */
+/* Mixer: plays samples from memory, at most one sound on each channel. The original uses the audio folio of the 3DO */
 #include "gex.h"
 
 #include <SDL.h>
-#include <math.h>
 
 #define OUTPUT_RATE 44100
 #define OUTPUT_FRAMES 1024 /* per call of the mixer, 23 ms */
-#define GAIN_BITS 12
+/* A loop on a channel for sound effects ends after half a second when nobody asks for it again */
+#define LOOP_FRAMES (OUTPUT_RATE / 2)
 
 typedef struct Channel {
-    const byte *chn_samples; /* NULL = silent */
-    uint chn_nSamples;
-    int chn_loopOffset; /* MUSIC_NO_LOOP = ends */
+    SoundData chn_sound; /* snd_samples NULL = silent */
+    SoundData chn_next;  /* follows without a gap */
     uint chn_pos;
     uint chn_fraction; /* between two samples, 0-65535 */
     uint chn_step; /* samples of the source for one of the output, 16.16 */
-    int chn_volume;
-    int chn_pan;
-    int chn_gainLeft;
-    int chn_gainRight;
+    int chn_left;
+    int chn_right;
+    int chn_loopFrames; /* until the loop ends, -1 = never */
 } Channel;
 
 static SDL_AudioDeviceID uDevice;
@@ -26,31 +24,60 @@ static SDL_AudioDeviceID uDevice;
 static Channel aChannels[NUM_CHANNELS];
 static bool bAudioPaused;
 
-/* Linear factor of a volume in 1/100 dB */
-static int AUD_GetGain(int volume)
+static void AUD_StartSound(Channel *channel, const SoundData *sound)
 {
-    if (volume <= VOLUME_SILENT) {
-        return 0;
+    channel->chn_sound = *sound;
+    if (sound->snd_loopStart < 0 || sound->snd_loopStart >= sound->snd_loopEnd ||
+        sound->snd_loopEnd > (int)sound->snd_nSamples) {
+        channel->chn_sound.snd_loopStart = -1;
     }
-    return (int)(pow(10.0, min(volume, 0) / 2000.0) * (1 << GAIN_BITS));
+    channel->chn_pos = 0;
+    channel->chn_step = (uint)(((uint64_t)sound->snd_rate << 16) / OUTPUT_RATE);
 }
 
-/* pan > 0: more to the right, the left side is so much quieter */
-static void AUD_SetGains(Channel *channel)
+/* The sample behind chn_pos, for the line between the two */
+static int AUD_GetNextSample(const Channel *channel)
 {
-    channel->chn_gainLeft = AUD_GetGain(channel->chn_volume - max(channel->chn_pan, 0));
-    channel->chn_gainRight = AUD_GetGain(channel->chn_volume + min(channel->chn_pan, 0));
+    const SoundData *sound;
+    uint pos;
+
+    sound = &channel->chn_sound;
+    pos = channel->chn_pos + 1;
+    if (sound->snd_loopStart >= 0 && pos >= (uint)sound->snd_loopEnd) {
+        pos = sound->snd_loopStart;
+    }
+    return pos < sound->snd_nSamples ? sound->snd_samples[pos] : 0;
 }
 
-static int AUD_GetSample(const Channel *channel, uint pos)
+/* Goes on by one sample of the output. false = the sound is over */
+static bool AUD_Advance(Channel *channel)
 {
-    if (pos >= channel->chn_nSamples) {
-        if (channel->chn_loopOffset < 0) {
-            return 0;
+    SoundData *sound;
+
+    sound = &channel->chn_sound;
+    if (channel->chn_loopFrames > 0) {
+        channel->chn_loopFrames--;
+        if (channel->chn_loopFrames == 0) {
+            /* The rest of the sound behind the loop still plays */
+            sound->snd_loopStart = -1;
         }
-        pos = channel->chn_loopOffset;
     }
-    return channel->chn_samples[pos] - PCM8_SILENCE;
+    channel->chn_fraction += channel->chn_step;
+    channel->chn_pos += channel->chn_fraction >> 16;
+    channel->chn_fraction &= 0xffff;
+    if (sound->snd_loopStart >= 0 && channel->chn_pos >= (uint)sound->snd_loopEnd) {
+        channel->chn_pos -= sound->snd_loopEnd - sound->snd_loopStart;
+    }
+    if (channel->chn_pos < sound->snd_nSamples) {
+        return true;
+    }
+    if (channel->chn_next.snd_samples != NULL) {
+        AUD_StartSound(channel, &channel->chn_next);
+        channel->chn_next.snd_samples = NULL;
+        return true;
+    }
+    sound->snd_samples = NULL;
+    return false;
 }
 
 static void AUD_MixChannel(Channel *channel, int *mix, int nFrames)
@@ -60,22 +87,15 @@ static void AUD_MixChannel(Channel *channel, int *mix, int nFrames)
     int i;
 
     for (i = 0; i < nFrames; i++) {
-        if (channel->chn_pos >= channel->chn_nSamples) {
-            if (channel->chn_loopOffset < 0) {
-                channel->chn_samples = NULL;
-                return;
-            }
-            channel->chn_pos = channel->chn_loopOffset;
-        }
         /* On the line between two samples; with 8 more bits */
-        sample = AUD_GetSample(channel, channel->chn_pos);
-        next = AUD_GetSample(channel, channel->chn_pos + 1);
-        sample = sample * 256 + (next - sample) * (int)(channel->chn_fraction >> 8);
-        mix[i * 2] += sample * channel->chn_gainLeft / (1 << GAIN_BITS);
-        mix[i * 2 + 1] += sample * channel->chn_gainRight / (1 << GAIN_BITS);
-        channel->chn_fraction += channel->chn_step;
-        channel->chn_pos += channel->chn_fraction >> 16;
-        channel->chn_fraction &= 0xffff;
+        sample = channel->chn_sound.snd_samples[channel->chn_pos] * 256;
+        next = AUD_GetNextSample(channel) * 256;
+        sample += (next - sample) / 256 * (int)(channel->chn_fraction >> 8);
+        mix[i * 2] += (int)((int64_t)sample * channel->chn_left / VOLUME_FULL);
+        mix[i * 2 + 1] += (int)((int64_t)sample * channel->chn_right / VOLUME_FULL);
+        if (!AUD_Advance(channel)) {
+            return;
+        }
     }
 }
 
@@ -94,8 +114,8 @@ static void SDLCALL AUD_Mix(void *unused, Uint8 *stream, int nBytes)
         nFrames = min(nFramesLeft, OUTPUT_FRAMES);
         memset(mix, 0, sizeof(mix));
         for (i = 0; i < NUM_CHANNELS; i++) {
-            /* In the pause the sound effects end, music and voice wait */
-            if (aChannels[i].chn_samples != NULL && (!bAudioPaused || i >= CHN_SFX)) {
+            /* In the pause the sound effects end, the music waits */
+            if (aChannels[i].chn_sound.snd_samples != NULL && (!bAudioPaused || i >= CHN_SFX)) {
                 AUD_MixChannel(&aChannels[i], mix, nFrames);
             }
         }
@@ -136,7 +156,7 @@ void AUD_Close(void)
 
 /* Starts a sound; the one that this channel plays ends. The samples must stay in memory until AUD_Stop or the next sound of
    the channel. false = no sound device */
-bool AUD_Play(int channel, const byte *samples, uint nSamples, int rate, int loopOffset, int volume, int pan)
+bool AUD_Play(int channel, const SoundData *sound, int left, int right)
 {
     Channel *chn;
 
@@ -146,26 +166,48 @@ bool AUD_Play(int channel, const byte *samples, uint nSamples, int rate, int loo
     chn = &aChannels[channel];
     SDL_LockAudioDevice(uDevice);
     memset(chn, 0, sizeof(*chn));
-    if (nSamples != 0) {
-        chn->chn_samples = samples;
-        chn->chn_nSamples = nSamples;
-        chn->chn_loopOffset = loopOffset >= 0 && (uint)loopOffset < nSamples ? loopOffset : MUSIC_NO_LOOP;
-        chn->chn_step = (uint)(((uint64_t)rate << 16) / OUTPUT_RATE);
-        chn->chn_volume = volume;
-        chn->chn_pan = pan;
-        AUD_SetGains(chn);
+    if (sound->snd_nSamples != 0) {
+        AUD_StartSound(chn, sound);
+        chn->chn_left = left;
+        chn->chn_right = right;
+        chn->chn_loopFrames = channel >= CHN_SFX ? LOOP_FRAMES : -1;
     }
     SDL_UnlockAudioDevice(uDevice);
     return true;
 }
 
-/* Two rows of samples that start at the same moment, on this channel and the next one */
-void AUD_PlayStereo(int channel, const byte *left, const byte *right, uint nSamples, int rate)
+/* The sound that comes after the one that plays now */
+void AUD_SetNext(int channel, const SoundData *sound)
 {
     if (uDevice != 0) {
         SDL_LockAudioDevice(uDevice);
-        AUD_Play(channel, left, nSamples, rate, MUSIC_NO_LOOP, 0, VOLUME_SILENT);
-        AUD_Play(channel + 1, right, nSamples, rate, MUSIC_NO_LOOP, 0, -VOLUME_SILENT);
+        aChannels[channel].chn_next = *sound;
+        if (sound->snd_nSamples == 0) {
+            aChannels[channel].chn_next.snd_samples = NULL;
+        }
+        SDL_UnlockAudioDevice(uDevice);
+    }
+}
+
+/* left, right: 0 to VOLUME_FULL */
+void AUD_SetVolume(int channel, int left, int right)
+{
+    if (uDevice != 0) {
+        SDL_LockAudioDevice(uDevice);
+        aChannels[channel].chn_left = left;
+        aChannels[channel].chn_right = right;
+        SDL_UnlockAudioDevice(uDevice);
+    }
+}
+
+/* A loop of a sound effect goes on for another half second */
+void AUD_KeepLoop(int channel)
+{
+    if (uDevice != 0) {
+        SDL_LockAudioDevice(uDevice);
+        if (aChannels[channel].chn_loopFrames > 0) {
+            aChannels[channel].chn_loopFrames = LOOP_FRAMES;
+        }
         SDL_UnlockAudioDevice(uDevice);
     }
 }
@@ -174,7 +216,7 @@ void AUD_Stop(int channel)
 {
     if (uDevice != 0) {
         SDL_LockAudioDevice(uDevice);
-        aChannels[channel].chn_samples = NULL;
+        memset(&aChannels[channel], 0, sizeof(aChannels[channel]));
         SDL_UnlockAudioDevice(uDevice);
     }
 }
@@ -187,7 +229,7 @@ bool AUD_IsPlaying(int channel)
         return false;
     }
     SDL_LockAudioDevice(uDevice);
-    bPlaying = aChannels[channel].chn_samples != NULL;
+    bPlaying = aChannels[channel].chn_sound.snd_samples != NULL;
     SDL_UnlockAudioDevice(uDevice);
     return bPlaying;
 }

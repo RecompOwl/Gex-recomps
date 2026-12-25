@@ -258,7 +258,7 @@ typedef enum E_MIKIND {
     MIK_MUSIC_TEST = 2,
     MIK_BUTTON = 3,
     MIK_PICTURE = 4,
-    MIK_5 = 5,
+    MIK_FIND_BUTTON = 5, /* goes to the action that has the pressed button */
     MIK_LARGE_TEXT = 6
 } E_MIKIND;
 
@@ -1257,8 +1257,8 @@ typedef enum E_REMOTEBAR {
     /* A remote was chosen: the bar closes, then the laser shoots at the TV */
     RB_CLOSES_TO_FIRE = 4,
     RB_LASER = 5,
-    /* Video tape: shows the password, then it flies to a TV */
-    RB_PASSWORD = 6,
+    /* Video tape: flies to a TV, then the game is saved */
+    RB_SAVES = 6,
     /* The bar opens and the new remote flies into it */
     RB_OPENS_FOR_NEW = 7,
     RB_NEW_REMOTE = 8
@@ -1324,15 +1324,12 @@ typedef enum E_PADBIT {
     PADBIT_DOWN = 0x8,
     PADBIT_DIRECTIONS = 0xf,
     PADBIT_A = 0x8000000,     /* tongue */
-    PADBIT_B = 0x4000000,     /* jump */
-    PADBIT_C = 0x2000000,     /* tail */
+    PADBIT_B = 0x4000000,     /* tail */
+    PADBIT_C = 0x2000000,     /* jump */
     PADBIT_START = 0x1000000, /* pause */
     PADBIT_X = 0x800000,      /* stop */
     PADBIT_RIGHT_SHIFT = 0x400000,
-    PADBIT_LEFT_SHIFT = 0x200000, /* run */
-    PADBIT_TRIANGLE = 0x100000,
-    PADBIT_R2 = 0x80000,
-    PADBIT_L2 = 0x40000
+    PADBIT_LEFT_SHIFT = 0x200000 /* run */
 } E_PADBIT;
 
 /* Kinds of SharedDataObj */
@@ -1377,16 +1374,13 @@ typedef enum E_PADINDEX {
     PADI_UP,
     PADI_DOWN,
     PADI_TONGUE,
-    PADI_JUMP,
     PADI_TAIL,
+    PADI_JUMP,
     PADI_STOP,
     PADI_RUN,
     PADI_RIGHT_SHIFT,
     PADI_PAUSE,
     PADI_STOP_2,
-    PADI_EXTRA_12,
-    PADI_EXTRA_13,
-    PADI_EXTRA_14,
     NUM_PAD_BUTTONS
 } E_PADINDEX;
 
@@ -1417,12 +1411,16 @@ typedef enum E_MENUCOMMAND {
 } E_MENUCOMMAND;
 
 /* Texts of the title menu */
-typedef enum E_TITLEITEM { TITLE_START = 1, TITLE_EXIT = 2, TITLE_PASSWORD = 3, TITLE_PASSWORD_HELP = 4, TITLE_OPTIONS = 5 } E_TITLEITEM;
+typedef enum E_TITLEITEM { TITLE_START = 1, TITLE_OPTIONS = 2, TITLE_PREVIEWS = 3 } E_TITLEITEM;
 
 /* gob_state of the title screen */
-typedef enum E_TITLESTATE { TTS_WAIT, TTS_LOGO, TTS_LOGO_AND_GEX } E_TITLESTATE;
+typedef enum E_TITLESTATE { TTS_GEX_FLIES, TTS_MENU } E_TITLESTATE;
 
-/* Pictures of the title screen object */
+/* Pictures of the title screen object. The logo has its letters twice: as they are and larger, for the glow */
+#define TITLE_FRAME_BACKGROUND 0
+#define TITLE_FRAME_WINGS 1
+#define TITLE_FRAME_FLYING_GEX 2
+#define NUM_LOGO_PARTS 27
 #define TITLE_FRAME_GEX 3
 #define TITLE_FRAME_LOGO 4
 #define TITLE_FRAME_CLOSED_EYE 6
@@ -1455,23 +1453,33 @@ typedef enum E_OPTIONSANIM {
 } E_OPTIONSANIM;
 
 #define NUM_DEMOS 3
-#define NUM_OPTIONS_BUTTONS 8
+#define NUM_ASSIGNABLE_BUTTONS 5
 #define NUM_MUSIC_TESTS 20
 /* Gex talks again when nothing was pressed for so long */
 #define OPTIONS_VOICE_TICKS (7 * TICKS_PER_SECOND)
 
-/* A password has 8 letters, the first 2 are the checksum of the others. Its number of bits per part, in this order. One bit
-   for each of the 4 bosses is between Planet X and the remote pieces */
-#define PASSWORD_LENGTH 8
-#define PASSWORD_CHECK_LETTERS 2
-#define PWB_MAP 3
-#define PWB_LEVEL 5
-#define PWB_PLANET_X 4
-#define PWB_REMOTE_PIECES 5
-#define PWB_CARTOON2 2
+/* Objects of the save screen (gob_work0 of type 110): three video recorders with the buttons play, erase and copy, the text
+   for each button and the number of remotes on each tape */
+typedef enum E_SAVEITEM {
+    SVI_PLAY = 1,       /* + slot */
+    SVI_ERASE = 4,      /* + slot */
+    SVI_COPY = 7,       /* + slot, the source */
+    SVI_EXIT = 10,
+    SVI_RECORDER = 11,  /* + slot. The target of a copy */
+    SVI_COUNT = 110     /* + 2 * slot: tens, units */
+} E_SAVEITEM;
 
-/* Password: state of level 8 (cartoon 2) */
-typedef enum E_PASSCARTOON2 { PWC_CLOSED, PWC_FINISHED, PWC_OPEN } E_PASSCARTOON2;
+/* svp_kind of the selected item */
+typedef enum E_SAVEITEMKIND { SVK_PLAY = 1, SVK_ERASE, SVK_COPY, SVK_EXIT, SVK_COPY_TO } E_SAVEITEMKIND;
+
+/* Direction of the cursor in the save screen */
+typedef enum E_SAVEMOVE { SVM_SIDEWAYS, SVM_UP, SVM_DOWN } E_SAVEMOVE;
+
+/* svp_question */
+#define SVQ_NONE (-1)
+#define SVQ_ASKS 0
+
+#define NUM_SAVE_SLOTS 3
 
 /* Lowest bits of mb_state of a message box. The upper half is the height of a line of text */
 typedef enum E_MSGBOXSTATE { MBS_CLOSED, MBS_NEW, MBS_GROWS, MBS_OPEN, MBS_SHRINKS, MBS_JUST_CLOSED } E_MSGBOXSTATE;
@@ -1640,19 +1648,12 @@ typedef enum E_TURTLEPATH { TNP_STRAIGHT = 1, TNP_UP = 2, TNP_DOWN_FORWARD = 3, 
 
 /* Files in the directory of a level */
 typedef enum E_LEVELFILE {
-    LVFILE_SOUNDS = 1,
-    LVFILE_TILES = 2,
-    LVFILE_OBJECTS = 3,
-    LVFILE_MAP = 4,
-    LVFILE_LOAD_SCENE = 5
+    LVFILE_MAP = 1,
+    LVFILE_LOAD_SCENE = 2
 } E_LEVELFILE;
 
 /* iLevelLoadStep: M1_LevelLoadStep waits for this, then it starts to load the next one */
 typedef enum E_LOADSTEP {
-    LLS_START,
-    LLS_SOUNDS,
-    LLS_TILES,
-    LLS_OBJECTS,
     LLS_MAP,
     LLS_MUSIC,
     LLS_SPEECH,
@@ -1661,7 +1662,7 @@ typedef enum E_LOADSTEP {
     LLS_FINISHED
 } E_LOADSTEP;
 
-#define NUM_LEVEL_TILES 700
+#define NUM_LEVEL_TILES 1024 /* The original has 700. LV_SCIFI6 needs more and does not start there */
 #define SECTOR_SIZE 2048
 #define BLOCK_ANIM_END 0xffff /* blk_tileID at the end of a list of blocks */
 #define VALUE_IS_POINTER 0x80000000u /* flag in the type of the start values of an object */
@@ -1684,23 +1685,22 @@ enum E_COLOURPART { COL_R = 0, COL_G = 1, COL_B = 2, COL_HUE = 3, COL_SATURATION
 /* aiTableDistances and aiTableAngles have 17 x 17 entries: vectors from -8 to 8 */
 #define VECTOR_TABLE_INDEX(dx, dy) (((dy) + 8) * 17 + (dx) + 8)
 
-/* All level data lies in blocks. A pointer in it: number of the block in bits 20-30, place in the block in bits 1-19,
-   and bit 0 is set until BLOC_ResolvePtr has made an address of it */
+/* All level data lies in blocks. A pointer in it: bit 31, number of the block in bits 20-30, place in the block in bits
+   0-19 */
 #define BLOCK_SIZE 0x2000
-#define IS_BLOCK_PTR(pointer) (((pointer) & 1) != 0)
+#define IS_BLOCK_PTR(pointer) (((pointer) & 0x80000000u) != 0)
 #define BLOCK_PTR_NUMBER(pointer) (((pointer) >> 20) & 0x7ff)
-#define BLOCK_PTR_OFFSET(pointer) ((pointer) & 0xffffe)
-/* Labels at the start of a script: offsets in the file, later addresses */
-#define LAST_LABEL_OFFSET 0xffff
+#define BLOCK_PTR_OFFSET(pointer) ((pointer) & 0xfffff)
+/* Entry in the list of scripts: place, counted from the start of the list, and bit 31. The list ends without it */
+#define SCRIPT_PLACE_VALID 0x80000000u
 /* Result of the program when the data of a level is too big */
 #define EXIT_LOAD_ERROR 10
 
-/* LEV/GEXnnn.LEV: files that do not belong to a level or a world */
+/* Files at the top of the bigfile that do not belong to a level or a world */
 enum E_GEXFILE {
     GFILE_FONT = 1,
     GFILE_GEX = 2, /* graphics of Gex */
-    GFILE_LEVEL_SELECT = 3,
-    GFILE_IDLE = 13 /* idle animations: IDL/GEX000.IDL, always in memory */
+    GFILE_LEVEL_SELECT = 3
 };
 
 /* Bit 7 of the first byte of a script command: set = E_SOP, clear = move by two 7-bit numbers of pixels */

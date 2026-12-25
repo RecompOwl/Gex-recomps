@@ -65,7 +65,6 @@ void VID_Close(void)
     pWindow = NULL;
 }
 
-/* Fullscreen shows all 240 lines, the window leaves out 8 lines at the top and at the bottom, as in the original */
 void VID_SetFullscreen(bool bFullscreen)
 {
     if (pWindow == NULL) {
@@ -110,29 +109,6 @@ void VID_Repaint(void)
     SDL_RenderClear(pRenderer);
     SDL_RenderCopy(pRenderer, pTexture, NULL, NULL);
     SDL_RenderPresent(pRenderer);
-}
-
-/* Shows a picture with the colours of the game (RGB555, red in the lowest bits) */
-void VID_Show(const ushort *pixels, int width, int height, int lineLength)
-{
-    ushort colour;
-    int x;
-    int y;
-
-    if (pRenderer == NULL || !VID_SetPictureSize(width, height)) {
-        return;
-    }
-    for (y = 0; y < height; y++) {
-        for (x = 0; x < width; x++) {
-            colour = pixels[y * lineLength + x];
-            /* 5 bits to 8: the highest bits again at the end, so that white stays white */
-            puPicture[y * width + x] = 0xff000000u | (Uint32)(RGB555_R(colour) * 0x21 >> 2) << 16 |
-                                       (Uint32)(RGB555_G(colour) * 0x21 >> 2) << 8 |
-                                       (Uint32)(RGB555_B(colour) * 0x21 >> 2);
-        }
-    }
-    SDL_UpdateTexture(pTexture, NULL, puPicture, width * (int)sizeof(*puPicture));
-    VID_Repaint();
 }
 
 /* Shows a picture with the colours 0xRRGGBB */

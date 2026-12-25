@@ -205,7 +205,7 @@ void ScorePopupDraw(ScorePopup *obj)
     }
     GOB_MoveY((GXObject *)obj);
     pGobToDrawPrint = (GXObject *)obj;
-    TXT_DrawPrintP(obj->gob_xpos - obj->spo_halfWidth - iCameraX, obj->gob_ypos - iCameraY, text);
+    TXT_DrawPrintP(obj->gob_xpos - obj->spo_halfWidth - iCameraX, obj->gob_ypos - iCameraY, text, 0);
     pGobToDrawPrint = NULL;
     obj->spo_ticks--;
     if (obj->spo_ticks <= 0) {

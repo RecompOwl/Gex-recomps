@@ -138,10 +138,10 @@ static void TRACE_DumpPicture(void)
     fprintf(file, "P6 %d %d 255\n", SCREEN_WIDTH, SCREEN_HEIGHT);
     for (y = 0; y < SCREEN_HEIGHT; y++) {
         for (x = 0; x < SCREEN_WIDTH; x++) {
-            colour = FRAME_LINE(y)[x];
-            fputc(RGB555_R(colour) * 8, file);
-            fputc(RGB555_G(colour) * 8, file);
-            fputc(RGB555_B(colour) * 8, file);
+            colour = GFX_GetFrontScreen()[y * SCREEN_WIDTH + x];
+            fputc(RGB555_RED(colour) * 8, file);
+            fputc(RGB555_GREEN(colour) * 8, file);
+            fputc(RGB555_BLUE(colour) * 8, file);
         }
     }
     fclose(file);
@@ -178,7 +178,7 @@ static uint TRACE_HashPicture(void)
     hash = HASH_START;
     for (y = 0; y < SCREEN_HEIGHT; y++) {
         for (x = 0; x < SCREEN_WIDTH; x++) {
-            hash = (hash ^ FRAME_LINE(y)[x]) * HASH_FACTOR;
+            hash = (hash ^ GFX_GetFrontScreen()[y * SCREEN_WIDTH + x]) * HASH_FACTOR;
         }
     }
     return hash;

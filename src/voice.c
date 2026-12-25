@@ -1,14 +1,12 @@
 #include "gex.h"
 
 /* 0x41F840
-   Forgets all candidates and both loaded clips */
+   Forgets all candidates and the loaded clip */
 void SND_VoiceClearPool(void)
 {
     nVoiceCandidates = 0;
     nVoiceCooldown = 0;
-    aiVoiceBufferSituation[1] = 0;
-    aiVoiceBufferSituation[0] = 0;
-    iVoiceBuffer = 0;
+    iVoiceBufferSituation = 0;
 }
 
 /* 0x41F860
@@ -62,31 +60,24 @@ void SND_VoiceAddSituation(int vsit)
 void SND_VoicePreloadRandom(void)
 {
     int slot;
-    int triesLeft;
     int fileNo;
 
     if (nVoiceCandidates == 0 || bWorldDirOpen == 0) {
         return;
     }
-    triesLeft = 32;
-    do {
-        /* One of the newest entries, but not a clip from the last two loads */
-        slot = iVoiceCandidateHead - UTL_ReallyRandom(nVoiceCandidates) - 1;
-        if (slot < 0) {
-            slot += COUNT_OF(aiVoiceCandidateFile);
-        }
-        fileNo = aiVoiceCandidateFile[slot];
-        iVoiceLoadingSituation = aiVoiceCandidateSituation[slot];
-        triesLeft--;
-    } while ((aiVoiceBufferFile[0] == fileNo || aiVoiceBufferFile[1] == fileNo) && triesLeft != 0);
+    slot = iVoiceCandidateHead - UTL_ReallyRandom(nVoiceCandidates) - 1;
+    if (slot < 0) {
+        slot += COUNT_OF(aiVoiceCandidateFile);
+    }
+    fileNo = aiVoiceCandidateFile[slot];
+    iVoiceLoadingSituation = aiVoiceCandidateSituation[slot];
     if (fileNo == 0) {
         DEBUG_Printf("ERROR: Bad Voice Index!!!\n");
         return;
     }
-    SND_LoadVoice(pWorldDirectory, fileNo, iVoiceBuffer);
+    SND_LoadVoice(pWorldDirectory, fileNo);
     bVoiceLoading = 1;
-    aiVoiceBufferSituation[iVoiceBuffer] = 0;
-    aiVoiceBufferFile[iVoiceBuffer] = fileNo;
+    iVoiceBufferSituation = 0;
 }
 
 /* 0x41FA10
@@ -94,12 +85,8 @@ void SND_VoicePreloadRandom(void)
 int SND_VoicePollLoad(void)
 {
     if (bVoiceLoading != 0) {
-        if (SND_VoiceLoaded() == 0) {
-            return 0;
-        }
         bVoiceLoading = 0;
-        aiVoiceBufferSituation[iVoiceBuffer] = iVoiceLoadingSituation;
-        iVoiceBuffer ^= 1;
+        iVoiceBufferSituation = iVoiceLoadingSituation;
         nVoiceCooldown = nVoiceCooldownReset;
         if (bVoiceSituationChanged != 0 && SND_VoiceSituationReady() != 0) {
             bVoiceSituationChanged = 0;
@@ -109,21 +96,16 @@ int SND_VoicePollLoad(void)
 }
 
 /* 0x41FA80
-   Plays the loaded clip if it belongs to situation vsit and Gex is not talking; 1 = started */
+   Plays the loaded clip if it belongs to situation vsit; 1 = started */
 int SND_VoicePlay(int vsit)
 {
-    int buffer;
-
-    /* Only a clip that is already loaded for this situation can play */
-    if (SND_VoiceIsIdle() == 0 || (aiVoiceBufferSituation[0] != vsit && aiVoiceBufferSituation[1] != vsit)) {
+    if (iVoiceBufferSituation != vsit) {
         return 0;
     }
-    buffer = aiVoiceBufferSituation[1] == vsit ? 1 : 0;
-    SND_PlayVoiceBuffer(buffer);
-    aiVoiceBufferSituation[buffer] = 0;
+    SND_StartVoice();
+    iVoiceBufferSituation = 0;
     nVoiceCooldown = 0;
     bVoicePlaying = 90; /* only tested for 0 */
-    iVoiceBuffer = buffer;
     return 1;
 }
 
@@ -156,6 +138,9 @@ int SND_VoiceIsIdle(void)
 {
     if (bVoicePlaying != 0) {
         bVoicePlaying = SND_VoiceFinished() == 0;
+        if (bVoicePlaying == 0) {
+            iVoiceBufferSituation = 0;
+        }
     }
     return bVoicePlaying == 0;
 }
@@ -165,7 +150,7 @@ int SND_VoiceIsIdle(void)
 void SND_VoiceSetSituation(int vsit)
 {
     iVoiceSituation = vsit;
-    if (aiVoiceBufferSituation[0] != vsit) {
+    if (iVoiceBufferSituation != vsit) {
         bVoiceSituationChanged = 1;
     }
 }
@@ -174,7 +159,7 @@ void SND_VoiceSetSituation(int vsit)
    1 when a clip of the forced situation is loaded */
 int SND_VoiceSituationReady(void)
 {
-    return aiVoiceBufferSituation[0] == iVoiceSituation;
+    return iVoiceBufferSituation == iVoiceSituation;
 }
 
 /* 0x41FBC0

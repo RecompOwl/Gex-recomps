@@ -228,10 +228,9 @@ void MsgBoxDraw(MsgBox *obj)
                 MsgBoxClose(obj);
             }
         }
-        else if (abPadPressed.run != 0 || abPadPressed.tongue != 0 || abPadPressed.jump != 0 ||
-                 abPadPressed.tail != 0 || abPadPressed.pause != 0 || iLastKey != 0) {
+        else if (abPadPressed.tongue != 0 || abPadPressed.tail != 0 || abPadPressed.jump != 0 ||
+                 abPadPressed.pause != 0) {
             MsgBoxClose(obj);
-            abPadPressed.pause = 0;
         }
     }
     obj->mb_state &= ~(MBS_UNUSED_BITS | MBS_TOUCHED);

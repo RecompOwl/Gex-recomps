@@ -331,6 +331,66 @@ static void PlayerDrawSwirl(GXObject *playerObj, int group)
     GOB_DisplayObjectScaleAndRotate(&effect);
 }
 
+/* Fire, electric and fourth breath: the palette for the glow of this tick */
+static void PlayerSetBreathPlut(void)
+{
+    ushort colour;
+    int i;
+
+    colour = apBreathColours[iBreathElement][iBreathColour];
+    if (colour == COLOUR_LIST_END) {
+        iBreathColour = 0;
+        colour = apBreathColours[iBreathElement][0];
+    }
+    if (iBreathElement != BE_ELECTRIC) {
+        for (i = 0; i < NUM_PLUT_COLOURS; i++) {
+            auBreathPlut[i] = colour;
+        }
+    }
+    else {
+        /* 8 of the colours light up and run through the palette. The others are transparent */
+        memset(auBreathPlut, 0, sizeof(auBreathPlut));
+        for (i = 0; i < 8; i++) {
+            auBreathPlut[(iBreathSparkPos + i) % NUM_PLUT_COLOURS] = colour;
+        }
+        iBreathSparkPos = (iBreathSparkPos + 1) % NUM_PLUT_COLOURS;
+    }
+    iBreathColour++;
+}
+
+/* Gex while a breath is ready: the normal picture and over it the same shape as a glow in the colours of the breath */
+static void PlayerDrawBreath(GXObject *playerObj)
+{
+    uint origPixc;
+    int origX;
+    int origY;
+
+    origX = playerObj->gob_xpos;
+    origY = playerObj->gob_ypos;
+    origPixc = playerObj->gob_pixc;
+    GOB_DisplayObjectScaleAndRotate(playerObj);
+    if (iBreathElement == BE_ICE) {
+        /* He shivers: the glow moves around him */
+        if (aiCircleOffsets[iBreathSparkPos] == INT_MIN) {
+            iBreathSparkPos = 0;
+        }
+        playerObj->gob_xpos += aiCircleOffsets[iBreathSparkPos];
+        playerObj->gob_ypos += aiCircleOffsets[iBreathSparkPos + 1];
+        iBreathSparkPos += 2;
+        playerObj->gob_plut = apBreathColours[BE_ICE];
+    }
+    else {
+        PlayerSetBreathPlut();
+        playerObj->gob_plut = auBreathPlut;
+    }
+    playerObj->gob_pixc = PIXC_GLOW;
+    GOB_DisplayObjectScaleAndRotate(playerObj);
+    playerObj->gob_xpos = origX;
+    playerObj->gob_ypos = origY;
+    playerObj->gob_plut = NULL;
+    playerObj->gob_pixc = origPixc;
+}
+
 /* 0x416320
    Draws Gex with everything around him. Order: activation sphere (back half), invincibility swirl (behind),
    Gex in breath colours, jump sparkles, ghosts of the speed power-up, Gex, invincibility swirl (front),
@@ -341,13 +401,8 @@ static void PlayerDrawSwirl(GXObject *playerObj, int group)
    3DO retail (LaunchMe) address: 0x3EA74 */
 void PlayerDisplay(GXObject *playerObj)
 {
-    GXObFrame *frame;
     Particle *sparkle;
     GXLoadObject *origLoadData;
-    ushort *plut;
-    ushort *breathPlut;
-    int nColours;
-    ushort colour;
     uint origPixc;
     uint random;
     E_OB origFlags;
@@ -360,8 +415,6 @@ void PlayerDisplay(GXObject *playerObj)
     int origIndex;
     int startSound;
     int ghost;
-    int bShake;
-    int bRecolour;
     int i;
     bool bDrawPlain;
     bool bAtOnce;
@@ -483,7 +536,7 @@ void PlayerDisplay(GXObject *playerObj)
                     break;
                 }
             }
-            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, &auSphereBackPlut[PLUT_HEADER], uSphereBackPixc);
+            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, auSphereBackPlut, uSphereBackPixc);
         }
     }
     else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
@@ -531,75 +584,7 @@ void PlayerDisplay(GXObject *playerObj)
         playerObj->gob_plut = NULL;
         if (bInBonusLev == 0 && bBreathReady != 0) {
             bDrawPlain = false;
-            origX = playerObj->gob_xpos;
-            origY = playerObj->gob_ypos;
-            origPixc = playerObj->gob_pixc;
-            /* The same for all four breaths: no shaking, changed palette */
-            bShake = 0;
-            bRecolour = 1;
-            if (bShake != 0) {
-                /* Shaking effect, never used */
-                if (aiCircleOffsets[iBreathSparkPos] == INT_MIN) {
-                    iBreathSparkPos = 0;
-                }
-                playerObj->gob_xpos += aiCircleOffsets[iBreathSparkPos];
-                iBreathSparkPos++;
-                playerObj->gob_ypos += aiCircleOffsets[iBreathSparkPos];
-                iBreathSparkPos++;
-            }
-            if (bRecolour == 0) {
-                playerObj->gob_plut = apBreathColours[iBreathElement] + PLUT_HEADER;
-            }
-            else {
-                breathPlut = &auBreathPlut[PLUT_HEADER];
-                frame = GOB_GetFrame(playerObj);
-                if (frame != NULL) {
-                    if (iBreathElement != BE_ELECTRIC || playerObj->gob_currentFrameIndex >= 0) {
-                        /* Colour of this tick. At the end of the list it starts again */
-                        colour = apBreathColours[iBreathElement][PLUT_HEADER + iBreathColour];
-                        if (colour == COLOUR_LIST_END) {
-                            iBreathColour = 0;
-                            colour = apBreathColours[iBreathElement][PLUT_HEADER + 1];
-                        }
-                        else if (colour == 0) {
-                            colour = apBreathColours[iBreathElement][PLUT_HEADER + 1];
-                        }
-                        plut = frame->gxfrm_images[0]->gximg_plut;
-                        PLUT_MarkAsNew(breathPlut, PLUT_KIND(plut));
-                        nColours = PLUT_KIND(plut) == PLUT_IS_16 ? 16 : 256;
-                        if (iBreathElement != BE_ELECTRIC) {
-                            /* Fire, ice, fourth breath: mix every colour half and half with the current one */
-                            for (i = 0; i < nColours; i++) {
-                                breathPlut[i] = RGB555_HALF(plut[i]) + (RGB555_HALF(colour) | RGB555_TRANSPARENT);
-                            }
-                            breathPlut[0] = 0;
-                        }
-                        else if (nColours == 16) {
-                            for (i = 0; i < 16; i++) {
-                                breathPlut[i] = plut[i];
-                            }
-                        }
-                        else {
-                            /* Electric breath: 15 neighbouring palette entries get the bright colour and run through
-                               the palette */
-                            for (i = 0; i < 256; i++) {
-                                breathPlut[i] = plut[i];
-                            }
-                            for (i = 1; i < 16; i++) {
-                                breathPlut[iBreathSparkPos * 4 + i] = colour;
-                            }
-                            iBreathSparkPos = (iBreathSparkPos + 1) % 32;
-                        }
-                    }
-                    playerObj->gob_plut = breathPlut;
-                }
-                iBreathColour++;
-            }
-            GOB_DisplayObjectScaleAndRotate(playerObj);
-            playerObj->gob_xpos = origX;
-            playerObj->gob_ypos = origY;
-            playerObj->gob_plut = NULL;
-            playerObj->gob_pixc = origPixc;
+            PlayerDrawBreath(playerObj);
         }
         if (bJumpPowerUp != 0) {
             /* Jump power-up: a sparkle every 2-3 ticks */
@@ -724,7 +709,7 @@ void PlayerDisplay(GXObject *playerObj)
     }
     if (iFreezeTime != 0) {
         if (bPowerUpAnimRunning != 0) {
-            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, &auSphereFrontPlut[PLUT_HEADER], uSphereFrontPixc);
+            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, auSphereFrontPlut, uSphereFrontPixc);
             /* Next step of the animation */
             nPowerUpAnimTimer--;
             if (nPowerUpAnimTimer <= 0) {

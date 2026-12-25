@@ -1,17 +1,5 @@
 #include "gex.h"
 
-/* 0x436CB0
-   PC only: draws with scale and angle only if the object needs it, otherwise with the faster GOB_DisplayObject */
-void GOB_DisplayObjectAutoScaled(GXObject *obj)
-{
-    if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0 || obj->gob_angle != 0) {
-        GOB_DisplayObjectScaleAndRotate(obj);
-    }
-    else {
-        GOB_DisplayObject(obj);
-    }
-}
-
 /* 0x436CF0
    Fills auRezPlut with new black and white noise, once per tick
    [OFFICIAL_ALPHA] name verified against alpha 0x1ddb4 (also a retail tracer name)
@@ -19,16 +7,12 @@ void GOB_DisplayObjectAutoScaled(GXObject *obj)
    3DO retail (LaunchMe) address: 0x23ED4 */
 void RezInit(GXObject *obj)
 {
-    ushort *plut;
     int i;
 
     if (uTimer != uRezStaticTime) {
         uRezStaticTime = uTimer;
-        plut = &auRezPlut[PLUT_HEADER];
-        PLUT_MarkAsNew(plut, PLUT_IS_256);
-        plut[0] = 0;
-        for (i = 1; i < 256; i++) {
-            plut[i] = UTL_ReallyRandom32() % 2 == 0 ? RGB555_WHITE : 0;
+        for (i = 0; i < NUM_PLUT_COLOURS; i++) {
+            auRezPlut[i] = UTL_ReallyRandom32() % 2 == 0 ? RGB555_WHITE : 0;
         }
     }
 }
@@ -71,11 +55,11 @@ static void RezDrawLayers(GXObject *obj, uint picturePixc, uint staticPixc)
     if (picturePixc != 0) {
         obj->gob_pixc = picturePixc;
         obj->gob_plut = NULL;
-        GOB_DisplayObjectAutoScaled(obj);
+        GOB_DisplayObjectScaleAndRotate(obj);
     }
     obj->gob_pixc = staticPixc;
-    obj->gob_plut = &auRezPlut[PLUT_HEADER];
-    GOB_DisplayObjectAutoScaled(obj);
+    obj->gob_plut = auRezPlut;
+    GOB_DisplayObjectScaleAndRotate(obj);
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
         obj->gob_xpos = savedX;
         obj->gob_ypos = savedY;

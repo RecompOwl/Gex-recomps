@@ -7,19 +7,11 @@
 void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
 {
     /* Clear *lev */
-    DEBUG_Printf("M1_LoadLevel\n");
     memset(lev, 0, sizeof(*lev));
     lev->lvl_tiles = aLevelTiles;
     lev->lvl_dir = dir;
-    if (bLoadMapOnly == 0) {
-        /* Whole level: M1_LevelLoadStep loads the files; mapFileNo is not used */
-        iLevelLoadStep = LLS_START;
-    }
-    else {
-        /* Map only: used for the load scene */
-        lev->lvl_part = PART_Load(dir, mapFileNo);
-        iLevelLoadStep = LLS_MAP;
-    }
+    lev->lvl_part = PART_Load(dir, mapFileNo);
+    iLevelLoadStep = LLS_MAP;
     iLoadingLevel = iCurrentLevel;
     DEBUG_Printf("Load Map\n");
 }
@@ -29,7 +21,6 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
    (E_LOADSTEP) */
 int M1_LevelLoadStep(M1Level *lev)
 {
-    LevelPart *part;
     int bReady;
     int track;
     int idleAnims;
@@ -37,40 +28,9 @@ int M1_LevelLoadStep(M1Level *lev)
     UTL_ReallyRandom(2);
     UTL_ReallyRandom32();
     switch (iLevelLoadStep) {
-    case LLS_START:
-        DEBUG_Printf("Loading SFX Samples\n");
-        break;
-    case LLS_SOUNDS:
-        /* The original reads the part LVFILE_SOUNDS here and throws it away: the sounds are in SFX/GEX.SFX */
-        DEBUG_Printf(szFmtLoadStatus, "waiting for sound to load");
-        break;
-    case LLS_TILES:
-        DEBUG_Printf(szFmtLoadStatus, "waiting for tiles to load");
-        /* The parts 1 to 3 are missing in some levels */
-        part = PART_Load(lev->lvl_dir, LVFILE_TILES);
-        if (part != NULL) {
-            RM_LoadTextures(part);
-        }
-        break;
-    case LLS_OBJECTS:
-        part = PART_Load(lev->lvl_dir, LVFILE_OBJECTS);
-        if (part != NULL) {
-            GOB_LoadTextures(part);
-        }
-        lev->lvl_part = PART_Load(lev->lvl_dir, LVFILE_MAP);
-        break;
     case LLS_MAP:
         if (lev->lvl_part == NULL) {
             ERR_Fatal("Level %d has no map", iLoadingLevel);
-        }
-        /* The title screen forces sound, speech and music on; the saved settings return when it is left */
-        if (iLoadingLevel == LV_TITLE) {
-            bSavedSfxEnabled = bSfxEnabled;
-            bSfxEnabled = 1;
-            bSavedVoiceEnabled = bVoiceEnabled;
-            bVoiceEnabled = 1;
-            bSavedMusicEnabled = bMusicEnabled;
-            bMusicEnabled = 1;
         }
         /* Keep the track still playing from the previous level; game over and tally screens use the previous level's
            world */
@@ -92,7 +52,7 @@ int M1_LevelLoadStep(M1Level *lev)
         }
         break;
     case LLS_MUSIC:
-        if (iLevelMusic != 0 && SND_MusicReady() == 0) {
+        if (iLevelMusic != 0 && SND_IsMusicQueued() == 0) {
             return 0;
         }
         if (bLoadMapOnly != 0) {
@@ -235,7 +195,8 @@ static void M1_ConvertIntroList(LevelPart *part, uint pos, ObjectIntroList *list
     for (i = 0; i < list->oil_nIntros; i++) {
         intro = &list->oil_intros[i];
         introPos = pos + 4 + i * FILE_INTRO_SIZE;
-        intro->oin_InitPos = PART_GetU32(part, introPos);
+        /* On the 3DO x is in the high half and y in the low one */
+        intro->oin_InitPos = PACK_XY(PART_GetU16(part, introPos), (uint)PART_GetU16(part, introPos + 2));
         intro->oin_IndexByYNType = PART_GetU32(part, introPos + 4);
         intro->oin_FlagsNLoadID = PART_GetU32(part, introPos + 8);
         intro->oin_pWired = M1_ConvertStartValues(part, PART_Follow(part, introPos + 12));
@@ -392,9 +353,6 @@ static void M1_ConvertTileset(LevelPart *part, uint pos, M1TileAnims *anims)
         tile->mt_image = PART_ConvertImage(part, PART_Follow(part, entryPos + 4));
         tile->mt_plut = PART_ConvertPalette(part, PART_Follow(part, entryPos + 8));
         tile->mt_pixc = PART_GetU32(part, entryPos + 12);
-        if (tile->mt_image != NULL) {
-            RM_ExtraResolve(tile->mt_image);
-        }
     }
     M1_ConvertTileAnims(part, PART_Follow(part, pos), anims);
 }
@@ -476,6 +434,7 @@ void M1_RelocateLevel(M1Level *lev)
         M1_ConvertObjects(part, map, PART_Follow(part, listPos));
     }
     pObjectMap = map;
+    SND_ConnectSfx(part, PART_Follow(part, pos));
 }
 
 /* Graphics and start values of an object by its number, from 1 on. NULL = no such number */
@@ -494,6 +453,7 @@ GXObjecTableEntry *M1_GetObjectEntry(int number)
    3DO alpha (gex_alpha) address: 0x09820 */
 void M1_UnloadLevel(M1Level *lev)
 {
+    SND_FreeSfx();
     PART_Free(lev->lvl_part);
     lev->lvl_part = NULL;
 }

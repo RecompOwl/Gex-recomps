@@ -1,68 +1,6 @@
 /* All variables of the game with their start values, in the order of the original program */
 #include "gex.h"
 
-ClipRect clipRect = {0, 320, 8, 232, 320, 224}; /* 0x450008 */
-int anSfxSize[281] = {
-    0, 2452, 2648, 3341, 3373, 396, 3782, 1297, 7197, 6424, 18142, 6784, 7168, 14017, 11359, 3680, 1224, 10960,
-    3514, 5064, 12278, 15601, 8256, 6584, 6416, 6064, 5232, 6526, 14478, 7230, 3373, 8104, 7608, 6128, 2911, 3424,
-    14179, 7032, 2668, 2215, 5467, 3851, 3192, 315, 3592, 1525, 5196, 3308, 3924, 3187, 8094, 5279, 8144, 8145,
-    7107, 3751, 4490, 4490, 3750, 4330, 5493, 5382, 4998, 5877, 5975, 2446, 3085, 6708, 3653, 3373, 7229, 9162,
-    4960, 6248, 6248, 1578, 1064, 4525, 2859, 3208, 2515, 6011, 2757, 4844, 4862, 5111, 8343, 5246, 1872, 8128,
-    8128, 7896, 5918, 1064, 7784, 3528, 3032, 6192, 5632, 2096, 3920, 6944, 1000, 1056, 6742, 1638, 3373, 6746,
-    7552, 5824, 3792, 3567, 3616, 6928, 3920, 12433, 15249, 15745, 7102, 6524, 1144, 9417, 8927, 6528, 2897, 4560,
-    3776, 3280, 3784, 3528, 3032, 3720, 6023, 8271, 4192, 4190, 6184, 2344, 8080, 7752, 7744, 8096, 2752, 2128,
-    3384, 6784, 6976, 4944, 12785, 5824, 1016, 3392, 5664, 3560, 2302, 2475, 3950, 5377, 8272, 1280, 3010, 2150,
-    6656, 4077, 4152, 7904, 9999, 6610, 1958, 3039, 16190, 3506, 5247, 5247, 8316, 8883, 8399, 6802, 5936, 7680,
-    3373, 8280, 2272, 7984, 2848, 5263, 1455, 11552, 6817, 3384, 5976, 7936, 8128, 3162, 7934, 8176, 6080, 7776,
-    5984, 7632, 6336, 2912, 1708, 3162, 4298, 4494, 5136, 2686, 6080, 8748, 7968, 7872, 5920, 2160, 10209, 9175,
-    7166, 8080, 8158, 6398, 15575, 6302, 8192, 4542, 6974, 7294, 2736, 8126, 8062, 8158, 5622, 8748, 8093, 7957,
-    3979, 7850, 6187, 8096, 7422, 5040, 12816, 3373, 3373, 3424, 3373, 3373, 3373, 781, 7806, 3373, 3373, 7870,
-    6970, 7294, 13724, 6430, 5938, 3373, 16449, 3373, 8062, 3373, 2167, 7294, 8126, 6707, 5470, 8062, 5566, 8094,
-    2654, 5822, 8170, 7966, 6494, 5246, 7606, 3093, 1086, 8069, 21033
-}; /* 0x451048 */
-int nSoundE7Skipped; /* 0x4514AC */
-int nSound7ASkipped; /* 0x4514B0 */
-MusicTrack aMusicTracks[39] = {
-    {100},
-    {27, 1088611},
-    {24, 1958336},
-    {118},
-    {78, 243456},
-    {127},
-    {134, 3352890},
-    {98, 286425},
-    {237},
-    {15, 399232},
-    {12, 158332},
-    {117},
-    {76, 814169},
-    {126},
-    {39, 703090},
-    {36, 411952},
-    {119},
-    {83, 502720},
-    {128},
-    {61},
-    {59, 572417},
-    {121},
-    {92, 930831},
-    {130},
-    {50},
-    {48, 187392},
-    {120},
-    {85, 192689},
-    {129},
-    {110, 119040},
-    {137},
-    {141},
-    {122},
-    {89},
-    {131},
-    {239},
-    {202},
-    {112, 306985}
-}; /* 0x451530 */
-uint uNextFrameTime; /* 0x4517E8 */
 ushort aPausedImage[3726] = {
     0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x1460, 0x1460, 0x1460,
     0x1460, 0x1460, 0x1460, 0x1460, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f,
@@ -574,20 +512,6 @@ ushort aBannerImage[3360] = {
 }; /* 0x453510 */
 int bVideoPlaying;
 int bInputActive = 1; /* 0x454FC0 */
-E_CHEAT u8CheatToActivate = CHEAT_NONE; /* 0x455B38 */
-char *apszCheatWords[11] = {
-    "modgnikafos",
-    "yddubreisooh",
-    "oilohgnubeidrevenlliwi",
-    "ekomsdnahdnoces",
-    "egaknirhsevahi",
-    "thgilsawerehtneht",
-    "retlawnonednarg",
-    "sagsagsagasti",
-    "retsamneknurd",
-    "ybabresolami",
-    "llewsortaytrap"
-}; /* 0x455B40 */
 int iObiIntroDistance = GEX_POS(160); /* 0x455B70 */
 int iObiRemoveDistance = GEX_POS(192); /* 0x455B74 */
 CDIO_Directory *pWorldDirectory = &worldDirectory; /* 0x455B78 */
@@ -625,9 +549,7 @@ int bLoadScenesEnabled = 1; /* 0x455C44 */
 int bPauseAllowed = 1; /* 0x455C48 */
 int iFreezeTime; /* 0x455C4C */
 int iDebugLevel; /* 0x455C54 */
-int nMaxCels; /* 0x455C58 */
-int nMaxCelsLimit; /* 0x455C5C */
-byte abLevelSequence[71] = {
+byte abLevelSequence[] = {
     LV_SCREEN_139, LV_SCREEN_127, LV_SCREEN_98, LV_SCREEN_99, LV_SCREEN_100, LV_SCREEN_101, LV_SCREEN_102,
     LV_SCREEN_126, LV_SCREEN_95, LV_SCREEN_96, LV_SCREEN_97, LV_SCREEN_128, LV_SCREEN_103, LV_SCREEN_104,
     LV_SCREEN_105, LV_SCREEN_106, LV_SCREEN_129, LV_SCREEN_118, LV_SCREEN_119, LV_SCREEN_120, LV_SCREEN_121,
@@ -637,7 +559,7 @@ byte abLevelSequence[71] = {
     LV_SCREEN_74, LV_SCREEN_75, LV_SCREEN_76, LV_SCREEN_77, LV_SCREEN_78, LV_SCREEN_79, LV_SCREEN_80, LV_SCREEN_81,
     LV_SCREEN_82, LV_SCREEN_83, LV_SCREEN_84, LV_SCREEN_85, LV_SCREEN_86, LV_SCREEN_133, LV_SCREEN_87, LV_SCREEN_88,
     LV_SCREEN_89, LV_SCREEN_90, LV_SCREEN_91, LV_SCREEN_92, LV_SCREEN_93, LV_SCREEN_94, LV_SCREEN_117,
-    LV_SCREEN_135, LV_SCREEN_134, 0, LV_CREDITS
+    LV_SCREEN_135, LV_SCREEN_134, 0
 }; /* 0x455C68 */
 int bPlayerAutoWalk; /* 0x456018 */
 int iQueuedMusicTrack; /* 0x45601C */
@@ -674,7 +596,7 @@ OptionsGexAnim aOptionsGexAnims[6] = {
     {GXA_TONGUE_LASH, 14, 0, FIXED(0.5)},
     {GXA_RUN, 9, 0, FIXED(0.5)}
 }; /* 0x456160 */
-byte abSavedPadMap[8]; /* 0x4561C0 */
+byte abSavedPadMap[5]; /* 0x7C660 */
 uint auTextFlashPixc[11] = {
     0x1f801f81, 0x9bc09bc1, 0x97c097c1, 0x93c093c1, 0x98c098c1, 0x90c090c1, 0x88c088c1, 0x84c084c1, 0x80c080c1,
     0x1f001f00, 0x00000000
@@ -689,8 +611,6 @@ uint uMsgBoxRgb555 = 2; /* 0x456220 */
 uint uMsgBoxPixc = 0x1f81; /* 0x456224 */
 int nMsgBoxGrowTicks = 6; /* 0x456228 */
 char szFormatInt[3] = "%d"; /* 0x4562A8 */
-byte bTitleMenuShown; /* 0x456334 */
-char bWrongPassword; /* 0x456338 */
 char bPassScreenDrawn; /* 0x45633C */
 int aiDemoLevel[3] = {LV_GRAVE1, LV_CARTOON3, LV_KUNGFU2}; /* 0x456340 */
 uint auInvincibilityPixc[68] = {
@@ -701,28 +621,28 @@ uint auInvincibilityPixc[68] = {
     0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80,
     0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80, 0x1c801c80,
     0x1c801c80, 0x18801880, 0x18801880, 0x10801080, 0x10801080, 0x08800880, 0x08800880, 0x04800480, 0x04800480,
-    0x04800480, 0x04800480, 0x04800480
+    0x04800480, 0x04800480, 0x04800480, 0, 0x08800880
 }; /* 0x456888 */
 uint auGhostPixc[8] = {
     0x08800880, 0x10801080, 0x18801880, 0x1c801c80, 0x13801380, 0x17801780, 0x1b801b80, 0x1f801f80
 }; /* 0x456998 */
-ushort apBreathColours_0[34] = {
-    0x0001, 0xffff, 0x0000, 0x80ff, 0x80dd, 0x80db, 0x80b9, 0x80b7, 0x8095, 0x8093, 0x8071, 0x806f, 0x804d, 0x804b,
-    0x8029, 0x8027, 0x8005, 0x8003, 0x8005, 0x8027, 0x8029, 0x804b, 0x804d, 0x806f, 0x8071, 0x8093, 0x8095, 0x80b7,
-    0x80b9, 0x80db, 0x80dd, 0x80ff, 0xffff
-}; /* 0x4569B8 */
-ushort apBreathColours_1[56] = {
-    0x0001, 0xffff, 0x0000, 0x83ff, 0x8339, 0x8294, 0x81ef, 0x814a, 0x80a5, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
-    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x81ef, 0x83ff, 0x8339, 0x8294, 0x81ef, 0x814a, 0x80a5, 0x0000, 0x0000,
-    0x0000, 0x0000, 0x0000, 0x0000, 0x81ef, 0x83ff, 0x8339, 0x8294, 0x81ef, 0x814a, 0x80a5, 0x0000, 0x0000, 0x0000,
-    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0xffff
-}; /* 0x456A00 */
-ushort apBreathColours_2[34] = {
-    0x0001, 0xffff, 0x0000, 0xf400, 0xec00, 0xe400, 0xdc00, 0xd400, 0xcc00, 0xc400, 0xbc00, 0xb400, 0xac00, 0xa400,
-    0x9c00, 0x9400, 0x8c00, 0x8400, 0x8c00, 0x9400, 0x9c00, 0xa400, 0xac00, 0xb400, 0xbc00, 0xc400, 0xcc00, 0xd400,
-    0xdc00, 0xe400, 0xec00, 0xf400, 0xffff
-}; /* 0x456A70 */
-ushort apBreathColours_3[7] = {0x0001, 0xffff, 0x83ff, 0x801f, 0xfc00, 0xffff, 0x0000}; /* 0x456AB8 */
+static ushort apBreathColours_0[] = {
+    0x7c00, 0x7400, 0x6c00, 0x6400, 0x5c00, 0x5400, 0x4c00, 0x4400, 0x3c00, 0x3400, 0x2c00, 0x2400, 0x1c00, 0x1400,
+    0x0c00, 0x0001, 0x0c00, 0x1400, 0x1c00, 0x2400, 0x2c00, 0x3400, 0x3c00, 0x4400, 0x4c00, 0x5400, 0x5c00, 0x6400,
+    0x6c00, 0x7400, 0xffff
+}; /* 0x78674 */
+static ushort apBreathColours_1[] = {
+    0x3de0, 0x7fe0, 0x6720, 0x5280, 0x3de0, 0x2940, 0x14a0, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x3de0, 0x7fe0, 0x6720, 0x5280, 0x3de0, 0x2940, 0x14a0, 0x0000, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x3de0, 0x7fe0, 0x6720, 0x5280, 0x3de0, 0x2940, 0x14a0, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0xffff
+}; /* 0x786B4 */
+static ushort apBreathColours_2[] = {
+    0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f,
+    0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f,
+    0x001f, 0x001f, 0x001f, 0x001f, 0xffff
+}; /* 0x78720 */
+static ushort apBreathColours_3[] = {0x7fe0, 0x7c00, 0x001f, 0xffff}; /* 0x78764 */
 ushort *apBreathColours[4] = {
     apBreathColours_0,
     apBreathColours_1,
@@ -1166,69 +1086,69 @@ LevelInfo aLevelInfo[144] = {
     /* LV_GRAVE5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_GRAVE), 17, 13, 11, 12, 9, 25},
     /* LV_GRAVE6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_GRAVE), 18, 13, 11, 12, 9, 25},
     /* LV_GRAVE7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_GRAVE), 19, 13, 14, 15, 27, 25},
-    /* LV_CARTOON1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 20, 13, 23, 24, 87, 30},
-    /* LV_CARTOON2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 21, 13, 23, 24, 87, 30},
-    /* LV_CARTOON3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 22, 13, 23, 24, 87, 30},
-    /* LV_CARTOON4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 28, 13, 23, 24, 87, 30},
-    /* LV_CARTOON5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 29, 13, 23, 24, 87, 30},
-    /* LV_CARTOON6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 30, 13, 23, 24, 87, 30},
-    /* LV_CARTOON7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 31, 13, 26, 27, 56, 30},
-    /* LV_JUNGLE1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 32, 13, 35, 36, 31, 28},
-    /* LV_JUNGLE2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 33, 13, 35, 36, 31, 28},
-    /* LV_JUNGLE3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 34, 13, 35, 36, 31, 28},
-    /* LV_JUNGLE4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 40, 13, 35, 36, 31, 28},
-    /* LV_JUNGLE5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 41, 13, 35, 36, 31, 28},
-    /* LV_JUNGLE6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 42, 13, 35, 36, 31, 28},
-    /* LV_JUNGLE7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 43, 13, 38, 39, 37, 28},
-    /* LV_REZ1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 44, 13, 47, 48, 89, 31},
-    /* LV_REZ2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 45, 13, 47, 48, 89, 31},
-    /* LV_REZ3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 46, 13, 47, 48, 89, 31},
-    /* LV_REZ4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 51, 13, 47, 48, 89, 31},
-    /* LV_REZ5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 52, 13, 47, 48, 89, 31},
-    /* LV_REZ6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 53, 13, 47, 48, 89, 31},
-    /* LV_REZ7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 54, 13, 50, 50, 90, 31},
-    /* LV_SCIFI1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 136, 13, 141, 141},
-    /* LV_SCIFI2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 140, 13, 137, 137},
-    /* LV_SCIFI3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 143, 13, 141, 141},
-    /* LV_SCIFI4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 146, 13, 141, 141},
-    /* LV_SCIFI5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 149, 13, 150, 151},
-    /* LV_SCIFI6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 152, 13, 153, 154},
-    /* LV_SCIFI7 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 155, 13, 156, 157},
-    /* LV_KUNGFU1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 55, 13, 58, 59, 86, 29},
-    /* LV_KUNGFU2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 56, 13, 58, 59, 86, 29},
-    /* LV_KUNGFU3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 57, 13, 58, 59, 86, 29},
-    /* LV_KUNGFU4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 62, 13, 58, 59, 86, 29},
-    /* LV_KUNGFU5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 63, 13, 58, 59, 86, 29},
-    /* LV_KUNGFU6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 64, 13, 58, 59, 86, 29},
-    /* LV_KUNGFU7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 65, 13, 61, 61, 45, 29},
-    /* LV_SECRET1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 66, 13},
-    /* LV_SECRET2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 67, 13},
-    /* LV_SECRET3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 68, 13},
-    /* LV_SECRET4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 70, 13},
-    /* LV_SECRET5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 71, 13},
-    /* LV_SECRET6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 72, 13},
-    /* LV_SECRET7 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 73, 13},
-    /* LV_MAP_GRAVE */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_GRAVE), 74, 13, 75, 76, 8},
-    /* LV_MAP_CARTOON */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 80, 13, 79, 78, 46},
-    /* LV_MAP_JUNGLE */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 81, 13, 82, 83, 30},
-    /* LV_MAP_REZ */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 87, 13, 86, 85},
-    /* LV_MAP_SCIFI */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 88, 13, 89, 89},
-    /* LV_MAP_KUNGFU */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 94, 13, 93, 92, 39},
-    /* LV_MAP_DOME */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_DOME), 96, 13, 97, 98, 57},
-    /* LV_BONUS_JUNGLE */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 101, 13, 100},
-    /* LV_BONUS_GRAVE */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 102, 13, 100},
-    /* LV_BONUS_REZ */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 103, 13, 100},
-    /* LV_BONUS_KUNGFU */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 104, 13, 100},
-    /* LV_BONUS_CARTOON */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 105, 13, 100},
-    /* LV_BONUS_6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 106, 13, 100},
-    /* LV_BONUS_7 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 107, 13, 141, 141},
-    /* LV_TITLE */ {LVF_KEEP_MUSIC | LVF_SCREEN, 108, 13, 109, 110, 1},
-    /* LV_GLUE2 */ {LVF_SCREEN | LVF_NEEDS_GX, 114, 13},
-    /* LV_GLUE3 */ {LVF_KEEP_MUSIC | LVF_SCREEN | LVF_NEEDS_GX, 115, 13, 109, 110},
-    /* LV_GAME_OVER */ {LVF_SCREEN | LVF_NEEDS_GX, 116, 13},
-    /* LV_SAVE_SCREEN */ {LVF_KEEP_MUSIC | LVF_SCREEN, 124, 13, 109, 110},
-    /* LV_TALLY */ {LVF_SCREEN | LVF_NEEDS_GX, 125, 13},
-    /* LV_CREDITS */ {LVF_SCREEN | LVF_NEEDS_GX, 135, 13, 133, 134},
+    /* LV_CARTOON1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 20, 25, 23, 24, 87, 30},
+    /* LV_CARTOON2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 21, 25, 23, 24, 87, 30},
+    /* LV_CARTOON3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 22, 25, 23, 24, 87, 30},
+    /* LV_CARTOON4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 28, 25, 23, 24, 87, 30},
+    /* LV_CARTOON5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 29, 25, 23, 24, 87, 30},
+    /* LV_CARTOON6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 30, 25, 23, 24, 87, 30},
+    /* LV_CARTOON7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 31, 25, 26, 27, 56, 30},
+    /* LV_JUNGLE1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 32, 37, 35, 36, 31, 28},
+    /* LV_JUNGLE2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 33, 37, 35, 36, 31, 28},
+    /* LV_JUNGLE3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 34, 37, 35, 36, 31, 28},
+    /* LV_JUNGLE4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 40, 37, 35, 36, 31, 28},
+    /* LV_JUNGLE5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 41, 37, 35, 36, 31, 28},
+    /* LV_JUNGLE6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 42, 37, 35, 36, 31, 28},
+    /* LV_JUNGLE7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 43, 37, 38, 39, 37, 28},
+    /* LV_REZ1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 44, 49, 47, 48, 89, 31},
+    /* LV_REZ2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 45, 49, 47, 48, 89, 31},
+    /* LV_REZ3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 46, 49, 47, 48, 89, 31},
+    /* LV_REZ4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 51, 49, 47, 48, 89, 31},
+    /* LV_REZ5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 52, 49, 47, 48, 89, 31},
+    /* LV_REZ6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 53, 49, 47, 48, 89, 31},
+    /* LV_REZ7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 54, 49, 50, 50, 90, 31},
+    /* LV_SCIFI1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 136, 139, 141, 141},
+    /* LV_SCIFI2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 140, 139, 137, 137},
+    /* LV_SCIFI3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 143, 139, 141, 141},
+    /* LV_SCIFI4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 146, 139, 141, 141},
+    /* LV_SCIFI5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 149, 139, 150, 151},
+    /* LV_SCIFI6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 152, 139, 153, 154},
+    /* LV_SCIFI7 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 155, 139, 156, 157},
+    /* LV_KUNGFU1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 55, 60, 58, 59, 86, 29},
+    /* LV_KUNGFU2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 56, 60, 58, 59, 86, 29},
+    /* LV_KUNGFU3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 57, 60, 58, 59, 86, 29},
+    /* LV_KUNGFU4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 62, 60, 58, 59, 86, 29},
+    /* LV_KUNGFU5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 63, 60, 58, 59, 86, 29},
+    /* LV_KUNGFU6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 64, 60, 58, 59, 86, 29},
+    /* LV_KUNGFU7_BOSS */ {LVF_BOSS | LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 65, 60, 61, 61, 45, 29},
+    /* LV_SECRET1 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 66, 69},
+    /* LV_SECRET2 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 67, 69},
+    /* LV_SECRET3 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 68, 69},
+    /* LV_SECRET4 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 70, 69},
+    /* LV_SECRET5 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 71, 69},
+    /* LV_SECRET6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 72, 69},
+    /* LV_SECRET7 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 73, 69},
+    /* LV_MAP_GRAVE */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_GRAVE), 74, 77, 75, 76, 8},
+    /* LV_MAP_CARTOON */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_CARTOON), 80, 77, 79, 78, 46},
+    /* LV_MAP_JUNGLE */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_JUNGLE), 81, 84, 82, 83, 30},
+    /* LV_MAP_REZ */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_REZ), 87, 84, 86, 85},
+    /* LV_MAP_SCIFI */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 88, 91, 89, 89},
+    /* LV_MAP_KUNGFU */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_KUNGFU), 94, 91, 93, 92, 39},
+    /* LV_MAP_DOME */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_DOME), 96, 99, 97, 98, 57},
+    /* LV_BONUS_JUNGLE */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 101, 99, 100},
+    /* LV_BONUS_GRAVE */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 102, 99, 100},
+    /* LV_BONUS_REZ */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 103, 99, 100},
+    /* LV_BONUS_KUNGFU */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 104, 99, 100},
+    /* LV_BONUS_CARTOON */ {LVF_BONUS | LVF_LOAD_SCENE | LVF_SCREEN | LVF_NEEDS_GX, 105, 99, 100},
+    /* LV_BONUS_6 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX, 106, 99, 100},
+    /* LV_BONUS_7 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 107, 139, 141, 141},
+    /* LV_TITLE */ {LVF_KEEP_MUSIC | LVF_SCREEN, 108, 111, 109, 110, 1},
+    /* LV_GLUE2 */ {LVF_SCREEN | LVF_NEEDS_GX, 114, 111},
+    /* LV_GLUE3 */ {LVF_KEEP_MUSIC | LVF_SCREEN | LVF_NEEDS_GX, 115, 111, 109, 110},
+    /* LV_GAME_OVER */ {LVF_SCREEN | LVF_NEEDS_GX, 116, 123},
+    /* LV_SAVE_SCREEN */ {LVF_KEEP_MUSIC | LVF_SCREEN, 124, 111, 109, 110},
+    /* LV_TALLY */ {LVF_SCREEN | LVF_NEEDS_GX, 125, 111},
+    /* LV_CREDITS */ {LVF_SCREEN | LVF_NEEDS_GX, 135, 132, 133, 134},
     /* LV_SCREEN_70 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE, 170, 0, 202, 202},
     /* LV_SCREEN_71 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE, 171, 0, 202, 202},
     /* LV_SCREEN_72 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE, 172, 0, 202, 202},
@@ -1295,14 +1215,14 @@ LevelInfo aLevelInfo[144] = {
     /* LV_SCREEN_133 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE, 235, 0, 202, 202},
     /* LV_SCREEN_134 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE, 236, 0, 237, 237},
     /* LV_SCREEN_135 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE, 238, 0, 237, 237},
-    /* LV_SCIFI_SL67 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 158, 13, 141, 141},
-    /* LV_SCIFI_SL68 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 161, 13, 137, 137},
-    /* LV_SCIFI_SL69 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 164, 13, 141, 141},
-    /* LV_SCREEN_139 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE | LVF_WORLD(WORLD_SCIFI), 165, 13, 202, 202},
-    /* LV_SCREEN_140 */ {LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 166, 13, 202, 202},
-    /* LV_SCREEN_141 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 167, 13, 202, 202},
-    /* LV_SCREEN_142 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 168, 13, 202, 202},
-    /* LV_SCREEN_143 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 169, 13, 202, 202}
+    /* LV_SCIFI_SL67 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 158, 139, 141, 141},
+    /* LV_SCIFI_SL68 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 161, 139, 137, 137},
+    /* LV_SCIFI_SL69 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 164, 139, 141, 141},
+    /* LV_SCREEN_139 */ {LVF_KEEP_MUSIC | LVF_LOAD_SCENE | LVF_WORLD(WORLD_SCIFI), 165, 139, 202, 202},
+    /* LV_SCREEN_140 */ {LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 166, 139, 202, 202},
+    /* LV_SCREEN_141 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 167, 139, 202, 202},
+    /* LV_SCREEN_142 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 168, 139, 202, 202},
+    /* LV_SCREEN_143 */ {LVF_LOAD_SCENE | LVF_NEEDS_GX | LVF_WORLD(WORLD_SCIFI), 169, 139, 202, 202}
 }; /* 0x4577B0 */
 byte abPadDirection[16] = {
     DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_NONE, DIR_UP, DIR_UP_LEFT, DIR_UP_RIGHT, DIR_UP, DIR_DOWN, DIR_DOWN_LEFT,
@@ -1506,7 +1426,7 @@ XYPair aSideOut90Rows[16] = {
     {5, 7}
 }; /* 0x4585E8 */
 int aSideOut90Orient[16] = {6, 7, 0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 8, 9}; /* 0x458668 */
-int aSideGetupX[6] = {0, 0, 0, 0, GEX_POS(16), 0}; /* 0x4586A8 */
+int aSideGetupX[6] = {0, 0, 0, 0, GEX_POS(16), GEX_POS(-11)}; /* 0x4586A8 */
 int aSideGetupY[6] = {GEX_POS(-11), GEX_POS(-11), GEX_POS(-3), 0, 0, 0}; /* 0x4586C0 */
 XYPair aSideStepDir[16] = {
     {0, -1},
@@ -1620,8 +1540,8 @@ int bGhostsKeepPose = 1; /* 0x458B70 */
 uint uSphereFrontPixc = PIXC_GLOW_HALF; /* 0x458B74 */
 int nBubbleSpeedMin = 2; /* 0x458B78 */
 int nBubbleSpeedRange = 1; /* 0x458B7C */
-int nBubbleSpeedMinFast = 4; /* 0x458B80 */
-int nBubbleSpeedRangeFast = 2; /* 0x458B84 */
+int nBubbleSpeedMinFast = 2; /* 0x458B80 */
+int nBubbleSpeedRangeFast = 4; /* 0x458B84 */
 int iBubbleFrame = 3; /* 0x458B88 */
 uint uBubblePixc = 0xf800c80; /* 0x458B8C */
 int bScriptNoCrawl; /* 0x458C78 */
@@ -1852,7 +1772,7 @@ uint aCldClassMask[12] = {
 char szErrOutOfCollisionObjects[26] = "Out of Collision Objects\n"; /* 0x4595E8 */
 int aiTallyMusicByWorld[10] = {0, 126, 127, 128, 129, 131, 130, 0, 0, 0}; /* 0x459648 */
 int aiGameOverMusicByWorld[10] = {0, 117, 118, 119, 120, 122, 121, 0, 0, 0}; /* 0x459670 */
-int aiDemoFile[4] = {4, 5, 6, 0}; /* 0x459698 */
+int aiDemoFile[4] = {4, 5, 6, 116}; /* 0x459698 */
 int aiBossTallyVoice[4] = {116, 117, 118, 0}; /* 0x4596A8 */
 int aiTallyVoiceByWorld[10] = {0, 111, 115, 114, 112, 112, 113, 0, 0, 0}; /* 0x4596B8 */
 int aiBossTallyIdleAnims[4] = {22, 23, 24, 0}; /* 0x4596E0 */
@@ -2097,8 +2017,8 @@ ushort *apVoiceSituationClips[119] = {
     apVoiceSituationClips_115,
     apVoiceSituationClips_116
 }; /* 0x459F30 */
-byte abPadMap[15] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}; /* 0x45A178 */
-LevelSelectEntry aLevelSelectPlanetX[10] = {
+byte abPadMap[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}; /* 0x45A178 */
+LevelSelectEntry aLevelSelectPlanetX[11] = {
     {"scifi1", 29},
     {"scifi2", 30},
     {"scifi3", 31},
@@ -2107,34 +2027,64 @@ LevelSelectEntry aLevelSelectPlanetX[10] = {
     {"mainmap5 (scifi)", 54},
     {"sl67", 137},
     {"sl68", 138},
-    {"sl69", 139}
-}; /* 0x45A408 */
-LevelSelectEntry aLevelSelectMain[36] = {
+    {"sl69", 139},
+    {"sl71", 141}
+}; /* 0x73320 */
+LevelSelectEntry aLevelSelectMain[71] = {
     {"grave1", 1},
     {"grave2", 2},
     {"grave3", 3},
     {"grave4", 4},
+    {"grave5", 5},
+    {"grave6", 6},
     {"grave7 (boss)", 7},
     {"cartoon1", 8},
     {"cartoon2", 9},
     {"cartoon3", 10},
     {"cartoon4", 11},
     {"cartoon5", 12},
+    {"cartoon6", 13},
     {"cartoon7 (boss)", 14},
+    {"jungle1", 15},
     {"jungle2", 16},
     {"jungle3", 17},
+    {"jungle4", 18},
+    {"jungle5", 19},
+    {"jungle6", 20},
     {"jungle7 (boss)", 21},
     {"rez1", 22},
     {"rez2", 23},
+    {"rez3", 24},
+    {"rez4", 25},
+    {"rez5", 26},
+    {"rez6", 27},
     {"rez7 (boss)", 28},
+    {"scifi1", 4},
+    {"scifi2", 4},
+    {"scifi3", 4},
+    {"scifi4", 4},
+    {"scifi5", 4},
+    {"scifi6", 4},
+    {"scifi7 (boss)", 4},
     {"kungfu1", 36},
     {"kungfu2", 37},
     {"kungfu3", 38},
+    {"kungfu4", 39},
+    {"kungfu5", 40},
+    {"kungfu6", 41},
     {"kungfu7 (boss)", 42},
+    {"secret1", 43},
+    {"secret2", 44},
+    {"secret3", 45},
+    {"secret4", 46},
+    {"secret5", 47},
+    {"secret6", 48},
+    {"secret7", 49},
     {"mainmap1 (grave)", 50},
     {"mainmap2 (cartoon)", 51},
     {"mainmap3 (jungle)", 52},
     {"mainmap4 (rez)", 53},
+    {"mainmap5 (scifi)", 4},
     {"mainmap6 (kungfu)", 55},
     {"mainmap7 (main dome)", 56},
     {"bonus1 (jungle)", 57},
@@ -2142,11 +2092,16 @@ LevelSelectEntry aLevelSelectMain[36] = {
     {"bonus3 (rez)", 59},
     {"bonus4 (kungfu)", 60},
     {"bonus5 (cartoon)", 61},
+    {"bonus6", 4},
+    {"bonus7", 4},
     {"glue1 (Title)", 64},
+    {"glue2 (Win)", 65},
+    {"glue3 (Options)", 66},
     {"glue4 (Game Over)", 67},
+    {"glue5 (Start Game)", 68},
+    {"glue6 (reward)", 69},
     {"glue7 (credits)", 70}
-}; /* 0x45A458 */
-int anLevelSelectRows[2] = {36, 10}; /* 0x45A578 */
+}; /* 0x73378 */
 LevelSelectEntry *apLevelSelectLists[2] = {
     aLevelSelectMain,
     aLevelSelectPlanetX
@@ -2277,9 +2232,8 @@ byte abPasswordPlanetX[8] = {
 }; /* 0x45ABD0 */
 char acPasswordLetters[16] = {'B', 'C', 'D', 'F', 'G', 'H', 'K', 'L', 'P', 'R', 'S', 'T', 'V', 'X', 'Y', 'Z'}; /* 0x45ABD8 */
 int iRezDomeState = -1; /* 0x45ACC0 */
-int bProgressCheatUsed; /* 0x45ACC4 */
 uint auTvBlinkPixc[2] = {0x13801080, 0x1f801c80}; /* 0x45ACC8 */
-int aiTvPicFirstFrame[12] = {103, 52, 58, 71, 82, 82, 90, 104, 0, 5, 45, 0}; /* 0x45ACD0 */
+int aiTvPicFirstFrame[11] = {103, 52, 58, 71, 82, 82, 90, 104, 0, 5, 45}; /* 0x45ACD0 */
 int anTvPicFrames[12] = {1, 6, 13, 11, 8, 8, 13, 14, 5, 40, 7, 0}; /* 0x45AD00 */
 int aiTvBurstFirstFrameBig[10] = {51, 135, 147, 123, 141, 141, 129, 159, 118, 0}; /* 0x45AD30 */
 int aiTvBurstFirstFrameSmall[10] = {51, 131, 139, 123, 135, 135, 127, 147, 118, 0}; /* 0x45AD58 */
@@ -2345,25 +2299,25 @@ int nRezWaitTicks; /* 0x45B134 */
 int nRezTicks; /* 0x45B138 */
 int nRezPartTicks; /* 0x45B13C */
 int iBreathLookBack = 2; /* 0x45B150 */
-ushort auBurnPalette[91] = {
-    0x0000, 0xffff, 0x0000, 0xefbd, 0xe7bd, 0xdfbd, 0xd7be, 0xcfbe, 0xc7de, 0xbfde, 0xb3de, 0xabde, 0xa3de, 0x9bdf,
-    0x93df, 0x87df, 0x83df, 0x839f, 0x835f, 0x833f, 0x82ff, 0x82bf, 0x827f, 0x823f, 0x81ff, 0x81df, 0x819f, 0x815f,
-    0x811f, 0x80df, 0x80bf, 0x807f, 0x803f, 0x801f, 0x801d, 0x801c, 0x801a, 0x8019, 0x8017, 0x8014, 0x8013, 0x8011,
-    0x800e, 0x800b, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008, 0x8008,
-    0x8008, 0x8008, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
-    0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
-    0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0xffff
-}; /* 0x45B158 */
+static ushort auBurnPalette[] = {
+    0x77bd, 0x77bb, 0x77b9, 0x77b7, 0x7bb5, 0x7bb3, 0x7bd1, 0x7bcf, 0x7bcc, 0x7bca, 0x7bc8, 0x7fc6, 0x7fc4, 0x7fc1,
+    0x7fc0, 0x7f80, 0x7f40, 0x7f20, 0x7ee0, 0x7ea0, 0x7e60, 0x7e20, 0x7de0, 0x7dc0, 0x7d80, 0x7d40, 0x7d00, 0x7cc0,
+    0x7ca0, 0x7c60, 0x7c20, 0x7c00, 0x7400, 0x7000, 0x6800, 0x6400, 0x5c00, 0x5000, 0x4c00, 0x4400, 0x3800, 0x2c00,
+    0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000, 0x2000,
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x0000, 0xffff
+}; /* 0x77C10 */
 ushort *apBurnPalettes[2] = {auBurnPalette, NULL}; /* 0x45B210 */
-ushort auShockPlutWhite[PLUT_HEADER + 16] = {
-    0x0000, 0xffff, /* 16 colours, not in the palette cache */
-    0, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
-    0xffff, 0xffff
+ushort auShockPlutWhite[NUM_PLUT_COLOURS] = {
+    0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8,
+    0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8,
+    0x7ff8, 0x7ff8, 0x7ff8, 0x7ff8
 }; /* 0x45B218 */
-ushort auShockPlutBlack[PLUT_HEADER + 16] = {
-    0x0000, 0xffff, /* 16 colours, not in the palette cache */
-    0, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
-    0x8000, 0x8000
+ushort auShockPlutBlack[NUM_PLUT_COLOURS] = {
+    0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400,
+    0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400, 0x0400,
+    0x0400, 0x0400, 0x0400, 0x0400
 }; /* 0x45B240 */
 IntPoint aIceShardVel[15] = {
     {GEX_POS(-4), GEX_POS(-3)},
@@ -2382,11 +2336,10 @@ IntPoint aIceShardVel[15] = {
     {GEX_POS(2.5), GEX_POS(-1)},
     {GEX_POS(6), GEX_POS(-1.5)}
 }; /* 0x45B268 */
-ushort auFrozenPlut[PLUT_HEADER + 32] = {
-    0x0000, 0xffff, /* 16 colours, not in the palette cache */
-    0, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
-    0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
-    0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00
+ushort auFrozenPlut[NUM_PLUT_COLOURS] = {
+    0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f,
+    0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f, 0x001f,
+    0x001f, 0x001f, 0x001f, 0x001f
 }; /* 0x45B2E0 */
 IcePiece aIcePieces[8] = {
     {GEX_POS(-46), GEX_POS(-40), GEX_POS(-1), GEX_POS(-2)},
@@ -2690,7 +2643,7 @@ int aiTurtleReachX[5] = {0, 200, 180, 180, -20}; /* 0x45C9A8 */
 int aiTurtleReachY[5] = {0, 0, -70, 70, 100}; /* 0x45C9C0 */
 int iTurtleNextPath = 1; /* 0x45C9D4 */
 int nTurtleAttacks; /* 0x45C9D8 */
-GXObjectData aObjectTypeTable[401] = {
+GXObjectData aObjectTypeTable[391] = {
     /* OBT_SCENERY */ {SceneryInit, SceneryDoit, SceneryDraw, SceneryClid, 250},
     /* OBT_PLAYER */ {PlayerInit, PlayerDoit, PlayerDraw, PlayerClid, 250, OB_CLD_PLAYER | OB_CLDPRIO(7) | OB_LAYER(4)},
     /* OBT_POWERUP */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_CLD_PICKUP | OB_CLDPRIO(3)},
@@ -2803,10 +2756,10 @@ GXObjectData aObjectTypeTable[401] = {
     /* OBT_MENU_TV_ROOM */ {MnuZoomTransitionInit, MnuZoomTransitionDoit, MnuZoomTransitionDraw, NULL, 250},
     /* OBT_SAVE_SCREEN_ITEM */ {SaveScreenItemInit, SaveScreenItemDoit, SaveScreenItemDraw, NULL, 250},
     /* 111 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH9},
-    /* OBT_EXIT_TV */ {ScriptObjInit, ScriptObjDoit, PortalDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
+    /* OBT_EXIT_TV */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
     /* 113 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_REMOTE */ {RemoteInit, RemoteDoit, RemoteDraw, RemoteClid, 250, OB_CLD_TOUCH6},
-    /* OBT_PORTAL_DOOR */ {PortalDoorInit, ScriptObjDoit, PortalDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
+    /* OBT_PORTAL_DOOR */ {PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
     /* OBT_CAMERA_SWITCH */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_VIDEO_TAPE */ {VideoTapeInit, VideoTapeDoit, VideoTapeDraw, HeldRemoteClid, 250, OB_CLD_TOUCH6},
     /* 118 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
@@ -3078,20 +3031,10 @@ GXObjectData aObjectTypeTable[401] = {
     /* 384 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS},
     /* 385 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS},
     /* OBT_PLACEHOLDER_386 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_FLATULATOR */ {ScriptObjInit, ScriptObjDoit, FlatulatorDraw, ScriptObjClid, 250, OB_CLD_OBJECT_PLAT},
+    /* OBT_FLATULATOR */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT_PLAT},
     /* OBT_ROPE_ANVIL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_PLATFORM},
     /* OBT_PORTAL_DOOR_2 */ {PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
-    /* OBT_LOADING_L136 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L140 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L143 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L146 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L158 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L161 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L164 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_LOADING_L107 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* 398 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
-    /* 399 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* 400 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT}
+    /* OBT_LOADING_L136 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT}
 }; /* 0x45CA38 */
 ScriptEventTest *apfnScriptEvents[27] = {
     NULL,
@@ -3184,43 +3127,7 @@ int iSkullRadius = GEX_POS(24); /* 0x460028 */
 int bSkullTiltGrows; /* 0x46002C */
 int iSkullTilt; /* 0x460030 */
 int nWheelFrameTicks; /* 0x460034 */
-P_TAG *pDrawnCelList; /* 0x460038 */
-short u16StaticVramX = 320; /* 0x460040 */
-short u16StaticVramY; /* 0x460042 */
-uint aPixcBrightness[32] = {
-    0x80808, 0x404040, 0x202020, 0x101010, 0x101010, 0x808080, 0x404040, 0x202020, 0x181818, 0xc0c0c0,
-    0x606060, 0x303030, 0x202020, 0xffffff, 0x808080, 0x404040, 0x282828, 0xffffff, 0xa0a0a0, 0x505050,
-    0x303030, 0xffffff, 0xc0c0c0, 0x606060, 0x383838, 0xffffff, 0xe0e0e0, 0x707070, 0x404040, 0xffffff,
-    0xffffff, 0x808080
-}; /* 0x460048 */
-short u16StaticVramColW; /* 0x4600C8 */
-ushort auStaticNoisePixels[NOISE_WIDTH / 4 * NOISE_HEIGHT]; /* 0x460274 */
-static CD_IMAGEPART oStaticNoisePart = {0, NOISE_WIDTH, NOISE_HEIGHT, 0, 0};
-CD_UIMAGE oStaticNoise = {
-    {0, 0, 0, 0, 128, 0, NOT_CACHED}, 1, &oStaticNoisePart, (byte *)auStaticNoisePixels, sizeof(auStaticNoisePixels)
-}; /* 0x460258 */
-char bStaticNoise; /* 0x460674 */
-uint uBackgroundRgb = 0xffffffff; /* 0x460678 */
-char bFramePresented; /* 0x46067C */
-ushort apStaticPalettes_0[19] = {
-    0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0x7fff, 0x7fff, 0x0000, 0x7fff, 0x7fff, 0x0000, 0x3def, 0x3def, 0x0000,
-    0x3def, 0x3def, 0x3def, 0x7fff, 0x0000
-}; /* 0x460688 */
-ushort apStaticPalettes_1[19] = {
-    0x0000, 0xffff, 0x0000, 0x0000, 0x0000, 0x1ce7, 0x1ce7, 0x0000, 0x1ce7, 0x1ce7, 0x0000, 0x0c63, 0x0c63, 0x0000,
-    0x0c63, 0x0c63, 0x0c63, 0x1ce7, 0x0000
-}; /* 0x4606B0 */
-ushort apStaticPalettes_2[19] = {
-    0x0000, 0xffff, 0x3208, 0x572d, 0x572d, 0x7fff, 0x7fff, 0x3208, 0x7fff, 0x7fff, 0x3208, 0x4210, 0x4210, 0x572d,
-    0x4210, 0x4210, 0x4210, 0x7fff, 0x0000
-}; /* 0x4606D8 */
-ushort *apStaticPalettes[3] = {
-    apStaticPalettes_0,
-    apStaticPalettes_1,
-    apStaticPalettes_2
-}; /* 0x460700 */
 uint uStaticNoiseSeed = 100001; /* 0x46070C */
-DrawTexInfo *pTileTexInfo; /* 0x460E08 */
 int uWipeColour = 1024; /* 0x460F48 */
 int iWipeEase = 4; /* 0x460F4C */
 int uShrinkColour = 1024; /* 0x460F50 */
@@ -3230,24 +3137,10 @@ int iGexZoomEnd = 1; /* 0x460F5C */
 int iGexZoomStart = FIXED(4) + 1; /* 0x460F60 */
 int iGexZoomScale = FIXED(5) * 4096; /* 0x460F64 */
 int iGexZoomStep = FIXED(0.0625); /* 0x460F68 */
-DrawTexInfo *pObjTexInfo; /* 0x460F6C */
 ushort auStaticPlut[16] = {
     0x0421, 0x1084, 0x2108, 0x39ce, 0x18c6, 0x2529, 0x35ad, 0x5294, 0x2108, 0x39ce, 0x5ad6, 0x77bd, 0x4631, 0x5ad6,
     0x6318, 0x7fff
 }; /* 0x4610A0 */
-SprtFunc *apfnDrawSprt[4] = {
-    GPU_DrawSprt_4bpp,
-    GPU_DrawSprt_8bpp,
-    GPU_DrawSprt_16bpp,
-    NULL
-}; /* 0x4610D8 */
-SprtFunc *apfnDrawSprtSemi[4] = {
-    GPU_DrawSprtSemi_4bpp,
-    GPU_DrawSprtSemi_8bpp,
-    GPU_DrawSprtSemi_16bpp,
-    NULL
-}; /* 0x4610E8 */
-int iMusicTrack; /* 0x4626A0 */
 int iLevelStartGameMode; /* 0x4626F0 */
 int bSceneUninitialized; /* 0x4626F4 */
 int nObjIntroListsCnt; /* 0x4626FC */
@@ -3257,8 +3150,6 @@ int nOptionsVoiceTimer; /* 0x462C68 */
 int iOptionsLastVoice; /* 0x462C6C */
 char bMusicTestUsed; /* 0x462C70 */
 int iTitleBlink; /* 0x462C78 */
-int iPasswordCursor; /* 0x462C7C */
-uint uWrongPasswordUntil; /* 0x462C80 */
 int nTitleIdleTicks; /* 0x462C84 */
 int aCamXSpeedHistory[32]; /* 0x462CB0 */
 E_CAMMODE iCamMode = CAM_GROUND; /* 0x462D30 */
@@ -3293,14 +3184,14 @@ int iFaceSpinAngle; /* 0x462E80 */
 GXObject *pAttackHitbox0; /* 0x462E84 */
 GXObject *pAttackHitbox1; /* 0x462E88 */
 int iSwirlFrame; /* 0x462E8C */
-ushort auBreathPlut[PLUT_HEADER + 256]; /* 0x462E90 */
+ushort auBreathPlut[NUM_PLUT_COLOURS]; /* 0x462E90 */
 int aiGhostYScale[8]; /* 0x463098 */
 int aiGhostXScale[8]; /* 0x4630B8 */
 GXObject *pAltHitbox0; /* 0x4630D8 */
 GXObject *pAltHitbox1; /* 0x4630DC */
-ushort auSphereFrontPlut[PLUT_HEADER + 256]; /* 0x4630E0 */
+ushort auSphereFrontPlut[NUM_PLUT_COLOURS]; /* 0x4630E0 */
 int nPlayerPuffs; /* 0x4632E4 */
-ushort auSphereBackPlut[PLUT_HEADER + 256]; /* 0x4632E8 */
+ushort auSphereBackPlut[NUM_PLUT_COLOURS]; /* 0x4632E8 */
 int aiGhostAngle[8]; /* 0x4634F0 */
 int aiGhostFrameGroup[8]; /* 0x463510 */
 int aiGhostY[8]; /* 0x463530 */
@@ -3334,11 +3225,9 @@ int iLevelLoadStep; /* 0x463844 */
 E_LEVEL iLoadingLevel = LV_GRAVE1; /* 0x4638A4 */
 int iVoiceLoadingSituation; /* 0x4638B0 */
 int nVoiceCandidates; /* 0x4638B4 */
-int iVoiceBuffer; /* 0x4638B8 */
 int nVoiceCooldown; /* 0x4638BC */
 int bVoiceLoading; /* 0x4638C0 */
 int bVoiceSituationChanged; /* 0x4638C4 */
-int aiVoiceBufferFile[2]; /* 0x4638C8 */
 int iVoiceCandidateHead; /* 0x4638D0 */
 int aiVoiceCandidateFile[32]; /* 0x4638D8 */
 int aiVoiceCandidateSituation[32]; /* 0x463958 */
@@ -3362,7 +3251,6 @@ int bLandedOnTile; /* 0x463ACC */
 int bTurnErrorContinue; /* 0x463AD0 */
 int bOnConveyor; /* 0x463AD4 */
 uint uFacePlatformTimer; /* 0x463AD8 */
-byte cUnusedCel; /* 0x463AE0 */
 uint uRandomSeed; /* 0x463AEC */
 uint uRandomSeed32; /* 0x463AF0 */
 byte abPasswordBits[10]; /* 0x463AF8 */
@@ -3405,8 +3293,7 @@ int iZoomViewTop; /* 0x463F14 */
 int iZoomViewRight; /* 0x463F98 */
 int aZoomHistory[16]; /* 0x463FA0 */
 int bBreathHitWall; /* 0x463FE0 */
-ushort auPulsePlut[PLUT_HEADER + 16]; /* 0x464210 */
-ushort auBurnPlut[PLUT_HEADER + 256]; /* 0x463FE8 */
+ushort auPulsePlut[NUM_PLUT_COLOURS]; /* 0x464210 */
 GXAniScript RemovedScriptCtx; /* 0x4641F0 */
 GXAniScript EventScriptCtx; /* 0x464258 */
 int bScriptTraceEnabled; /* 0x464278 */
@@ -3425,8 +3312,8 @@ int iScriptTemp; /* 0x4642C8 */
 int nRezOutsInARow; /* 0x4642D0 */
 uint uLastRezOutTime; /* 0x4642D4 */
 uint uRezStaticTime; /* 0x4642D8 */
-ushort auRezPlut[PLUT_HEADER + 256]; /* 0x4642E0 */
-GXObject *apTurtleNeck[10]; /* 0x4644E8 */
+ushort auRezPlut[NUM_PLUT_COLOURS]; /* 0x4642E0 */
+GXObject *apTurtleNeck[8]; /* 0x4644E8 */
 GXObject *pTurtle; /* 0x464510 */
 GXObject *pTurtleHead; /* 0x464518 */
 int nSunSnakeTicks; /* 0x464520 */
@@ -3479,80 +3366,19 @@ Morphina *pMorphina; /* 0x464E14 */
 int bWheelSpins; /* 0x464E18 */
 int iSkullOffsetY; /* 0x464E1C */
 int bSkullsWaitForAim; /* 0x464E20 */
-DrawCacheSlot lstClut16Slots; /* 0x464E28 */
-VramUpload *pVramUploadQueue; /* 0x464E48 */
-DrawCacheSlot aClut256Slots[64]; /* 0x464E58 */
-DrawCacheSlot lstDrawCacheSlots; /* 0x465358 */
-DrawCacheSlot aClut16Slots[384]; /* 0x465370 */
-int bCelListBuffer; /* 0x467170 */
-P_TAG aCelListA[2]; /* 0x467178 */
-P_TAG aCelListB[2]; /* 0x467180 */
-DrawCacheSlot aImageCacheSlots[660]; /* 0x467188 */
-DrawCacheSlot lstClut256Slots; /* 0x46A518 */
-ushort *pStaticNoisePlut; /* 0x46A534 */
-int iFadeB; /* 0x46A640 */
-int iFadeG; /* 0x46A644 */
-int iFadeR; /* 0x46A648 */
-int iFadeStepB; /* 0x46A64C */
-int iFadeStepR; /* 0x46A650 */
-int iFadeStepG; /* 0x46A654 */
-int iFadeTargetB; /* 0x46A658 */
-int iFadeTargetG; /* 0x46A65C */
-int iFadeTargetR; /* 0x46A660 */
 uchar u8FontU; /* 0x46A664 */
 uchar u8FontV; /* 0x46A668 */
 ushort u16FontTPage; /* 0x46A66C */
-DrawTexInfo aTileTexInfo[700]; /* 0x46A678 */
-TileCelList tileHiList; /* 0x46BC58 */
-TileCelList tileLoList; /* 0x46BC64 */
-int nTileTexInfo; /* 0x46BC78 */
-uint cShrinkCel0[3]; /* 0x46BC80 */
-uint cShrinkCel1[3]; /* 0x46BC8C */
-uint cShrinkCel2[3]; /* 0x46BC98 */
-uint cShrinkCel3[3]; /* 0x46BCA4 */
-uint cShrinkCel4[3]; /* 0x46BCB0 */
-uint cShrinkCel5[3]; /* 0x46BCBC */
-uint cWipeCel0[3]; /* 0x46BCC8 */
-uint cWipeCel1[3]; /* 0x46BCD4 */
-uint cWipeCel2[3]; /* 0x46BCE0 */
-uint cWipeCel3[3]; /* 0x46BCEC */
-int nObjTexInfo; /* 0x46BCF8 */
-DrawTexInfo aObjTexInfo[1000]; /* 0x46BD00 */
 uint uStaticPlutTime; /* 0x47EDB0 */
 int iSprtTintR; /* 0x47EDB4 */
 int bSprtTint; /* 0x47EDB8 */
 int iSprtTintG; /* 0x47EDBC */
 int iSprtTintB; /* 0x47EDC0 */
-char acCheatKeys[64]; /* 0x47EF30 */
-ushort *pDibBits; /* 0x487F70 */
 int bGameActive; /* 0x487F88 */
-char *pszPassword; /* 0x487FD0 */
-int iLastKey; /* 0x487FD4 */
-char *pszStart; /* 0x487FE0 */
-char *pszWRONG; /* 0x487FE4 */
-char *pszRestartConfirmation; /* 0x487FE8 */
-char *pszExit; /* 0x487FEC */
-char *pszUpDown; /* 0x487FF0 */
 char *pszGuideTurnOnTV; /* 0x487FF4 */
-int bTypingPassword; /* 0x487FF8 */
-char *pszCancel; /* 0x487FFC */
-char *pszEnterPassword; /* 0x488000 */
-char *pszDemo; /* 0x488008 */
-char *pszEnter; /* 0x48A010 */
-char *pszExitConfirmation; /* 0x48A014 */
-char *pszUsePassword; /* 0x48A018 */
-char *pszEsc; /* 0x48A01C */
 char *pszGuideControls; /* 0x48A020 */
-char *pszPressAnyKey; /* 0x48A024 */
 char *pszGuideEnterLevel; /* 0x48A028 */
-char *pszPressJump; /* 0x48A02C */
-int iMusicVolume; /* 0x48A030 */
-int aiStreamVoiceFile[2]; /* 0x49A078 */
-byte *apSfxData[281]; /* 0x49F6B0 */
-int iNextSfxBuffer; /* 0x49FB18 */
-int iSfxVolume; /* 0x49FB20 */
-int iVoiceVolume; /* 0x49FB50 */
-byte *pSfxFile; /* 0x49FB54 */
+int iMusicVolume = 160; /* 0x72AB8: 0-256 */
 int iScriptFuncValue; /* 0x49FB90 */
 GXObject *pScriptCreator; /* 0x49FB94 */
 byte *pRezSequence; /* 0x49FB98 */
@@ -3561,8 +3387,6 @@ int iWallHitPoints; /* 0x4A01E0 */
 int bTileHitInFront; /* 0x4A01E4 */
 int iWallHitY; /* 0x4A01E8 */
 int iWallProbePoints; /* 0x4A01EC */
-char szPasswordEntry[12]; /* 0x4A0200 */
-int bShowGuideBoxes; /* 0x4A0210 */
 int bJumpPowerUp; /* 0x4A0214 */
 int iPlayerSoundRequest; /* 0x4A0218 */
 int bWalkGroundChecked; /* 0x4A021C */
@@ -3586,15 +3410,13 @@ int bIdleAfterRezIn; /* 0x4A0260 */
 int bSpeedPowerUp; /* 0x4A0264 */
 int iBreathColour; /* 0x4A0268 */
 int iLevelSelectMenu; /* 0x4A026C */
-short i16ParInterpDx; /* 0x4A0270 */
-short i16ParInterpDy; /* 0x4A0272 */
 PadButtons abPadHeld; /* 0x4A0280 */
 PadButtons abPadPressed; /* 0x4A028F */
 int iPadDirection; /* 0x4A02A0 */
 int bSpinPlatforms; /* 0x4A02A8 */
 uint uPadState; /* 0x4A02C8 */
 uint uJumpHeld; /* 0x4A02CC */
-int aiVoiceBufferSituation[2]; /* 0x4A02D0 */
+int iVoiceBufferSituation; /* 0x4A02D0 */
 int iBossTallyVariant; /* 0x4A02DC */
 int iLevelVoiceSituation; /* 0x4A02E0 */
 M1Tile aLevelTiles[700]; /* 0x4A02F0 */
@@ -3668,8 +3490,6 @@ int bGameDrawingDisabled; /* 0x4A288C */
 int iBounceRequest; /* 0x4A2890 */
 ListType alstActiveObjs[10]; /* 0x4A28A0 */
 int bSavedVoiceEnabled; /* 0x4A2918 */
-int bSavedSfxEnabled; /* 0x4A291C */
-int bSavedMusicEnabled; /* 0x4A2920 */
 int iPreservedPlayerY; /* 0x4A2928 */
 int iPreservedPlayerX; /* 0x4A292C */
 RM_Map *pObjectMap; /* 0x4A2934 */
@@ -3682,7 +3502,6 @@ int iPaused; /* 0x4A294C */
 uint uBackgroundColor; /* 0x4A2950 */
 int bLevelLoaded; /* 0x4A2954 */
 int bPlayingLoadScene; /* 0x4A2958 */
-int bBannerShown; /* 0x4A295C */
 int bWorldMapMode; /* 0x4A2960 */
 E_LEVEL iCurrentLevel = LV_GRAVE1; /* 0x4A2964 */
 void *pDemoPlaybackBuffer; /* 0x4A2968 */
@@ -3725,8 +3544,6 @@ int bQuitGame; /* 0x4A2A80 */
 int iLevelRespawnMusic; /* 0x4A2A88 */
 byte bNewGameRequested; /* 0x4A2A8C */
 int iCameraShakeX; /* 0x4A2A90 */
-short i16CamHalfDY; /* 0x4A2A94 */
-short i16CamHalfDX; /* 0x4A2A96 */
 E_LEVEL iPlayingLevel = LV_GRAVE1; /* 0x4A2A98 */
 int iBufferedCameraX; /* 0x4A2A9C */
 int iBonusReturnDoor; /* 0x4A2AA0 */
@@ -3739,38 +3556,59 @@ int bParallaxEnabled; /* 0x4A2ACC */
 int bIntroducingObjectsDisabled; /* 0x4A2AD0 */
 GXLoadObject *pPlayerObjectLoadData; /* 0x4A2AD4 */
 int iVoiceSituationOverride; /* 0x4A2AD8 */
-byte *pPrimBufEnd; /* 0x4A2ADC */
-byte *pPrimBufStart; /* 0x4A2AE0 */
-byte *pPrimBufCursor; /* 0x4A2AE4 */
-M1Block **pDrawBlockList; /* 0x4A2AE8 */
 int iTxtDrawY; /* 0x4A2AEC */
 int iTxtDrawX; /* 0x4A2AF0 */
 FONTType *pLoadedFontType; /* 0x4A2AF4 */
-uchar u8FadeB; /* 0x4A2AF8 */
-uchar u8FadeG; /* 0x4A2AF9 */
-uchar u8FadeR; /* 0x4A2AFA */
-uint uFadeRgb; /* 0x4A2AFC */
 int bFading; /* 0x4A2B00 */
 int iStaticPalette; /* 0x4A2B04 */
-P_TAG *pBgCelTailA; /* 0x4A2B0C */
-P_TAG *pBgCelTailB; /* 0x4A2B10 */
-P_TAG *pCelListTailB; /* 0x4A2B14 */
-P_TAG *pCelListTailA; /* 0x4A2B18 */
-VramUpload **pVramUploadTail; /* 0x4A2B1C */
-ushort u16LastTPage; /* 0x4A2B20 */
-uchar aColorModTable[1024]; /* 0x4A2B50 */
-int iDrawU; /* 0x4A2F58 */
-int iDrawV; /* 0x4A2F5C */
-int iDrawX; /* 0x4A2F60 */
-int iDrawY; /* 0x4A2F64 */
-ushort *pDrawClut; /* 0x4A2F6C */
-int iShadedClutId; /* 0x4A2F70 */
-int iShadedClutB; /* 0x4A2F74 */
-ushort *pTexPage; /* 0x4A2F78 */
-int iShadedClutG; /* 0x4A2F7C */
-int iShadedClutR; /* 0x4A2F80 */
-int nDrawH; /* 0x4A2F88 */
-int nDrawW; /* 0x4A2F8C */
-uchar iTexDepth; /* 0x4A2F90 */
-ushort aShadedClut[512]; /* 0x4A2FA0 */
-ushort *pVram; /* 0x4A33AC */
+
+/* Drawing */
+GexCel aCels[MAX_CELS]; /* 0x86E08 */
+GexCel *pNextCel = aCels; /* 0x7D150 */
+GexCel *pCelsForPause; /* 0x72A18 */
+int iBackScreen; /* 0x7D1DC */
+int iFrontScreen; /* 0x7D1E0 */
+uint uLastClearColour = NO_CLEAR_COLOUR; /* 0x7D1D0 */
+static uint auStaticNoiseWhite[8] = {
+    0x00000000, 0x00007fff, 0x7fff0000, 0x7fff7fff, 0x00003def, 0x3def0000, 0x3def3def, 0x3def7fff
+}; /* 0x731F0 */
+static uint auStaticNoiseDark[8] = {
+    0x00000000, 0x00001ce7, 0x1ce70000, 0x1ce71ce7, 0x00000c63, 0x0c630000, 0x0c630c63, 0x0c631ce7
+}; /* 0x73210 */
+static uint auStaticNoiseRed[8] = {
+    0x220c3735, 0x37357fff, 0x7fff220c, 0x7fff7fff, 0x220c4210, 0x42103735, 0x42104210, 0x42107fff
+}; /* 0x73230 */
+uint *apStaticNoiseColours[3] = {auStaticNoiseWhite, auStaticNoiseDark, auStaticNoiseRed}; /* 0x73250 */
+PalEntry aPalCurrent[NUM_PAL_ENTRIES]; /* 0x83E88 */
+PalEntry aPalTarget[NUM_PAL_ENTRIES]; /* 0x84008 */
+PalEntry aPalStep[NUM_PAL_ENTRIES]; /* 0x84188 */
+int bPalFadeInWait; /* 0x7CB38 */
+
+/* The picture turns and shrinks into a TV */
+int bPortalEffect; /* 0x72A1C */
+int iPortalXScale; /* 0x72A20 */
+int iPortalYScale; /* 0x72A24 */
+int iPortalAngle; /* 0x72A28 */
+int iPortalScreenX; /* 0x72A2C */
+int iPortalScreenY; /* 0x72A30 */
+int iPortalOffsetX; /* 0x72A34 */
+int iPortalOffsetY; /* 0x72A38 */
+
+/* The bigfile */
+static CDIO_Directory rootDirectory;
+CDIO_Directory *pRootDirectory = &rootDirectory;
+int iSaveSlot = -1; /* 0x7C6E0: slot of the running game, -1 = none */
+int bSavingDisabled; /* 0x7C6E4 */
+int anSaveSlotRemotes[3]; /* 0x7C4E4: remotes on each tape */
+int bDebugMessages; /* 0x72A64 */
+int bSkewWithStart; /* 0x72A60 */
+int bPad2Rotates; /* 0x72A68: second pad: functions of the developers */
+int bPad2Delays; /* 0x72A6C */
+int bPad2ScalesGex; /* 0x72A70 */
+int bPad2FreezesScroll; /* 0x72A74 */
+int bPad2GivesPowerUps; /* 0x72A78 */
+int bExitWithStartStop; /* 0x72A7C */
+int bScreenshotsEnabled; /* 0x7A684 */
+int aiSplashFiles[2] = {241, -1}; /* 0x72C14: pictures at the start */
+int iPassTitleShift; /* 0x7C23C: Gex flies higher and higher over the title */
+int anLevelSelectRows[2] = {COUNT_OF(aLevelSelectMain), COUNT_OF(aLevelSelectPlanetX)}; /* 0x735B0 */

@@ -12,114 +12,46 @@
 #endif
 
 static bool bShowDebugText;
+static uint uTraceVblanks;
 
-/* F2: ask, unless only a demo runs. Not during a load scene and on the title */
-static void WIN_NewGameCommand(void)
-{
-    if (bPlayingLoadScene != 0 || iPlayingLevel == LV_TITLE || bPlayerAutoWalk != 0) {
-        return;
-    }
-    if (bPlayingDemo == 0) {
-        WIN_PauseGame();
-        if (!VID_AskUser(pszRestartConfirmation)) {
-            return;
-        }
-    }
-    bNewGameRequested = 1;
-    WIN_ResumeGame();
-}
-
-/* F3, Pause key, Start on the gamepad */
-static void WIN_TogglePause(void)
-{
-    if (bGameActive == 0) {
-        WIN_ResumeGame();
-    }
-    else {
-        WIN_PauseGame();
-    }
-}
-
-/* 0x404F70
-   "Exit": asks, then ends the program */
+/* Esc or the button of the window: asks, then ends the program */
 void WIN_RequestClose(void)
 {
     if (bTrace != 0) {
         return;
     }
     WIN_PauseGame();
-    if (VID_AskUser(pszExitConfirmation)) {
+    if (VID_AskUser("Do you want to leave the game?")) {
         GAME_Exit();
     }
+    WIN_ResumeGame();
 }
 
-/* The keys as the game sees them */
-static int SYS_TranslateKey(SDL_Keycode key)
-{
-    switch (key) {
-    case SDLK_BACKSPACE:
-        return KEY_BACKSPACE;
-    case SDLK_TAB:
-        return KEY_TAB;
-    case SDLK_RETURN:
-    case SDLK_KP_ENTER:
-        return KEY_ENTER;
-    case SDLK_ESCAPE:
-        return KEY_ESCAPE;
-    case SDLK_LEFT:
-        return KEY_LEFT;
-    case SDLK_RIGHT:
-        return KEY_RIGHT;
-    case SDLK_UP:
-        return KEY_UP;
-    case SDLK_DOWN:
-        return KEY_DOWN;
-    default:
-        return key >= ' ' && key <= '~' ? (int)key : KEY_NONE;
-    }
-}
-
-/* F2 new game, F3 or Pause: pause, F4 or Alt+Enter fullscreen, F5 window 320 x 224, F6 window 640 x 448, Esc quit */
+/* F4 or Alt+Enter fullscreen, F5 window 320 x 240, F6 window 640 x 480, Esc quit */
 static void SYS_KeyDown(const SDL_KeyboardEvent *event)
 {
-    if (event->repeat == 0) {
-        switch (event->keysym.sym) {
-        case SDLK_F2:
-            WIN_NewGameCommand();
-            return;
-        case SDLK_F3:
-        case SDLK_PAUSE:
-            WIN_TogglePause();
-            return;
-        case SDLK_F4:
-            VID_SetFullscreen(oSettings.set_bFullscreen == 0);
-            return;
-        case SDLK_F5:
-            VID_SetWindowSize(SCREEN_WIDTH, PICTURE_HEIGHT);
-            return;
-        case SDLK_F6:
-            VID_SetWindowSize(SCREEN_WIDTH * 2, PICTURE_HEIGHT * 2);
-            return;
-        case SDLK_RETURN:
-            if ((event->keysym.mod & KMOD_ALT) != 0) {
-                VID_SetFullscreen(oSettings.set_bFullscreen == 0);
-                return;
-            }
-            break;
-        case SDLK_ESCAPE:
-            /* On the password screen and in the options Esc goes back, in a video it ends the video */
-            if (bPassScreenDrawn != 0 && iPlayingLevel == LV_TITLE) {
-                WIN_ResumeGame();
-            }
-            else if (bVideoPlaying == 0 && iPlayingLevel != LV_GLUE3) {
-                WIN_RequestClose();
-                return;
-            }
-            break;
-        }
+    if (event->repeat != 0) {
+        return;
     }
-    KEY_Pressed(SYS_TranslateKey(event->keysym.sym),
-                event->repeat == 0 ? (int)event->keysym.scancode : SDL_SCANCODE_UNKNOWN);
+    switch (event->keysym.sym) {
+    case SDLK_F4:
+        VID_SetFullscreen(oSettings.set_bFullscreen == 0);
+        break;
+    case SDLK_F5:
+        VID_SetWindowSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        break;
+    case SDLK_F6:
+        VID_SetWindowSize(SCREEN_WIDTH * 2, SCREEN_HEIGHT * 2);
+        break;
+    case SDLK_RETURN:
+        if ((event->keysym.mod & KMOD_ALT) != 0) {
+            VID_SetFullscreen(oSettings.set_bFullscreen == 0);
+        }
+        break;
+    case SDLK_ESCAPE:
+        WIN_RequestClose();
+        break;
+    }
 }
 
 static void SYS_HandleEvent(const SDL_Event *event)
@@ -131,29 +63,17 @@ static void SYS_HandleEvent(const SDL_Event *event)
     case SDL_KEYDOWN:
         SYS_KeyDown(&event->key);
         break;
-    case SDL_KEYUP:
-        /* Letters of the cheat codes. Any other key ends the word */
-        M1_CheatKeyTyped(event->key.keysym.sym >= ' ' && event->key.keysym.sym <= '~' ? (char)event->key.keysym.sym
-                                                                                      : '\0');
-        break;
     case SDL_CONTROLLERDEVICEADDED:
         PAD_DeviceAdded(event->cdevice.which);
         break;
     case SDL_CONTROLLERDEVICEREMOVED:
         PAD_DeviceRemoved(event->cdevice.which);
         break;
-    case SDL_CONTROLLERBUTTONDOWN:
-        if (event->cbutton.button == SDL_CONTROLLER_BUTTON_START) {
-            WIN_TogglePause();
-        }
-        else {
-            PAD_ButtonPressed(event->cbutton.button);
-        }
-        break;
     case SDL_WINDOWEVENT:
         switch (event->window.event) {
         case SDL_WINDOWEVENT_FOCUS_GAINED:
             bInputActive = 1;
+            WIN_ResumeGame();
             break;
         case SDL_WINDOWEVENT_FOCUS_LOST:
             bInputActive = 0;
@@ -195,84 +115,56 @@ void SYS_Wait(void)
     }
 }
 
-/* For loops that show a picture in each round without WIN_FrameLimiter: 60 rounds per second. The original does not wait there and
-   runs as fast as the computer can draw */
-void WIN_WaitVblank(void)
+/* Number of the picture that the TV of a 3DO would show now */
+uint WIN_GetVblanks(void)
 {
-    static Uint32 uNextTime;
-    Uint32 now;
-    int early;
+    static Uint64 uStart;
+    Uint64 now;
 
     if (bTrace != 0) {
+        return uTraceVblanks;
+    }
+    now = SDL_GetPerformanceCounter();
+    if (uStart == 0) {
+        uStart = now;
+    }
+    return (uint)((now - uStart) * VBLANKS_PER_SECOND / SDL_GetPerformanceFrequency());
+}
+
+void WIN_WaitUntilVblank(uint vblank)
+{
+    if (bTrace != 0) {
+        /* No real time there: each test sees the same times */
+        if ((int)(vblank - uTraceVblanks) > 0) {
+            uTraceVblanks = vblank;
+        }
         return;
     }
-    now = SDL_GetTicks();
-    uNextTime += TIMER_TICK_MS;
-    early = (int)(uNextTime - now);
-    if (early > 0 && early <= TIMER_TICK_MS) {
-        SDL_Delay((Uint32)early);
-    }
-    else {
-        /* Late, or the first round of a loop */
-        uNextTime = now;
+    while ((int)(vblank - WIN_GetVblanks()) > 0 && bQuitGame == 0) {
+        SYS_Wait();
     }
 }
 
-/* 0x405120
-   30 frames per second. 0 = this frame is late, do not draw it */
-int WIN_FrameLimiter(void)
+void WIN_WaitVblanks(uint count)
 {
-    Uint32 now;
-    int late;
-
-    if (bTrace != 0) {
-        return 1;
-    }
-    now = SDL_GetTicks();
-    if (uNextFrameTime == 0) {
-        uNextFrameTime = now;
-        return 1;
-    }
-    uNextFrameTime += FRAME_TIME_MS;
-    late = (int)(now - uNextFrameTime);
-    /* More than 10 frames late: start counting again */
-    if (late > 10 * FRAME_TIME_MS) {
-        uNextFrameTime = now;
-        return 1;
-    }
-    /* More than one frame late: skip drawing */
-    if (late >= 0) {
-        return late < FRAME_TIME_MS;
-    }
-    /* Too early: wait */
-    SDL_Delay((Uint32)-late);
-    return 1;
+    WIN_WaitUntilVblank(WIN_GetVblanks() + count);
 }
 
-/* 0x4051D0
-   Pauses game and sound. The game draws one more frame, then GAME_WaitWhilePaused waits */
+/* Pauses game and sound: the window is in the background, or a question is open */
 void WIN_PauseGame(void)
 {
-    if (bGameActive == 0) {
-        return;
+    if (iPaused == 0) {
+        iPaused = 1;
+        AUD_Pause(true);
     }
-    if (iAppState == APP_GAME || iAppState == APP_END_SEQUENCE) {
-        iPaused = PAUSE_REQUESTED;
-    }
-    AUD_Pause(true);
-    bGameActive = 0;
 }
 
-/* 0x405240
-   Ends the pause */
 void WIN_ResumeGame(void)
 {
-    if (bGameActive != 0) {
-        return;
+    if (iPaused != 0) {
+        iPaused = 0;
+        AUD_Pause(false);
     }
-    iPaused = PAUSE_OFF;
-    AUD_Pause(false);
-    bGameActive = 1;
 }
 
 /* 0x405390
@@ -317,33 +209,49 @@ void GAME_Exit(void)
         VID_Close();
         SDL_Quit();
     }
-    SND_FreeSfxFile();
     exit(EXIT_SUCCESS);
 }
 
-/* Looks for the installed game: the folder from the command line or the settings, the current one, that of the program */
-static void SYS_FindGame(const char *folder)
+/* The game in this folder: the files of the disc, or an image with a usual name */
+static bool SYS_FindGameInFolder(const char *folder)
+{
+    static const char *const apszImages[] = {"gex.iso", "gex.bin", "gex.img", "Gex.iso", "Gex.bin", "GEX.ISO", "GEX.BIN"};
+    char path[1100];
+    int i;
+
+    if (SYS_FindGameFiles(folder)) {
+        return true;
+    }
+    for (i = 0; i < COUNT_OF(apszImages); i++) {
+        snprintf(path, sizeof(path), "%s/%s", folder, apszImages[i]);
+        if (SYS_FindGameFiles(path)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Looks for the game: the path from the command line or the settings, the current folder, that of the program */
+static void SYS_FindGame(const char *path)
 {
     char *programFolder;
     bool bFound;
 
-    if (folder != NULL) {
-        if (!SYS_FindGameFolder(folder)) {
-            ERR_Fatal("Gex is not installed in %s", folder);
+    if (path != NULL) {
+        if (!SYS_FindGameInFolder(path)) {
+            ERR_Fatal("This is not the 3DO version of Gex: %s", path);
         }
-        snprintf(oSettings.set_folder, sizeof(oSettings.set_folder), "%s", folder);
+        snprintf(oSettings.set_game, sizeof(oSettings.set_game), "%s", path);
         return;
     }
-    if ((oSettings.set_folder[0] != '\0' && SYS_FindGameFolder(oSettings.set_folder)) || SYS_FindGameFolder(".")) {
+    if ((oSettings.set_game[0] != '\0' && SYS_FindGameInFolder(oSettings.set_game)) || SYS_FindGameInFolder(".")) {
         return;
     }
     programFolder = SDL_GetBasePath();
-    bFound = programFolder != NULL && SYS_FindGameFolder(programFolder);
+    bFound = programFolder != NULL && SYS_FindGameInFolder(programFolder);
     SDL_free(programFolder);
     if (!bFound) {
-        ERR_Fatal(
-            "The files of the game are missing. Start this program in the folder of Gex, or with --folder and the "
-            "folder of Gex");
+        ERR_Fatal("The disc of Gex for the 3DO is missing. Start this program with an image of the disc: gex \"Gex.iso\"");
     }
 }
 
@@ -364,21 +272,17 @@ static int SYS_StartTrace(const char *arguments)
 
 int main(int argc, char *argv[])
 {
-    const char *folder;
+    const char *game;
     const char *trace;
     bool bSkipVideos;
     int level;
     int i;
 
-    folder = NULL;
+    game = NULL;
     bSkipVideos = false;
     level = LV_TITLE;
     for (i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--folder") == 0 && i + 1 < argc) {
-            i++;
-            folder = argv[i];
-        }
-        else if (strcmp(argv[i], "--skip-videos") == 0) {
+        if (strcmp(argv[i], "--skip-videos") == 0) {
             bSkipVideos = true;
         }
         else if (strcmp(argv[i], "--level") == 0 && i + 1 < argc) {
@@ -389,8 +293,12 @@ int main(int argc, char *argv[])
         else if (strcmp(argv[i], "--debug") == 0) {
             bShowDebugText = true;
         }
+        else if (argv[i][0] != '-' && game == NULL) {
+            game = argv[i];
+        }
         else {
-            printf("Usage: %s [--folder <folder of Gex>] [--skip-videos] [--level <number>] [--debug]\n", argv[0]);
+            printf("Usage: %s [<image of the disc, or folder with its files>] [--skip-videos] [--level <number>] [--debug]\n",
+                   argv[0]);
             return strcmp(argv[i], "--help") == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
         }
     }
@@ -415,20 +323,16 @@ int main(int argc, char *argv[])
     if (level < 0 || level >= NUM_LEVELS) {
         ERR_Fatal("The levels have the numbers 0 to %d", NUM_LEVELS - 1);
     }
-    SYS_FindGame(folder);
-    WIN_LoadGameStrings();
-    SND_LoadSfxFile();
-    pVram = calloc((size_t)VRAM_WIDTH * VRAM_HEIGHT, sizeof(*pVram));
-    if (pVram == NULL) {
-        ERR_Fatal("Not enough memory");
-    }
-    pDibBits = pVram;
+    SYS_FindGame(game);
+    CDIO_OpenFileSystem();
     if (trace == NULL) {
         VID_Open();
         PAD_Open();
         AUD_Open();
+        SND_Init();
     }
-    bGameActive = 1;
+    SYS_LoadGameTexts();
+    SAVE_Load();
     GAME_Main(bSkipVideos || oSettings.set_bVideos == 0, (E_LEVEL)level);
     GAME_Exit();
 }

@@ -181,7 +181,6 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     int nBurned;
     int x;
     int y;
-    int row;
     int savedX;
     int savedY;
     int savedXScale;
@@ -192,7 +191,8 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     if (frame == NULL) {
         return 0;
     }
-    plut = GOB_StartWorkPlut(obj);
+    plut = obj->gob_workPLUT;
+    obj->gob_plut = plut;
     obj->gob_yScale -= FIXED(1) / 256;
     if (obj->brn_nColours != MAX_BURNED_COLOURS) {
         obj->brn_nColours++;
@@ -220,7 +220,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     if (frame->gxfrm_images != NULL && frame->gxfrm_images[0] != NULL) {
         image = frame->gxfrm_images[0];
         nBurned = obj->brn_nColours;
-        ramp = apBurnPalettes[paletteSet] + obj->brn_step + PLUT_HEADER;
+        ramp = apBurnPalettes[paletteSet] + obj->brn_step;
         if (ramp[nBurned] == COLOUR_LIST_END) {
             /* The ramp is used up: the object is gone */
             if ((obj->gob_flags2 & OB2_KEEP_BURNED) == 0) {
@@ -228,22 +228,8 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
             }
             return 1;
         }
-        if (PLUT_KIND(image->gximg_plut) == PLUT_IS_16) {
-            plut[0] = 0;
-            for (i = 1; i < max(nBurned, 16); i++) {
-                plut[i] = i < nBurned ? ramp[i - 1] : image->gximg_plut[i];
-            }
-        }
-        else {
-            /* 256 colours: 8 rows of 32, the first colours of each row burn */
-            plut = &auBurnPlut[PLUT_HEADER];
-            PLUT_MarkAsNew(plut, PLUT_IS_256);
-            for (row = 0; row < 256; row += MAX_BURNED_COLOURS) {
-                for (i = 0; i < MAX_BURNED_COLOURS; i++) {
-                    plut[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
-                }
-            }
-            plut[0] = 0;
+        for (i = 0; i < NUM_PLUT_COLOURS; i++) {
+            plut[i] = i < nBurned ? ramp[i] : image->gximg_plut[i];
         }
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -443,7 +429,7 @@ void ElectricBreathDoit(Breath *obj)
                 spark->gob_xScale = FIXED(0.5);
                 spark->gob_yScale = FIXED(0.5);
                 spark->gob_angle = FIXED(1);
-                spark->gob_pixc = PIXC_SPARK;
+                spark->gob_pixc = PIXC_GLOW;
                 GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);
             }
             GOB_RemoveObject((GXObject *)obj);
@@ -486,12 +472,11 @@ void ShockedObjDraw(ShockedObj *obj)
     spark.gob_flags = 0;
     spark.gob_angle = 0;
     spark.gob_objectLoadData = pPlayerObjectLoadData;
-    spark.gob_pixc = PIXC_SPARK;
-    spark.gob_plut = &auShockPlutWhite[PLUT_HEADER];
+    spark.gob_plut = auShockPlutWhite;
     spark.gob_xScale = FIXED(1);
     spark.gob_yScale = FIXED(1);
     if (obj->shk_bInvert == 0) {
-        spark.gob_plut = &auShockPlutBlack[PLUT_HEADER];
+        spark.gob_plut = auShockPlutBlack;
     }
     /* A spark in the opposite colour */
     GOB_DisplayObject(&spark);
@@ -500,9 +485,9 @@ void ShockedObjDraw(ShockedObj *obj)
         obj->gob_plut = NULL;
     }
     else {
-        obj->gob_plut = &auShockPlutBlack[PLUT_HEADER];
+        obj->gob_plut = auShockPlutBlack;
         if (obj->shk_bInvert == 0) {
-            obj->gob_plut = &auShockPlutWhite[PLUT_HEADER];
+            obj->gob_plut = auShockPlutWhite;
         }
     }
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -799,7 +784,7 @@ void FrozenObjDraw(FrozenObj *obj)
     pixc = obj->gob_pixc;
     obj->gob_pixc = PIXC_GLOW;
     plut = obj->gob_plut;
-    obj->gob_plut = &auFrozenPlut[PLUT_HEADER];
+    obj->gob_plut = auFrozenPlut;
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     obj->gob_pixc = pixc;
     obj->gob_plut = plut;

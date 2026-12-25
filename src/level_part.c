@@ -1,11 +1,11 @@
-/* Parts of the level files (LEV).
+/* Parts of the level directories in the bigfile.
 
    The original reads a part into blocks of 8 KB and uses it in place: it turns the "block pointers" of the file into
    addresses with 32 bits. Here a part stays as it is in the file, and normal C structures are made from it. So the size of
    an address, the alignment and the byte order of the computer do not matter, and a damaged file cannot lead outside of the
    part.
 
-   A block pointer is a number of a block, an offset in it and bit 0 = 1. In this module and in the loaders "pos" is a
+   A block pointer is bit 31, the number of a block and an offset in it. In this module and in the loaders "pos" is a
    place in the part, counted from its start */
 #include "gex.h"
 
@@ -159,7 +159,7 @@ void *PART_AllocShared(LevelPart *part, E_PARTSTRUCT kind, uint pos, size_t size
     return entry->pen_struct;
 }
 
-/* Loads a part of an open file. NULL when the file does not have it: parts that are not used have less than a sector */
+/* Loads a part of a directory. NULL when the directory does not have it */
 LevelPart *PART_Load(CDIO_Directory *dir, int partNo)
 {
     LevelPart *part;
@@ -167,17 +167,15 @@ LevelPart *PART_Load(CDIO_Directory *dir, int partNo)
     uint size;
     int nBlocks;
 
-    data = CDIO_GetPart(dir, partNo, &size);
-    if (data == NULL || size < SECTOR_SIZE) {
+    data = CDIO_LoadPart(dir, partNo, &size);
+    if (data == NULL) {
         DEBUG_Printf("No file %d for this level!\n", partNo);
         return NULL;
     }
     part = RIMP_Malloc(sizeof(LevelPart));
     part->lpt_number = partNo;
     part->lpt_size = size;
-    /* A copy: the scripts of the level have variables in it */
-    part->lpt_data = RIMP_Malloc(size);
-    memcpy(part->lpt_data, data, size);
+    part->lpt_data = data;
     /* The part starts with room for a list of its blocks and 0. The first number behind it leads to everything else */
     nBlocks = (size + BLOCK_SIZE - 1) / BLOCK_SIZE;
     part->lpt_root = PART_Follow(part, (nBlocks + 1) * 4);
@@ -198,8 +196,6 @@ void PART_Free(LevelPart *part)
     }
     for (memory = part->lpt_memory; memory != NULL; memory = next) {
         next = memory->pme_next;
-        /* The texture cache notes its slots in the pictures and palettes */
-        DRAW_ForgetOwners(memory->pme_bytes, memory->pme_used * sizeof(MaxAlign));
         RIMP_Free(memory);
     }
     RIMP_Free(part->lpt_entries);

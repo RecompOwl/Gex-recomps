@@ -589,47 +589,50 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
 }
 
 /* 0x41A250
-   Sound at an object: volume and pan depend on its place on the screen */
-void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4)
+   Sound at an object: how loud it is on the left and right side depends on its place on the screen */
+void GOB_MakeSound(GXObject *obj, int snd, int volume, int priority)
 {
     int xOnScreen;
     int yOnScreen;
-    int pan;
     int dx;
+    int left;
+    int right;
+    int slot;
 
     xOnScreen = obj->gob_xpos - iCameraX;
     yOnScreen = obj->gob_ypos - iCameraY;
-    /* Silent when more than 96 px left, right or below or 64 px above the screen */
-    if (xOnScreen <= GEX_POS(-96) || xOnScreen >= GEX_POS(SCREEN_WIDTH + 96) || yOnScreen <= GEX_POS(-64) ||
+    /* Silent when more than 64 px left, right or above or 96 px below the screen */
+    if (xOnScreen <= GEX_POS(-64) || xOnScreen >= GEX_POS(SCREEN_WIDTH + 64) || yOnScreen <= GEX_POS(-64) ||
         yOnScreen >= GEX_POS(SCREEN_HEIGHT + 96)) {
         return;
     }
     dx = GEX_POS_PIXEL(xOnScreen - SCREEN_MIDDLE_X);
-    /* Off screen: 1 quieter for each pixel */
     if (dx <= -SCREEN_WIDTH / 2) {
-        volume += dx + SCREEN_WIDTH / 2;
-        /* Unlike on the right, a volume below 0 is not set to 0 here */
-        if (volume > 1280) {
-            volume = 128;
-        }
+        /* Off screen: only on this side */
+        left = SOUND_SIDE_FULL + (dx + SCREEN_WIDTH / 2) * 4;
+        right = 0;
     }
-    else if (dx >= SCREEN_WIDTH / 2) {
-        volume -= dx - SCREEN_WIDTH / 2;
-        if (volume < 0) {
-            volume = 0;
-        }
+    else if (dx < 0) {
+        /* BUG: just left of the middle the right side is almost silent and gets louder to the left edge */
+        left = SOUND_SIDE_FULL;
+        right = SOUND_SIDE_FULL - (dx + SCREEN_WIDTH / 2) * 2;
     }
-    /* In the middle unless less than 32 px from the edge or off screen */
-    pan = 0;
-    if (dx <= -(SCREEN_WIDTH / 2 - 32)) {
-        pan = dx + (SCREEN_WIDTH / 2 - 32);
+    else if (dx < SCREEN_WIDTH / 2) {
+        left = SOUND_SIDE_FULL - dx * 2;
+        right = SOUND_SIDE_FULL;
     }
-    else if (dx >= SCREEN_WIDTH / 2 - 32) {
-        pan = dx - (SCREEN_WIDTH / 2 - 32);
+    else {
+        left = 0;
+        right = SOUND_SIDE_FULL - (dx - SCREEN_WIDTH / 2) * 4;
     }
-    if (volume != 0) {
-        SND_PlaySound(snd, pan, 0, volume, unused4, 0);
+    left = min(max(left, 0), SOUND_SIDE_FULL);
+    right = min(max(right, 0), SOUND_SIDE_FULL);
+    /* Each object can have one sound with a loop */
+    slot = (int)(obj - paGXObjects) + 2;
+    if (slot < 2) {
+        slot = 1;
     }
+    SND_PlaySound(snd, left, right, volume, priority, slot);
 }
 
 /* 0x41A320
@@ -650,7 +653,7 @@ void GOB_MakeSoundDefault(GXObject *obj, int snd)
    Sound in the middle, at half of volume */
 void SND_PlaySound2D(int snd, int volume)
 {
-    SND_PlaySound(snd, 0, 0, volume >> 1, 64, 1000);
+    SND_PlaySound(snd, SOUND_SIDE_FULL, SOUND_SIDE_FULL, volume >> 1, 64, 1000);
 }
 
 /* A frame of an animation. NULL: no such frame */

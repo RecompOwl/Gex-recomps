@@ -661,7 +661,7 @@ byte *SCRIPT_AdjustPlut(byte *script, GXObject *obj)
     value = SCRIPT_ReadInt32(&script);
     frame = GOB_GetFrameNoFallback(obj);
     if (frame != NULL && frame->gxfrm_images != NULL && frame->gxfrm_images[0] != NULL) {
-        obj->gob_plut = &obj->gob_workPLUT[PLUT_HEADER];
+        obj->gob_plut = obj->gob_workPLUT;
         UTL_AdjustPLUT(frame->gxfrm_images[0]->gximg_plut, obj->gob_plut, hue, saturation, value);
     }
     return script;
@@ -1060,7 +1060,7 @@ byte *SCRIPT_ClearController(byte *script, GXObject *obj)
     /* This version has the buttons of one pad only. The last three buttons stay */
     held = (byte *)&abPadHeld + script[0] * PAD_BUTTONS_SIZE;
     pressed = (byte *)&abPadPressed + script[0] * PAD_BUTTONS_SIZE;
-    for (n = 0; n < (int)offsetof(PadButtons, extra12); n++) {
+    for (n = 0; n < (int)sizeof(PadButtons); n++) {
         held[n] = 0;
         pressed[n] = 0;
     }

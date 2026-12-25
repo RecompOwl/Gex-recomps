@@ -1,158 +1,220 @@
-/* Sound effects and voice. The files have samples with 8 bits; src/platform/audio.c mixes them */
+/* Sound effects and voice: samples with 8 bits, signed. The effects belong to the level. src/platform/audio.c mixes them */
 #include "gex.h"
 
-/* The voice clip that plays or was played last */
+/* The game has numbers for sounds from 0 on, but the first 64 are in no file */
+#define MAX_LEVEL_SOUNDS 300
+/* The rates in the files are parts of the output rate of the 3DO: 0x8000 = 44100 Hz */
+#define SFX_RATE_TO_HZ(rate) ((int)((int64_t)(rate) * 44100 / 0x8000))
+/* Loudest sound of a channel: half of the output, as on the 3DO */
+#define SFX_FULL_SIDE 256
+/* Header of a sound: rate (negative), size, start and end of the loop (-1 = none), then the samples */
+#define SND_HEADER_SIZE 16
+#define VOICE_PRIORITY 127
+#define NO_LOOP_ID (-1)
+
+typedef struct SfxVoice {
+    const signed char *sfv_samples;
+    int sfv_priority;
+    int sfv_loopId;
+} SfxVoice;
+
+static SoundData aLevelSounds[MAX_LEVEL_SOUNDS]; /* 0x85238 */
+static int nLevelSounds;
+static SfxVoice aSfxVoices[NUM_SFX_CHANNELS]; /* 0x844D4 */
+/* The voice clip that is loaded */
 static byte *pVoiceData;
+static SoundData oVoiceSound; /* 0x7CEE4 */
+static int iVoiceChannel;
 
-/* 0x4019A0
-   Only remembers the file number, SND_PlayVoiceBuffer reads the file later */
-int SND_LoadVoice(CDIO_Directory *dir, int fileNo, int buffer)
+static void SND_ReadHeader(SoundData *sound, const byte *header)
 {
-    aiStreamVoiceFile[buffer] = fileNo;
-    return 1;
+    sound->snd_rate = SFX_RATE_TO_HZ(-(int)UTL_ReadU32(header));
+    sound->snd_nSamples = UTL_ReadU32(header + 4);
+    sound->snd_loopStart = (int)UTL_ReadU32(header + 8);
+    sound->snd_loopEnd = (int)UTL_ReadU32(header + 12);
+    sound->snd_samples = (const signed char *)header + SND_HEADER_SIZE;
 }
 
-/* 0x4019C0
-   Always 1 */
-int SND_VoiceLoaded(void)
+/* Which channel plays a new sound: a free one, or one with a less important sound. -1 = none */
+static int SND_FindChannel(int priority)
 {
-    return 1;
+    int i;
+
+    for (i = 0; i < NUM_SFX_CHANNELS; i++) {
+        if (!AUD_IsPlaying(CHN_SFX + i)) {
+            return i;
+        }
+    }
+    for (i = 0; i < NUM_SFX_CHANNELS; i++) {
+        if (aSfxVoices[i].sfv_priority < priority) {
+            return i;
+        }
+    }
+    return -1;
 }
 
-/* 0x4019D0
-   Plays VFX\GEX%03d.VFX (8-bit mono, 22050 Hz) */
-static void SND_StartVoice(int fileNo)
+/* left and right: 0 to VOLUME_FULL. Returns the channel, -1 = everything else is more important */
+static int SND_StartSound(const SoundData *sound, int left, int right, int priority, int loopId)
 {
-    char szPath[32];
+    int channel;
+
+    channel = SND_FindChannel(priority);
+    if (channel >= 0) {
+        aSfxVoices[channel].sfv_samples = sound->snd_samples;
+        aSfxVoices[channel].sfv_priority = priority;
+        aSfxVoices[channel].sfv_loopId = loopId;
+        AUD_Play(CHN_SFX + channel, sound, left, right);
+    }
+    return channel;
+}
+
+/* 0x679C8
+   Loads a voice clip. The original loads it in the background */
+void SND_LoadVoice(CDIO_Directory *dir, int fileNo)
+{
     uint size;
 
-    AUD_Stop(CHN_VOICE);
-    free(pVoiceData);
-    snprintf(szPath, sizeof(szPath), "VFX/GEX%.3d.VFX", fileNo);
-    pVoiceData = SYS_LoadFile(szPath, &size);
-    if (pVoiceData != NULL) {
-        AUD_Play(CHN_VOICE, pVoiceData, size, STREAM_RATE, MUSIC_NO_LOOP, iVoiceVolume, 0);
+    if (bVoiceEnabled == 0 || bPlayingDemo != 0 || bTrace != 0) {
+        return;
     }
+    SND_FreeVoice();
+    pVoiceData = CDIO_LoadPart(dir, fileNo, &size);
+    if (pVoiceData == NULL || size < SND_HEADER_SIZE) {
+        SND_FreeVoice();
+        return;
+    }
+    SND_ReadHeader(&oVoiceSound, pVoiceData);
+    oVoiceSound.snd_nSamples = min(oVoiceSound.snd_nSamples, size - SND_HEADER_SIZE);
 }
 
-/* 0x401AD0
-   Plays the clip of this buffer. Not in demos and with speech off */
-void SND_PlayVoiceBuffer(int buffer)
+void SND_FreeVoice(void)
 {
-    if (bVoiceEnabled != 0 && bPlayingDemo == 0 && bTrace == 0 && aiStreamVoiceFile[buffer] != 0) {
-        SND_StartVoice(aiStreamVoiceFile[buffer]);
+    if (SND_VoiceFinished() == 0) {
+        AUD_Stop(CHN_SFX + iVoiceChannel);
+    }
+    RIMP_Free(pVoiceData);
+    pVoiceData = NULL;
+    iVoiceChannel = -1;
+}
+
+/* 0x67AD0
+   Plays the loaded clip. Not in demos and with speech off */
+void SND_StartVoice(void)
+{
+    int volume;
+
+    if (pVoiceData != NULL && bVoiceEnabled != 0 && bPlayingDemo == 0) {
+        volume = VOLUME_FULL / 2 * oSettings.set_nVoiceVolume / 100;
+        iVoiceChannel = SND_StartSound(&oVoiceSound, volume, volume, VOICE_PRIORITY, NO_LOOP_ID);
     }
 }
 
-/* 0x401B00
+/* 0x67CCC
    1 when no clip is playing or speech is off */
 int SND_VoiceFinished(void)
 {
-    return bVoiceEnabled == 0 || bPlayingDemo != 0 || !AUD_IsPlaying(CHN_VOICE);
+    if (pVoiceData == NULL || iVoiceChannel < 0 || bVoiceEnabled == 0 || bPlayingDemo != 0) {
+        return 1;
+    }
+    return aSfxVoices[iVoiceChannel].sfv_samples != oVoiceSound.snd_samples || !AUD_IsPlaying(CHN_SFX + iVoiceChannel);
 }
 
-/* 0x401B50
-   Plays a sound effect. unused3, unused5 and unused6 are never read */
-void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int unused6)
+/* 0x67D44
+   Reads the list of the sounds of a level. They stay where they are in the part */
+void SND_ConnectSfx(LevelPart *part, uint listPos)
 {
-    int dbVolume;
-    uint sndNo;
-
-    TRACE_Sound(snd, pan, volume);
-
-    /* This one is asked for all the time: only every 5th one plays */
-    if (snd == SFX_231) {
-        nSoundE7Skipped++;
-        if (nSoundE7Skipped != 5) {
-            return;
-        }
-        nSoundE7Skipped = 0;
-    }
-    if (iPlayingLevel == LV_SCIFI_SL69) {
-        /* Too many of them in this level */
-        if (snd == SFX_70) {
-            return;
-        }
-        if (snd == SFX_INVINCIBILITY) {
-            nSound7ASkipped++;
-            if (nSound7ASkipped != 3) {
-                return;
-            }
-            nSound7ASkipped = 0;
-        }
-    }
-    sndNo = snd - FIRST_SFX;
-    if (bSfxEnabled == 0 || sndNo >= COUNT_OF(apSfxData) || apSfxData[sndNo] == NULL) {
-        return;
-    }
-    /* In 1/100 dB: SFX_FULL_VOLUME = as set in the options, 0 = 20 dB quieter; below -50 dB nothing plays */
-    dbVolume = iSfxVolume + (volume - SFX_FULL_VOLUME) * 2000 / 128;
-    if (dbVolume <= -5000) {
-        return;
-    }
-    /* 8 sounds at a time: a new one cuts off the oldest.
-       pan -128 to 128: left to right, the other side is up to 20 dB quieter */
-    AUD_Play(CHN_SFX + iNextSfxBuffer, apSfxData[sndNo], anSfxSize[sndNo], SFX_RATE, MUSIC_NO_LOOP, dbVolume,
-             pan * 2000 / 128);
-    iNextSfxBuffer = (iNextSfxBuffer + 1) % NUM_SFX_CHANNELS;
-}
-
-/* Volume in 1/100 dB for a percentage: 100 percent = 0 dB, each percent less = 0.25 dB quieter */
-static int SND_PercentToVolume(int percent)
-{
-    return percent == 0 ? VOLUME_SILENT : (percent - 100) * 25;
-}
-
-/* 0x401F20
-   Loads all sound effects (SFX\GEX.SFX, 8-bit mono, 11025 Hz) into memory; the sizes are in the program
-   (anSfxSize) */
-void SND_LoadSfxFile(void)
-{
-    uint size;
+    const byte *header;
     uint pos;
-    size_t i;
+    uint size;
+    int i;
 
-    pSfxFile = SYS_LoadFile("SFX/GEX.SFX", &size);
-    if (pSfxFile == NULL) {
+    nLevelSounds = PART_CountPointers(part, listPos);
+    if (nLevelSounds > MAX_LEVEL_SOUNDS) {
+        ERR_Fatal("Too many sound effects!");
+    }
+    for (i = 0; i < nLevelSounds; i++) {
+        pos = PART_Follow(part, listPos + i * 4);
+        header = PART_GetBytes(part, pos, SND_HEADER_SIZE);
+        memset(&aLevelSounds[i], 0, sizeof(aLevelSounds[i]));
+        if ((int)UTL_ReadU32(header) >= 0) {
+            /* This level does not have it */
+            continue;
+        }
+        size = UTL_ReadU32(header + 4);
+        PART_GetBytes(part, pos + SND_HEADER_SIZE, size);
+        SND_ReadHeader(&aLevelSounds[i], header);
+    }
+}
+
+/* 0x67F40
+   Forgets the sounds of the level, before it is freed */
+void SND_FreeSfx(void)
+{
+    int i;
+
+    for (i = 0; i < NUM_SFX_CHANNELS; i++) {
+        if (i != iVoiceChannel || SND_VoiceFinished() != 0) {
+            AUD_Stop(CHN_SFX + i);
+        }
+    }
+    nLevelSounds = 0;
+}
+
+/* 0x68014
+   Plays a sound effect. left, right: 0-256. volume: 0-128. A sound with a loop goes on for half a second; to go on longer it
+   has to be started again and again with the same loopId */
+void SND_PlaySound(int snd, int left, int right, int volume, int priority, int loopId)
+{
+    const SoundData *sound;
+    int i;
+
+    TRACE_Sound(snd, left - right, volume);
+    if (bSfxEnabled == 0) {
         return;
     }
-    pos = 0;
-    for (i = 0; i < COUNT_OF(apSfxData); i++) {
-        apSfxData[i] = pos + anSfxSize[i] <= size ? pSfxFile + pos : NULL;
-        pos += anSfxSize[i];
+    if (snd < FIRST_SFX || snd >= FIRST_SFX + nLevelSounds) {
+        DEBUG_Printf("Error: Sound effect out of range #%d\n", snd);
+        return;
     }
+    sound = &aLevelSounds[snd - FIRST_SFX];
+    if (sound->snd_samples == NULL) {
+        DEBUG_Printf("ERROR: Sound #%d is not loaded!\n", snd);
+        return;
+    }
+    volume = volume * oSettings.set_nSfxVolume / 100;
+    left = left * volume * (VOLUME_FULL / 2 / SFX_FULL_SIDE / SFX_FULL_VOLUME);
+    right = right * volume * (VOLUME_FULL / 2 / SFX_FULL_SIDE / SFX_FULL_VOLUME);
+    if (sound->snd_loopStart < 0) {
+        SND_StartSound(sound, left, right, priority, NO_LOOP_ID);
+        return;
+    }
+    for (i = 0; i < NUM_SFX_CHANNELS; i++) {
+        if (aSfxVoices[i].sfv_loopId == loopId && AUD_IsPlaying(CHN_SFX + i)) {
+            AUD_KeepLoop(CHN_SFX + i);
+            AUD_SetVolume(CHN_SFX + i, left, right);
+            return;
+        }
+    }
+    SND_StartSound(sound, left, right, priority, loopId);
 }
 
-/* 0x401F90
-   Frees the sound effects */
-void SND_FreeSfxFile(void)
-{
-    free(pSfxFile);
-    pSfxFile = NULL;
-    memset(apSfxData, 0, sizeof(apSfxData));
-}
-
-/* 0x401FB0
-   Applies the volume settings */
+/* 0x6757C
+   Applies the settings */
 void SND_Init(void)
 {
     if (bTrace != 0) {
         return;
     }
-    iSfxVolume = SND_PercentToVolume(oSettings.set_nSfxVolume);
-    iVoiceVolume = SND_PercentToVolume(oSettings.set_nVoiceVolume);
-    iMusicVolume = SND_PercentToVolume(oSettings.set_nMusicVolume);
     bSfxEnabled = oSettings.set_bSfx;
     bVoiceEnabled = oSettings.set_bVoice;
     bMusicEnabled = oSettings.set_bMusic;
 }
 
-/* 0x402080
+/* 0x675C0
    Stops all sounds and closes the sound device */
 void SND_Shutdown(void)
 {
     AUD_Close();
-    free(pVoiceData);
-    pVoiceData = NULL;
+    SND_FreeVoice();
     SND_FreeMusic();
 }

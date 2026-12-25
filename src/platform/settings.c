@@ -1,4 +1,4 @@
-/* The settings: a text file with "name = value" lines. The original keeps them in the registry of Windows */
+/* The settings: a text file with "name = value" lines. They are separate from the options of the game, which are in the saved game */
 #include "gex.h"
 
 #include <SDL.h>
@@ -8,12 +8,12 @@
 
 #define DEFAULT_SFX_VOLUME 100
 #define DEFAULT_VOICE_VOLUME 100
-#define DEFAULT_MUSIC_VOLUME 80
+#define DEFAULT_MUSIC_VOLUME 100
 
 Settings oSettings = {
     .set_bFullscreen = 0,
     .set_windowWidth = SCREEN_WIDTH * 3,
-    .set_windowHeight = PICTURE_HEIGHT * 3,
+    .set_windowHeight = SCREEN_HEIGHT * 3,
     .set_bSmooth = 0,
     .set_bPauseInBackground = 1,
     .set_bVideos = 1,
@@ -23,12 +23,24 @@ Settings oSettings = {
     .set_nSfxVolume = DEFAULT_SFX_VOLUME,
     .set_nVoiceVolume = DEFAULT_VOICE_VOLUME,
     .set_nMusicVolume = DEFAULT_MUSIC_VOLUME,
-    .set_aKeys = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_X,
-                  SDL_SCANCODE_Z, SDL_SCANCODE_C, SDL_SCANCODE_V},
-    .set_aPadButtons = {[BIND_JUMP] = SDL_CONTROLLER_BUTTON_A,
-                        [BIND_WHIP] = SDL_CONTROLLER_BUTTON_X,
-                        [BIND_LASH] = SDL_CONTROLLER_BUTTON_B,
-                        [BIND_RUN] = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
+    .set_aKeys = {[BIND_UP] = SDL_SCANCODE_UP,
+                  [BIND_DOWN] = SDL_SCANCODE_DOWN,
+                  [BIND_LEFT] = SDL_SCANCODE_LEFT,
+                  [BIND_RIGHT] = SDL_SCANCODE_RIGHT,
+                  [BIND_A] = SDL_SCANCODE_C,
+                  [BIND_B] = SDL_SCANCODE_Z,
+                  [BIND_C] = SDL_SCANCODE_X,
+                  [BIND_X] = SDL_SCANCODE_BACKSPACE,
+                  [BIND_P] = SDL_SCANCODE_RETURN,
+                  [BIND_L] = SDL_SCANCODE_V,
+                  [BIND_R] = SDL_SCANCODE_B},
+    .set_aPadButtons = {[BIND_A] = SDL_CONTROLLER_BUTTON_B,
+                        [BIND_B] = SDL_CONTROLLER_BUTTON_X,
+                        [BIND_C] = SDL_CONTROLLER_BUTTON_A,
+                        [BIND_X] = SDL_CONTROLLER_BUTTON_BACK,
+                        [BIND_P] = SDL_CONTROLLER_BUTTON_START,
+                        [BIND_L] = SDL_CONTROLLER_BUTTON_LEFTSHOULDER,
+                        [BIND_R] = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
 };
 
 typedef struct NumberSetting {
@@ -41,7 +53,7 @@ typedef struct NumberSetting {
 static const NumberSetting aNumberSettings[] = {
     {"fullscreen", &oSettings.set_bFullscreen, 0, 1},
     {"window_width", &oSettings.set_windowWidth, SCREEN_WIDTH / 2, 16384},
-    {"window_height", &oSettings.set_windowHeight, PICTURE_HEIGHT / 2, 16384},
+    {"window_height", &oSettings.set_windowHeight, SCREEN_HEIGHT / 2, 16384},
     {"smooth_scaling", &oSettings.set_bSmooth, 0, 1},
     {"pause_in_background", &oSettings.set_bPauseInBackground, 0, 1},
     {"videos", &oSettings.set_bVideos, 0, 1},
@@ -53,23 +65,33 @@ static const NumberSetting aNumberSettings[] = {
     {"music_volume", &oSettings.set_nMusicVolume, 0, 100},
 };
 
-static const char *const apszBindingNames[NUM_BINDINGS] = {"up",   "down", "left", "right",
-                                                           "jump", "whip", "lash", "run"};
+#define SETTINGS_FILE_NAME "gex3do.ini"
 
-static FILE *SYS_OpenSettings(const char *mode)
+static const char *const apszBindingNames[NUM_BINDINGS] = {"up", "down", "left", "right", "a", "b",
+                                                           "c",  "x",    "p",    "l",     "r"};
+
+/* Opens a file in the folder of the user for this program */
+FILE *SYS_OpenUserFile(const char *name, const char *mode)
 {
     char path[1100];
     char *folder;
-    FILE *file;
 
     folder = SDL_GetPrefPath("", "GexDecomp");
     if (folder == NULL) {
         return NULL;
     }
-    snprintf(path, sizeof(path), "%s%s", folder, "gex.ini");
+    snprintf(path, sizeof(path), "%s%s", folder, name);
     SDL_free(folder);
-    file = fopen(path, mode);
-    return file;
+    return fopen(path, mode);
+}
+
+/* Call it after a file in the folder of the user has been written */
+void SYS_UserFilesChanged(void)
+{
+#ifdef __EMSCRIPTEN__
+    /* The page keeps this folder in the browser */
+    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function() {}););
+#endif
 }
 
 /* Rest of the text behind the start, NULL when it starts with something else */
@@ -88,8 +110,8 @@ static void SYS_ApplySetting(const char *name, const char *value)
     int number;
     size_t i;
 
-    if (strcmp(name, "folder") == 0) {
-        snprintf(oSettings.set_folder, sizeof(oSettings.set_folder), "%s", value);
+    if (strcmp(name, "game") == 0) {
+        snprintf(oSettings.set_game, sizeof(oSettings.set_game), "%s", value);
         return;
     }
     for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
@@ -142,7 +164,7 @@ void SYS_LoadSettings(void)
     char *value;
     FILE *file;
 
-    file = SYS_OpenSettings("r");
+    file = SYS_OpenUserFile(SETTINGS_FILE_NAME, "r");
     if (file == NULL) {
         return;
     }
@@ -161,12 +183,12 @@ void SYS_SaveSettings(void)
     FILE *file;
     size_t i;
 
-    file = SYS_OpenSettings("w");
+    file = SYS_OpenUserFile(SETTINGS_FILE_NAME, "w");
     if (file == NULL) {
         return;
     }
     fprintf(file, "# Settings of Gex. The names of keys and gamepad buttons are those of SDL\n");
-    fprintf(file, "folder = %s\n", oSettings.set_folder);
+    fprintf(file, "game = %s\n", oSettings.set_game);
     for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
         fprintf(file, "%s = %d\n", aNumberSettings[i].nse_name, *aNumberSettings[i].nse_value);
     }
@@ -178,8 +200,5 @@ void SYS_SaveSettings(void)
                 SDL_GameControllerGetStringForButton((SDL_GameControllerButton)oSettings.set_aPadButtons[i]));
     }
     fclose(file);
-#ifdef __EMSCRIPTEN__
-    /* The page keeps this folder in the browser */
-    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function() {}););
-#endif
+    SYS_UserFilesChanged();
 }

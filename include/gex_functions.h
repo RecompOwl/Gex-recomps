@@ -5,41 +5,34 @@
 #include "gex_types.h"
 
 /* sound.c */
-int SND_LoadVoice(CDIO_Directory *dir, int fileNo, int buffer);
-int SND_VoiceLoaded(void);
-void SND_PlayVoiceBuffer(int buffer);
+void SND_LoadVoice(CDIO_Directory *dir, int fileNo);
+void SND_FreeVoice(void);
+void SND_StartVoice(void);
 int SND_VoiceFinished(void);
-void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int unused6);
-void SND_LoadSfxFile(void);
-void SND_FreeSfxFile(void);
+void SND_ConnectSfx(LevelPart *part, uint listPos);
+void SND_FreeSfx(void);
+void SND_PlaySound(int snd, int left, int right, int volume, int priority, int loopId);
 void SND_Init(void);
 void SND_Shutdown(void);
 
-/* gpu_clut.c */
-ushort *GPU_GetShadedClut(uchar r, uchar g, uchar b, int clut, int count);
-
 /* music.c */
+void SND_FreeMusic(void);
 int SND_SetMusicTrack(int track);
 int SND_MusicFinished(void);
-int SND_MusicReady(void);
-void SND_FreeMusic(void);
-void SND_PlayMusicTrack(int bLoop);
+int SND_IsMusicQueued(void);
+void SND_SetMusicVolume(int volume);
 void SND_ResumeMusic(void);
 void SND_StartLevelMusic(void);
 void SND_StopMusic(void);
-
-/* cdio.c */
-void CDIO_CloseDirectory(CDIO_Directory *dir);
-void CDIO_OpenDirectory(CDIO_Directory *dir, int fileNo);
-byte *CDIO_GetPart(CDIO_Directory *dir, int partNo, uint *pSize);
 
 /* memory.c */
 void *RIMP_Malloc(size_t size);
 void RIMP_Free(void *mem);
 void RIMP_FreeAll(void);
 
-/* cheats.c */
-void M1_CheatKeyTyped(char key);
+/* codes.c */
+int CheckInputCodes(uint bits, InputCodes *codes);
+void ClearInputCodes(InputCodes *codes);
 
 /* gxdata.c */
 void GOB_LoadGXData(void);
@@ -52,7 +45,6 @@ void M1_StopLevelMusic(int bForce);
 void OBI_SetIntroDistance(int distance);
 void M1_ResetCameraAndPlayerState(M1Level *lev);
 void M1_HandleCheatCodes(void);
-void GFX_ClearFrame(void);
 int M1_PlayLevel(M1Level *levDataPtr);
 void M1_ExitLevel(M1Level *lev);
 void M1_OpenLevelDirectories(void);
@@ -72,27 +64,23 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel);
 void GAME_WaitWhilePaused(void);
 
 /* menu.c */
+void MNU_ResetPadMap(void);
 void MNU_SaveAndResetPadMap(void);
 void MNU_RestorePadMap(void);
 void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved);
 void MnuZoomTransitionDoit(MnuZoom *obj);
 void MnuZoomTransitionDraw(MnuZoom *obj);
-void SaveScreenItemInit(GXObject *obj, int bRemoved);
-void SaveScreenItemDoit(GXObject *obj);
-void SaveScreenItemDraw(GXObject *obj);
 void MNU_AdvanceTextColor(int amount);
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text, MenuItem *obj);
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
 MenuItem *MNU_FindItem(int id);
-void SaveScreenPanelInit(GXObject *obj, int bRemoved);
-void SaveScreenPanelDoit(GXObject *obj);
-void SaveScreenPanelDraw(GXObject *obj);
 int MNU_TextCommand(int id, uint uCommands);
 void MenuItemInit(MenuItem *item, int bRemoved);
 void MenuItemDoit(GXObject *obj);
 void MNU_DrawTextObject(MenuItem *obj);
 
 /* options.c */
+void MenuItemInitButton(MenuItem *item);
 void OptionsScreenInit(OptionsScreen *obj, int bRemoved);
 void OptionsScreenDoit(OptionsScreen *obj);
 void OptionsSelectItem(OptionsScreen *obj, int id);
@@ -123,12 +111,10 @@ void MNU_UnimpMenu(GXObject *obj);
 void MNU_PrintPassScreen(TitleScreen *obj);
 void MNU_TitleDrawGex(TitleScreen *obj);
 void MNU_TitleDrawLogo(TitleScreen *obj);
-void MNU_StirRandom(void);
+void MNU_StirRandom(TitleScreen *obj);
 void StaticPanelInit(StaticPanel *obj, int bRemoved);
 void StaticPanelDoit(StaticPanel *obj);
 void StaticPanelDraw(StaticPanel *obj);
-void MNU_DrawPasswordEntry(MenuItem *item);
-void MNU_DrawPasswordHelp(MenuItem *obj);
 
 /* gob_data.c */
 ObjPath *PART_ConvertPath(LevelPart *part, uint pos);
@@ -410,7 +396,7 @@ void GOB_DisplayFrameAt(GXObject *obj, int group, int index, int x, int y);
 int GOB_CheckLandingHere(GXObject *obj);
 int GOB_CheckLanding(GXObject *obj, int yOffset);
 int GOB_GlueToContour(M1Level *lev, GXObject *obj);
-void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4);
+void GOB_MakeSound(GXObject *obj, int snd, int volume, int priority);
 void GOB_MakeSoundHalfVolume(GXObject *obj, int snd, int volume);
 void GOB_MakeSoundDefault(GXObject *obj, int snd);
 void SND_PlaySound2D(int snd, int volume);
@@ -701,16 +687,21 @@ uint UTL_ReadU32(const byte *data);
 void UTL_WriteU32(byte *data, uint value);
 int UTL_Rand(void);
 
-/* password.c */
-void M1_MakePassword(char *password);
-int M1_ApplyPassword(char *password);
-int PASS_Check(char *password);
-void PASS_SetChecksum(char *password);
-void PASS_PutBits(byte *pBits, int value, int bitPos, int nBits);
-int PASS_GetBits(byte *pBits, int bitPos, int nBits);
-void PASS_Encode(char *text, byte *pBits, int nBits);
-int PASS_Decode(byte *pBits, char *text);
-void M1_StartFromPassword(void);
+/* save.c */
+void SAVE_Load(void);
+void SAVE_Store(int bCurrentGame);
+void SAVE_GetRemoteCounts(int *counts);
+void SAVE_CopySlot(int from, int to);
+void SAVE_ClearSlot(int slot);
+void SAVE_UseSlot(int slot);
+
+/* save_screen.c */
+void SaveScreenItemInit(SaveItem *item, int bRemoved);
+void SaveScreenItemDoit(SaveItem *item);
+void SaveScreenItemDraw(SaveItem *item);
+void SaveScreenPanelInit(SavePanel *panel, int bRemoved);
+void SaveScreenPanelDoit(SavePanel *panel);
+void SaveScreenPanelDraw(SavePanel *panel);
 
 /* map.c */
 void MapTvInit(MapTv *obj, int bRemoved);
@@ -951,7 +942,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script);
 void SCRIPT_Error(char *message);
 
 /* rez_effect.c */
-void GOB_DisplayObjectAutoScaled(GXObject *obj);
 void RezInit(GXObject *obj);
 void RezInDraw2(GXObject *obj);
 void RezInDraw(GXObject *obj);
@@ -1099,113 +1089,18 @@ void PortalDoorInit(PortalDoor *obj, int bRemoved);
 void SineMoveDoit(SineMover *obj);
 void SineMoveInit(SineMover *obj, int bRemoved);
 
-/* gfx.c */
-void GFX_StartCelLists(void);
-void GFX_InitCelLists(void);
-void GFX_CloseBackgroundCelList(void);
-void GFX_RenderFrame(int bDraw);
-
-/* draw_cache.c */
-void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pixc, uint flipFlags, short interpDx, short interpDy);
-uint DRAW_PixcToRGB(uint pixc);
-void DRAW_CacheInit(void);
-void DRAW_CacheClear(int bResetAll);
-DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image);
-void DRAW_UnpackImage(byte *dst, uint size, const byte *src, uint srcSize);
-void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, const byte *pixels, uint size, int depth);
-DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image);
-void DRAW_ClearOverlappingSlots(RectT *rect, int bForever);
-void DRAW_AllocStaticVram(RectT *rect);
-ushort DRAW_CacheClut(ushort *plut);
-void DRAW_ForgetOwners(const void *mem, size_t size);
-
-/* gfx_frame.c */
-void GFX_InitStaticNoise(void);
-void GFX_Init(void);
-void GFX_OpenGraphics(void);
-void GFX_CloseGraphics(void);
-void GFX_DrawBackground(uint rgb555);
-void GFX_FlipBuffers(void);
-void GFX_PresentFrame(int bFlip);
-void GFX_ShowBannerOnce(void);
-void GFX_DrawPauseOverlay(void);
-void GFX_DrawBanner(void);
-void GFX_ClearFrameBuffer(void);
-void GFX_BlitToWindow(void);
-
-/* fade.c */
-void PAL_StepFade(void);
-void PAL_ResetFade(void);
-int PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int minB, int maxB);
-void PAL_WaitForFade(void);
-
-/* text.c */
-void TXT_LoadFont(FONTType *font, int fileNo);
-void TXT_DrawPrint(char *str);
-void TXT_DrawPrintP(int x, int y, char *txt);
-void TXT_DrawPrintFP(int x, int y, char *txt, ...);
-int TXT_PixelLength(char *text);
-
 /* tilemap.c */
-void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY);
-void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y);
+void RM_DrawVisibleScreens(RM_Map *map, M1Tile *tiles, int camX, int camY);
 M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y);
 ushort *RM_GetCellAt(RM_Map *map, uint x, uint y);
 void RM_LinkLoPriCels(void);
 void RM_LinkHiPriCels(void);
-void RM_LoadTextures(LevelPart *part);
-void RM_ExtraResolve(CD_UIMAGE *image);
-void RM_ClearTexInfoTable(void);
 
 /* transition.c */
+void GFX_TilesFlyApart(void);
 void M1_LevelTransition(void);
 void M1_TransitionWipe(void);
 void M1_TransitionGexAnim(void);
-
-/* gob_textures.c */
-void PAR_DrawParaObject(ParaObject *obj, int x, int y);
-int DRAW_LoadTexCells(LevelPart *part, uint setPos, DrawTexInfo *table, int nMax, int nCells);
-void GOB_LoadTextures(LevelPart *part);
-bool GOB_ExtraResolve(CD_UIMAGE *image);
-void GOB_ClearTexInfoTable(void);
-
-/* gob_draw.c */
-void DRAW_InitPrimBuffer(void);
-void GOB_DisplayObjectScaleAndRotate(GXObject *obj);
-int UTL_FixedMul(int a, int b);
-void UTL_RotatePoint(int *x, int *y, int angle);
-void GOB_DisplayObjectScaled(GXObject *obj);
-void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3);
-void RezzifyPLUT(ushort *plut);
-void GOB_RezzifyObject(GXObject *obj);
-void GOB_DisplayObject(GXObject *obj);
-void DrawARect(void *cel, int x, int y, int w, int h, uint rgb555, uint pixc);
-
-/* text_format.c */
-char *TXT_FormatString(char *dest, char *src, va_list args);
-char *TXT_NumberToString(uint value, char *buffer, uint base);
-
-/* gpu.c */
-void ResetGraph(void);
-void DrawPrim(P_TAG *prim);
-void GFX_DrawCelList(P_TAG *list);
-void GFX_CopyBlockToVram(RectT *rect, const void *srcPixels);
-void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage);
-void GPU_DrawSprt_4bpp(SPRT *prim);
-void GPU_DrawSprt_8bpp(SPRT *prim);
-void GPU_DrawSprt_16bpp(SPRT *prim);
-void GPU_DrawSprtSemi_4bpp(SPRT *prim);
-void GPU_DrawSprtSemi_8bpp(SPRT *prim);
-void GPU_DrawSprtSemi_16bpp(SPRT *prim);
-void GPU_DrawTile(int x, int y, int w, int h, ushort colour, int bSemi);
-
-/* gpu_poly.c */
-void GPU_DrawPolyFT4_8bpp(POLY_FT4 *prim, int bSemi);
-void GPU_DrawTexSpan_8bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi);
-void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi);
-void GPU_DrawTexSpan_16bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi);
-void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi);
-void GPU_DrawTexSpan_4bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi);
 
 /* level_part.c */
 byte *PART_GetBytes(LevelPart *part, uint pos, uint size);
@@ -1230,5 +1125,58 @@ void GOB_StartLoadIdleAnims(int part);
 int GOB_PollIdleAnimsLoad(void);
 void GOB_FreeIdleAnims(void);
 void GOB_LoadIdleAnims(int part);
+
+/* cdio.c */
+void CDIO_OpenFileSystem(void);
+void CDIO_CloseDirectory(CDIO_Directory *dir);
+void CDIO_OpenDirectory(CDIO_Directory *root, CDIO_Directory *dir, int fileNo);
+uint CDIO_GetPartSize(CDIO_Directory *dir, int partNo);
+bool CDIO_ReadPart(CDIO_Directory *dir, int partNo, uint pos, byte *buffer, uint size);
+byte *CDIO_LoadPart(CDIO_Directory *dir, int partNo, uint *pSize);
+
+/* gob_draw.c */
+GexCel *CEL_Add(int x, int y);
+void GOB_AddObjectCels(GXObject *obj);
+void GOB_DisplayObject(GXObject *obj);
+void GOB_DisplayObjectScaleAndRotate(GXObject *obj);
+void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3);
+void GOB_AddImageCel(GXObject *obj, int group, int index, int image, int x, int y, uint pixc);
+void PAR_DrawParaObject(ParaObject *obj, int x, int y);
+void RezzifyPLUT(ushort *plut);
+void GOB_RezzifyObject(GXObject *obj);
+void DrawARect(int x, int y, int w, int h, uint rgb555, uint pixc);
+void UTL_RotateCelList(int cx, int cy, int xFromX, int xFromY, int yFromY, int yFromX);
+void UTL_MoveCelList(int dx, int dy);
+
+/* gfx.c */
+void GFX_OpenGraphics(void);
+ushort *GFX_GetBackScreen(void);
+ushort *GFX_GetFrontScreen(void);
+void GFX_SetScreenColours(const uint *colours, bool bBoth);
+void GFX_UpdateWindow(void);
+void GFX_ShowScreen(int screen);
+void GFX_PresentFrame(void);
+void CEL_DrawCels(void);
+void GFX_InitStaticNoise(void);
+void GFX_DrawBackground(uint rgb555);
+void GFX_StartScreenCopy(void);
+byte *GFX_LoadBackImage(CDIO_Directory *dir, int fileNo);
+void GFX_CopyImageToScreen(const byte *image);
+void GFX_FadeToBlack(int nVblanks);
+void GFX_FadeFromBlack(int nVblanks);
+
+/* fade.c */
+void PAL_SetIdentity(void);
+void PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int minB, int maxB);
+void PAL_StartHsvFade(int fadeInTime, int hue, int saturation, int value);
+void PAL_UpdateFade(void);
+void PAL_WaitForFade(void);
+
+/* text.c */
+void TXT_LoadFont(FONTType *font, int fileNo);
+void TXT_DrawPrint(const char *str, uint pixc);
+void TXT_DrawPrintP(int x, int y, const char *txt, uint pixc);
+void TXT_DrawPrintFP(int x, int y, const char *txt, ...) PRINTF_LIKE(3, 4);
+int TXT_PixelLength(const char *text);
 
 #endif

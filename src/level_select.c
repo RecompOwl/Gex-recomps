@@ -3,25 +3,21 @@
 /* Rows on the screen, the selected one in the middle */
 #define VISIBLE_ROWS 9
 #define ROW_HEIGHT GEX_POS(8)
-#define LIST_X GEX_POS(24)
-#define LIST_Y GEX_POS(140)
+#define LIST_X GEX_POS(32)
+#define LIST_Y GEX_POS(148)
 /* Left and right move by that many rows */
 #define FAST_STEP 7
 
-/* Jump starts, tail exits, up/down/left/right move. 1 = done */
+/* Any button starts, stop exits, up/down/left/right move. 1 = done */
 static int LevelSelectHandlePad(LevelSelectEntry *entries, int nLevels)
 {
-    if (abPadHeld.jump != 0) {
+    if (abPadHeld.tongue != 0 || abPadHeld.tail != 0 || abPadHeld.jump != 0 || abPadHeld.pause != 0) {
         /* Start the level through its load scene */
         iGameMode = GM_LOAD_SCENE;
         return 1;
     }
-    if (abPadHeld.tail != 0 || bNewGameRequested != 0) {
+    if (abPadHeld.stop != 0) {
         iGameMode = GM_END;
-        bNewGameRequested = 0;
-        bLevelSelectMode = 0;
-        iLevelSelectMenu = 0;
-        bProgressCheatUsed = 0;
         return 1;
     }
     if (abPadPressed.up != 0) {
@@ -61,10 +57,7 @@ void GAME_ModeLevelSelect(void)
     GXObject backObj;
     int nLevels;
     int row;
-    int selected;
-    int bSkipDraw;
     int bDone;
-    byte blink = 0;
     int i;
 
     entries = apLevelSelectLists[iLevelSelectMenu];
@@ -74,26 +67,23 @@ void GAME_ModeLevelSelect(void)
     iCameraY = 0;
     iCameraXFloored = 0;
     iCameraYFloored = 0;
-    M1_StopLevelMusic(1);
     memset(&backObj, 0, sizeof(backObj));
-    DRAW_CacheClear(1);
     GOB_LoadGXData();
     while (GOB_ResolveLoadObject() == 0) {
     }
     /* Background picture */
     memset(&backDir, 0, sizeof(backDir));
-    CDIO_OpenDirectory(&backDir, GFILE_LEVEL_SELECT);
+    CDIO_OpenDirectory(pRootDirectory, &backDir, GFILE_LEVEL_SELECT);
     backPart = PART_Load(&backDir, 1);
     CDIO_CloseDirectory(&backDir);
-    backObj.gob_flags2 |= OB2_NO_INTERPOLATION;
     if (backPart != NULL) {
         backObj.gob_objectLoadData = GOB_ResolveObjectData(backPart, PART_Follow(backPart, backPart->lpt_root));
     }
-    PAL_ResetFade();
+    GFX_FadeFromBlack(2);
     do {
+        WIN_WaitVblanks(1);
         GXINP_ReadPads();
-    } while (abPadHeld.pause != 0);
-    GFX_ClearFrame();
+    } while (abPadHeld.pause != 0 && bQuitGame == 0);
     do {
         row = iLevelSelectRow - VISIBLE_ROWS / 2;
         if (row < 0) {
@@ -104,12 +94,7 @@ void GAME_ModeLevelSelect(void)
         if (iLevelSelectRow >= nLevels) {
             iLevelSelectRow -= nLevels;
         }
-        selected = row + VISIBLE_ROWS / 2;
-        if (selected >= nLevels) {
-            selected -= nLevels;
-        }
-        DrawRect(LIST_X, LIST_Y + VISIBLE_ROWS / 2 * ROW_HEIGHT - GEX_POS(1),
-                 TXT_PixelLength(entries[selected].lse_name) + GEX_POS(27), ROW_HEIGHT + GEX_POS(1),
+        DrawRect(LIST_X, LIST_Y + VISIBLE_ROWS / 2 * ROW_HEIGHT - GEX_POS(1), GEX_POS(96), ROW_HEIGHT + GEX_POS(1),
                  MAKE_RECT_COLOUR(31, 24, 0), PIXC_NORMAL);
         for (i = 0; i < VISIBLE_ROWS; i++) {
             TXT_DrawPrintFP(LIST_X, LIST_Y + i * ROW_HEIGHT, "%3d:%s", row, entries[row].lse_name);
@@ -118,26 +103,16 @@ void GAME_ModeLevelSelect(void)
                 row = 0;
             }
         }
-        /* blink has no start value in the original */
-        blink++;
-        if (blink % 8 < 5) {
-            TXT_DrawPrintFP(GEX_POS(90), GEX_POS(32), "Press 'JUMP' to Start");
-            TXT_DrawPrintFP(GEX_POS(90), GEX_POS(40), "Press 'TAIL WHIP' to Exit");
-        }
-        bSkipDraw = WIN_FrameLimiter();
-        bSkipDraw |= iPaused;
-        GFX_RenderFrame(bSkipDraw);
-        if (iPaused == PAUSE_REQUESTED) {
-            GFX_DrawPauseOverlay();
-            iPaused = PAUSE_ACTIVE;
-        }
-        GFX_PresentFrame(bSkipDraw);
+        TXT_DrawPrintFP(GEX_POS(170), GEX_POS(180), "Press START to Start");
+        CEL_DrawCels();
+        GFX_PresentFrame();
         GAME_WaitWhilePaused();
+        WIN_WaitVblanks(VBLANKS_PER_TICK);
         GXINP_ReadPads();
         bDone = LevelSelectHandlePad(entries, nLevels);
     } while (bDone == 0 && bQuitGame == 0);
-    PAL_StartFade(2, FADE_TO_BLACK);
-    PAL_WaitForFade();
+    GFX_FadeToBlack(2);
+    PAL_StartFade(0, FADE_TO_BLACK);
     PART_Free(backPart);
     iHealthPoints = 3;
     nPawContainers = 3;

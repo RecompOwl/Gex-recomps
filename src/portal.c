@@ -1,13 +1,12 @@
 #include "gex.h"
 
 /* Red from full to almost black and back */
-#define PULSE_RED(red) (RGB555_TRANSPARENT | (red))
+#define PULSE_RED(red) ((red) << 10)
 static const ushort auPulseReds[] = {
-    PULSE_RED(31), PULSE_RED(29), PULSE_RED(27),  PULSE_RED(25), PULSE_RED(23), PULSE_RED(21), PULSE_RED(19),
-    PULSE_RED(17), PULSE_RED(15), PULSE_RED(13),  PULSE_RED(11), PULSE_RED(9),  PULSE_RED(7),  PULSE_RED(5),
-    PULSE_RED(3),  PULSE_RED(1),  PULSE_RED(3),   PULSE_RED(5),  PULSE_RED(7),  PULSE_RED(9),  PULSE_RED(11),
-    PULSE_RED(13), PULSE_RED(15), PULSE_RED(17),  PULSE_RED(19), PULSE_RED(21), PULSE_RED(23), PULSE_RED(25),
-    PULSE_RED(27), PULSE_RED(29), COLOUR_LIST_END};
+    PULSE_RED(31), PULSE_RED(29), PULSE_RED(27), PULSE_RED(25), PULSE_RED(23), PULSE_RED(21), PULSE_RED(19), PULSE_RED(17),
+    PULSE_RED(15), PULSE_RED(13), PULSE_RED(11), PULSE_RED(9),  PULSE_RED(7),  PULSE_RED(5),  PULSE_RED(3),  1,
+    PULSE_RED(3),  PULSE_RED(5),  PULSE_RED(7),  PULSE_RED(9),  PULSE_RED(11), PULSE_RED(13), PULSE_RED(15), PULSE_RED(17),
+    PULSE_RED(19), PULSE_RED(21), PULSE_RED(23), PULSE_RED(25), PULSE_RED(27), PULSE_RED(29), COLOUR_LIST_END};
 
 /* 0x433E60
    Draw of the rez portal: spun and scaled by iPortalXScale/YScale while pdo_spinFlag is PORTAL_SPINS */
@@ -34,7 +33,6 @@ void DrawPulsingRed(GXObject *obj)
     int savedX;
     int savedY;
     ushort red;
-    ushort *plut;
     int i;
 
     savedX = obj->gob_xpos;
@@ -49,13 +47,10 @@ void DrawPulsingRed(GXObject *obj)
         red = auPulseReds[0];
     }
     /* Palette with one red for all colours */
-    plut = &auPulsePlut[PLUT_HEADER];
-    PLUT_MarkAsNew(plut, PLUT_IS_16);
-    for (i = 0; i < 16; i++) {
-        plut[i] = red;
+    for (i = 0; i < NUM_PLUT_COLOURS; i++) {
+        auPulsePlut[i] = red;
     }
-    plut[0] = 0;
-    obj->gob_plut = plut;
+    obj->gob_plut = auPulsePlut;
     nPulseTicks--;
     if (nPulseTicks <= 0) {
         nPulseTicks = 3;

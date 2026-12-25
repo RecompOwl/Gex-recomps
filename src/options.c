@@ -1,46 +1,180 @@
-/* The options screen, level 65 (GEX115.LEV). It is in the files of the PC game, but nothing leads there: the PC version has
-   dialogs of Windows instead. Here the title menu opens it, and it changes the real settings */
+/* The options screen, level 65 */
 #include "gex.h"
 
-/* 0x40C4D0
+/* Which button does what. The screen changes obi_itemId */
+typedef struct ButtonItem {
+    char obi_button; /* name of the button on the pad */
+    int obi_itemId;  /* E_OPTIONSITEM, -1 = this button does nothing */
+    int obi_padIndex;
+} ButtonItem;
+
+static ButtonItem aButtonItems[NUM_ASSIGNABLE_BUTTONS] = {
+    {'A', OPTI_TONGUE, PADI_TONGUE}, {'B', OPTI_TAIL, PADI_TAIL}, {'C', OPTI_JUMP, PADI_JUMP},
+    {'L', OPTI_RUN, PADI_RUN},       {'R', -1, PADI_RIGHT_SHIFT},
+}; /* 0x7C5B8 */
+
+/* 0x5A81C
    Object type 212 init */
 void OptionsScreenInit(OptionsScreen *obj, int bRemoved)
 {
     int i;
 
-    bMusicTestUsed = 0;
     bBackgroundStatic = 0;
     eExitTransition = ET_FADE;
     for (i = 0; i < COUNT_OF(aOptionsGexAnims); i++) {
         aOptionsGexAnims[i].frame = 0;
     }
     /* Gex dances only to music. (The first select sets another animation) */
-    obj->opt_gexAnim = bSavedMusicEnabled != 0 ? OGA_JUMP : OGA_STAND;
+    obj->opt_gexAnim = bMusicEnabled != 0 ? OGA_JUMP : OGA_STAND;
     bMusicTestPlaying = 1;
     iQueuedMusicTrack = 0;
     nOptionsVoiceTimer = 0;
 }
 
-/* Leaves the options: saves them, back to the title */
-static void OptionsExit(void)
+/* 0x59E20
+   Shows the button behind an action. The menu itself always uses the normal buttons */
+void MenuItemInitButton(MenuItem *item)
 {
-    oSettings.set_bSfx = bSavedSfxEnabled;
-    oSettings.set_bVoice = bSavedVoiceEnabled;
-    oSettings.set_bMusic = bSavedMusicEnabled;
-    SYS_SaveSettings();
-    iGameMode = GM_PLAY_LEVEL;
-    eExitTransition = ET_FADE;
-    iCurrentLevel = LV_TITLE;
-    SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
-    bSfxEnabled = bSavedSfxEnabled;
-    bVoiceEnabled = bSavedVoiceEnabled;
-    if (bMusicTestUsed != 0) {
-        M1_StopLevelMusic(1);
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
+        if (aButtonItems[i].obi_itemId == item->mi_id && item->mi_text != NULL && item->mi_text[0] != '\0') {
+            item->mi_text[0] = aButtonItems[i].obi_button;
+        }
     }
-    bMusicEnabled = bSavedMusicEnabled;
+    MNU_ResetPadMap();
 }
 
-/* Left/right on Sound, Voice or Music: switch it */
+/* 0x59EC8
+   Gives the buttons their new meaning */
+static void OptionsApplyButtonMap(void)
+{
+    int action;
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
+        switch (aButtonItems[i].obi_itemId) {
+        case OPTI_TONGUE:
+        case OPTI_HURL:
+            action = PADI_TONGUE;
+            break;
+        case OPTI_TAIL:
+            action = PADI_TAIL;
+            break;
+        case OPTI_JUMP:
+            action = PADI_JUMP;
+            break;
+        case OPTI_RUN:
+            action = PADI_RUN;
+            break;
+        default:
+            action = PADI_RIGHT_SHIFT;
+        }
+        abPadMap[aButtonItems[i].obi_padIndex] = action;
+    }
+}
+
+/* 0x5A5E8
+   The action of a button, -1 = none */
+static int OptionsFindButtonItem(char button)
+{
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
+        if (aButtonItems[i].obi_button == button) {
+            return aButtonItems[i].obi_itemId;
+        }
+    }
+    return -1;
+}
+
+/* 0x5A654 */
+static void OptionsSwapButtonItems(int idA, int idB)
+{
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
+        if (aButtonItems[i].obi_itemId == idA) {
+            aButtonItems[i].obi_itemId = idB;
+        }
+        else if (aButtonItems[i].obi_itemId == idB) {
+            aButtonItems[i].obi_itemId = idA;
+        }
+    }
+}
+
+/* 0x5A6DC
+   Gives an action another button. The action that had it gets the old one */
+static void OptionsAssignButton(int id, char button)
+{
+    MenuItem *item;
+    char oldButton;
+    int otherId;
+
+    item = MNU_FindItem(id);
+    oldButton = item->mi_text[0];
+    if (oldButton == button || oldButton == '\0') {
+        return;
+    }
+    item->mi_text[0] = button;
+    otherId = OptionsFindButtonItem(button);
+    if (otherId != -1) {
+        item = MNU_FindItem(otherId);
+        if (item->mi_text[0] != '\0') {
+            item->mi_text[0] = oldButton;
+        }
+    }
+    OptionsSwapButtonItems(id, otherId);
+}
+
+/* Name of the button that was pressed, 0 = none */
+static char OptionsGetPressedButton(void)
+{
+    if (abPadPressed.tongue != 0) {
+        return 'A';
+    }
+    if (abPadPressed.tail != 0) {
+        return 'B';
+    }
+    if (abPadPressed.jump != 0) {
+        return 'C';
+    }
+    if (abPadPressed.rightShift != 0) {
+        return 'R';
+    }
+    if (abPadPressed.run != 0) {
+        return 'L';
+    }
+    return '\0';
+}
+
+/* Leaves the options: back to the title */
+static void OptionsExit(void)
+{
+    OptionsApplyButtonMap();
+    oSettings.set_bSfx = bSfxEnabled;
+    oSettings.set_bVoice = bVoiceEnabled;
+    oSettings.set_bMusic = bMusicEnabled;
+    SYS_SaveSettings();
+    iGameMode = GM_PLAY_LEVEL;
+    iCurrentLevel = LV_TITLE;
+    eExitTransition = ET_FADE;
+    SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
+}
+
+/* Plays the chosen music, then its respawn track */
+static void OptionsStartMusic(void)
+{
+    if (iQueuedMusicTrack == 0) {
+        if (bMusicTestPlaying != 0) {
+            SND_StopMusic();
+        }
+        SND_SetMusicTrack(aLevelInfo[aMusicTest[MNU_FindItem(OPTI_MUSIC_TEST)->mi_value].level].music);
+        iQueuedMusicTrack = 1;
+    }
+}
+
+/* Sound, Voice or Music: switch it */
 static void OptionsToggleItem(int id)
 {
     MenuItem *item;
@@ -50,28 +184,30 @@ static void OptionsToggleItem(int id)
     SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
     switch (item->mi_id) {
     case OPTI_SFX:
-        bSavedSfxEnabled = item->mi_value;
+        bSfxEnabled = item->mi_value;
+        break;
+    case OPTI_VOICE:
+        bVoiceEnabled = item->mi_value;
         break;
     case OPTI_MUSIC:
         if (item->mi_value != 0) {
-            /* The result is not used */
-            MNU_FindItem(OPTI_MUSIC_TEST);
+            bMusicEnabled = 1;
+            OptionsStartMusic();
         }
-        bSavedMusicEnabled = item->mi_value;
-        break;
-    case OPTI_VOICE:
-        bSavedVoiceEnabled = item->mi_value;
+        else {
+            SND_StopMusic();
+            bMusicEnabled = 0;
+            bMusicTestPlaying = 0;
+        }
     }
 }
 
-/* Music test: left/right choose the level, jump plays its music and then its respawn track */
+/* Music test: left and right choose the level, P plays its music */
 static void OptionsMusicTest(int id)
 {
     MenuItem *item;
-    int level;
-    int track;
 
-    if (abPadPressed.left != 0 || abPadPressed.right != 0) {
+    if (abPadPressed.left != 0 || abPadPressed.right != 0 || abPadPressed.tongue != 0) {
         item = MNU_FindItem(id);
         item->mi_value += abPadPressed.left != 0 ? -1 : 1;
         if (item->mi_value < 0) {
@@ -82,91 +218,82 @@ static void OptionsMusicTest(int id)
         }
         SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
     }
-    else if (abPadPressed.jump != 0) {
-        item = MNU_FindItem(OPTI_MUSIC_TEST);
-        if (iQueuedMusicTrack != 0) {
-            return;
-        }
-        level = aMusicTest[item->mi_value].level;
-        track = aLevelInfo[level].music;
-        if (bMusicTestPlaying != 0) {
-            SND_StopMusic();
-        }
-        SND_SetMusicTrack(track);
-        bMusicTestUsed = 1;
-        iQueuedMusicTrack = aLevelInfo[level].respawnMusic;
+    else if (abPadPressed.pause != 0) {
+        OptionsStartMusic();
     }
 }
 
-/* What the button of an item does, -1 = the item has no button */
-static int OptionsGetBinding(int id)
+static void OptionsMoveTo(OptionsScreen *obj, int id, int sound)
 {
-    switch (id) {
-    case OPTI_TONGUE:
-    case OPTI_HURL:
-        return BIND_LASH;
-    case OPTI_TAIL:
-        return BIND_WHIP;
-    case OPTI_JUMP:
-        return BIND_JUMP;
-    case OPTI_RUN:
-        return BIND_RUN;
-    default:
-        return -1;
-    }
+    OptionsSelectItem(obj, id);
+    OptionsPickGexAnim(obj);
+    SND_PlaySound2D(sound, SFX_2D_FULL_VOLUME);
 }
 
-/* Shows the key or the button of the gamepad behind each action */
-static void OptionsShowButtons(void)
-{
-    static const int aButtonItems[] = {OPTI_TONGUE, OPTI_TAIL, OPTI_JUMP, OPTI_RUN};
-    MenuItem *item;
-    int i;
-
-    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
-        item = MNU_FindItem(aButtonItems[i]);
-        if (item != NULL) {
-            item->mi_text = PAD_GetBindingName(OptionsGetBinding(aButtonItems[i]));
-        }
-    }
-}
-
-/* 0x40C540
+/* 0x5A8C4
    Object type 212 doit: moves in the options (E_OPTIONSITEM) and changes them */
 void OptionsScreenDoit(OptionsScreen *obj)
 {
-    OptionsShowButtons();
-    if (iQueuedMusicTrack != 0 && SND_MusicReady() != 0) {
+    char button;
+    int id;
+
+    if (iQueuedMusicTrack != 0 && SND_IsMusicQueued() != 0) {
         /* Music test: start the queued track */
-        SND_SetMusicTrack(iQueuedMusicTrack);
         iQueuedMusicTrack = 0;
+        SND_SetMusicTrack(aLevelInfo[aMusicTest[MNU_FindItem(OPTI_MUSIC_TEST)->mi_value].level].respawnMusic);
         SND_ResumeMusic();
         bMusicTestPlaying = 1;
     }
     if (obj->opt_idAbove == 0 || obj->opt_idBelow == 0) {
         OptionsSelectItem(obj, obj->opt_selectedId);
+        return;
     }
-    else if (iLastKey == KEY_ESCAPE ||
-             (obj->opt_selectedId == OPTI_EXIT && (abPadPressed.jump != 0 || iLastKey == KEY_ENTER))) {
+    if (obj->opt_selectedId == OPTI_EXIT &&
+        (abPadPressed.pause != 0 || abPadPressed.tongue != 0 || abPadPressed.tail != 0 || abPadPressed.jump != 0)) {
         OptionsExit();
+        return;
     }
-    else if (abPadPressed.up != 0 || abPadPressed.down != 0) {
-        OptionsSelectItem(obj, abPadPressed.up != 0 ? obj->opt_idAbove : obj->opt_idBelow);
-        OptionsPickGexAnim(obj);
-        SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
+    if (abPadPressed.stop != 0 && bMusicTestPlaying != 0) {
+        bMusicTestPlaying = 0;
+        SND_StopMusic();
+    }
+    if (abPadPressed.up != 0 || abPadPressed.down != 0) {
+        OptionsMoveTo(obj, abPadPressed.up != 0 ? obj->opt_idAbove : obj->opt_idBelow, SFX_MENU_MOVE);
         nOptionsVoiceTimer = OPTIONS_VOICE_TICKS;
+        return;
     }
-    else if (obj->opt_selectedKind == MIK_ON_OFF) {
-        if (abPadPressed.left != 0 || abPadPressed.right != 0) {
+    switch (obj->opt_selectedKind) {
+    case MIK_ON_OFF:
+        if (abPadPressed.left != 0 || abPadPressed.right != 0 || abPadPressed.tongue != 0) {
             OptionsToggleItem(obj->opt_selectedId);
         }
-    }
-    else if (obj->opt_selectedKind == MIK_MUSIC_TEST) {
+        break;
+    case MIK_MUSIC_TEST:
         OptionsMusicTest(obj->opt_selectedId);
-    }
-    else if (obj->opt_selectedKind == MIK_BUTTON && PAD_BindPressed(OptionsGetBinding(obj->opt_selectedId))) {
-        SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
-        nOptionsVoiceTimer = 0;
+        break;
+    case MIK_BUTTON:
+        button = OptionsGetPressedButton();
+        if (button != '\0') {
+            OptionsAssignButton(obj->opt_selectedId, button);
+            SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
+            nOptionsVoiceTimer = 0;
+        }
+        break;
+    case MIK_FIND_BUTTON:
+        button = OptionsGetPressedButton();
+        id = -1;
+        if (button != '\0') {
+            id = OptionsFindButtonItem(button);
+        }
+        else if (abPadPressed.left != 0 || abPadPressed.right != 0) {
+            id = OPTI_JUMP;
+        }
+        if (id != -1) {
+            OptionsMoveTo(obj, id, SFX_MENU_SELECT);
+        }
+        break;
+    default:
+        break;
     }
 }
 
@@ -186,7 +313,7 @@ static MenuItem *OptionsMarkItem(int id, int frame)
     return item;
 }
 
-/* 0x40CA70
+/* 0x5A4B0
    Moves the marker of the options screen to item id and lights the item and its linked text */
 void OptionsSelectItem(OptionsScreen *obj, int id)
 {
@@ -208,7 +335,7 @@ void OptionsSelectItem(OptionsScreen *obj, int id)
     uMenuTextColorPhase = 0;
 }
 
-/* 0x40CCA0
+/* 0x5A764
    Options screen: the animation of the small Gex depends on the selected item */
 void OptionsPickGexAnim(OptionsScreen *obj)
 {
@@ -277,7 +404,7 @@ static void OptionsTalk(OptionsScreen *obj)
     SND_VoicePlay(vsit);
 }
 
-/* 0x40CD30
+/* 0x5AF64
    Object type 212 draw: voice comments, the demonstrating Gex and the title text */
 void OptionsScreenDraw(OptionsScreen *obj)
 {
@@ -288,7 +415,6 @@ void OptionsScreenDraw(OptionsScreen *obj)
     int savedX;
     int savedY;
 
-    obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     if (nOptionsVoiceTimer < OPTIONS_VOICE_TICKS) {
         nOptionsVoiceTimer++;
     }

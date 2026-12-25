@@ -1,94 +1,106 @@
-/* Music: MUS\GEX%03d.MUS, 8-bit mono, 22050 Hz. The original reads the files piece by piece in a thread of its own; here a
-   track is loaded as a whole */
+/* Music: files with 22050 samples per second, 8 bits, one channel. Two can wait: the first one plays once, the second one
+   again and again. The original reads the files piece by piece in a thread of its own; here a file is loaded as a whole */
 #include "gex.h"
 
-/* The track that plays or was played last */
-static byte *pMusicData;
+#define MUSIC_RATE 22050
+#define NUM_MUSIC_FILES 2
 
-/* 0x402E70
-   Chooses the track for SND_PlayMusicTrack; does nothing with music off */
-int SND_SetMusicTrack(int track)
-{
-    if (bMusicEnabled != 0) {
-        iMusicTrack = track;
-    }
-    return 1;
-}
-
-/* 0x402E90
-   1 when a track that plays once is over or music is off */
-int SND_MusicFinished(void)
-{
-    return bMusicEnabled == 0 || !AUD_IsPlaying(CHN_MUSIC);
-}
-
-/* 0x402EB0
-   Always 1 */
-int SND_MusicReady(void)
-{
-    return 1;
-}
+static byte *apMusicFiles[NUM_MUSIC_FILES];
+static SoundData aMusicSounds[NUM_MUSIC_FILES];
+static int nMusicFiles;
 
 void SND_FreeMusic(void)
 {
+    int i;
+
     AUD_Stop(CHN_MUSIC);
-    free(pMusicData);
-    pMusicData = NULL;
+    for (i = 0; i < NUM_MUSIC_FILES; i++) {
+        RIMP_Free(apMusicFiles[i]);
+        apMusicFiles[i] = NULL;
+    }
+    nMusicFiles = 0;
 }
 
-/* 0x402EC0
-   Starts track iMusicTrack from the beginning; bLoop: go on at its loop point */
-void SND_PlayMusicTrack(int bLoop)
+/* 0x676C4
+   Puts a file behind the one that plays or waits */
+int SND_SetMusicTrack(int track)
 {
-    char szPath[32];
+    SoundData *sound;
     uint size;
-    size_t i;
 
-    if (bTrace != 0) {
-        return;
+    if (bMusicEnabled == 0 || bTrace != 0 || nMusicFiles == NUM_MUSIC_FILES) {
+        return 1;
     }
-    for (i = 0; i < COUNT_OF(aMusicTracks); i++) {
-        if (aMusicTracks[i].track == iMusicTrack) {
-            break;
-        }
+    apMusicFiles[nMusicFiles] = CDIO_LoadPart(pRootDirectory, track, &size);
+    if (apMusicFiles[nMusicFiles] != NULL) {
+        sound = &aMusicSounds[nMusicFiles];
+        sound->snd_samples = (const signed char *)apMusicFiles[nMusicFiles];
+        sound->snd_nSamples = size;
+        sound->snd_rate = MUSIC_RATE;
+        sound->snd_loopStart = -1;
+        sound->snd_loopEnd = -1;
+        nMusicFiles++;
     }
-    SND_FreeMusic();
-    if (i == COUNT_OF(aMusicTracks)) {
-        /* The original ends the program here */
-        DEBUG_Printf("Unknown Sound Num Used %d\n", iMusicTrack);
-        return;
-    }
-    snprintf(szPath, sizeof(szPath), "MUS/GEX%.3d.MUS", iMusicTrack);
-    pMusicData = SYS_LoadFile(szPath, &size);
-    if (pMusicData != NULL) {
-        AUD_Play(CHN_MUSIC, pMusicData, size, STREAM_RATE, bLoop != 0 ? aMusicTracks[i].loopOffset : MUSIC_NO_LOOP,
-                 iMusicVolume, 0);
-    }
+    return 1;
 }
 
-/* 0x402F30
-   After the pause screen: starts the track again from the beginning, looped */
+/* 0x66FC8
+   1 when a file that plays once is over */
+int SND_MusicFinished(void)
+{
+    return !AUD_IsPlaying(CHN_MUSIC);
+}
+
+/* 0x67700
+   1 when the file of SND_SetMusicTrack is loaded: here always */
+int SND_IsMusicQueued(void)
+{
+    return 1;
+}
+
+/* 0x67900
+   volume: 0-256 */
+void SND_SetMusicVolume(int volume)
+{
+    volume = volume * oSettings.set_nMusicVolume / 100 * (VOLUME_FULL / 2 / 256);
+    AUD_SetVolume(CHN_MUSIC, volume, volume);
+}
+
+static void SND_PlayMusic(bool bLoopLast)
+{
+    if (bMusicEnabled == 0 || nMusicFiles == 0) {
+        return;
+    }
+    if (bLoopLast) {
+        aMusicSounds[nMusicFiles - 1].snd_loopStart = 0;
+        aMusicSounds[nMusicFiles - 1].snd_loopEnd = (int)aMusicSounds[nMusicFiles - 1].snd_nSamples;
+    }
+    AUD_Play(CHN_MUSIC, &aMusicSounds[0], 0, 0);
+    if (nMusicFiles == NUM_MUSIC_FILES) {
+        AUD_SetNext(CHN_MUSIC, &aMusicSounds[1]);
+    }
+    SND_SetMusicVolume(iMusicVolume);
+}
+
+/* 0x67820
+   Starts the first file, once. The second one follows without a gap and does not end */
 void SND_ResumeMusic(void)
 {
-    if (bMusicEnabled != 0) {
-        SND_PlayMusicTrack(1);
-    }
+    SND_PlayMusic(nMusicFiles == NUM_MUSIC_FILES);
 }
 
-/* 0x402F50
-   Starts the current level track if music is on */
+/* 0x67748
+   Plays the waiting files once */
 void SND_StartLevelMusic(void)
 {
-    if (bMusicEnabled != 0) {
-        SND_PlayMusicTrack(0);
-    }
+    SND_PlayMusic(false);
 }
 
-/* 0x402F70
-   Stops the music */
+/* 0x6788C
+   Stops the music, no file waits any more */
 void SND_StopMusic(void)
 {
     if (bMusicEnabled != 0) {
-        AUD_Stop(CHN_MUSIC);
+        SND_FreeMusic();
     }
 }

@@ -1,5 +1,25 @@
 #include "gex.h"
 
+/* Codes for the pause screen, in the order of E_PAUSECODE */
+static const char *const apszPauseCodes[] = {
+    "LCDDRACULA",  "LCDRRDBALLD", "LCDBLURBALLD", "LCDRRL",     "LCDRUUURR", "LCDRUBBRR",
+    "LCDUUCLRAR", "LCDLRADRL",   "LCDCDDCALR",   "LCDDUAP",    NULL,
+};
+static InputCodes oPauseCodes = {.icd_codes = apszPauseCodes}; /* 0x7AB14 */
+
+typedef enum E_PAUSECODE {
+    PCO_99_LIVES = 1,
+    PCO_FIRE_BREATH,
+    PCO_ICE_BREATH,
+    PCO_ELECTRIC_BREATH,
+    PCO_SPEED,
+    PCO_SUPER_JUMP,
+    PCO_INVINCIBILITY,
+    PCO_DEVELOPER,
+    PCO_KEEP_SCALE,
+    PCO_SCREENSHOTS
+} E_PAUSECODE;
+
 /* Moves a point; angle 0 is up */
 static void M1_PawTrailMove(int *x, int *y, int angle, int distance)
 {
@@ -55,36 +75,52 @@ static void M1_PawTrailStep(GXObject *player)
     }
 }
 
-/* The cheats of the pause screen; the game goes on after them */
-static void M1_RunPauseCheat(void)
+/* The codes of the pause screen; the game goes on after them */
+static void M1_RunPauseCode(void)
 {
-    switch (u8CheatToActivate) {
-    case CHEAT_99_LIVES:
+    switch (CheckInputCodes(uPadState, &oPauseCodes)) {
+    case PCO_99_LIVES:
         nLives = MAX_LIVES;
         nFixedLivesCnt = 1;
         break;
-    case CHEAT_FIRE_BREATH:
+    case PCO_FIRE_BREATH:
         iPowerUp = PU_FIRE_BREATH;
         break;
-    case CHEAT_ICE_BREATH:
+    case PCO_ICE_BREATH:
         iPowerUp = PU_ICE_BREATH;
         break;
-    case CHEAT_ELECTRIC_BREATH:
+    case PCO_ELECTRIC_BREATH:
         iPowerUp = PU_ELECTRIC_BREATH;
         break;
-    case CHEAT_SPEED:
+    case PCO_SPEED:
         iPowerUp = PU_SPEED;
         break;
-    case CHEAT_SUPER_JUMP:
+    case PCO_SUPER_JUMP:
         iPowerUp = PU_SUPER_JUMP;
         break;
-    case CHEAT_INVINCIBILITY:
+    case PCO_INVINCIBILITY:
         bInvincibilityCheatEnabled = 1;
+        break;
+    case PCO_DEVELOPER:
+        /* The functions of the developers, most of them on a second pad */
+        bDebugMessages = 1;
+        bPad2Rotates = 1;
+        bPad2ScalesGex = 1;
+        bSkewWithStart = 1;
+        bExitWithStartStop = 1;
+        bPad2GivesPowerUps = 1;
+        bPad2FreezesScroll = 1;
+        break;
+    case PCO_KEEP_SCALE:
+        /* Gex keeps his size in the next level */
+        bResetPlayerScale = 0;
+        break;
+    case PCO_SCREENSHOTS:
+        bScreenshotsEnabled = 1;
         break;
     default:
         return;
     }
-    u8CheatToActivate = CHEAT_NONE;
     bPauseScreenExit = 1;
 }
 
@@ -98,14 +134,14 @@ void M1_PauseScreen(GXObject *player)
     savedPlayer = *player;
     if (bPauseScreenFirstFrame != 0) {
         bPauseScreenFirstFrame = 0;
-        SND_StopMusic();
+        SND_SetMusicVolume(iMusicVolume / 2);
         M1_PawTrailRespawn();
         iPawTrailHead = 0;
         nPawTrailLen = 0;
-        /* The paw prints of the 3DO version start after three minutes */
+        /* The paw prints start after three minutes */
         nPawTrailTimer = 3 * 60 * TICKS_PER_SECOND;
     }
-    if (bPauseScreenFirstFrame == 0 && abPadPressed.pause != 0) {
+    if (bPauseScreenFirstFrame == 0 && abPadPressed.pause != 0 && abPadHeld.rightShift == 0) {
         abPadPressed.pause = 0;
         bPauseScreenExit = 1;
     }
@@ -115,7 +151,7 @@ void M1_PauseScreen(GXObject *player)
         bGameDrawingDisabled = 0;
         bPauseScreenFirstFrame = 1;
         iFreezeTime--;
-        SND_ResumeMusic();
+        SND_SetMusicVolume(iMusicVolume);
         *player = savedPlayer;
         return;
     }
@@ -131,7 +167,9 @@ void M1_PauseScreen(GXObject *player)
         nPawTrailTimer = nPawTrailStepFrames;
         M1_PawTrailStep(player);
     }
-    TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength("P A U S E D") / 2, GEX_POS(110), "P A U S E D");
-    M1_RunPauseCheat();
+    if (nPawTrailLen < PAW_TRAIL_LENGTH) {
+        TXT_DrawPrintFP(GEX_POS(133), GEX_POS(110), "P A U S E");
+    }
+    M1_RunPauseCode();
     *player = savedPlayer;
 }

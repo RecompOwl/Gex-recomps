@@ -104,9 +104,6 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
             /* drawY keeps the value of the strip before */
             bVisible = false;
         }
-        /* Half of the way of this frame */
-        i16ParInterpDy = (short)(GEX_POS_PIXEL(strip->prs_yPos - strip->prs_yold + drawY) >> 1);
-        strip->prs_yold = strip->prs_yPos + drawY;
         if (!bVisible) {
             continue;
         }
@@ -114,7 +111,6 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
         step = strip->prs_xSpeed * (GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold)) + strip->prs_xVel;
         strip->prs_xold = camX;
         strip->prs_xOffset += step;
-        i16ParInterpDx = (short)(GEX_POS_PIXEL(-step) >> 1);
         while (strip->prs_xOffset < 0) {
             strip->prs_firstImageNdx =
                 strip->prs_firstImageNdx == 0 ? strip->prs_lastImageNdx : strip->prs_firstImageNdx - 1;
