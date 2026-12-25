@@ -1,20 +1,20 @@
-# Gex for many systems
+# Gex, ported to SDL2
 
-A port of the Windows 95 version of Gex (the release of GOG) in plain C with SDL2. It is made from the decompiled source on
-the branch `pure` and runs with the original data files, which you need.
+This is the Windows 95 version of Gex (the GOG release) as portable C with SDL2. It is based on the decompiled source in the
+`pure` branch. You need the original game files to play.
 
-It plays like the original: the same speed, the same movement, the same picture. What crashed or could hang is fixed, see
-"Differences from the original".
+Speed, movement and picture match the original. Crashes and hangs are fixed; they are listed under "Differences from the
+original".
 
 | Branch | Content |
 |---|---|
-| `pure`, `main` | reference: only what is in the original exe, with its bugs. Windows only |
-| `sdl` | this port |
+| `main`, `sdl` | this port |
+| `pure` | the reference: only what is in the original exe, bugs included. Windows only |
 
 ## Building
 
-You need CMake 3.16 or newer and a C11 compiler. If SDL2 is not installed, CMake downloads version 2.32.10 and builds it into
-the program.
+You need CMake 3.16 or newer and a C11 compiler. If CMake can't find SDL2, it downloads version 2.32.10 and links it into the
+program.
 
 Linux (Debian, Ubuntu):
 
@@ -24,15 +24,17 @@ cmake -B build
 cmake --build build
 ```
 
-Windows with Visual Studio, 64 or 32 bits with `-A x64` or `-A Win32`:
+Windows with Visual Studio (use `-A Win32` for a 32-bit build):
 
 ```
 cmake -B build -A x64
 cmake --build build --config Release
 ```
 
-Options: `-DGEX_BUNDLED_SDL=ON` always downloads SDL2, `-DGEX_SANITIZE=ON` (gcc and clang) reports memory errors and undefined
-behaviour while the game runs.
+`-DGEX_BUNDLED_SDL=ON` downloads SDL2 even if you have it installed. With gcc and clang, `-DGEX_SANITIZE=ON` makes a build that
+reports memory errors and undefined behaviour while the game runs.
+
+"All recordings" in this table means the tests described at the end of this page.
 
 | Tested | How |
 |---|---|
@@ -42,11 +44,11 @@ behaviour while the game runs.
 | Windows ARM64 with clang | compiled only |
 | WebAssembly with Emscripten | all recordings in Node.js, started and tried in Firefox |
 
-The processor has to be little-endian; all usual ones are.
+Only little-endian processors are supported, which covers all common ones.
 
 ### WebAssembly
 
-With an active [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
+With the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) activated:
 
 ```
 emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release
@@ -54,24 +56,26 @@ cmake --build build-web
 python -m http.server -d build-web 8000
 ```
 
-Open `http://localhost:8000/gex.html` and choose the folder of your game. The page reads the files in the browser and sends
-nothing away; none of them are in the build. `gex.html?level=1` starts a level. The settings stay in the browser.
+Open `http://localhost:8000/gex.html` and choose your Gex folder. The page reads the files inside the browser and uploads
+nothing, and the build contains no game files. Settings are stored in the browser. To start in a level, use
+`gex.html?level=1`.
 
-`-DGEX_NODE=ON` makes a program for Node.js instead, for the tests.
+For the tests, `-DGEX_NODE=ON` builds a Node.js program instead of a page.
 
 ## Running
 
-Start the program in the folder of Gex, or put it there. It needs `GEX.exe` (all texts of the game are read from it) and the
-folders `LEV`, `MUS`, `SFX`, `VFX`, `IDL` and `AVI`. Upper and lower case of the names do not matter.
+Run the program from your Gex folder, copy it there, or pass the folder with `--folder`. It needs the folders `LEV`, `MUS`,
+`SFX`, `VFX`, `IDL` and `AVI`, and `GEX.exe`, because it reads the game's texts from there. The case of the names doesn't
+matter.
 
 ```
 gex [--folder <folder of Gex>] [--skip-videos] [--level <number>] [--debug]
 ```
 
-`--level` starts one of the 144 levels at once (`E_LEVEL` in `include/gex_enums.h`), `--debug` shows the debug texts of the
-developers.
+`--level` goes straight to one of the 144 levels (numbers: `E_LEVEL` in `include/gex_enums.h`). `--debug` prints the
+developers' debug messages.
 
-| Key | |
+| Key | Action |
 |---|---|
 | arrows, X, Z, C, V | move, jump, tail, tongue, run |
 | F2 | new game |
@@ -80,8 +84,8 @@ developers.
 | F5, F6 | small and large window |
 | Esc | quit, or back |
 
-Gamepads work with the usual layout. The title menu has a line for the options: sound, picture, and the keys and buttons. The
-settings are in `%APPDATA%\GexDecomp\gex.ini` or `~/.local/share/GexDecomp/gex.ini`, a text file.
+Gamepads work too. You can change sound, picture, keys and gamepad buttons under Options in the title menu. The settings are
+saved in a text file: `%APPDATA%\GexDecomp\gex.ini` on Windows, `~/.local/share/GexDecomp/gex.ini` on Linux.
 
 ## Layout
 
@@ -100,11 +104,11 @@ settings are in `%APPDATA%\GexDecomp\gex.ini` or `~/.local/share/GexDecomp/gex.i
 | `src/trace.c`, `tests/` | recordings for the tests |
 | `src/*.c` | the game |
 
-Formatted with clang-format (`.clang-format`), except the tables in `globals.c`.
+The code is formatted with clang-format, except for the tables in `globals.c`.
 
-Functions and variables of the original have their address in the exe in the comment, so they can be found again in a
-disassembler or used for a hook. Everything without an address is new. Marks in the comments tell where a name comes from:
-`[OFFICIAL_ALPHA]` and `[OFFICIAL_RETAIL]` are names from the 3DO versions. All other names were made up while reversing.
+Functions and variables from the original have their address in the exe in a comment, so you can find them in a disassembler or
+hook them. Anything without an address is new. `[OFFICIAL_ALPHA]` and `[OFFICIAL_RETAIL]` mark names taken from the 3DO
+versions. We made up all other names while reversing.
 
 ## Numbers
 
@@ -117,16 +121,16 @@ disassembler or used for a hook. Everything without an address is new. Marks in 
 
 ## Files and memory
 
-The original reads a level file as one block and uses it in place, with the addresses written into it. That only works with 32
-bits. Here `PART_*` functions read the numbers from the file, with a check of the place, and make normal structures. Nothing in
-the program depends on the size of a pointer.
+The original loads a level file as one block, writes addresses into it and uses it in place, which only works in a 32-bit
+program. The port reads the numbers with the `PART_*` functions, which check that the position is inside the file, and builds
+normal structures from them. Nothing depends on the size of a pointer.
 
-Scripts are still the bytes from the file. They reach the members of an object by number (`E_SFIELD`), and keep objects and
-graphics as numbers (`SCRIPT_NumberOfObject`).
+Scripts are still used as the bytes from the file. They access the members of an object by number (`E_SFIELD`) and refer to
+objects and graphics by number too (`SCRIPT_NumberOfObject`).
 
 ## Differences from the original
 
-Bugs that only change the game a little are kept and marked with `BUG` in the comments. These crashes and hangs are fixed:
+Bugs that only affect gameplay slightly are still there, marked with `BUG` in the comments. These problems are fixed:
 
 | Where | Original | Here |
 |---|---|---|
@@ -142,24 +146,25 @@ Bugs that only change the game a little are kept and marked with `BUG` in the co
 | Toxic Turtle: the unused attack with the head | crash without a hot spot for the neck | no attack |
 | Transitions and fades | as fast as the computer | 60 steps in a second |
 
-There is also an options screen, any key or button skips a video, and functions and variables that nothing used are gone.
+The port also has a working options screen, lets you skip videos with any key or button, and leaves out functions and variables
+that nothing used.
 
-The original reads variables that were never set in some places. There the port uses a fixed value; the comments say so.
+In some places the original reads variables that were never set. The port uses a fixed value there, and a comment says so.
 
-The videos have their own decoders for Cinepak and Indeo 3. Compared with the codecs of Windows, the colours differ by
-0.3 of 255 on average.
+The Cinepak and Indeo 3 videos are played by decoders written for this port. Their colours differ from those of the Windows
+codecs by at most 0.3 of 255 on average.
 
 ## Tests
 
-`src/trace.c` plays a level with generated input and writes a line for every tick: a checksum of the picture, of all objects
-and of the sounds. `tests/play_levels.py` does this for all levels and compares the result:
+`src/trace.c` plays a level with generated input. For every tick it writes a line with checksums of the picture, the objects and
+the sounds. `tests/play_levels.py` does this for all levels and compares the results:
 
 ```
 python tests/play_levels.py build/gex "C:/GOG Games/Gex"
 ```
 
-`tests/checksums.txt` belongs to the current source and is the same on all systems. It was compared with `pure` tick by tick:
-only the levels with the fixes above differ.
+The expected values are in `tests/checksums.txt` and are the same on every system. A tick-by-tick comparison with `pure` showed
+differences only where the port changes something on purpose.
 
 ## Credits
 
