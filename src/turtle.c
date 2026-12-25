@@ -131,9 +131,9 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
         y = pTurtle->gob_ypos + spotY;
     }
     else {
-        /* Bug in the game: without a hot spot these values are not set */
-        x = spotX;
-        y = spotX;
+        /* The original takes two values that were never set */
+        x = pTurtle->gob_xpos;
+        y = pTurtle->gob_ypos;
     }
     TurtlePlaceOnPath((GXObject *)obj, x, y, (headX - x) * obj->tnk_index / NUM_NECK_PARTS,
                       (headY - y) * obj->tnk_index / NUM_NECK_PARTS);
@@ -230,35 +230,57 @@ static void TurtleUpdateHeadAndNeck(void)
     }
 }
 
+static void TurtleRemoveHeadAndNeck(void)
+{
+    int i;
+
+    if (pTurtleHead != NULL) {
+        GOB_RemoveMapObject(pTurtleHead);
+        pTurtleHead = NULL;
+    }
+    for (i = 0; i < NUM_NECK_PARTS; i++) {
+        if (apTurtleNeck[i] != NULL) {
+            GOB_RemoveMapObject(apTurtleNeck[i]);
+            apTurtleNeck[i] = NULL;
+        }
+    }
+}
+
 /* 0x437B70
    CUT ATTACK of Toxic Turtle: the head shoots out on a long neck and comes back. Call it every tick; returns 1
    at the end.
    No level script calls it, but it works (tested) when the body shows animation 9.
-   Without a hot spot for the neck in the current frame no head is made and the next tick crashes */
+   Without a hot spot for the neck in the current frame, or without room for the objects, the attack is over at once. The
+   original crashes then */
 int TurtleHeadAttack(GXObject *turtle)
 {
-    GXObject *obj;
     int xOffset;
     int yOffset;
     int i;
+    bool bComplete;
 
     pTurtle = turtle;
     switch (eKFBossState) {
     case KFBossState_Init:
         /* Create head and neck at the hot spot of the body */
         TurtleChooseAttackDirection(turtle);
-        if (GOB_GetHotSpot(turtle, HS_ATTACK, 0, &xOffset, &yOffset) != 0) {
-            obj = TurtleAddNeckObject(turtle, TTA_HEAD, xOffset, yOffset);
-            if (obj != NULL) {
-                pTurtleHead = obj;
+        if (GOB_GetHotSpot(turtle, HS_ATTACK, 0, &xOffset, &yOffset) == 0) {
+            return 1;
+        }
+        pTurtleHead = TurtleAddNeckObject(turtle, TTA_HEAD, xOffset, yOffset);
+        bComplete = pTurtleHead != NULL;
+        for (i = 0; i < NUM_NECK_PARTS; i++) {
+            apTurtleNeck[i] = TurtleAddNeckObject(turtle, TTA_NECK, xOffset, yOffset);
+            if (apTurtleNeck[i] != NULL) {
+                ((TurtleNeck *)apTurtleNeck[i])->tnk_index = i;
             }
-            for (i = 0; i < NUM_NECK_PARTS; i++) {
-                obj = TurtleAddNeckObject(turtle, TTA_NECK, xOffset, yOffset);
-                if (obj != NULL) {
-                    ((TurtleNeck *)obj)->tnk_index = i;
-                    apTurtleNeck[i] = obj;
-                }
+            else {
+                bComplete = false;
             }
+        }
+        if (!bComplete) {
+            TurtleRemoveHeadAndNeck();
+            return 1;
         }
         eKFBossState = KFBossState_ExtendNeck;
         return 0;
@@ -286,12 +308,7 @@ int TurtleHeadAttack(GXObject *turtle)
         return KFBossState_Wait;
     case KFBossState_Cleanup:
         /* Remove everything, ready for the next attack */
-        GOB_RemoveMapObject(pTurtleHead);
-        pTurtleHead = NULL;
-        for (i = 0; i < NUM_NECK_PARTS; i++) {
-            GOB_RemoveMapObject(apTurtleNeck[i]);
-            apTurtleNeck[i] = NULL;
-        }
+        TurtleRemoveHeadAndNeck();
         eKFBossState = KFBossState_Init;
         return 1;
     default:
