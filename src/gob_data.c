@@ -217,7 +217,6 @@ static GXObImage *GOB_ConvertFrameImage(LevelPart *part, uint pos)
     image->gximg_pixc = PART_GetU32(part, pos + 16);
     if (image->gximg_image != NULL) {
         image->gximg_plut = PART_ConvertPalette(part, PART_Follow(part, pos + 12));
-        GOB_ExtraResolve(image->gximg_image);
     }
     return image;
 }
@@ -225,9 +224,11 @@ static GXObImage *GOB_ConvertFrameImage(LevelPart *part, uint pos)
 static GXObFrame *GOB_ConvertFrame(LevelPart *part, uint pos)
 {
     GXObFrame *frame;
+    GXObImage *image;
     uint imagesPos;
     int nImages;
     int i;
+    int n;
 
     frame = PART_Find(part, PS_FRAME, pos);
     if (frame != NULL) {
@@ -250,8 +251,13 @@ static GXObFrame *GOB_ConvertFrame(LevelPart *part, uint pos)
     imagesPos = PART_Follow(part, pos + 24);
     nImages = PART_CountPointers(part, imagesPos);
     frame->gxfrm_images = PART_Alloc(part, (nImages + 1) * sizeof(GXObImage *));
+    n = 0;
     for (i = 0; i < nImages; i++) {
-        frame->gxfrm_images[i] = GOB_ConvertFrameImage(part, PART_Follow(part, imagesPos + i * 4));
+        image = GOB_ConvertFrameImage(part, PART_Follow(part, imagesPos + i * 4));
+        if (image->gximg_image != NULL && GOB_ExtraResolve(image->gximg_image)) {
+            frame->gxfrm_images[n] = image;
+            n++;
+        }
     }
     return frame;
 }

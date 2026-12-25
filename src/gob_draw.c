@@ -405,6 +405,9 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
         return;
     }
     img = frame->gxfrm_images[imageIndex];
+    if (img == NULL) {
+        return;
+    }
     image = img->gximg_image;
     if (image->cdu_nParts == 0) {
         return;

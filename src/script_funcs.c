@@ -661,7 +661,7 @@ byte *SCRIPT_AdjustPlut(byte *script, GXObject *obj)
     saturation = SCRIPT_ReadInt32(&script);
     value = SCRIPT_ReadInt32(&script);
     frame = GOB_GetFrameNoFallback(obj);
-    if (frame != NULL && frame->gxfrm_images != NULL) {
+    if (frame != NULL && frame->gxfrm_images != NULL && frame->gxfrm_images[0] != NULL) {
         obj->gob_plut = &obj->gob_workPLUT[PLUT_HEADER];
         UTL_AdjustPLUT(frame->gxfrm_images[0]->gximg_plut, obj->gob_plut, hue, saturation, value);
     }

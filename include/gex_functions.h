@@ -1198,7 +1198,7 @@ void M1_TransitionGexAnim(void);
 void PAR_DrawParaObject(ParaObject *obj, int x, int y);
 int DRAW_LoadTexCells(LevelPart *part, uint setPos, DrawTexInfo *table, int nMax, int nCells);
 void GOB_LoadTextures(LevelPart *part);
-void GOB_ExtraResolve(CD_UIMAGE *image);
+bool GOB_ExtraResolve(CD_UIMAGE *image);
 void GOB_ClearTexInfoTable(void);
 
 /* gob_draw.c */

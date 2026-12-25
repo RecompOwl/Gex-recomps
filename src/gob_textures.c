@@ -93,28 +93,32 @@ void GOB_LoadTextures(LevelPart *part)
 }
 
 /* 0x441010
-   Gives an object image with IMG_STATIC_TEXTURE its place in VRAM, one entry per image part
+   Gives an object image with IMG_STATIC_TEXTURE its place in VRAM, one entry per image part. false = the level file does
+   not have its texture. The original crashes then (levels 23, 24, 26, 38, 40 and 45 have no part 3)
    [OFFICIAL_STRING] function prints its own name in the PC build */
-void GOB_ExtraResolve(CD_UIMAGE *image)
+bool GOB_ExtraResolve(CD_UIMAGE *image)
 {
     int i;
     DrawTexInfo *info;
     int depth;
 
     if (image->cdu_image.cdi_cacheSlot >= 0 || (image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
-        return;
+        return true;
+    }
+    if (pObjTexInfo == NULL || nObjTexInfo + image->cdu_nParts > COUNT_OF(aObjTexInfo)) {
+        return false;
     }
     /* The slot number is now an index into pObjTexInfo */
     image->cdu_image.cdi_cacheSlot = (short)nObjTexInfo;
     depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
     for (i = 0; i < image->cdu_nParts; i++) {
-        /* Crashes here for levels 23-26, 38, 40 and 45: no part 3, so no table */
         info = &pObjTexInfo[nObjTexInfo];
         info->dti_tpage = TPAGE(info->dti_x, info->dti_y, depth);
         info->dti_v = (uchar)info->dti_y;
         info->dti_u = DRAW_TexelColumn(info->dti_x, depth);
         nObjTexInfo++;
     }
+    return true;
 }
 
 /* 0x441110
