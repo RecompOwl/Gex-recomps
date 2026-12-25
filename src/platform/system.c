@@ -195,6 +195,29 @@ uint WIN_GetVblankCount(void)
     return bTrace != 0 ? TRACE_GetVblankCount() : SDL_GetTicks() / TIMER_TICK_MS;
 }
 
+/* For loops that show a picture in each round without WIN_FrameLimiter: 60 rounds per second. The original does not wait there and
+   runs as fast as the computer can draw */
+void WIN_WaitVblank(void)
+{
+    static Uint32 uNextTime;
+    Uint32 now;
+    int early;
+
+    if (bTrace != 0) {
+        return;
+    }
+    now = SDL_GetTicks();
+    uNextTime += TIMER_TICK_MS;
+    early = (int)(uNextTime - now);
+    if (early > 0 && early <= TIMER_TICK_MS) {
+        SDL_Delay((Uint32)early);
+    }
+    else {
+        /* Late, or the first round of a loop */
+        uNextTime = now;
+    }
+}
+
 /* 0x405120
    30 frames per second. 0 = this frame is late, do not draw it */
 int WIN_FrameLimiter(void)

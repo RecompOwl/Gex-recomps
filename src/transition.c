@@ -13,7 +13,7 @@ void M1_LevelTransition(void)
         M1_EndOfLevel();
         M1_BeginLoadingLevel();
         while (M1_LevelLoadStep(pLevData) == 0) {
-            WIN_GetVblankCount();
+            WIN_WaitVblank();
             GFX_InitStaticNoise();
             GFX_DrawBackground(0);
             GFX_PresentFrame(1);
@@ -42,7 +42,7 @@ void M1_TransitionWipe(void)
 
     y = GEX_POS(1);
     do {
-        WIN_GetVblankCount();
+        WIN_WaitVblank();
         GFX_InitStaticNoise();
         GFX_DrawBackground(0);
         GXINP_ReadPads();
@@ -97,7 +97,7 @@ void M1_TransitionGexAnim(void)
     do {
         done = false;
         frames++;
-        WIN_GetVblankCount();
+        WIN_WaitVblank();
         GXINP_ReadPads();
         if (!zoomPhase) {
             GFX_InitStaticNoise();

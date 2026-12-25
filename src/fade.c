@@ -98,6 +98,7 @@ void PAL_WaitForFade(void)
     }
     /* The game stands still: the last frame is drawn again, darker or brighter */
     while (bFading != 0) {
+        WIN_WaitVblank();
         for (prim = pDrawnCelList->next; prim != NULL; prim = prim->next) {
             /* A DR_MODE has no colour */
             if (prim->code != 0 && prim->code != PRIM_DR_MODE) {

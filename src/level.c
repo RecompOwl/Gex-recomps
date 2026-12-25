@@ -56,6 +56,7 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     bUnusedBossState4 = 0;
     pHudObject = NULL;
     uBackgroundColor = 0;
+    SCRIPT_ForgetGraphics();
     /* Reset everything scripts can change */
     bTileDrawingDisabled = 0;
     bParallaxEnabled = 1;
@@ -380,7 +381,6 @@ int M1_PlayLevel(M1Level *levDataPtr)
     if (iFreezeTime != 0 && bWorldMapMode == 0 && bGameDrawingDisabled != 0) {
         M1_PauseScreen((GXObject *)pPlayer);
     }
-    uFrameVblankCount = WIN_GetVblankCount();
     if (bPlayingDemo != 0 && uTimer % 32 >= 16) {
         TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength(pszDemo) / 2, GEX_POS(80), pszDemo);
         TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength(pszPressJump) / 2, GEX_POS(100), pszPressJump);
@@ -733,7 +733,7 @@ void M1_PlayLevelSequence(void)
         M1_ExitLevel(lev);
         GOB_ClearTexInfoTable();
         RM_ClearTexInfoTable();
-            M1_UnloadLevel(lev);
+        M1_UnloadLevel(lev);
     }
     M1_StopLevelMusic(1);
     bInLevelSequence = 0;

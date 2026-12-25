@@ -65,6 +65,7 @@ enum E_TEXTNUMBER {
 void SYS_PumpEvents(void);
 void SYS_Wait(void);
 uint WIN_GetVblankCount(void);
+void WIN_WaitVblank(void);
 int WIN_FrameLimiter(void);
 void WIN_PauseGame(void);
 void WIN_ResumeGame(void);

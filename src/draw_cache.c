@@ -260,7 +260,7 @@ static int DRAW_PixelBytes(int w, int h, int depth)
 /* Rows of a picture are stored in multiples of 8 pixels */
 static int DRAW_StoredWidth(CD_IMAGEPART *part)
 {
-    return (part->cdp_width + 7) & 0xf8;
+    return ROUND_UP(part->cdp_width, 8);
 }
 
 /* Takes a slot out of its LRU list */

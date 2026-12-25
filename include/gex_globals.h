@@ -527,7 +527,6 @@ extern ushort auStaticPlut[16]; /* 0x4610A0: moving greys of the static effect (
 extern SprtFunc *apfnDrawSprt[4]; /* 0x4610D8 */
 extern SprtFunc *apfnDrawSprtSemi[4]; /* 0x4610E8 */
 extern int iMusicTrack; /* 0x4626A0 */
-extern uint uFrameVblankCount; /* 0x4626EC */
 extern int iLevelStartGameMode; /* 0x4626F0 */
 extern int bSceneUninitialized; /* 0x4626F4 */
 extern int nObjIntroListsCnt; /* 0x4626FC */

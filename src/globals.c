@@ -3268,7 +3268,6 @@ SprtFunc *apfnDrawSprtSemi[4] = {
     NULL
 }; /* 0x4610E8 */
 int iMusicTrack; /* 0x4626A0 */
-uint uFrameVblankCount; /* 0x4626EC */
 int iLevelStartGameMode; /* 0x4626F0 */
 int bSceneUninitialized; /* 0x4626F4 */
 int nObjIntroListsCnt; /* 0x4626FC */
