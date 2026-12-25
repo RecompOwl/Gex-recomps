@@ -160,3 +160,11 @@ python tests/play_levels.py build/gex "C:/GOG Games/Gex"
 
 `tests/checksums.txt` belongs to the current source and is the same on all systems. It was compared with `pure` tick by tick:
 only the levels with the fixes above differ.
+
+## Credits
+
+Thanks to:
+
+- [keeganator](https://github.com/keeganatorr)
+- [hydrolox](https://github.com/hydroloxed)
+- [Longestboi](https://github.com/Longestboi)
