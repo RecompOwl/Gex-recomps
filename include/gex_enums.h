@@ -1348,7 +1348,7 @@ typedef enum E_BONUSSTATE { BNS_NONE = 0, BNS_INTRO = 1, BNS_RUNNING = 2, BNS_TI
 #define STF_PUSH 1 /* blows Gex away instead of pulling him in */
 #define STF_INVISIBLE 2
 
-/* Packed fields of ObjectIntro (entries of the object map). oin_InitPos: x and y in pixels */
+/* Packed fields of ObjectIntro (entries of the object map). oin_InitPos: x (high half) and y in pixels */
 #define OIN_X(initPos) ((int)GEX_POS_WHOLE(initPos))
 #define OIN_Y(initPos) ((int)GEX_POS(initPos))
 /* oin_IndexByYNType: object type, flags and the entry that comes at this place in the order by y */

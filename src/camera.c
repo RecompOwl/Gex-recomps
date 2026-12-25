@@ -20,9 +20,6 @@ void CamStopInit(CamStop *obj, int bRemoved)
     obj->cst_screenY = obj->gob_ypos - iCameraY;
     obj->cst_cameraX = iCameraX;
     obj->cst_cameraY = iCameraY;
-    if (iCurrentLevel == LV_BONUS_CARTOON && obj->cst_side == CSS_LEFT) {
-        obj->gob_xpos += GEX_POS(1);
-    }
     GOB_SetObjectDisplayPriority((GXObject *)obj, LAYER_FRONT);
     CAM_ApplyStop(obj, GEX_POS(320), 1);
 }

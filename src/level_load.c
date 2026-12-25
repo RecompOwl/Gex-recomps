@@ -195,8 +195,7 @@ static void M1_ConvertIntroList(LevelPart *part, uint pos, ObjectIntroList *list
     for (i = 0; i < list->oil_nIntros; i++) {
         intro = &list->oil_intros[i];
         introPos = pos + 4 + i * FILE_INTRO_SIZE;
-        /* On the 3DO x is in the high half and y in the low one */
-        intro->oin_InitPos = PACK_XY(PART_GetU16(part, introPos), (uint)PART_GetU16(part, introPos + 2));
+        intro->oin_InitPos = PART_GetU32(part, introPos);
         intro->oin_IndexByYNType = PART_GetU32(part, introPos + 4);
         intro->oin_FlagsNLoadID = PART_GetU32(part, introPos + 8);
         intro->oin_pWired = M1_ConvertStartValues(part, PART_Follow(part, introPos + 12));
