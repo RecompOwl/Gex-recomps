@@ -117,7 +117,7 @@ Bugs that only change the game a little are kept and marked with `BUG` in the co
 | Levels 23, 24, 26, 38, 40, 45 | crash: they have no textures for their objects | start, without these pictures |
 | Levels 32 to 34, 43, 44, 48, 61, 141 to 143 | crash: they have no map | the title comes |
 | Level 25 | crash: a platform has a path without points | the platform stays in its place |
-| 16 unused levels with an older format of the scripts | scripts start one byte too early, so enemies do nothing or go wrong | work |
+| 16 unused levels with an older format of the scripts | scripts start one byte too late, so enemies do nothing or go wrong | work |
 | All 100 objects are used | parts of bosses, bombs and so on use an object that was never made | they get one from a reserve of 50 |
 | A map with a wrong TV or without the boss, collision classes 12 to 15 | writes or reads at wrong addresses | ignored |
 | Scripts | can write outside of the object, call functions that do not exist and run forever | only the script stops |
@@ -126,8 +126,7 @@ Bugs that only change the game a little are kept and marked with `BUG` in the co
 | Toxic Turtle: the unused attack with the head | crash without a hot spot for the neck | no attack |
 | Transitions and fades | as fast as the computer | 60 steps in a second |
 
-There is also an options screen, any key or button skips a video, and the 3DO and PlayStation functions that do nothing on the PC
-are gone.
+There is also an options screen, any key or button skips a video, and functions and variables that nothing used are gone.
 
 The original reads variables that were never set in some places. There the port uses a fixed value; the comments say so.
 
