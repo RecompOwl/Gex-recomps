@@ -20,6 +20,10 @@ int UTL_ReallyRandom(int range)
 {
     ushort bits;
 
+    if (range == 0) {
+        /* For example the width of an empty picture. The original divides by 0 */
+        return 0;
+    }
     /* One step of the generator per bit of the range. Same start value = same numbers */
     for (bits = (ushort)range; bits != 0; bits >>= 1) {
         uRandomSeed = UTL_NextRandom(uRandomSeed);
@@ -184,6 +188,8 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
         return;
     }
     nColours = PLUT_KIND(dst) == PLUT_IS_16 ? 16 : 256;
+    /* For greys at the start of the palette. Never set in the original */
+    color[COL_HUE] = 0;
     for (i = 0; i < nColours; i++) {
         if (src[i] == 0) {
             /* Stays transparent */
