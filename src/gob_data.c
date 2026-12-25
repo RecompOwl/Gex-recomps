@@ -277,24 +277,31 @@ static GXObFrame *GOB_ConvertFrame(LevelPart *part, uint pos)
 static void GOB_ConvertScripts(LevelPart *part, GXLoadObject *data, uint pos)
 {
     uint offset;
+    uint nTooLate;
     int nScripts;
     int i;
 
     if (pos == 0) {
         return;
     }
+    nTooLate = 1;
     for (nScripts = 0;; nScripts++) {
         offset = PART_GetU32(part, pos + nScripts * 4);
         if (offset == 0 || offset > LAST_LABEL_OFFSET) {
             break;
         }
+        nTooLate &= offset;
+    }
+    /* 16 unused levels (4, 5, 12, 14, 17 to 19, 23 to 26, 38 to 40, 42, 45) have an older format: all offsets are 1 too high, and the first script would
+       not start directly behind the list. The original does not know that. There these scripts do nonsense and write outside
+       of the object */
+    if (nScripts == 0 || PART_GetU32(part, pos) != (nScripts + 1) * 4 + 1u) {
+        nTooLate = 0;
     }
     data->gxlob_nScripts = nScripts;
     data->gxlob_scripts = PART_Alloc(part, nScripts * sizeof(byte *));
     for (i = 0; i < nScripts; i++) {
-        /* 16 unused levels have bit 0 set in these offsets (9 instead of 8), so their scripts start one byte late.
-           Clearing the bit here makes their enemies work (tested in levels 4, 5, 14, 39) */
-        data->gxlob_scripts[i] = PART_GetBytes(part, pos + PART_GetU32(part, pos + i * 4), 1);
+        data->gxlob_scripts[i] = PART_GetBytes(part, pos + PART_GetU32(part, pos + i * 4) - nTooLate, 1);
     }
 }
 
