@@ -1059,6 +1059,8 @@ void MapPlayerDrawWarp(int x, int y)
 {
     GXObject spark;
 
+    /* The original leaves the other members as they are */
+    memset(&spark, 0, sizeof(spark));
     spark.gob_xpos = x;
     spark.gob_ypos = y;
     spark.gob_currentFrameIndex = 0;
@@ -1068,6 +1070,7 @@ void MapPlayerDrawWarp(int x, int y)
     spark.gob_yScale = iMapWarpScale;
     spark.gob_currentFrameGroup = GXA_ELECTRIC_SPARK;
     spark.gob_pixc = 0;
+    /* The palette of the spark has only 3 colours, but its outline uses more: those are other data of the file */
     spark.gob_plut = NULL;
     spark.gob_angle = GEX_ANGLE_WRAP(nMapWarpTimer * FIXED(87));
     GOB_DisplayObjectScaleAndRotate(&spark);
@@ -1555,9 +1558,9 @@ void MapPlayerDraw(MapPlayer *obj)
             MapPlayerChooseTurn(obj);
         }
         MapPlayerTurnStep(obj);
-        /* Uses up the rest of the trail */
+        /* Uses up the rest of the trail. The original also reads aMapTrail[4] and [-1]: other variables, usually 0 */
         step = obj->mpl_steps;
-        if (aMapTrail[step].x != 0) {
+        if (step >= 0 && step < COUNT_OF(aMapTrail) && aMapTrail[step].x != 0) {
             obj->gob_xpos = aMapTrail[step].x;
             obj->gob_ypos = aMapTrail[step].y;
         }

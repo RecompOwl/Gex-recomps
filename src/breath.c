@@ -478,6 +478,7 @@ void ShockedObjDraw(ShockedObj *obj)
     else {
         obj->shk_blinkTicks--;
     }
+    memset(&spark, 0, sizeof(spark));
     spark.gob_xpos = obj->shk_sparkX + obj->gob_xpos;
     spark.gob_currentFrameIndex = 0;
     spark.gob_currentFrameGroup = GXA_ELECTRIC_SPARK;
