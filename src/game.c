@@ -72,8 +72,9 @@ void GAME_Run(void)
 }
 
 /* 0x40B0A0
-   Starts the modules that are only needed once, then runs the parts of the program (iAppState) */
-int GAME_Main(int bSkipIntro)
+   Starts the modules that are only needed once, then runs the parts of the program (iAppState). The first game begins
+   in startLevel, normally the title */
+int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
 {
     DRAW_InitPrimBuffer();
     GFX_InitCelLists();
@@ -81,7 +82,7 @@ int GAME_Main(int bSkipIntro)
     iLevelSelectMenu = 0;
     iMsgBoxStyle = 0;
     GXINP_InitPads();
-    if (bSkipIntro != 0) {
+    if (bSkipIntro) {
         iAppState = APP_GAME;
     }
     while (bQuitGame == 0) {
@@ -98,7 +99,8 @@ int GAME_Main(int bSkipIntro)
             iAppState = APP_GAME;
             break;
         case APP_GAME:
-            iCurrentLevel = TRACE_StartLevel(LV_TITLE);
+            iCurrentLevel = startLevel;
+            startLevel = LV_TITLE;
             iGameMode = GM_PLAY_LEVEL;
             GAME_Run();
             iCurrentLevel = LV_TITLE;

@@ -68,7 +68,7 @@ void M1_PlayLevelSequence(void);
 /* game.c */
 void GAME_RunLevelLoop(void);
 void GAME_Run(void);
-int GAME_Main(int bSkipIntro);
+int GAME_Main(bool bSkipIntro, E_LEVEL startLevel);
 void GAME_WaitWhilePaused(void);
 
 /* menu.c */
@@ -1266,8 +1266,7 @@ LevelPart *PART_Load(CDIO_Directory *dir, int partNo);
 void PART_Free(LevelPart *part);
 
 /* trace.c */
-void TRACE_Start(int level, int seed, int ticks, const char *fileName);
-int TRACE_StartLevel(int level);
+void TRACE_Start(int seed, int nTicks, const char *fileName);
 uint TRACE_GetVblankCount(void);
 void TRACE_Sound(int snd, int pan, int volume);
 void TRACE_Tick(void);

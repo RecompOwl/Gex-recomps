@@ -320,55 +320,71 @@ static void SYS_FindGame(const char *folder)
     }
 }
 
-static void SYS_StartTrace(const char *arguments)
+/* Returns the level to record */
+static int SYS_StartTrace(const char *arguments)
 {
-    char file[300];
+    char fileName[300];
     int level;
     int seed;
     int nTicks;
 
-    if (sscanf(arguments, "%d,%d,%d,%299s", &level, &seed, &nTicks, file) != 4) {
-        ERR_Fatal("GEX_TRACE: level, seed, number of ticks, file");
+    if (sscanf(arguments, "%d,%d,%d,%299[^\n]", &level, &seed, &nTicks, fileName) != 4) {
+        ERR_Fatal("GEX_TRACE: level,seed of the input,number of ticks,file");
     }
-    TRACE_Start(level, seed, nTicks, file);
+    TRACE_Start(seed, nTicks, fileName);
+    return level;
 }
 
 int main(int argc, char *argv[])
 {
     const char *folder;
     const char *trace;
-    int bSkipVideos;
+    bool bSkipVideos;
+    int level;
     int i;
 
     folder = NULL;
-    bSkipVideos = 0;
+    bSkipVideos = false;
+    level = LV_TITLE;
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--folder") == 0 && i + 1 < argc) {
             i++;
             folder = argv[i];
         }
         else if (strcmp(argv[i], "--skip-videos") == 0) {
-            bSkipVideos = 1;
+            bSkipVideos = true;
+        }
+        else if (strcmp(argv[i], "--level") == 0 && i + 1 < argc) {
+            i++;
+            level = atoi(argv[i]);
+            bSkipVideos = true;
         }
         else if (strcmp(argv[i], "--debug") == 0) {
             bShowDebugText = true;
         }
         else {
-            printf("Usage: %s [--folder <folder of Gex>] [--skip-videos] [--debug]\n", argv[0]);
+            printf("Usage: %s [--folder <folder of Gex>] [--skip-videos] [--level <number>] [--debug]\n", argv[0]);
             return strcmp(argv[i], "--help") == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
         }
     }
     trace = getenv("GEX_TRACE");
     if (trace != NULL) {
-        SYS_StartTrace(trace);
-        bSkipVideos = 1;
+        level = SYS_StartTrace(trace);
+        bSkipVideos = true;
     }
     else {
+#ifdef SDL_HINT_WINDOWS_DPI_AWARENESS
+        /* Else Windows enlarges the window itself, which blurs the picture */
+        SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0 &&
             SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
             ERR_Fatal("SDL does not start: %s", SDL_GetError());
         }
         SYS_LoadSettings();
+    }
+    if (level < 0 || level >= NUM_LEVELS) {
+        ERR_Fatal("The levels have the numbers 0 to %d", NUM_LEVELS - 1);
     }
     SYS_FindGame(folder);
     WIN_LoadGameStrings();
@@ -384,6 +400,6 @@ int main(int argc, char *argv[])
         AUD_Open();
     }
     bGameActive = 1;
-    GAME_Main(bSkipVideos != 0 || oSettings.set_bVideos == 0);
+    GAME_Main(bSkipVideos || oSettings.set_bVideos == 0, (E_LEVEL)level);
     GAME_Exit();
 }

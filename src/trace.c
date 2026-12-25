@@ -1,14 +1,19 @@
-/* Recorder for the comparison of the port with the reference program: plays one level with a generated input and writes a
-   line per tick */
+/* Recorder for tests: plays one level with a generated input and writes a line per tick, so that two versions of the program
+   can be compared. It has its own clock and runs as fast as possible, without window and sound */
 #include "gex.h"
+
+#define HASH_START 2166136261u
+#define HASH_FACTOR 16777619u
+#define NUM_INPUTS 60
+#define INPUT_START_TICK 30 /* The player can move then */
 
 int bTrace;
 uint uTraceSoundHash;
-static int iTraceLevel;
 static int nTraceTicks;
 static int iTraceTick;
 static uint uTraceInputSeed;
-static byte abTraceInput[60 * 6 + 1];
+static int iDumpTick = -1;
+static byte abTraceInput[NUM_INPUTS * 6 + 1];
 static FILE *pTraceFile;
 
 static uint TRACE_Hash(uint hash, uint value)
@@ -16,7 +21,7 @@ static uint TRACE_Hash(uint hash, uint value)
     int i;
 
     for (i = 0; i < 4; i++) {
-        hash = (hash ^ (value & 0xff)) * 16777619u;
+        hash = (hash ^ (value & 0xff)) * HASH_FACTOR;
         value >>= 8;
     }
     return hash;
@@ -28,7 +33,7 @@ static uint TRACE_Random(uint range)
     return (uTraceInputSeed >> 16) % range;
 }
 
-/* The input: 60 entries, each some ticks with some buttons */
+/* The input: each entry is a number of ticks with some buttons */
 static void TRACE_MakeInput(void)
 {
     static const uint auMove[5] = {0, PADDIR_LEFT, PADDIR_RIGHT, PADDIR_RIGHT, PADDIR_LEFT};
@@ -38,7 +43,7 @@ static void TRACE_MakeInput(void)
     uint bits;
     int i;
 
-    for (i = 0; i < 60; i++) {
+    for (i = 0; i < NUM_INPUTS; i++) {
         *out++ = 1;
         *out++ = (byte)(3 + TRACE_Random(23));
         bits = auMove[TRACE_Random(5)];
@@ -52,16 +57,21 @@ static void TRACE_MakeInput(void)
     *out = 3;
 }
 
-/* arguments: level, seed of the input, ticks, file */
-void TRACE_Start(int level, int seed, int ticks, const char *fileName)
+void TRACE_Start(int seed, int nTicks, const char *fileName)
 {
+    const char *dumpTick;
+
     bTrace = 1;
-    iTraceLevel = level;
     uTraceInputSeed = (uint)seed;
-    nTraceTicks = ticks;
+    nTraceTicks = nTicks;
     pTraceFile = fopen(fileName, "w");
     if (pTraceFile == NULL) {
-        exit(2);
+        ERR_Fatal("%s cannot be written", fileName);
+    }
+    /* GEX_DUMP = tick: also writes all objects of that tick, and its picture into the file GEX_PICTURE (ppm) */
+    dumpTick = getenv("GEX_DUMP");
+    if (dumpTick != NULL) {
+        iDumpTick = atoi(dumpTick);
     }
     TRACE_MakeInput();
     bSfxEnabled = 1;
@@ -69,14 +79,9 @@ void TRACE_Start(int level, int seed, int ticks, const char *fileName)
     bMusicEnabled = 1;
 }
 
-int TRACE_StartLevel(int level)
-{
-    return bTrace != 0 && iTraceTick == 0 ? iTraceLevel : level;
-}
-
 uint TRACE_GetVblankCount(void)
 {
-    return iTraceTick * 2;
+    return (uint)iTraceTick * 2;
 }
 
 void TRACE_Sound(int snd, int pan, int volume)
@@ -84,7 +89,7 @@ void TRACE_Sound(int snd, int pan, int volume)
     uTraceSoundHash = TRACE_Hash(TRACE_Hash(TRACE_Hash(uTraceSoundHash, snd), pan), volume);
 }
 
-static uint TRACE_HashObject(uint hash, GXObject *obj)
+static uint TRACE_HashObject(uint hash, const GXObject *obj)
 {
     hash = TRACE_Hash(hash, obj->gob_type);
     hash = TRACE_Hash(hash, obj->gob_currentFrameGroup);
@@ -97,8 +102,8 @@ static uint TRACE_HashObject(uint hash, GXObject *obj)
     hash = TRACE_Hash(hash, obj->gob_yVel);
     hash = TRACE_Hash(hash, obj->gob_xAccl);
     hash = TRACE_Hash(hash, obj->gob_yAccl);
+    /* Message boxes keep their font there */
     if (obj->gob_type != OBT_HINT_BOX) {
-        /* Message boxes keep their font there */
         hash = TRACE_Hash(hash, obj->gob_flashTime);
     }
     hash = TRACE_Hash(hash, obj->gob_pixc);
@@ -111,58 +116,94 @@ static uint TRACE_HashObject(uint hash, GXObject *obj)
     return hash;
 }
 
-/* After every drawn tick */
-void TRACE_Tick(void)
+static void TRACE_DumpObject(int layer, const GXObject *obj)
 {
-    GXObject *obj;
-    uint objects;
-    uint picture;
-    int nObjects;
-    int layer;
+    fprintf(pTraceFile, "  L%d type %d gr %d.%d fl %08x st %d pos %08x %08x vel %x %x acc %x %x ft %d", layer,
+            (int)obj->gob_type, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex, (uint)obj->gob_flags,
+            (int)obj->gob_state, (uint)obj->gob_xpos, (uint)obj->gob_ypos, (uint)obj->gob_xVel, (uint)obj->gob_yVel,
+            (uint)obj->gob_xAccl, (uint)obj->gob_yAccl, obj->gob_flashTime);
+    fprintf(pTraceFile, " pixc %x ang %x sc %x %x fl2 %08x plat %d prio %d\n", (uint)obj->gob_pixc, (uint)obj->gob_angle,
+            (uint)obj->gob_xScale, (uint)obj->gob_yScale, (uint)obj->gob_flags2, (int)obj->gob_platHitType,
+            (int)obj->gob_ClidPriority);
+}
+
+static void TRACE_DumpPicture(void)
+{
+    const char *fileName;
+    FILE *file;
+    ushort colour;
     int x;
     int y;
+
+    fileName = getenv("GEX_PICTURE");
+    file = fileName != NULL ? fopen(fileName, "wb") : NULL;
+    if (file == NULL) {
+        return;
+    }
+    fprintf(file, "P6 %d %d 255\n", SCREEN_WIDTH, SCREEN_HEIGHT);
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        for (x = 0; x < SCREEN_WIDTH; x++) {
+            colour = FRAME_LINE(y)[x];
+            fputc(RGB555_R(colour) * 8, file);
+            fputc(RGB555_G(colour) * 8, file);
+            fputc(RGB555_B(colour) * 8, file);
+        }
+    }
+    fclose(file);
+}
+
+/* All objects as one number, layer by layer */
+static uint TRACE_HashObjects(int *pnObjects)
+{
+    GXObject *obj;
+    uint hash;
+    int layer;
+
+    hash = HASH_START;
+    *pnObjects = 0;
+    for (layer = 0; layer < COUNT_OF(alstActiveObjs); layer++) {
+        for (obj = (GXObject *)alstActiveObjs[layer].lst_head; obj->gob_node.nd_next != NULL;
+             obj = (GXObject *)obj->gob_node.nd_next) {
+            hash = TRACE_HashObject(TRACE_Hash(hash, (uint)layer), obj);
+            (*pnObjects)++;
+            if (iTraceTick == iDumpTick) {
+                TRACE_DumpObject(layer, obj);
+            }
+        }
+    }
+    return hash;
+}
+
+static uint TRACE_HashPicture(void)
+{
+    uint hash;
+    int x;
+    int y;
+
+    hash = HASH_START;
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        for (x = 0; x < SCREEN_WIDTH; x++) {
+            hash = (hash ^ FRAME_LINE(y)[x]) * HASH_FACTOR;
+        }
+    }
+    return hash;
+}
+
+/* After every drawn tick: tick, level, time, random seed, number of objects, objects, picture, sounds until now, player */
+void TRACE_Tick(void)
+{
+    uint objects;
+    int nObjects;
 
     if (bTrace == 0) {
         return;
     }
-    objects = 2166136261u;
-    nObjects = 0;
-    for (layer = 0; layer < COUNT_OF(alstActiveObjs); layer++) {
-        for (obj = (GXObject *)alstActiveObjs[layer].lst_head; obj->gob_node.nd_next != NULL;
-             obj = (GXObject *)obj->gob_node.nd_next) {
-            objects = TRACE_HashObject(TRACE_Hash(objects, layer), obj);
-            nObjects++;
-            /* GEX_DUMP = tick: all objects of that tick */
-            if (getenv("GEX_DUMP") != NULL && atoi(getenv("GEX_DUMP")) == iTraceTick) {
-                fprintf(pTraceFile, "  L%d type %d gr %d.%d fl %08x st %d pos %08x %08x vel %x %x acc %x %x ft %d pixc %x ang %x sc %x %x fl2 %08x plat %d prio %d\n",
-                        layer, (int)obj->gob_type, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex, (uint)obj->gob_flags,
-                        (int)obj->gob_state, (uint)obj->gob_xpos, (uint)obj->gob_ypos, (uint)obj->gob_xVel, (uint)obj->gob_yVel,
-                        (uint)obj->gob_xAccl, (uint)obj->gob_yAccl, obj->gob_flashTime, (uint)obj->gob_pixc, (uint)obj->gob_angle,
-                        (uint)obj->gob_xScale, (uint)obj->gob_yScale, (uint)obj->gob_flags2, (int)obj->gob_platHitType,
-                        (int)obj->gob_ClidPriority);
-            }
-        }
+    objects = TRACE_HashObjects(&nObjects);
+    if (iTraceTick == iDumpTick) {
+        TRACE_DumpPicture();
     }
-    picture = 2166136261u;
-    if (getenv("GEX_DUMP") != NULL && atoi(getenv("GEX_DUMP")) == iTraceTick) {
-        /* and its picture */
-        FILE *file = fopen(getenv("GEX_PICTURE"), "wb");
-        fprintf(file, "P6 %d %d 255\n", SCREEN_WIDTH, SCREEN_HEIGHT);
-        for (y = 0; y < SCREEN_HEIGHT; y++) {
-            for (x = 0; x < SCREEN_WIDTH; x++) {
-                uint c = FRAME_LINE(y)[x];
-                fputc((c >> 10 & 31) * 8, file); fputc((c >> 5 & 31) * 8, file); fputc((c & 31) * 8, file);
-            }
-        }
-        fclose(file);
-    }
-    for (y = 0; y < SCREEN_HEIGHT; y++) {
-        for (x = 0; x < SCREEN_WIDTH; x++) {
-            picture = (picture ^ FRAME_LINE(y)[x]) * 16777619u;
-        }
-    }
-    fprintf(pTraceFile, "%d %d %d %08x %d %08x %08x %08x", iTraceTick, (int)iCurrentLevel, (int)uTimer, uRandomSeed, nObjects, objects,
-            picture, uTraceSoundHash);
+    fprintf(pTraceFile, "%d %d %d %08x %d %08x %08x %08x", iTraceTick, (int)iCurrentLevel, (int)uTimer, uRandomSeed, nObjects,
+            objects, TRACE_HashPicture(), uTraceSoundHash);
     if (pPlayer != NULL) {
         fprintf(pTraceFile, " %08x %08x %d %d.%d", pPlayer->gob_xpos, pPlayer->gob_ypos, (int)pPlayer->gob_state,
                 pPlayer->gob_currentFrameGroup, pPlayer->gob_currentFrameIndex);
@@ -170,11 +211,11 @@ void TRACE_Tick(void)
     fprintf(pTraceFile, "\n");
     fflush(pTraceFile);
     iTraceTick++;
-    if (iTraceTick == 30) {
+    if (iTraceTick == INPUT_START_TICK) {
         StartInputPlayback(0, abTraceInput, NULL);
     }
     if (iTraceTick >= nTraceTicks) {
         fclose(pTraceFile);
-        exit(0);
+        exit(EXIT_SUCCESS);
     }
 }
