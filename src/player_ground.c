@@ -831,9 +831,7 @@ void StartPlayerFall(GXPlayer *player)
     player->gob_maxyVel = GEX_POS(14);
     GOB_KeepOutOfTiles((GXObject *)player);
     abPadPressed.jump = 0;
-    if (bPlayingDemo != 0) {
-        PlayerFall(player);
-    }
+    PlayerFall(player);
 }
 
 /* 0x4250B0
@@ -1412,7 +1410,7 @@ void PlayerRunJump(GXPlayer *player)
 }
 
 /* 0x4260C0
-   Begin of RunJump: running jump: yVel -14 px (-15.5 with bJumpPowerUp), held for 7 frames (10 with the
+   Begin of RunJump: running jump: yVel -12.5 px (-14 with bJumpPowerUp), held for 7 frames (10 with the
    power-up); adds the speed of the platform left behind */
 void InitPlayerRunJump(GXPlayer *player)
 {

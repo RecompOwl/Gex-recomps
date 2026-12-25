@@ -43,8 +43,6 @@ void ZOOM_ApplyToObject(GXObject *obj)
     obj->gob_yScale = FIXED_MUL(obj->gob_yScale, invZoom);
     obj->gob_xpos = ZOOM_SCALE(obj->gob_xpos, iZoomCentreX, invZoom);
     obj->gob_ypos = ZOOM_SCALE(obj->gob_ypos, iZoomCentreY, invZoom);
-    obj->gob_last_x = ZOOM_SCALE(obj->gob_last_x, iZoomCentreX, invZoom);
-    obj->gob_last_y = ZOOM_SCALE(obj->gob_last_y, iZoomCentreY, invZoom);
 }
 
 /* 0x42E850
@@ -54,8 +52,6 @@ void ZOOM_ApplyToObjectShifted(GXObject *obj)
     ZOOM_ApplyToObject(obj);
     obj->gob_xpos += iZoomShiftX;
     obj->gob_ypos += iZoomShiftY;
-    obj->gob_last_x += iZoomShiftX;
-    obj->gob_last_y += iZoomShiftY;
 }
 
 /* 0x42E8B0
@@ -65,8 +61,6 @@ int BOSS_RunStateScript(GXObject *boss, int state)
 {
     GXAniScript *script;
 
-    if (state == 4) {
-    }
     script = &boss->gob_scripts[0];
     if (iBossLastState != state) {
         *script = aBossScripts[state];
@@ -139,20 +133,14 @@ static __inline void ZOOM_GetPosition(GXObject *obj, int *x, int *y)
     int ypos;
     int xScale;
     int yScale;
-    int last_x;
-    int last_y;
 
     xpos = obj->gob_xpos;
     ypos = obj->gob_ypos;
     xScale = obj->gob_xScale;
     yScale = obj->gob_yScale;
-    last_x = obj->gob_last_x;
-    last_y = obj->gob_last_y;
     ZOOM_ApplyToObject(obj);
     *x = obj->gob_xpos;
     *y = obj->gob_ypos;
-    obj->gob_last_x = last_x;
-    obj->gob_last_y = last_y;
     obj->gob_xpos = xpos;
     obj->gob_ypos = ypos;
     obj->gob_xScale = xScale;

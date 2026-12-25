@@ -938,6 +938,8 @@ extern int bPad2FreezesScroll; /* 0x72A74 */
 extern int bPad2GivesPowerUps; /* 0x72A78 */
 extern int bExitWithStartStop; /* 0x72A7C */
 extern int bScreenshotsEnabled; /* 0x7A684 */
+extern int bPausePressed; /* 0x78328 */
+extern int iPlayerDrawXOffset; /* 0x781E0 */
 extern int aiSplashFiles[2]; /* 0x72C14: pictures at the start */
 extern int iPassTitleShift; /* 0x7C23C: Gex flies higher and higher over the title */
 

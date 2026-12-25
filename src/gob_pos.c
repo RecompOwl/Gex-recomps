@@ -6,13 +6,9 @@ void GOB_MakePosAbsolute(GXObject *obj)
 {
     GXObject *parent;
 
-    if (obj->gob_parent != NULL) {
-        for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
-            obj->gob_xpos += parent->gob_xpos;
-            obj->gob_ypos += parent->gob_ypos;
-        }
-        obj->gob_last_x = obj->gob_xpos;
-        obj->gob_last_y = obj->gob_ypos;
+    for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
+        obj->gob_xpos += parent->gob_xpos;
+        obj->gob_ypos += parent->gob_ypos;
     }
 }
 

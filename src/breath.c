@@ -429,7 +429,6 @@ void ElectricBreathDoit(Breath *obj)
                 spark->gob_xScale = FIXED(0.5);
                 spark->gob_yScale = FIXED(0.5);
                 spark->gob_angle = FIXED(1);
-                spark->gob_pixc = PIXC_GLOW;
                 GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)obj);
             }
             GOB_RemoveObject((GXObject *)obj);
@@ -868,10 +867,8 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
         obj->ibl_pFrozen = victim;
         obj->ibl_ticksLeft = 4 * TICKS_PER_SECOND;
         /* Draw the block in front of the target and its children */
-        if (victim->gob_type != OBT_LEAST_FAVORITE_MARTIAN) {
-            while (victim->gob_child != NULL) {
-                victim = victim->gob_child;
-            }
+        while (victim->gob_child != NULL) {
+            victim = victim->gob_child;
         }
         GOB_PutObjectInfrontOfObject((GXObject *)obj, victim);
         /* From now on Gex can stand on it */

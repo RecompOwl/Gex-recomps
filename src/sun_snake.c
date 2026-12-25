@@ -416,7 +416,6 @@ void SunSnakeInit(SunSnake *obj, int bRemoved)
         newObj->gob_clidFunc = NULL;
         newObj->gob_drawFunc = SunSnakeShadowDraw;
         newObj->gob_pixc = PIXC_SNAKE_SHADOW;
-        newObj->gob_flags2 |= OB2_NO_INTERPOLATION;
     }
     /* Invisible object that moves the camera */
     newObj = GOB_AddObject(OBT_SUN_SNAKE, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);

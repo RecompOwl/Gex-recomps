@@ -12,42 +12,24 @@
    angle. Used by the Turtle and other script objects */
 void GOB_DrawWithParentOffset(GXObject *obj)
 {
-    GXObject *parent;
     int origX;
     int origY;
-    int origLastX;
-    int origLastY;
 
     if ((obj->gob_flags2 & OB2_REZZIFY) != 0) {
         GOB_RezzifyObject(obj);
     }
     origX = obj->gob_xpos;
     origY = obj->gob_ypos;
-    origLastX = obj->gob_last_x;
-    origLastY = obj->gob_last_y;
-    if (obj->gob_parent != NULL) {
-        /* Add up the positions of all parents */
-        for (parent = obj->gob_parent; parent != NULL; parent = parent->gob_parent) {
-            obj->gob_xpos += parent->gob_xpos;
-            obj->gob_ypos += parent->gob_ypos;
-        }
-        /* last = now, so parts are drawn without interpolation */
-        obj->gob_last_x = obj->gob_xpos;
-        obj->gob_last_y = obj->gob_ypos;
-    }
+    GOB_MakePosAbsolute(obj);
     if ((obj->gob_flags2 & OB2_PULSE_RED) == 0) {
         GOB_DisplayObjectScaleAndRotate(obj);
     }
     else {
         DrawPulsingRed(obj);
     }
-    if (obj->gob_parent != NULL) {
-        /* Relative position again */
-        obj->gob_xpos = origX;
-        obj->gob_ypos = origY;
-        obj->gob_last_x = origLastX;
-        obj->gob_last_y = origLastY;
-    }
+    /* Relative position again */
+    obj->gob_xpos = origX;
+    obj->gob_ypos = origY;
 }
 
 /* 1 = forwards, -1 = backwards */

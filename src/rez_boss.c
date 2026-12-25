@@ -74,16 +74,6 @@ void RezBossThrowRemote(RezBoss *rez)
     }
 }
 
-/* 0x42F7E0
-   The ball; its burst is drawn without interpolation */
-void RezBombDoit(GXObject *obj)
-{
-    if (obj->gob_currentFrameGroup == RZA_BOMB_BURST) {
-        obj->gob_lastShown = 0;
-    }
-    ScriptObjDoit(obj);
-}
-
 /* 0x42F800
    Ball that falls and bursts into a column */
 void RezBossDropBomb(RezBoss *rez, int x, int y)
@@ -94,7 +84,7 @@ void RezBossDropBomb(RezBoss *rez, int x, int y)
     if (bomb != NULL) {
         bomb->gob_currentFrameGroup = RZA_BOMB;
         bomb->gob_currentFrameIndex = 0;
-        bomb->gob_doitFunc = RezBombDoit;
+        bomb->gob_doitFunc = ScriptObjDoit;
         bomb->gob_scripts[0] = aBossScripts[BST_BOMB];
         bomb->gob_removeDist = REMOVE_DIST_NEVER;
     }

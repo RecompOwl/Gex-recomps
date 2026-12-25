@@ -37,7 +37,6 @@ void GOB_DrawHud(GXObject *obj)
         return;
     }
     /* Score */
-    obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     obj->gob_currentFrameGroup = HUDA_DIGITS;
     obj->gob_ypos = iCameraY + GEX_POS(32);
     if (iScore > MAX_SCORE) {

@@ -814,7 +814,6 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c);
 void GOB_AddSpark(GXObject *obj, int bStill);
 void RezThrownRemoteDoit(GXObject *obj);
 void RezBossThrowRemote(RezBoss *rez);
-void RezBombDoit(GXObject *obj);
 void RezBossDropBomb(RezBoss *rez, int x, int y);
 void RezBossShoot(RezBoss *rez);
 void RezBossDrawBeam(RezBoss *rez, int angle);
@@ -1016,7 +1015,6 @@ void SunSnakeDraw(SunSnake *obj);
 void SunSnakeClid(SunSnake *obj, CollideInfo *clid);
 
 /* objects.c */
-void FlatulatorDraw(GXObject *obj);
 void PerspBlockInit(PerspBlock *obj, int bRemoved);
 void PerspBlockDoit(PerspBlock *obj);
 void PerspBlockDraw(PerspBlock *obj);

@@ -56,9 +56,9 @@ void PlayerClearHeldRemotes(void)
     }
 }
 
-/* 0x41A680
-   Removes one remote from auHeldRemotes and returns it, so RemoteBarDoit can bank it into the map bar. Level remotes come
-   first, then the video tape; returns RK_NONE when no slot holds either */
+/* 0x473F4
+   Takes the first remote out of the slots, so RemoteBarDoit can put it into the bar of the map. RK_NONE = there are no
+   more */
 uint PlayerTakeHeldRemote(void)
 {
     uint remote;
@@ -66,14 +66,7 @@ uint PlayerTakeHeldRemote(void)
 
     for (slot = 0; slot < MAX_HELD_REMOTES; slot++) {
         remote = auHeldRemotes[slot];
-        if (REMOTE_KIND(remote) != RK_NONE && REMOTE_KIND(remote) != RK_VIDEO_TAPE) {
-            auHeldRemotes[slot] = RK_NONE;
-            return remote;
-        }
-    }
-    for (slot = 0; slot < MAX_HELD_REMOTES; slot++) {
-        remote = auHeldRemotes[slot];
-        if (REMOTE_KIND(remote) == RK_VIDEO_TAPE) {
+        if (REMOTE_KIND(remote) != RK_NONE) {
             auHeldRemotes[slot] = RK_NONE;
             return remote;
         }
@@ -136,7 +129,7 @@ void CameraFlashDraw(CameraFlash *flash)
     switch (value) {
     case CFS_TO_WHITE:
         PAL_StartFade(2, FADE_TO_WHITE);
-        flash->cfl_ticks = 5;
+        flash->cfl_ticks = 3;
         flash->cfl_step++;
         GOB_DisplayObjectScaleAndRotate((GXObject *)flash);
         break;
@@ -268,8 +261,6 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
    Object type 114 init: TV remote; removed if already taken */
 void RemoteInit(Remote *obj, int bRemoved)
 {
-    int state;
-
     if (obj->rem_level < 0) {
         DEBUG_Printf("ERROR:Remote at %d, %d has bad level id #%d\n", GEX_POS_PIXEL(obj->gob_xpos),
                      GEX_POS_PIXEL(obj->gob_ypos), obj->rem_level);
@@ -282,12 +273,8 @@ void RemoteInit(Remote *obj, int bRemoved)
     }
     abLevelRemotes[iCurrentLevel] |= abRemoteKindBit[obj->rem_kind];
     /* Already taken or carried: do not show it again */
-    state = M1_GetLevelRemoteState(obj->rem_level);
-    if (state != LRS_NOT_TAKEN) {
+    if (M1_GetLevelRemoteState(obj->rem_level) != LRS_NOT_TAKEN) {
         GOB_RemoveObject((GXObject *)obj);
-        if (state != LRS_CARRIED) {
-            abLevelRemotes[iCurrentLevel] |= LEVEL_REMOTE_TAKEN(abRemoteKindBit[obj->rem_kind]);
-        }
     }
 }
 
@@ -328,7 +315,7 @@ void RemoteDoit(Remote *obj)
                 iGameMode = GM_TALLY;
                 abLevelProgress[iCurrentLevel] |= LVP_FINISHED;
                 iCurrentLevel = obj->rem_nextLevel;
-                eExitTransition = ET_FADE;
+                eExitTransition = ET_NONE;
                 aLevelInfo[LV_TALLY].flags |= LVF_BOSS;
                 M1_ClearPlayingLevelCheckpoint();
                 GOB_RemoveAnyObject((GXObject *)obj);

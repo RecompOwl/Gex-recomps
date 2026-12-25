@@ -170,7 +170,6 @@ void TallyDraw(Tally *obj)
     int anim;
     int slot;
 
-    obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     savedX = obj->gob_xpos;
     savedY = obj->gob_ypos;
     obj->gob_xpos = iTallyRemoteX;

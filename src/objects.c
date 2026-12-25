@@ -7,17 +7,6 @@
 #define NUM_THUNDERS 4
 #define NUM_TUBE_FRAMES 29
 
-/* 0x43A840
-   Flatulator (type 387): in animation 13 the drawing is not interpolated */
-void FlatulatorDraw(GXObject *obj)
-{
-    if (obj->gob_currentFrameGroup == 13) {
-        obj->gob_last_x = obj->gob_xpos;
-        obj->gob_last_y = obj->gob_ypos;
-    }
-    ScriptObjDraw(obj);
-}
-
 /* Adds one of the two faces. No free object: the pointer stays as it is */
 static GXObject *PerspBlockAddFace(PerspBlock *obj, GXObject *old, int frameNo, int layer)
 {
@@ -205,7 +194,7 @@ void LightningInit(GXObject *obj, int bRemoved)
 }
 
 /* 0x43AD00
-   Lightning (type 305): lgt_chance of 900 chance per tick of a white flash; the thunder follows a second later */
+   Lightning (type 305): lgt_chance of 1800 chance per tick of a white flash; the thunder follows a second later */
 void LightningDoit(Lightning *obj)
 {
     bool bStrikes;
@@ -218,7 +207,7 @@ void LightningDoit(Lightning *obj)
     if (bFading != 0) {
         return;
     }
-    bStrikes = UTL_Rand() % 900 <= obj->lgt_chance;
+    bStrikes = UTL_Rand() % 1800 <= obj->lgt_chance;
     if (bLightningWhite != 0) {
         /* Slowly back to normal */
         PAL_StartFade(4, FADE_TO_NORMAL);
@@ -243,8 +232,7 @@ void LightningDraw(GXObject *obj)
 }
 
 /* 0x43AE20
-   Flame (type 306): the first one stays loaded. Doit and draw are empty, so flames are not visible (checked in
-   the game) */
+   Flame (type 306): the first one stays loaded. Flames are not visible */
 void FlameInit(GXObject *obj, int bRemoved)
 {
     if (bRemoved == 0) {
@@ -261,7 +249,8 @@ void FlameInit(GXObject *obj, int bRemoved)
 }
 
 /* 0x43AE70
-   Empty */
+   An unfinished effect, left out here: the original counts the flames on the screen, does nothing with the number, and
+   starts fades of random length from normal to normal */
 void FlameDoit(GXObject *obj)
 {
 }
@@ -310,10 +299,10 @@ void RedPulseDoit(RedPulse *obj)
     else if (obj->rpl_bOnScreen == 0 && RedPulseIsOnScreen(obj)) {
         nRedPulsesOnScreen++;
     }
-    if (pRedPulseController == (GXObject *)obj && bFading == 0 && bPortalEffect == 0) {
-        strength = max(min(nRedPulsesOnScreen * 128, 255), 0);
+    if (pRedPulseController == (GXObject *)obj && bFading == 0) {
+        strength = max(min(nRedPulsesOnScreen * 16, 255), 0);
         if (bRedPulseUp == 0) {
-            PAL_StartFade(18, strength, 255, 0, 255, 0, 255);
+            PAL_StartFade(18, strength, 255, 0, 255 - strength, 0, 255 - strength);
             bRedPulseUp = 1;
         }
         else {
@@ -414,8 +403,6 @@ void RainDraw(Rain *obj)
     for (i = 0; i < MAX_RAIN_DROPS; i++) {
         obj->gob_xpos = aiRainDropX[i];
         obj->gob_ypos = aiRainDropY[i];
-        obj->gob_last_x = aiRainDropX[i] - aiRainDropVelX[i];
-        obj->gob_last_y = aiRainDropY[i] - aiRainDropVelY[i];
         obj->gob_currentFrameGroup = 0;
         obj->gob_currentFrameIndex = aiRainDropFrame[i];
         GOB_DisplayObject((GXObject *)obj);

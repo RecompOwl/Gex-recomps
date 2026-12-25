@@ -3612,3 +3612,5 @@ int bScreenshotsEnabled; /* 0x7A684 */
 int aiSplashFiles[2] = {241, -1}; /* 0x72C14: pictures at the start */
 int iPassTitleShift; /* 0x7C23C: Gex flies higher and higher over the title */
 int anLevelSelectRows[2] = {COUNT_OF(aLevelSelectMain), COUNT_OF(aLevelSelectPlanetX)}; /* 0x735B0 */
+int bPausePressed; /* 0x78328 */
+int iPlayerDrawXOffset; /* 0x781E0 */

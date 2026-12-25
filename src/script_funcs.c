@@ -52,9 +52,7 @@ byte *SCRIPT_MoveToHotSpot(byte *script, GXObject *obj)
 
     if (GOB_GetHotSpot(obj, script[0], script[1], &x, &y) != 0) {
         obj->gob_xpos += x;
-        obj->gob_last_x = obj->gob_xpos;
         obj->gob_ypos += y;
-        obj->gob_last_y = obj->gob_ypos;
     }
     return script + 2;
 }
@@ -766,7 +764,6 @@ byte *SCRIPT_LinkObject2(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E160 */
 byte *SCRIPT_DrawObject(byte *script, GXObject *obj)
 {
-    obj->gob_flags2 |= OB2_NO_INTERPOLATION;
     GOB_DisplayObjectScaleAndRotate(obj);
     return script;
 }

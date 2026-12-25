@@ -127,22 +127,24 @@ void PlayerDoit(GXObject *obj)
     int random;
     int spotX;
     int spotY;
-    E_POWERUP lastStored;
 
     GOB_SaveOldState(obj);
-    lastStored = aiStoredPowerUp[2];
     bAltHitboxActive = 0;
     bPlayerLanded = 0;
     /* Frozen: only hitboxes and camera */
     if (iFreezeTime == 0 && nHurtFreezeTimer == 0) {
         if ((iCurrentLevel == LV_TALLY || iHealthPoints > 0) && bThrowOutBonusLev == 0) {
             if (bRestoreStoredPowerUp == 0) {
-                if (iPowerUp != PU_NONE) {
-                    iActivatingPowerUp = iPowerUp;
-                    iBreathPowerUp = PU_NONE;
+                if (bPausePressed != 0 && bGameDrawingDisabled == 0) {
+                    /* The pause is over: a breath chosen there starts now */
+                    bPausePressed = 0;
+                    if (iPowerUp != iBreathPowerUp) {
+                        bPowerUpAnimPending = 1;
+                        iActivatingPowerUp = iPowerUp;
+                        iBreathPowerUp = PU_NONE;
+                        PlayerStartPowerUpAnim();
+                    }
                     iPowerUp = PU_NONE;
-                    bPowerUpAnimPending = 1;
-                    PlayerStartPowerUpAnim();
                 }
             }
             else {
@@ -151,8 +153,8 @@ void PlayerDoit(GXObject *obj)
                 if (aiStoredPowerUp[0] > PU_NONE) {
                     iActivatingPowerUp = aiStoredPowerUp[0];
                     aiStoredPowerUp[0] = aiStoredPowerUp[1];
+                    aiStoredPowerUp[1] = aiStoredPowerUp[2];
                     aiStoredPowerUp[2] = PU_NONE;
-                    aiStoredPowerUp[1] = lastStored;
                     bPowerUpAnimPending = 1;
                     PlayerStartPowerUpAnim();
                 }
@@ -567,6 +569,7 @@ void PlayerDisplay(GXObject *playerObj)
             origX = playerObj->gob_xpos;
             origY = playerObj->gob_ypos;
             origPixc = playerObj->gob_pixc;
+            playerObj->gob_xpos += iPlayerDrawXOffset;
             playerObj->gob_ypos += GEX_POS(4);
             playerObj->gob_pixc = PIXC_SHADOW;
             GOB_DisplayObjectScaleAndRotate(playerObj);
@@ -844,6 +847,7 @@ void PlayerInit(GXObject *obj, int bRemoved)
     bScriptNoCrawl = 0;
     /* Reset pause, hurt, power-up and voice state */
     bGameDrawingDisabled = 0;
+    bPausePressed = 0;
     bRestoreStoredPowerUp = 0;
     bPlayerOnFaceWall = 0;
     nHurtFreezeTimer = 0;
@@ -1045,10 +1049,6 @@ void PlayerKill(void)
         pPlayer->gob_flashTime = 3 * TICKS_PER_SECOND;
         /* a death doesn't bring back a stored power-up (PlayerTakeHit sets this to 1) */
         bRestoreStoredPowerUp = 0;
-        if (iAutoscrollSpeedX != 0) {
-            abPadHeld.right = 0;
-            abPadHeld.left = 0;
-        }
         if (bInBonusLev == 0) {
             /* hurt voice line; grunt when speech is off or busy */
             if (SND_VoicePlayIfEnabled(VS_HURT) == 0) {
@@ -1080,11 +1080,11 @@ void PlayerKill(void)
 void M1_CheckPauseAndDrawPlayer(void)
 {
     if (bGameDrawingDisabled == 0 && iCurrentLevel != LV_TALLY && bInBonusLev == 0 && abPadPressed.pause != 0 &&
-        abPadHeld.stop == 0 && (auPlayerStateFlags[pPlayer->gob_state] & (PSF_DRAW_ON_TOP | PSF_NOT_DRAWN_HERE)) == 0 &&
-        bPauseAllowed != 0) {
+        abPadHeld.stop == 0 && (auPlayerStateFlags[pPlayer->gob_state] & (PSF_DRAW_ON_TOP | PSF_NOT_DRAWN_HERE)) == 0) {
         /* Pause: freeze the scene; M1_PauseScreen takes over in the level loop */
         abPadPressed.pause = 0;
-        bGameDrawingDisabled = 2 - (uint)(aiPlayerStateYOffset[pPlayer->gob_state] == 0);
+        bGameDrawingDisabled = aiPlayerStateYOffset[pPlayer->gob_state] == 0 ? 1 : 2;
+        bPausePressed = 1;
         iFreezeTime++;
         abPadHeld.pause = 0;
         GOB_MakeSound((GXObject *)pPlayer, SFX_PAUSE, SFX_FULL_VOLUME, 96);
@@ -1121,12 +1121,12 @@ void PlayerResetHealth(void)
 }
 
 /* 0x417EE0
-   New game: 3 lives, no flies, no score, no checkpoints, full health */
+   New game: 3 lives, no flies, no checkpoints, full health.
+   BUG: the score of the last game stays */
 void PlayerInitData(void)
 {
     nLives = 3;
     iFlies = 0;
-    iScore = 0;
     M1_ClearReachedCheckpoints();
     PlayerResetHealth();
 }

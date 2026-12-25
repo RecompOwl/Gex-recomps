@@ -868,9 +868,6 @@ struct GXObject {
     ObjectIntro *gob_poin;
     ObjectIntroTracker *gob_poit;
     GXObjectEvent gob_events[12];
-    int gob_lastShown;
-    int gob_last_x;
-    int gob_last_y;
     /* Addresses that only some kinds of objects have */
     union {
         char *mb_text; /* text of the box (start value 12) */
