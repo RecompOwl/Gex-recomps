@@ -1,0 +1,389 @@
+/* Start and end of the program, events, time and pause.
+
+   The original has three threads: the game, the sound and the window. Here the game runs in the main thread. It asks for
+   events whenever it reads the input or waits */
+#include "gex.h"
+
+#include <SDL.h>
+
+static bool bShowDebugText;
+
+/* F2: ask, unless only a demo runs. Not during a load scene and on the title */
+static void WIN_NewGameCommand(void)
+{
+    if (bPlayingLoadScene != 0 || iPlayingLevel == LV_TITLE || bPlayerAutoWalk != 0) {
+        return;
+    }
+    if (bPlayingDemo == 0) {
+        WIN_PauseGame();
+        if (!VID_AskUser(pszRestartConfirmation)) {
+            return;
+        }
+    }
+    bNewGameRequested = 1;
+    WIN_ResumeGame();
+}
+
+/* F3, Pause key, Start on the gamepad */
+static void WIN_TogglePause(void)
+{
+    if (bGameActive == 0) {
+        WIN_ResumeGame();
+    }
+    else {
+        WIN_PauseGame();
+    }
+}
+
+/* 0x404F70
+   "Exit": asks, then ends the program */
+void WIN_RequestClose(void)
+{
+    if (bTrace != 0) {
+        return;
+    }
+    WIN_PauseGame();
+    if (VID_AskUser(pszExitConfirmation)) {
+        GAME_Exit();
+    }
+}
+
+/* The keys as the game sees them */
+static int SYS_TranslateKey(SDL_Keycode key)
+{
+    switch (key) {
+    case SDLK_BACKSPACE:
+        return KEY_BACKSPACE;
+    case SDLK_TAB:
+        return KEY_TAB;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+        return KEY_ENTER;
+    case SDLK_ESCAPE:
+        return KEY_ESCAPE;
+    case SDLK_LEFT:
+        return KEY_LEFT;
+    case SDLK_RIGHT:
+        return KEY_RIGHT;
+    case SDLK_UP:
+        return KEY_UP;
+    case SDLK_DOWN:
+        return KEY_DOWN;
+    default:
+        return key >= ' ' && key <= '~' ? (int)key : KEY_NONE;
+    }
+}
+
+/* F2 new game, F3 or Pause: pause, F4 or Alt+Enter fullscreen, F5 window 320 x 224, F6 window 640 x 448, Esc quit */
+static void SYS_KeyDown(const SDL_KeyboardEvent *event)
+{
+    if (event->repeat == 0) {
+        switch (event->keysym.sym) {
+        case SDLK_F2:
+            WIN_NewGameCommand();
+            return;
+        case SDLK_F3:
+        case SDLK_PAUSE:
+            WIN_TogglePause();
+            return;
+        case SDLK_F4:
+            VID_SetFullscreen(oSettings.set_bFullscreen == 0);
+            return;
+        case SDLK_F5:
+            VID_SetWindowSize(SCREEN_WIDTH, PICTURE_HEIGHT);
+            return;
+        case SDLK_F6:
+            VID_SetWindowSize(SCREEN_WIDTH * 2, PICTURE_HEIGHT * 2);
+            return;
+        case SDLK_RETURN:
+            if ((event->keysym.mod & KMOD_ALT) != 0) {
+                VID_SetFullscreen(oSettings.set_bFullscreen == 0);
+                return;
+            }
+            break;
+        case SDLK_ESCAPE:
+            /* On the password screen Esc goes back, in a video it ends the video */
+            if (bPassScreenDrawn != 0 && iPlayingLevel == LV_TITLE) {
+                WIN_ResumeGame();
+            }
+            else if (bVideoPlaying == 0) {
+                WIN_RequestClose();
+                return;
+            }
+            break;
+        }
+    }
+    KEY_Pressed(SYS_TranslateKey(event->keysym.sym));
+}
+
+static void SYS_HandleEvent(const SDL_Event *event)
+{
+    switch (event->type) {
+    case SDL_QUIT:
+        WIN_RequestClose();
+        break;
+    case SDL_KEYDOWN:
+        SYS_KeyDown(&event->key);
+        break;
+    case SDL_KEYUP:
+        /* Letters of the cheat codes. Any other key ends the word */
+        M1_CheatKeyTyped(event->key.keysym.sym >= ' ' && event->key.keysym.sym <= '~' ? (char)event->key.keysym.sym : '\0');
+        break;
+    case SDL_CONTROLLERDEVICEADDED:
+        PAD_DeviceAdded(event->cdevice.which);
+        break;
+    case SDL_CONTROLLERDEVICEREMOVED:
+        PAD_DeviceRemoved(event->cdevice.which);
+        break;
+    case SDL_CONTROLLERBUTTONDOWN:
+        if (event->cbutton.button == SDL_CONTROLLER_BUTTON_START) {
+            WIN_TogglePause();
+        }
+        break;
+    case SDL_WINDOWEVENT:
+        switch (event->window.event) {
+        case SDL_WINDOWEVENT_FOCUS_GAINED:
+            bInputActive = 1;
+            break;
+        case SDL_WINDOWEVENT_FOCUS_LOST:
+            bInputActive = 0;
+            if (oSettings.set_bPauseInBackground != 0) {
+                WIN_PauseGame();
+            }
+            break;
+        case SDL_WINDOWEVENT_SIZE_CHANGED:
+            VID_RememberWindow();
+            VID_Repaint();
+            break;
+        case SDL_WINDOWEVENT_EXPOSED:
+            VID_Repaint();
+            break;
+        }
+        break;
+    }
+}
+
+/* Handles all events that came since the last call */
+void SYS_PumpEvents(void)
+{
+    SDL_Event event;
+
+    if (bTrace != 0) {
+        return;
+    }
+    while (SDL_PollEvent(&event)) {
+        SYS_HandleEvent(&event);
+    }
+}
+
+/* For loops that wait for something: events, then a short sleep */
+void SYS_Wait(void)
+{
+    if (bTrace == 0) {
+        SYS_PumpEvents();
+        SDL_Delay(1);
+    }
+}
+
+/* 0x402FA0
+   Number of vertical blanks (timer ticks) since the start */
+uint WIN_GetVblankCount(void)
+{
+    return bTrace != 0 ? TRACE_GetVblankCount() : SDL_GetTicks() / TIMER_TICK_MS;
+}
+
+/* 0x405120
+   30 frames per second. 0 = this frame is late, do not draw it */
+int WIN_FrameLimiter(void)
+{
+    Uint32 now;
+    int late;
+
+    if (bTrace != 0) {
+        return 1;
+    }
+    now = SDL_GetTicks();
+    if (uNextFrameTime == 0) {
+        uNextFrameTime = now;
+        return 1;
+    }
+    uNextFrameTime += FRAME_TIME_MS;
+    late = (int)(now - uNextFrameTime);
+    /* More than 10 frames late: start counting again */
+    if (late > 10 * FRAME_TIME_MS) {
+        uNextFrameTime = now;
+        return 1;
+    }
+    /* More than one frame late: skip drawing */
+    if (late >= 0) {
+        return late < FRAME_TIME_MS;
+    }
+    /* Too early: wait */
+    SDL_Delay((Uint32)-late);
+    return 1;
+}
+
+/* 0x4051D0
+   Pauses game and sound. The game draws one more frame, then GAME_WaitWhilePaused waits */
+void WIN_PauseGame(void)
+{
+    if (bGameActive == 0) {
+        return;
+    }
+    if (iAppState == APP_GAME || iAppState == APP_END_SEQUENCE) {
+        iPaused = PAUSE_REQUESTED;
+    }
+    AUD_Pause(true);
+    bGameActive = 0;
+}
+
+/* 0x405240
+   Ends the pause */
+void WIN_ResumeGame(void)
+{
+    if (bGameActive != 0) {
+        return;
+    }
+    iPaused = PAUSE_OFF;
+    AUD_Pause(false);
+    bGameActive = 1;
+}
+
+/* 0x405390
+   The original function is empty: 146 calls still pass their messages here. With --debug they are printed */
+void DEBUG_Printf(const char *format, ...)
+{
+    va_list args;
+
+    if (bShowDebugText) {
+        va_start(args, format);
+        vfprintf(stderr, format, args);
+        va_end(args);
+    }
+}
+
+/* An error after which the game cannot go on */
+void ERR_Fatal(const char *format, ...)
+{
+    char text[512];
+    va_list args;
+
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    if (bTrace != 0) {
+        fprintf(stderr, "%s\n", text);
+    }
+    else {
+        VID_ShowError(text);
+    }
+    exit(EXIT_FAILURE);
+}
+
+/* 0x4064D0
+   Saves the settings, frees everything and ends the program */
+void GAME_Exit(void)
+{
+    if (bTrace == 0) {
+        SYS_SaveSettings();
+        SND_Shutdown();
+        PAD_Close();
+        VID_Close();
+        SDL_Quit();
+    }
+    SND_FreeSfxFile();
+    exit(EXIT_SUCCESS);
+}
+
+/* Looks for the installed game: the folder from the command line or the settings, the current one, that of the program */
+static void SYS_FindGame(const char *folder)
+{
+    char *programFolder;
+    bool bFound;
+
+    if (folder != NULL) {
+        if (!SYS_FindGameFolder(folder)) {
+            ERR_Fatal("Gex is not installed in %s", folder);
+        }
+        snprintf(oSettings.set_folder, sizeof(oSettings.set_folder), "%s", folder);
+        return;
+    }
+    if ((oSettings.set_folder[0] != '\0' && SYS_FindGameFolder(oSettings.set_folder)) || SYS_FindGameFolder(".")) {
+        return;
+    }
+    programFolder = SDL_GetBasePath();
+    bFound = programFolder != NULL && SYS_FindGameFolder(programFolder);
+    SDL_free(programFolder);
+    if (!bFound) {
+        ERR_Fatal("The files of the game are missing. Start this program in the folder of Gex, or with --folder and the "
+                  "folder of Gex");
+    }
+}
+
+static void SYS_StartTrace(const char *arguments)
+{
+    char file[300];
+    int level;
+    int seed;
+    int nTicks;
+
+    if (sscanf(arguments, "%d,%d,%d,%299s", &level, &seed, &nTicks, file) != 4) {
+        ERR_Fatal("GEX_TRACE: level, seed, number of ticks, file");
+    }
+    TRACE_Start(level, seed, nTicks, file);
+}
+
+int main(int argc, char *argv[])
+{
+    const char *folder;
+    const char *trace;
+    int bSkipVideos;
+    int i;
+
+    folder = NULL;
+    bSkipVideos = 0;
+    for (i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--folder") == 0 && i + 1 < argc) {
+            i++;
+            folder = argv[i];
+        }
+        else if (strcmp(argv[i], "--skip-videos") == 0) {
+            bSkipVideos = 1;
+        }
+        else if (strcmp(argv[i], "--debug") == 0) {
+            bShowDebugText = true;
+        }
+        else {
+            printf("Usage: %s [--folder <folder of Gex>] [--skip-videos] [--debug]\n", argv[0]);
+            return strcmp(argv[i], "--help") == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+        }
+    }
+    trace = getenv("GEX_TRACE");
+    if (trace != NULL) {
+        SYS_StartTrace(trace);
+        bSkipVideos = 1;
+    }
+    else {
+        if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0 &&
+            SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
+            ERR_Fatal("SDL does not start: %s", SDL_GetError());
+        }
+        SYS_LoadSettings();
+    }
+    SYS_FindGame(folder);
+    WIN_LoadGameStrings();
+    SND_LoadSfxFile();
+    pVram = calloc((size_t)VRAM_WIDTH * VRAM_HEIGHT, sizeof(*pVram));
+    if (pVram == NULL) {
+        ERR_Fatal("Not enough memory");
+    }
+    pDibBits = pVram;
+    if (trace == NULL) {
+        VID_Open();
+        PAD_Open();
+        AUD_Open();
+    }
+    bGameActive = 1;
+    GAME_Main(bSkipVideos != 0 || oSettings.set_bVideos == 0);
+    GAME_Exit();
+}

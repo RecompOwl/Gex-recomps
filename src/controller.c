@@ -43,7 +43,7 @@ uint ReadBitsFromDigital(int nPad)
    [OFFICIAL_ALPHA] name verified against alpha 0x81dc (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x081DC
    3DO retail (LaunchMe) address: 0x097B4 */
-uint ReadBitsFromAnalog(void)
+uint ReadBitsFromAnalog(int nPad)
 {
     DEBUG_Printf("ReadController for Analog Input not supported yet\n");
     return 0;
@@ -54,7 +54,7 @@ uint ReadBitsFromAnalog(void)
    [OFFICIAL_ALPHA] name verified against alpha 0x825c (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x0825C
    3DO retail (LaunchMe) address: 0x09834 */
-uint ReadBitsFromMouse(void)
+uint ReadBitsFromMouse(int nPad)
 {
     DEBUG_Printf("ReadController for Mouse Input not supported yet\n");
     return 0;
@@ -65,7 +65,7 @@ uint ReadBitsFromMouse(void)
    [OFFICIAL_ALPHA] name verified against alpha 0x82dc (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x082DC
    3DO retail (LaunchMe) address: 0x098B4 */
-uint ReadBitsFromKeyboard(void)
+uint ReadBitsFromKeyboard(int nPad)
 {
     DEBUG_Printf("ReadController for Keyboard Input not supported yet\n");
     return 0;
@@ -76,7 +76,7 @@ uint ReadBitsFromKeyboard(void)
    [OFFICIAL_ALPHA] name verified against alpha 0x8364 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x08364
    3DO retail (LaunchMe) address: 0x0993C */
-uint ReadBitsFromUnknown(void)
+uint ReadBitsFromUnknown(int nPad)
 {
     DEBUG_Printf("ReadController from Unknown Input not supported yet\n");
     return 0;
@@ -191,7 +191,7 @@ void PlayRecording(InputRecording *rec)
         args = rec->ir_pos;
         if ((opcode & REC_OWN) != 0) {
             /* Own function from the table */
-            func = (byte * (*)(byte *)) rec->ir_opcodeFuncs[opcode & ~REC_OWN];
+            func = rec->ir_opcodeFuncs[opcode & ~REC_OWN];
             rec->ir_pos = func(args);
         }
         else if (opcode == REC_BUTTONS) {
@@ -331,7 +331,7 @@ void RemapInputBits(uint bits, byte *map, byte *out)
    [OFFICIAL_ALPHA] name verified against alpha 0x8d20 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x08D20
    3DO retail (LaunchMe) address: 0x0A350 */
-void StartInputPlayback(int nPad, byte *data, void **opcodeFuncs)
+void StartInputPlayback(int nPad, byte *data, PlaybackFunc **opcodeFuncs)
 {
     InputRecording *rec;
 
@@ -410,4 +410,21 @@ int GXINP_GetControlPad(int nPad, int bWait, uint *pBits)
     }
     *pBits = 0;
     return 1;
+}
+
+/* The demos are recordings of the pad, each in its own file */
+void PAD_LoadDemo(int fileNo)
+{
+    CDIO_Directory dir;
+    byte *data;
+    uint size;
+
+    memset(&dir, 0, sizeof(dir));
+    CDIO_OpenDirectory(&dir, fileNo);
+    data = CDIO_GetPart(&dir, 0, &size);
+    memset(pDemoPlaybackBuffer, 0, DEMO_FILE_SIZE);
+    if (data != NULL) {
+        memcpy(pDemoPlaybackBuffer, data, min(size, DEMO_FILE_SIZE));
+    }
+    CDIO_CloseDirectory(&dir);
 }

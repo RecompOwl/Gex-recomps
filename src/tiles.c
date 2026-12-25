@@ -98,7 +98,7 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
    [OFFICIAL_ALPHA] name verified against alpha 0x11e18 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x11E18
    3DO retail (LaunchMe) address: 0x15C68 */
-M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block *PTR32 *blocks, int x, int y)
+M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y)
 {
     if (x < 0) {
         return &blkOffMapLeft;
@@ -668,7 +668,7 @@ int TILE_HurtGround(GXObject *obj, M1Block *block)
    Attribute 0x3f: only prints 'Remove this tile'. In no level */
 int TILE_ReportRemove(GXObject *obj, M1Block *block)
 {
-    DEBUG_Printf("Remove this tile!! at (%ld, %ld)\n", GEX_POS_TILE(obj->gob_checkXpos),
+    DEBUG_Printf("Remove this tile!! at (%d, %d)\n", GEX_POS_TILE(obj->gob_checkXpos),
                  GEX_POS_TILE(obj->gob_checkYpos));
     return 0;
 }
@@ -691,7 +691,7 @@ static void TILE_StartBumperFlash(E_BUMPSIDE side, int x, int y)
 /* Each bounce in a row is stronger, up to the last one of the tables */
 static void TILE_NextBounce(void)
 {
-    if (iBumperChain != _countof(aBumperVertBounce) - 1) {
+    if (iBumperChain != COUNT_OF(aBumperVertBounce) - 1) {
         iBumperChain++;
     }
 }

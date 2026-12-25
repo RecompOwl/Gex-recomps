@@ -1,7 +1,96 @@
 #include "gex.h"
 
 /* Jump offsets are signed and count from their own first byte */
-#define JUMP_TARGET(offset) ((offset) + *(short *)(offset))
+#define JUMP_TARGET(offset) ((offset) + (short)UTL_ReadU16(offset))
+#define ARG_INT(args) ((int)UTL_ReadU32(args))
+
+/* Graphics that scripts have in the accumulator or in a field */
+#define MAX_GRAPHICS_NUMBERS 256
+static GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS];
+static int nGraphicsNumbers;
+
+/* Scripts only know numbers. In the original an object or graphics is its address, here it is a number: objects count from 1
+   in the order of the pool, 0 = none */
+int SCRIPT_NumberOfObject(GXObject *obj)
+{
+    return obj == NULL ? 0 : (int)(obj - paGXObjects) + 1;
+}
+
+GXObject *SCRIPT_ObjectWithNumber(int number)
+{
+    return number < 1 || number > MAX_OBJECTS ? NULL : &paGXObjects[number - 1];
+}
+
+int SCRIPT_NumberOfGraphics(GXLoadObject *loadData)
+{
+    int i;
+
+    if (loadData == NULL) {
+        return 0;
+    }
+    for (i = 0; i < nGraphicsNumbers; i++) {
+        if (apGraphicsNumbers[i] == loadData) {
+            return i + 1;
+        }
+    }
+    if (nGraphicsNumbers == MAX_GRAPHICS_NUMBERS) {
+        return 0;
+    }
+    apGraphicsNumbers[nGraphicsNumbers] = loadData;
+    nGraphicsNumbers++;
+    return nGraphicsNumbers;
+}
+
+GXLoadObject *SCRIPT_GraphicsWithNumber(int number)
+{
+    return number < 1 || number > nGraphicsNumbers ? NULL : apGraphicsNumbers[number - 1];
+}
+
+/* Before a level starts: its graphics are other ones */
+void SCRIPT_ForgetGraphics(void)
+{
+    nGraphicsNumbers = 0;
+}
+
+/* Address of a global variable, NULL = the script number does not exist or it is no number */
+static int *SCRIPT_FindGlobal(uint number)
+{
+    return number < COUNT_OF(apScriptGlobals) ? apScriptGlobals[number] : NULL;
+}
+
+int SCRIPT_GetGlobal(uint number)
+{
+    int *global;
+
+    switch (number) {
+    case SGL_pPlayerObjectLoadData:
+        return SCRIPT_NumberOfGraphics(pPlayerObjectLoadData);
+    case SGL_pIdleAnims:
+        return SCRIPT_NumberOfGraphics(pIdleAnims);
+    case SGL_pPlayer:
+        return SCRIPT_NumberOfObject((GXObject *)pPlayer);
+    default:
+        global = SCRIPT_FindGlobal(number);
+        return global != NULL ? *global : 0;
+    }
+}
+
+/* Element of a global array: which bonus levels were already entered. There is no other one */
+int SCRIPT_GetArrayElement(uint number, int index)
+{
+    return number == SGL_abBonusEntered && index >= 0 && index < (int)COUNT_OF(abBonusEntered) ? abBonusEntered[index]
+                                                                                                : 0;
+}
+
+static void SCRIPT_SetGlobal(uint number, int value)
+{
+    int *global;
+
+    global = SCRIPT_FindGlobal(number);
+    if (global != NULL) {
+        *global = value;
+    }
+}
 
 /* Sets N and Z for a result */
 static void SCRIPT_SetSignFlags(int result)
@@ -115,7 +204,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_FUNC:
             /* number: call a script function (E_SFUNC); its result becomes the accumulator */
             iScriptFuncValue = iScriptAcc;
-            next = apfnScriptFuncs[*(ushort *)args](args + 2, obj);
+            next = apfnScriptFuncs[UTL_ReadU16(args)](args + 2, obj);
             iScriptAcc = iScriptFuncValue;
             SCRIPT_SetFlags(iScriptAcc);
             break;
@@ -126,8 +215,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_SETPOS:
         case SOP_SETPOS_B:
             /* x, y in pixels. Unused */
-            obj->gob_xpos = GEX_POS(*(ushort *)args);
-            obj->gob_ypos = GEX_POS(*(ushort *)(args + 2));
+            obj->gob_xpos = GEX_POS(UTL_ReadU16(args));
+            obj->gob_ypos = GEX_POS(UTL_ReadU16(args + 2));
             next = args + 4;
             break;
         case SOP_CREATE:
@@ -136,17 +225,17 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                failed (then they work on this object!) */
             pScriptCreator = obj;
             if (args[2] == 0) {
-                newObj = GOB_AddObject(*(ushort *)args, obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
+                newObj = GOB_AddObject(UTL_ReadU16(args), obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
             }
             else {
-                newObj = GOB_AddObjectByIndex(*(ushort *)args, obj->gob_xpos, obj->gob_ypos,
-                                              (ushort)obj->gob_field[args[2]]);
+                newObj = GOB_AddObjectByIndex(UTL_ReadU16(args), obj->gob_xpos, obj->gob_ypos,
+                                              (ushort)GOB_GetField(obj, args[2]));
             }
             if (newObj != NULL) {
                 GOB_PutObjectInfrontOfObject(newObj, obj);
                 obj = newObj;
             }
-            SCRIPT_SetFlags(PtrToInt(newObj));
+            SCRIPT_SetFlags(SCRIPT_NumberOfObject(newObj));
             next = args + 3;
             break;
         case SOP_SKIP16:
@@ -155,56 +244,55 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_LD_GLOBAL:
             /* n: apScriptGlobals */
-            iScriptAcc = *apScriptGlobals[args[0]];
+            iScriptAcc = SCRIPT_GetGlobal(args[0]);
             SCRIPT_SetFlags(iScriptAcc);
             next = args + 1;
             break;
         case SOP_LD_VAR:
         case SOP_ST_VAR:
-            /* offset: variable inside the script data. BUG: the code for odd addresses forgets the sign of the
-               offset. Unused */
+            /* offset: variable inside the script data. Unused */
             next = args + 2;
-            n = ((UINT_PTR)args & 1) == 0 ? *(short *)args : *(ushort *)args;
+            n = (short)UTL_ReadU16(args);
             if ((script[0] & ~SOP_COMMAND) == SOP_ST_VAR) {
-                *(int *)(args - 2 + n) = iScriptAcc;
+                UTL_WriteU32(args - 2 + n, iScriptAcc);
                 break;
             }
-            iScriptAcc = *(int *)(args - 2 + n);
+            iScriptAcc = ARG_INT(args - 2 + n);
             SCRIPT_SetFlags(iScriptAcc);
             break;
         case SOP_LD_FIELD:
             /* n (E_SFIELD) */
-            iScriptAcc = obj->gob_field[args[0]];
+            iScriptAcc = GOB_GetField(obj, args[0]);
             SCRIPT_SetFlags(iScriptAcc);
             next = args + 1;
             break;
         case SOP_LD_IMM:
             /* value. Leaves the flags alone */
-            iScriptAcc = *(int *)args;
+            iScriptAcc = ARG_INT(args);
             next = args + 4;
             break;
         case SOP_AND:
             /* value */
-            iScriptAcc &= *(int *)args;
+            iScriptAcc &= ARG_INT(args);
             SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_OR:
             /* value */
-            iScriptAcc |= *(int *)args;
+            iScriptAcc |= ARG_INT(args);
             SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_XOR:
             /* value */
-            iScriptAcc ^= *(int *)args;
+            iScriptAcc ^= ARG_INT(args);
             SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_ADD:
             /* value */
-            operand = *(int *)args;
-            iScriptAcc += operand;
+            operand = ARG_INT(args);
+            iScriptAcc = WRAP_ADD(iScriptAcc, operand);
             SCRIPT_SetSignFlags(iScriptAcc);
             bScriptCarry = (uint)iScriptAcc < (uint)operand;
             /* Both numbers have the same sign, the result does not */
@@ -213,8 +301,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_SUB:
             /* value: adds the negated value */
-            negated = -*(int *)args;
-            iScriptAcc += negated;
+            negated = 0u - UTL_ReadU32(args);
+            iScriptAcc = WRAP_ADD(iScriptAcc, negated);
             SCRIPT_SetSignFlags(iScriptAcc);
             bScriptCarry = (uint)oldAcc < negated;
             bScriptOverflow = (int)(oldAcc ^ negated) >= 0 && (oldAcc ^ iScriptAcc) < 0;
@@ -222,9 +310,9 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_RSUB:
             /* value: acc = value - acc */
-            operand = *(int *)args;
-            negated = -iScriptAcc;
-            iScriptAcc = operand + negated;
+            operand = ARG_INT(args);
+            negated = 0u - iScriptAcc;
+            iScriptAcc = WRAP_ADD(operand, negated);
             SCRIPT_SetSignFlags(iScriptAcc);
             bScriptCarry = (uint)operand < negated;
             bScriptOverflow = (int)(operand ^ negated) >= 0 && (operand ^ iScriptAcc) < 0;
@@ -232,14 +320,14 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_MUL:
             /* value */
-            iScriptAcc *= *(int *)args;
+            iScriptAcc = WRAP_MUL(iScriptAcc, ARG_INT(args));
             SCRIPT_SetSignFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_CMP:
             /* value: flags of acc - value, N = signed less */
-            operand = *(int *)args;
-            negated = -operand;
+            operand = ARG_INT(args);
+            negated = 0u - operand;
             result = iScriptAcc + negated;
             bScriptNegative = iScriptAcc < operand;
             bScriptZero = result == 0;
@@ -249,7 +337,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_CMP_TEMP:
             /* Flags of acc - temp. Unused */
-            negated = -iScriptTemp;
+            negated = 0u - iScriptTemp;
             result = iScriptAcc + negated;
             SCRIPT_SetSignFlags(result);
             bScriptCarry = (uint)iScriptAcc < negated;
@@ -257,7 +345,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_TEST_FLAGS:
             /* mask: Z = none of these gob_flags is set */
-            result = obj->gob_flags & *(uint *)args;
+            result = obj->gob_flags & UTL_ReadU32(args);
             SCRIPT_SetSignFlags(result);
             next = args + 4;
             break;
@@ -305,12 +393,12 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_ST_GLOBAL:
             /* n */
-            *apScriptGlobals[args[0]] = iScriptAcc;
+            SCRIPT_SetGlobal(args[0], iScriptAcc);
             next = args + 1;
             break;
         case SOP_ST_FIELD:
             /* n (E_SFIELD) */
-            obj->gob_field[args[0]] = iScriptAcc;
+            GOB_SetField(obj, args[0], iScriptAcc);
             next = args + 1;
             break;
         case SOP_NEXTFRAME:
@@ -341,7 +429,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_CLEAR_EVENTS:
             /* All slots. Unused */
-            for (n = 0; n < (int)_countof(obj->gob_events); n++) {
+            for (n = 0; n < (int)COUNT_OF(obj->gob_events); n++) {
                 obj->gob_events[n].goe_eventType = SEV_NONE;
             }
             break;
@@ -370,6 +458,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
    Prints a script error to the debugger and ends the program */
 void SCRIPT_Error(char *message)
 {
-    DEBUG_PrintToDebugger("SCRIPT ERROR: %s\n", message);
+    DEBUG_Printf("SCRIPT ERROR: %s\n", message);
     exit(-1);
 }

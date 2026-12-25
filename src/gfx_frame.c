@@ -1,21 +1,17 @@
 #include "gex.h"
 
-/* The picture of oStaticNoise */
-#define NOISE_WIDTH 64
-#define NOISE_HEIGHT 32
-
 /* 0x43EED0
    Makes a new noise picture (TV static) and sets it as background */
 void GFX_InitStaticNoise(void)
 {
     int n;
 
-    for (n = 0; n < _countof(oStaticNoise.pixels); n++) {
-        oStaticNoise.pixels[n] = (ushort)uStaticNoiseSeed;
+    for (n = 0; n < (int)COUNT_OF(auStaticNoisePixels); n++) {
+        auStaticNoisePixels[n] = (ushort)uStaticNoiseSeed;
         uStaticNoiseSeed = (int)(uStaticNoiseSeed * 125) % 0x2aaaab;
     }
     bStaticNoise = 1;
-    oStaticNoise.image.cdu_image.cdi_cacheSlot = NOT_CACHED;
+    oStaticNoise.cdu_image.cdi_cacheSlot = NOT_CACHED;
     pStaticNoisePlut = apStaticPalettes[iStaticPalette] + 2;
 }
 
@@ -90,16 +86,16 @@ void GFX_DrawBackground(uint rgb555)
     }
     else if (bStaticNoise != 0) {
         /* TV static: one small noise picture repeated over the screen */
-        slot = DRAW_CacheImage(&oStaticNoise.image);
+        slot = DRAW_CacheImage(&oStaticNoise);
         clut = DRAW_CacheClut(pStaticNoisePlut);
-        mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
+        mode = DRAW_AllocPrim(2 * sizeof(DR_MODE));
         SetDrawMode(mode, 0, 1, TPAGE(slot->dcs_x, slot->dcs_y, TEX_4BIT) | TPAGE_ADD);
         mode[1] = mode[0];
         DRAW_LinkPrims(&mode[0].tag, &mode[1].tag);
         for (x = 0; x < SCREEN_WIDTH; x += NOISE_WIDTH) {
             for (y = 0; y < SCREEN_HEIGHT; y += NOISE_HEIGHT) {
-                sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
-                sprt->code = PRIM_SPRT;
+                sprt = DRAW_AllocPrim(2 * sizeof(SPRT));
+                sprt->tag.code = PRIM_SPRT;
                 sprt->x0 = x;
                 sprt->y0 = y;
                 sprt->w = NOISE_WIDTH;
@@ -107,9 +103,9 @@ void GFX_DrawBackground(uint rgb555)
                 sprt->u0 = DRAW_TexelColumn(slot->dcs_x, TEX_4BIT);
                 sprt->v0 = (uchar)slot->dcs_y;
                 sprt->clut = clut;
-                sprt->r0 = u8FadeR;
-                sprt->g0 = u8FadeG;
-                sprt->b0 = u8FadeB;
+                sprt->tag.r0 = u8FadeR;
+                sprt->tag.g0 = u8FadeG;
+                sprt->tag.b0 = u8FadeB;
                 sprt[1] = sprt[0];
                 DRAW_LinkPrims(&sprt[0].tag, &sprt[1].tag);
             }
@@ -147,4 +143,79 @@ void GFX_ShowBannerOnce(void)
         GFX_BlitToWindow();
         bBannerShown = 1;
     }
+}
+
+/* Copies a picture to the frame. The colour of its first pixel is transparent */
+static void GFX_CopyKeyedImage(ushort *dest, ushort *image, int width, int height)
+{
+    int x;
+    int y;
+    ushort pixel;
+
+    for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
+            pixel = image[y * width + x];
+            if (pixel != image[0]) {
+                dest[y * VRAM_WIDTH + x] = pixel;
+            }
+        }
+    }
+}
+
+/* 0x4053A0
+   Pause picture: saves the frame, darkens the copy and puts the big PAUSED picture in its middle */
+void GFX_DrawPauseOverlay(void)
+{
+    int x;
+    int y;
+    ushort *line;
+
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        memcpy(SAVED_FRAME_LINE(y), FRAME_LINE(y), SCREEN_WIDTH * sizeof(ushort));
+    }
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        line = SAVED_FRAME_LINE(y);
+        for (x = 0; x < SCREEN_WIDTH; x++) {
+            line[x] = RGB555_HALF(line[x]);
+        }
+    }
+    GFX_CopyKeyedImage(SAVED_FRAME_LINE((SCREEN_HEIGHT - PAUSED_IMAGE_HEIGHT) / 2) +
+                           (SCREEN_WIDTH - PAUSED_IMAGE_WIDTH) / 2,
+                       aPausedImage, PAUSED_IMAGE_WIDTH, PAUSED_IMAGE_HEIGHT);
+}
+
+/* 0x405450
+   Black screen with the "loading" picture in the middle */
+void GFX_DrawBanner(void)
+{
+    GFX_FillFrameBlack();
+    GFX_CopyKeyedImage(FRAME_LINE((SCREEN_HEIGHT - BANNER_IMAGE_HEIGHT) / 2) + (SCREEN_WIDTH - BANNER_IMAGE_WIDTH) / 2,
+                       aBannerImage, BANNER_IMAGE_WIDTH, BANNER_IMAGE_HEIGHT);
+}
+
+/* 0x406C00
+   Clears the frame, but not in the tick in which the game is paused */
+void GFX_ClearFrameBuffer(void)
+{
+    if (iPaused != PAUSE_REQUESTED) {
+        GFX_FillFrameBlack();
+    }
+}
+
+/* 0x406C30
+   Shows the frame and clears it. When paused the saved frame is copied first */
+void GFX_BlitToWindow(void)
+{
+    int y;
+
+    if (iPaused == PAUSE_ACTIVE) {
+        /* Take the saved darkened picture again */
+        for (y = 0; y < SCREEN_HEIGHT; y++) {
+            memcpy(FRAME_LINE(y), SAVED_FRAME_LINE(y), SCREEN_WIDTH * sizeof(ushort));
+        }
+    }
+    if (bTrace == 0) {
+        VID_Show(FRAME_LINE(PICTURE_TOP), SCREEN_WIDTH, PICTURE_HEIGHT, VRAM_WIDTH);
+    }
+    GFX_ClearFrameBuffer();
 }

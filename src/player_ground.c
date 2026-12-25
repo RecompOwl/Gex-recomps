@@ -30,20 +30,14 @@ void InitPlayerOldMan(GXPlayer *player)
 {
     GXLoadObject *idleAnims;
     GXLoadObject *loadData;
-    byte *PTR32 *script;
-    byte *scriptPtr;
 
     player->gob_state = PS_OldMan;
     idleAnims = pIdleAnims;
     loadData = player->gob_objectLoadData;
-    player->gob_scripts[0].gas_scriptPtr = NULL;
+    player->gob_scripts[0].gas_scriptPtr = GOB_GetScript(pIdleAnims, 0);
     player->gob_objectLoadData = idleAnims;
-    if (pIdleAnims->gxlob_scripts != NULL && (script = *pIdleAnims->gxlob_scripts) != NULL &&
-        (scriptPtr = *script) != NULL) {
-        player->gob_scripts[0].gas_scriptPtr = scriptPtr;
-    }
     if (player->gob_scripts[0].gas_scriptPtr == NULL) {
-        DEBUG_PrintToDebugger("ERROR: Idle object has no script\n");
+        DEBUG_Printf("ERROR: Idle object has no script\n");
     }
     player->gob_objectLoadData = loadData;
     PlayerOldMan(player);
@@ -343,7 +337,7 @@ void PlayerPush(GXPlayer *player)
         /* Probe 2 px into the wall: still there? */
         player->gob_xpos += abPadHeld.right == 0 ? GEX_POS(-2) : GEX_POS(2);
         bWallAhead = 0;
-        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
+        TILES_CheckOneXPoint(pLevData, (GXObject *)player, PlayerFlagWallAhead, GEX_POS(-24));
         if (bWallAhead == 0) {
             InitPlayerWalk(player);
             return;
@@ -482,7 +476,7 @@ int PlayerWalkOrRun(GXPlayer *player, int accel)
     }
     bWalkGroundChecked = 1;
     bWallAhead = 0;
-    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
+    TILES_CheckOneXPoint(pLevData, (GXObject *)player, PlayerFlagWallAhead, GEX_POS(-24));
     if (bWallAhead != 0) {
         InitPlayerPush(player);
         return 0;
@@ -718,11 +712,11 @@ void PlayerStandJump(GXPlayer *player)
     PlayerMoveY(player);
     /* Head hit a breakable tile */
     if (PlayerBreakTilesAtHotspots(player) != 0) {
-        PlayerHitFloorOrCeiling(player);
+        PlayerHitFloorOrCeiling(player, NULL);
         StartPlayerFall(player);
         return;
     }
-    TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
     PlayerCheckSplash(player);
     if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
         InitPlayerStopFall(player);
@@ -811,7 +805,7 @@ void PlayerFall(GXPlayer *player)
         player->gob_yVel = 0;
     }
     bLandedOnTile = 0;
-    TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
     PlayerNudgeOffLedge(player);
     PlayerCheckSplash(player);
     if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
@@ -884,7 +878,7 @@ void PlayerFalling(GXPlayer *player)
                     }
                 }
                 bLandedOnTile = 0;
-                TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+                TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
                 PlayerNudgeOffLedge(player);
                 PlayerCheckSplash(player);
                 if (PlayerCheckBounceRequest(player) == 0) {
@@ -965,7 +959,7 @@ void PlayerJumpSwallow(GXPlayer *player)
         iWallHitPoints = 0;
         PlayerCheckWalls(pLevData, player);
         PlayerMoveY(player);
-        TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+        TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
         PlayerCheckSplash(player);
         if (PlayerCheckBounceRequest(player) != 0) {
             PlayerStartPowerUpAnim();
@@ -1034,7 +1028,7 @@ void PlayerJumpTongueLash(GXPlayer *player)
         iWallHitPoints = 0;
         PlayerCheckWalls(pLevData, player);
         PlayerMoveY(player);
-        TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+        TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
         PlayerCheckSplash(player);
         if (PlayerCheckBounceRequest(player) == 0) {
             if (PlayerCheckLanding(player) != 0) {
@@ -1117,7 +1111,7 @@ void PlayerJumpTongueLashUp(GXPlayer *player)
             iWallHitPoints = 0;
             PlayerCheckWalls(pLevData, player);
             PlayerMoveY(player);
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+            TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
             PlayerCheckSplash(player);
             if (PlayerCheckBounceRequest(player) != 0) {
                 if (pEatenObject != NULL) {
@@ -1194,7 +1188,7 @@ void PlayerJumpTailWhack(GXPlayer *player)
         iWallHitPoints = 0;
         PlayerCheckWalls(pLevData, player);
         PlayerMoveY(player);
-        TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+        TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
         PlayerCheckSplash(player);
         if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
             StartPlayerTailSlash(player);
@@ -1401,11 +1395,11 @@ void PlayerRunJump(GXPlayer *player)
             if (PlayerTryGrabWall(player) == 0) {
                 PlayerMoveY(player);
                 if (PlayerBreakTilesAtHotspots(player) != 0) {
-                    PlayerHitFloorOrCeiling(player);
+                    PlayerHitFloorOrCeiling(player, NULL);
                     InitPlayerRunFall(player);
                     return;
                 }
-                TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+                TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
                 PlayerCheckSplash(player);
                 if (PlayerCheckBounceRequest(player) == 0) {
                     if (PlayerCheckLanding(player) != 0) {
@@ -1478,7 +1472,7 @@ void PlayerRunFall(GXPlayer *player)
     }
     PlayerMoveY(player);
     bLandedOnTile = 0;
-    TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
     PlayerNudgeOffLedge(player);
     PlayerCheckSplash(player);
     if (PlayerCheckBounceRequest(player) == 0 && PlayerCheckLanding(player) != 0) {
@@ -1917,7 +1911,7 @@ void PlayerRunSkidding(GXPlayer *player)
                 return;
             }
             bWallAhead = 0;
-            TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
+            TILES_CheckOneXPoint(pLevData, (GXObject *)player, PlayerFlagWallAhead, GEX_POS(-24));
             if (bWallAhead != 0) {
                 InitPlayerStand(player);
                 return;
@@ -1925,7 +1919,7 @@ void PlayerRunSkidding(GXPlayer *player)
             EFECT_AddPuff(player->gob_xpos, player->gob_ypos, player->gob_flags & OB_FLIPX, player->gob_angle,
                           player->gob_flags & OB_LAYER_MASK);
             xVel = player->gob_xVel;
-            if (abs(xVel) < GEX_POS(1) || (uint)(xVel > 0) - (uint)(xVel < 0) != player->gob_work1) {
+            if (abs(xVel) < GEX_POS(1) || (xVel > 0) - (xVel < 0) != player->gob_work1) {
                 InitPlayerRunSkidStop(player);
             }
         }
@@ -1987,7 +1981,7 @@ void PlayerRunSkid(GXPlayer *player)
             return;
         }
         bWallAhead = 0;
-        TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
+        TILES_CheckOneXPoint(pLevData, (GXObject *)player, PlayerFlagWallAhead, GEX_POS(-24));
         if (bWallAhead != 0) {
             InitPlayerStand(player);
         }
@@ -2075,7 +2069,7 @@ void PlayerRunTurn(GXPlayer *player)
     }
     /* Wall 24 px behind: stop */
     bWallAhead = 0;
-    TILES_CheckOneXPoint(pLevData, (GXObject *)player, (TileHitFunc *)PlayerFlagWallAhead, GEX_POS(-24));
+    TILES_CheckOneXPoint(pLevData, (GXObject *)player, PlayerFlagWallAhead, GEX_POS(-24));
     if (bWallAhead != 0) {
         InitPlayerRunTurnStop(player);
         return;
@@ -2149,7 +2143,7 @@ void PlayerTurn(GXPlayer *player)
             }
             if (frame < 0 || frame > 6) {
                 while (bTurnErrorContinue == 0) {
-                    DEBUG_PrintToDebugger("Error: PlayerTurn()...gob->gob_work1 = %ld\n", player->gob_work1);
+                    DEBUG_Printf("Error: PlayerTurn()...gob->gob_work1 = %d\n", player->gob_work1);
                 }
             }
             else {

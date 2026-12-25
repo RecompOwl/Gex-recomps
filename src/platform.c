@@ -56,13 +56,13 @@ static int PlatformPathDirection(Platform *plat)
     return (plat->plt_flags & PLAT_BACKWARDS) != 0 ? -1 : 1;
 }
 
-/* First point of the path in the direction of the platform. pth_lastPointOffset counts from the start of the path */
+/* First point of the path in the direction of the platform */
 static PathPoint *PlatformPathStart(Platform *plat)
 {
     if ((plat->plt_flags & PLAT_BACKWARDS) == 0) {
         return plat->plt_path->pth_points;
     }
-    return (PathPoint *)((byte *)plat->plt_path + plat->plt_path->pth_lastPointOffset);
+    return plat->plt_path->pth_lastPoint;
 }
 
 /* 0x434190
@@ -163,7 +163,7 @@ void PlatformPathMove(Platform *plat)
         dx = PATH_STEP(PlatformPathDirection(plat) * dx);
         dy = PATH_STEP(PlatformPathDirection(plat) * dy);
         /* Leftover of the original: gob_yAccl gets the x step */
-        plat->gob_yAccl = dx << 9;
+        plat->gob_yAccl = dx * 512;
         if ((plat->plt_flags & PLAT_SWING) != 0) {
             /* Swing: gains speed downwards, loses it upwards, turns at 0 */
             if (dy > 0) {
@@ -190,7 +190,7 @@ void PlatformPathMove(Platform *plat)
 
 /* 0x4344A0
    Platform state PST_ON_PATH: follow the path (nothing to do here, PlatformDoit moves it) */
-void PlatformInitPathState(void)
+void PlatformInitPathState(Platform *plat)
 {
 }
 
@@ -222,7 +222,7 @@ void PlatformInitFallState(Platform *plat)
 
 /* 0x434540
    Platform state PST_STOPPED: nothing */
-void PlatformStopState(void)
+void PlatformStopState(Platform *plat)
 {
 }
 
@@ -231,7 +231,7 @@ void PlatformStopState(void)
 void PlatformInitStopState(Platform *plat)
 {
     plat->gob_state = PST_STOPPED;
-    PlatformStopState();
+    PlatformStopState(plat);
 }
 
 /* 0x434570
@@ -289,7 +289,7 @@ void GOB_InitPath(Platform *obj)
 
 /* 0x434A50
    Sets the platform to the start of its path */
-void PlatformInit(Platform *plat)
+void PlatformInit(Platform *plat, int bRemoved)
 {
     GOB_InitPath(plat);
 }
@@ -575,7 +575,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
             return;
         }
         if (contour->gxcon_data[column] == 0) {
-            DEBUG_Printf("Bad Contour in Object Type #%ld: Non Perfect Green pixel at offset %ld\n", plat->gob_type,
+            DEBUG_Printf("Bad Contour in Object Type #%d: Non Perfect Green pixel at offset %d\n", plat->gob_type,
                          column);
             return;
         }
@@ -616,10 +616,10 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
             msg = "---\nNew collision";
         }
         printf(szFmtLoadStatus, msg);
-        printf("otherOb->gob_ypos = %ld\n", GEX_POS_PIXEL(obj->gob_ypos));
-        printf("              top = %ld\n", GEX_POS_PIXEL(surfaceY));
-        printf("           topold = %ld\n", GEX_POS_PIXEL(surfaceY));
-        printf("otherOb->gob_yVel = %ld\n", GEX_POS_PIXEL(obj->gob_yVel));
+        DEBUG_Printf("otherOb->gob_ypos = %d\n", GEX_POS_PIXEL(obj->gob_ypos));
+        DEBUG_Printf("              top = %d\n", GEX_POS_PIXEL(surfaceY));
+        DEBUG_Printf("           topold = %d\n", GEX_POS_PIXEL(surfaceY));
+        DEBUG_Printf("otherOb->gob_yVel = %d\n", GEX_POS_PIXEL(obj->gob_yVel));
     }
     /* Land: already on it, or it came from above (2 px tolerance). Not while rising */
     if (obj->gob_yVel >= 0 &&

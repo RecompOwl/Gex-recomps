@@ -80,8 +80,8 @@ void DrawPrim(P_TAG *prim)
             GPU_DrawPolyFT4_16bpp((POLY_FT4 *)prim, bSemi);
             break;
         default:
-            /* Breakpoint (int 3): stops in the debugger, else the program ends */
-            __debugbreak();
+            /* The original has a breakpoint here */
+            ERR_Fatal("Texture with depth %d", iTexDepth);
         }
         break;
     case PRIM_SPRT:
@@ -103,7 +103,7 @@ void DrawPrim(P_TAG *prim)
     case PRIM_TILE_16 | PRIM_TRANSPARENT:
         /* Rectangle in one colour */
         tile = (TILE *)prim;
-        colour = MAKE_RGB555(tile->r0 >> 3, tile->g0 >> 3, tile->b0 >> 3);
+        colour = MAKE_RGB555(tile->tag.r0 >> 3, tile->tag.g0 >> 3, tile->tag.b0 >> 3);
         switch (prim->code & ~PRIM_TRANSPARENT) {
         case PRIM_TILE:
             GPU_DrawTile(tile->x0, tile->y0, tile->w, tile->h, colour, bSemi);
@@ -119,20 +119,19 @@ void DrawPrim(P_TAG *prim)
         }
         break;
     case PRIM_DR_MODE:
-        mode = ((DR_MODE *)prim)->code[0];
+        mode = ((DR_MODE *)prim)->mode;
         GPU_SelectTexturePage(mode);
         uUnusedBlendMode = (mode & (TPAGE_ADD | TPAGE_LOWER_HALF)) == 0 ? 0 : 48;
     }
 }
 
 /* 0x445140
-   PS1 SDK function, done in software on PC: DrawOTag: walks a primitive list (tag low 24 bits = next) and calls
+   PS1 SDK function, done in software on PC: DrawOTag: walks a primitive list and calls
    DrawPrim */
 void GFX_DrawCelList(P_TAG *list)
 {
-    /* The first entry is only the head: a tag without a primitive. The original also calls DrawPrim for it, which reads
-       the code behind the variable and finds nothing to draw there */
-    for (list = UIntToPtr(list->tag); (PtrToUint(list) & PRIM_LIST_END) != PRIM_LIST_END; list = UIntToPtr(list->tag)) {
+    /* The first entry is only the head: a tag without a primitive */
+    for (list = list->next; list != NULL; list = list->next) {
         DrawPrim(list);
     }
 }
@@ -160,18 +159,17 @@ ushort GetTPage(int tp, int abr, int x, int y)
 
 /* 0x4451E0
    PS1 SDK function, done in software on PC: LoadImage: copies 16-bit pixels into a VRAM rectangle */
-void GFX_CopyBlockToVram(RectT *rect, ushort *srcPixels)
+void GFX_CopyBlockToVram(RectT *rect, const void *srcPixels)
 {
-    ushort *row;
-    int x;
+    const byte *src;
+    size_t rowSize;
     int y;
 
-    row = pVram + rect->y * VRAM_WIDTH + rect->x;
+    src = srcPixels;
+    rowSize = rect->width * sizeof(ushort);
     for (y = 0; y < rect->height; y++) {
-        for (x = 0; x < rect->width; x++) {
-            row[x] = *srcPixels++;
-        }
-        row += VRAM_WIDTH;
+        memcpy(pVram + (rect->y + y) * VRAM_WIDTH + rect->x, src, rowSize);
+        src += rowSize;
     }
 }
 
@@ -238,7 +236,8 @@ void GFX_SetGfxOpen(bool open)
    PS1 SDK function, done in software on PC: builds a DR_MODE primitive */
 void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage)
 {
-    p->code[0] = ((uint)PRIM_DR_MODE << 24) + (dfe << 10) + (dtd << 9) + (tpage & 0x1ff);
+    p->tag.code = PRIM_DR_MODE;
+    p->mode = (dfe << 10) + (dtd << 9) + (tpage & 0x1ff);
 }
 
 /* 0x445380
@@ -262,7 +261,7 @@ static int GPU_ClipSprt(SPRT *prim, int nColours)
     nDrawH = prim->h;
     if (nColours != 0) {
         /* Palette with the brightness of the primitive already applied */
-        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, prim->clut, nColours);
+        pDrawClut = GPU_GetShadedClut(prim->tag.r0, prim->tag.g0, prim->tag.b0, prim->clut, nColours);
     }
     if (nDrawW <= 0 || nDrawH <= 0 || iDrawX >= clipRect.cr_x1) {
         return 0;
@@ -357,10 +356,10 @@ void GPU_DrawSprt_16bpp(SPRT *prim)
 
     bSprtTint = 0;
     /* Tints only when all three differ from the normal brightness */
-    if (prim->r0 != PRIM_COLOUR_NORMAL && prim->g0 != PRIM_COLOUR_NORMAL && prim->b0 != PRIM_COLOUR_NORMAL) {
-        iSprtTintR = (prim->r0 >> 3) * 32;
-        iSprtTintG = (prim->g0 >> 3) * 32;
-        iSprtTintB = (prim->b0 >> 3) * 32;
+    if (prim->tag.r0 != PRIM_COLOUR_NORMAL && prim->tag.g0 != PRIM_COLOUR_NORMAL && prim->tag.b0 != PRIM_COLOUR_NORMAL) {
+        iSprtTintR = (prim->tag.r0 >> 3) * 32;
+        iSprtTintG = (prim->tag.g0 >> 3) * 32;
+        iSprtTintB = (prim->tag.b0 >> 3) * 32;
         bSprtTint = 1;
     }
     if (GPU_ClipSprt(prim, 0) == 0) {

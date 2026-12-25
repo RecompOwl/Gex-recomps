@@ -21,7 +21,7 @@ void M1_DrawBackground(void)
 void M1_StopLevelMusic(int bForce)
 {
     if (iMusicPlaying != 0) {
-        if (bForce != 0 || (uint)aLevelInfo[iCurrentLevel].music != iMusicPlaying ||
+        if (bForce != 0 || aLevelInfo[iCurrentLevel].music != iMusicPlaying ||
             (aLevelInfo[iCurrentLevel].flags & LVF_KEEP_MUSIC) == 0) {
             SND_StopMusic();
             iMusicPlaying = 0;
@@ -45,7 +45,7 @@ void OBI_SetIntroDistance(int distance)
    or the last checkpoint */
 void M1_ResetCameraAndPlayerState(M1Level *lev)
 {
-    int *PTR32 *introLists;
+    ObjectIntroList *intros;
     int camX;
     int camY;
     int i;
@@ -89,7 +89,7 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     bPlayerAutoWalk = 0;
     bResetPlayerScale = 1;
     bScriptNoCrawl = 0;
-    for (i = 0; i < _countof(apBumperFlash); i++) {
+    for (i = 0; i < COUNT_OF(apBumperFlash); i++) {
         apBumperFlash[i] = NULL;
     }
     uTimer = 4;
@@ -100,18 +100,14 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
         iDoorIdx = (byte)abReachedCheckpoints[iCurrentLevel];
     }
     /* One spawn tracker per object list of the map */
-    introLists = (int *PTR32 *)pLevData->lvl_map->rmp_objIntroLists;
-    nObjIntroListsCnt = 0;
-    while (introLists[nObjIntroListsCnt] != NULL) {
-        nObjIntroListsCnt++;
-    }
+    nObjIntroListsCnt = pLevData->lvl_map->rmp_nIntroLists;
     if (nObjIntroListsCnt != 0) {
         apObjIntroLists = RIMP_Malloc(nObjIntroListsCnt * sizeof(*apObjIntroLists));
-        for (i = 0; introLists[i] != NULL; i++) {
-            /* A list = number of objects, then the entries */
-            apObjIntroLists[i] = OBI_NewObjectIntroTracker(
-                (ObjectIntro *)(introLists[i] + 1), introLists[i][0], GOB_AddMapObject, GEX_POS(SCREEN_WIDTH),
-                GEX_POS(SCREEN_HEIGHT), 0, 0, iObiIntroDistance, iObiRemoveDistance);
+        for (i = 0; i < nObjIntroListsCnt; i++) {
+            intros = &pLevData->lvl_map->rmp_introLists[i];
+            apObjIntroLists[i] = OBI_NewObjectIntroTracker(intros->oil_intros, intros->oil_nIntros, GOB_AddMapObject,
+                                                           GEX_POS(SCREEN_WIDTH), GEX_POS(SCREEN_HEIGHT), 0, 0,
+                                                           iObiIntroDistance, iObiRemoveDistance);
         }
     }
     /* First pass over objects marked OIN_AT_START: creates Gex and finds the start door (CameraDoorInit, PortalDoorInit) */
@@ -119,7 +115,6 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
         OBI_IntroduceAllImmediate(apObjIntroLists[i]);
     }
     GOB_FreeAllRemovedObjects();
-    DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
     DEBUG_Printf(">>>>>>>>>>>>>>>>>>>>>>>in level<<<<<<<<<<<<<<<<<<<<<<\n");
     if (bWorldMapMode == 0) {
         if (pPlayer == NULL) {
@@ -139,7 +134,7 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
             else {
                 /* Unknown door id: Gex stays at the map start */
                 if (iDoorPosX < 0) {
-                    DEBUG_PrintToDebugger("Error: Couldn't find door id #%ld\n", iDoorIdx);
+                    DEBUG_Printf("Error: Couldn't find door id #%d\n", iDoorIdx);
                 }
                 else {
                     pPlayer->gob_xpos = iDoorPosX;
@@ -199,7 +194,6 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
             SND_SetMusicTrack(iLevelRespawnMusic);
             SND_ResumeMusic();
         }
-        SND_MusicStarted();
         iMusicPlaying = iLevelMusic;
         iLevelMusic = 0;
     }
@@ -260,7 +254,7 @@ void GFX_ClearFrame(void)
 
 /* 0x40A010
    Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
-BOOL M1_PlayLevel(M1Level *levDataPtr)
+int M1_PlayLevel(M1Level *levDataPtr)
 {
     ObjectFunc *pfnPlayerDoit;
     int prevCamX;
@@ -396,6 +390,7 @@ BOOL M1_PlayLevel(M1Level *levDataPtr)
     bSkipDrawing = WIN_FrameLimiter();
     bSkipDrawing |= iPaused;
     GFX_RenderFrame(bSkipDrawing);
+    TRACE_Tick();
     if (iPaused == PAUSE_REQUESTED) {
         /* Window lost focus: draw the overlay once, then block below */
         GFX_DrawPauseOverlay();
@@ -437,6 +432,7 @@ void M1_ExitLevel(M1Level *lev)
             while (SND_VoicePollLoad() == 0) {
             }
             while (SND_VoiceIsIdle() == 0) {
+                SYS_Wait();
             }
             SND_VoiceClearPool();
             SND_VoiceClearSituation();
@@ -478,7 +474,7 @@ void M1_ExitLevel(M1Level *lev)
         }
     }
     DEBUG_Printf("Exit Level\n");
-    DEBUG_Printf("Max Cels = %ld (%ld)\n", nMaxCels, nMaxCelsLimit);
+    DEBUG_Printf("Max Cels = %d (%d)\n", nMaxCels, nMaxCelsLimit);
     /* Removes every object and frees the spawn trackers */
     GOB_RemoveAllObjects();
     if (nObjIntroListsCnt != 0) {
@@ -511,11 +507,11 @@ void M1_ExitLevel(M1Level *lev)
 void M1_OpenLevelDirectories(void)
 {
     if (bLevelDirOpen == 0) {
-        CDIO_OpenDirectory(pRootDirectory, pLevelDirectory, (uint)aLevelInfo[iCurrentLevel].levelDir);
+        CDIO_OpenDirectory(pLevelDirectory, (uint)aLevelInfo[iCurrentLevel].levelDir);
         bLevelDirOpen = 1;
     }
     if (bWorldDirOpen == 0 && aLevelInfo[iCurrentLevel].worldDir != 0) {
-        CDIO_OpenDirectory(pRootDirectory, pWorldDirectory, (uint)aLevelInfo[iCurrentLevel].worldDir);
+        CDIO_OpenDirectory(pWorldDirectory, (uint)aLevelInfo[iCurrentLevel].worldDir);
         bWorldDirOpen = 1;
     }
 }
@@ -545,8 +541,7 @@ void M1_BeginLoadingLevel(void)
         bLevelLoaded = 0;
         iLoadedLevel = iCurrentLevel;
         M1_OpenLevelDirectories();
-        DEBUG_Printf("Load Level #%ld\n", iCurrentLevel);
-        DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
+        DEBUG_Printf("Load Level #%d\n", iCurrentLevel);
         M1_LoadLevel(pLevelDirectory, pLevelBuffer, LVFILE_MAP);
     }
 }
@@ -564,7 +559,6 @@ void M1_FinishLoadingLevel(void)
             bReady = M1_LevelLoadStep(pLevelBuffer);
         } while (bReady == 0);
         M1_RelocateLevel(pLevelBuffer);
-        DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
     }
 }
 
@@ -577,13 +571,10 @@ void M1_EndOfLevel(void)
     }
     DEBUG_Printf("Free Parallax\n");
     PAR_ClearParallaxs();
-    DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
     GOB_ClearTexInfoTable();
     RM_ClearTexInfoTable();
-    SND_UnloadLevelSounds();
     DEBUG_Printf("Free Level\n");
     M1_UnloadLevel(pLevelBuffer);
-    DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
     DEBUG_Printf("----End of Level--------------\n");
     iLoadedLevel = LV_NONE;
     M1_CloseLevelDirectories();
@@ -644,8 +635,6 @@ void GAME_ModeLoadScene(void)
         bPlayingLoadScene = 1;
         bLoadMapOnly = 1;
         M1_LoadLevel(pLevelDirectory, pLevel, LVFILE_LOAD_SCENE);
-        do {
-        } while (pLevel->lvl_map == NULL);
         M1_RelocateLevel(pLevel);
         bLoadMapOnly = 0;
     }
@@ -686,7 +675,7 @@ void M1_PlayLevelSequence(void)
 {
     M1Level *lev;
     E_LEVEL level;
-    BOOL bContinue;
+    int bContinue;
     int bAbort;
     int i;
 
@@ -713,7 +702,7 @@ void M1_PlayLevelSequence(void)
             break;
         }
         DRAW_CacheClear(1);
-        DEBUG_PrintToDebugger("Loading Level #%ld\n", level);
+        DEBUG_Printf("Loading Level #%d\n", level);
         iCurrentLevel = level;
         M1_OpenLevelDirectories();
         M1_LoadLevel(pLevelDirectory, lev, LVFILE_SOUNDS);
@@ -744,8 +733,7 @@ void M1_PlayLevelSequence(void)
         M1_ExitLevel(lev);
         GOB_ClearTexInfoTable();
         RM_ClearTexInfoTable();
-        SND_UnloadLevelSounds();
-        M1_UnloadLevel(lev);
+            M1_UnloadLevel(lev);
     }
     M1_StopLevelMusic(1);
     bInLevelSequence = 0;

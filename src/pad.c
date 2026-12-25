@@ -35,7 +35,7 @@ void GXINP_ReadPads(void)
 void GOB_StartLoadIdleAnims(int part)
 {
     if (pIdleAnims == NULL && bIdleAnimsLoading == 0 && bWorldDirOpen != 0) {
-        BLOC_LoadBlocks(pWorldDirectory, part, &ppIdleAnimsBlocks, &pIdleAnimsFile);
+        pIdleAnimsPart = PART_Load(pWorldDirectory, part);
         iIdleAnimsPart = part;
         bIdleAnimsLoading = 1;
     }
@@ -46,14 +46,13 @@ void GOB_StartLoadIdleAnims(int part)
 int GOB_PollIdleAnimsLoad(void)
 {
     if (pIdleAnims == NULL && bIdleAnimsLoading != 0) {
-        if (pIdleAnimsFile == NULL) {
-            return 0;
-        }
         if (iDebugLevel > 2) {
-            DEBUG_Printf("Loaded Idle #%ld\n", iIdleAnimsPart);
+            DEBUG_Printf("Loaded Idle #%d\n", iIdleAnimsPart);
         }
         bIdleAnimsLoading = 0;
-        pIdleAnims = GOB_ResolveObjectData(ppIdleAnimsBlocks, *(uint *)pIdleAnimsFile);
+        if (pIdleAnimsPart != NULL) {
+            pIdleAnims = GOB_ResolveObjectData(pIdleAnimsPart, pIdleAnimsPart->lpt_root);
+        }
     }
     return 1;
 }
@@ -63,10 +62,9 @@ int GOB_PollIdleAnimsLoad(void)
 void GOB_FreeIdleAnims(void)
 {
     if (pIdleAnims != NULL) {
-        GOB_UncacheObjectData(pIdleAnims);
-        BLOC_FreeBlocks(ppIdleAnimsBlocks);
+        PART_Free(pIdleAnimsPart);
         pIdleAnims = NULL;
-        pIdleAnimsFile = NULL;
+        pIdleAnimsPart = NULL;
         iIdleAnimsPart = 0;
     }
 }

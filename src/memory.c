@@ -1,67 +1,63 @@
 #include "gex.h"
 
-/* 0x4096C0
-   Allocates zeroed memory; NULL when there are too many pieces */
-void *RIMP_Malloc(SIZE_T dwBytes)
-{
-    void *mem;
-    int slot;
+/* In front of every piece of memory: all of them are in a list, so that RIMP_FreeAll finds them */
+typedef struct MemoryPiece MemoryPiece;
+struct MemoryPiece {
+    MemoryPiece *mpc_next;
+    MemoryPiece *mpc_prev;
+    MaxAlign mpc_data[1];
+};
 
-    while ((mem = GlobalAlloc(GPTR, dwBytes)) == NULL) {
-        ERR_SpawnErrorBox(ERB_RETRY, szErrMsgBuffer);
+static MemoryPiece *pMemoryPieces;
+
+/* 0x4096C0
+   Allocates zeroed memory. The original allows only 32 pieces at a time */
+void *RIMP_Malloc(size_t size)
+{
+    MemoryPiece *piece;
+
+    piece = calloc(1, offsetof(MemoryPiece, mpc_data) + size);
+    if (piece == NULL) {
+        ERR_Fatal("Not enough memory");
     }
-    if (nRIMPAllocCnt == _countof(apRimpAllocs)) {
-        OutputDebugStringA(szErrAllocsOutOfBounds);
-        /* Breakpoint (int 3): stops in the debugger, else the program ends */
-        __debugbreak();
-        return NULL;
+    piece->mpc_next = pMemoryPieces;
+    if (pMemoryPieces != NULL) {
+        pMemoryPieces->mpc_prev = piece;
     }
-    nRIMPAllocCnt++;
-    slot = 0;
-    while (apRimpAllocs[slot] != NULL) {
-        slot++;
-    }
-    apRimpAllocs[slot] = mem;
-    return mem;
+    pMemoryPieces = piece;
+    return piece->mpc_data;
 }
 
 /* 0x409740
    Frees memory from RIMP_Malloc */
-void RIMP_Free(void *hMem)
+void RIMP_Free(void *mem)
 {
-    int slot;
+    MemoryPiece *piece;
 
-    for (slot = 0; slot < (int)_countof(apRimpAllocs); slot++) {
-        if (apRimpAllocs[slot] == hMem) {
-            apRimpAllocs[slot] = NULL;
-            nRIMPAllocCnt--;
-            GlobalFree(hMem);
-            return;
-        }
+    if (mem == NULL) {
+        return;
     }
-    OutputDebugStringA(szErrMemFree);
-    /* Breakpoint (int 3): stops in the debugger, else the program ends */
-    __debugbreak();
-}
-
-/* 0x4097A0
-   Empty function
-   Empty; the name is a guess from its place before RIMP_FreeAll */
-void RIMP_Init(void)
-{
+    piece = (MemoryPiece *)(void *)((byte *)mem - offsetof(MemoryPiece, mpc_data));
+    if (piece->mpc_next != NULL) {
+        piece->mpc_next->mpc_prev = piece->mpc_prev;
+    }
+    if (piece->mpc_prev != NULL) {
+        piece->mpc_prev->mpc_next = piece->mpc_next;
+    }
+    else {
+        pMemoryPieces = piece->mpc_next;
+    }
+    free(piece);
 }
 
 /* 0x4097B0
    Frees everything RIMP_Malloc gave out */
 void RIMP_FreeAll(void)
 {
-    int i;
+    MemoryPiece *next;
 
-    for (i = 0; i < (int)_countof(apRimpAllocs); i++) {
-        if (apRimpAllocs[i] != NULL) {
-            GlobalFree(apRimpAllocs[i]);
-            apRimpAllocs[i] = NULL;
-        }
+    for (; pMemoryPieces != NULL; pMemoryPieces = next) {
+        next = pMemoryPieces->mpc_next;
+        free(pMemoryPieces);
     }
-    nRIMPAllocCnt = 0;
 }

@@ -98,8 +98,7 @@ void PAL_WaitForFade(void)
     }
     /* The game stands still: the last frame is drawn again, darker or brighter */
     while (bFading != 0) {
-        for (prim = pDrawnCelList; (prim->tag & PRIM_LIST_END) != PRIM_LIST_END;) {
-            prim = UIntToPtr(prim->tag);
+        for (prim = pDrawnCelList->next; prim != NULL; prim = prim->next) {
             /* A DR_MODE has no colour */
             if (prim->code != 0 && prim->code != PRIM_DR_MODE) {
                 prim->r0 = PAL_ScaleColour(prim->r0, lastR, u8FadeR);

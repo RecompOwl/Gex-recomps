@@ -10,7 +10,7 @@ int M1_GetLevelRemoteState(int level)
         return LRS_TAKEN;
     }
     for (slot = 0; slot < MAX_HELD_REMOTES; slot++) {
-        if (REMOTE_KIND(auHeldRemotes[slot]) <= RK_LAST && REMOTE_LEVEL(auHeldRemotes[slot]) == level) {
+        if (REMOTE_KIND(auHeldRemotes[slot]) <= RK_LAST && (int)REMOTE_LEVEL(auHeldRemotes[slot]) == level) {
             return LRS_CARRIED;
         }
     }
@@ -91,7 +91,7 @@ static void CameraDoorSetState(CameraDoor *obj, E_CAMDOORSTATE state, E_CAMDOORA
 /* 0x41A6F0
    Object init of a camera checkpoint: when the level is set up, the one matching iDoorIdx becomes the start
    (iStartDoorType DOOR_CAMERA); later it shows whether it was reached */
-void CameraDoorInit(CameraDoor *obj)
+void CameraDoorInit(CameraDoor *obj, int bRemoved)
 {
     int dist;
 
@@ -250,7 +250,7 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
     }
     doorId = obj->cdr_doorId;
     if (doorId <= 0) {
-        DEBUG_PrintToDebugger("ERROR: Camera at (%ld, %ld) has no id!!!\n", GEX_POS_PIXEL(obj->gob_xpos),
+        DEBUG_Printf("ERROR: Camera at (%d, %d) has no id!!!\n", GEX_POS_PIXEL(obj->gob_xpos),
                               GEX_POS_PIXEL(obj->gob_ypos));
         return;
     }
@@ -266,17 +266,17 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
 
 /* 0x41ABB0
    Object type 114 init: TV remote; removed if already taken */
-void RemoteInit(Remote *obj)
+void RemoteInit(Remote *obj, int bRemoved)
 {
     int state;
 
     if (obj->rem_level < 0) {
-        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad level id #%ld\n", GEX_POS_PIXEL(obj->gob_xpos),
+        DEBUG_Printf("ERROR:Remote at %d, %d has bad level id #%d\n", GEX_POS_PIXEL(obj->gob_xpos),
                               GEX_POS_PIXEL(obj->gob_ypos), obj->rem_level);
         return;
     }
     if (obj->rem_kind < 0 || obj->rem_kind > RK_LAST) {
-        DEBUG_PrintToDebugger("ERROR:Remote at %ld, %ld has bad remote id #%ld\n", GEX_POS_PIXEL(obj->gob_xpos),
+        DEBUG_Printf("ERROR:Remote at %d, %d has bad remote id #%d\n", GEX_POS_PIXEL(obj->gob_xpos),
                               GEX_POS_PIXEL(obj->gob_ypos), obj->rem_kind);
         return;
     }

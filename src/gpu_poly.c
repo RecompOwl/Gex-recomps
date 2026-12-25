@@ -87,7 +87,7 @@ static void GPU_DrawQuadRows(POLY_FT4 *prim, int bSemi, int nColours, TexSpanFun
     GPU_StartEdge(&edgeA, &corners[iA], &corners[aiNextCornerA[iA]]);
     GPU_StartEdge(&edgeB, &corners[iB], &corners[aiNextCornerB[iB]]);
     if (nColours != 0) {
-        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, prim->clut, nColours);
+        pDrawClut = GPU_GetShadedClut(prim->tag.r0, prim->tag.g0, prim->tag.b0, prim->clut, nColours);
     }
     do {
         /* A has reached the corner B ends at: done */
@@ -223,7 +223,7 @@ static void GPU_DrawUprightQuad(POLY_FT4 *prim, int bSemi, int nColours, TexelFu
         iDrawY += nDrawH - 1;
     }
     if (nColours != 0) {
-        pDrawClut = GPU_GetShadedClut(prim->r0, prim->g0, prim->b0, prim->clut, nColours);
+        pDrawClut = GPU_GetShadedClut(prim->tag.r0, prim->tag.g0, prim->tag.b0, prim->clut, nColours);
     }
     v = FIXED(iDrawV) + clipV * vStep;
     for (y = 0; y < nDrawH; y++) {

@@ -5,60 +5,16 @@
 #include "gex_functions.h"
 
 extern ClipRect clipRect; /* 0x450008: Drawing area in VRAM: x from/to, y from/to, width, height */
-extern IDirectDraw *pDirectDraw; /* 0x451030 */
-extern int iDisplayModeCode; /* 0x451038 */
-extern int iScreenMode; /* 0x45103C */
-extern int bChangingScreenMode; /* 0x451040 */
 extern int anSfxSize[281]; /* 0x451048 */
 extern int nSoundE7Skipped; /* 0x4514AC */
 extern int nSound7ASkipped; /* 0x4514B0 */
-extern int bInSetAppActive; /* 0x4514B4 */
-extern char szSoundErrorTitle[4]; /* 0x45152C */
 extern MusicTrack aMusicTracks[39]; /* 0x451530 */
-extern char szPercentOne[4]; /* 0x451760 */
 extern char szEmpty[4]; /* 0x451778 */
-extern char szHtmExtension[8]; /* 0x45177C */
-extern HWND hAviWindow; /* 0x451794 */
-extern int bAviPlaying; /* 0x451798 */
-extern int nFpsTicks; /* 0x4517E0 */
-extern uint uVblankCount; /* 0x4517E4 */
 extern uint uNextFrameTime; /* 0x4517E8 */
 extern ushort aPausedImage[3726]; /* 0x4517F0 */
 extern ushort aBannerImage[3360]; /* 0x453510 */
-extern char szFormatFps[4]; /* 0x454F50 */
-extern char szFpsText[12]; /* 0x454FA8 */
-extern int nFpsTextLen; /* 0x454FB4 */
-extern int bVramWndFrozen; /* 0x454FB8 */
-extern int bAppActive; /* 0x454FBC */
+extern int bVideoPlaying;
 extern int bInputActive; /* 0x454FC0 */
-extern int bJoystickPresent; /* 0x454FC4 */
-extern E_ColorMode iVideoMode; /* 0x454FC8 */
-extern char szLauncherCmdlineArg[24]; /* 0x454FD0 */
-extern int bSavedScreenSaverOn; /* 0x454FE8 */
-extern char szSavedLowPowerActive[4]; /* 0x454FEC */
-extern char szSavedPowerOffActive[4]; /* 0x454FF0 */
-extern DWORD nPowerSettingSize; /* 0x454FFC */
-extern int bOptionSfx; /* 0x455000 */
-extern int bOptionVoice; /* 0x455004 */
-extern int bOptionMusic; /* 0x455008 */
-extern int nOptionSfxVolume; /* 0x45500C */
-extern int nOptionVoiceVolume; /* 0x455010 */
-extern int nOptionMusicVolume; /* 0x455014 */
-extern int iJoystickId; /* 0x455018 */
-extern int bStartFullScreen; /* 0x45501C */
-extern LOGPALETTE256 logicalPalette; /* 0x455070 */
-extern HPALETTE hPalette; /* 0x455474 */
-extern HPALETTE hOldPalette; /* 0x455478 */
-extern HANDLE hDisplayMemoryMapping; /* 0x45547C */
-extern KeyBinding aKeyBindings[8]; /* 0x455480 */
-extern KeyBinding aJoyBindings[4]; /* 0x455660 */
-extern uint auBindableKeys[76]; /* 0x455750 */
-extern CDIO_Directory *pRootDirectory; /* 0x455998 */
-extern char szErrCDIOOutOfFHandles[26]; /* 0x45599C */
-extern char szErrUnkFileHandle[44]; /* 0x4559B8 */
-extern char szIdleFilePath[15]; /* 0x4559F4 */
-extern char szErrAllocsOutOfBounds[31]; /* 0x455A34 */
-extern char szErrMemFree[40]; /* 0x455A54 */
 extern E_CHEAT u8CheatToActivate; /* 0x455B38 */
 extern char *apszCheatWords[11]; /* 0x455B40 */
 extern int iObiIntroDistance; /* 0x455B70 */
@@ -97,7 +53,6 @@ extern int bLevelSelectMode; /* 0x455C1C */
 extern int nFixedLivesCnt; /* 0x455C24 */
 extern int bInvincibilityCheatEnabled; /* 0x455C28 */
 extern int iDemoIndex; /* 0x455C34 */
-extern int iUnusedMusicVolume; /* 0x455C38: 160, passed to the empty SND_MusicStarted. Meaning guessed */
 extern E_GAMEMODE iGameMode; /* 0x455C3C */
 extern E_LEVEL iLoadedLevel; /* 0x455C40 */
 extern int bLoadScenesEnabled; /* 0x455C44 */
@@ -107,8 +62,6 @@ extern int iDebugLevel; /* 0x455C54 */
 extern int nMaxCels; /* 0x455C58 */
 extern int nMaxCelsLimit; /* 0x455C5C */
 extern byte abLevelSequence[71]; /* 0x455C68 */
-extern int nBlockMemSize; /* 0x455EF0 */
-extern int nBlockMemSizeA; /* 0x455EF4 */
 extern int bPlayerAutoWalk; /* 0x456018 */
 extern int iQueuedMusicTrack; /* 0x45601C */
 extern int bMusicTestPlaying; /* 0x456020 */
@@ -173,7 +126,6 @@ extern LevelInfo aLevelInfo[144]; /* 0x4577B0 */
 extern byte abPadDirection[16]; /* 0x457C38 */
 extern ReadBitsFunc *apfnReadBits[6]; /* 0x457C48: By controller type */
 extern int aiDigitalAxis[3]; /* 0x457C60: -127, 0, 127; read from the middle */
-extern ReadAxisFunc *apfnReadAxis[6]; /* 0x457C70: By controller type */
 extern uint auPadBits[16]; /* 0x457C88: Bit of each button in the order of abPadMap, -1 = end */
 extern int iCamYState; /* 0x457E80 */
 extern int iCamXSpeedIndex; /* 0x457E84 */
@@ -234,7 +186,7 @@ extern uint uRemotePieces; /* 0x458C8C: Bonus stages won, one bit per world (1, 
 extern ObjectFunc *apfnScriptDoits[4]; /* 0x458C90: Choices of the script function SetDoitRoutine */
 extern ObjectClidFunc *apfnScriptClids[4]; /* 0x458CA0: Choices of SetClidRoutine: 0 script object, 1 power-up, 2 platform, 3 platform with script events */
 extern ObjectFunc *apfnScriptDraws[4]; /* 0x458CB0: Choices of SetDrawRoutine: 0 script object, 1 with parent offset, 2 burning */
-extern ObjectFunc *apfnScriptClidChecks[4]; /* 0x458CC0: Choices of SetCLIDCheckRoutine: 0 normal, 1 angle, 2 funky angle */
+extern ObjectPairFunc *apfnScriptClidChecks[4]; /* 0x458CC0: Choices of SetCLIDCheckRoutine: 0 normal, 1 angle, 2 funky angle */
 extern ScriptFunc *apfnScriptFuncs[86]; /* 0x458CD0: Script functions, called by the command SOP_FUNC <16-bit number>. Numbers: enum E_SFUNC. Each gets the script position after the number, reads its arguments and returns the new position. */
 extern ObjectListFunc *pfnObjectUpdate; /* 0x458ED4 */
 extern ObjectListFunc *pfnObjectDraw; /* 0x458ED8 */
@@ -277,7 +229,6 @@ extern int bPauseScreenFirstFrame; /* 0x4594E4 */
 extern int bPauseScreenExit; /* 0x4594E8 */
 extern uint aCldClassMask[12]; /* 0x4594F8 */
 extern char szErrOutOfCollisionObjects[26]; /* 0x4595E8 */
-extern AsyncLoad *pDemoLoadCtx; /* 0x459640 */
 extern int aiTallyMusicByWorld[10]; /* 0x459648 */
 extern int aiGameOverMusicByWorld[10]; /* 0x459670 */
 extern int aiDemoFile[4]; /* 0x459698 */
@@ -494,10 +445,10 @@ extern int nRezPartTicks; /* 0x45B13C */
 extern int iBreathLookBack; /* 0x45B150 */
 extern ushort auBurnPalette[91]; /* 0x45B158 */
 extern ushort *apBurnPalettes[2]; /* 0x45B210 */
-extern Plut16 oShockPlutWhite; /* 0x45B218 */
-extern Plut16 oShockPlutBlack; /* 0x45B240 */
+extern ushort auShockPlutWhite[PLUT_HEADER + 16]; /* 0x45B218 */
+extern ushort auShockPlutBlack[PLUT_HEADER + 16]; /* 0x45B240 */
 extern IntPoint aIceShardVel[15]; /* 0x45B268 */
-extern Plut32 oFrozenPlut; /* 0x45B2E0 */
+extern ushort auFrozenPlut[PLUT_HEADER + 32]; /* 0x45B2E0 */
 extern IcePiece aIcePieces[8]; /* 0x45B328 */
 extern CollideInfo *pScriptClidArg; /* 0x45B570 */
 extern char *apszScriptEventNames[27]; /* 0x45B57C */
@@ -533,7 +484,6 @@ extern int aiTurtleReachY[5]; /* 0x45C9C0 */
 extern int iTurtleNextPath; /* 0x45C9D4 */
 extern int nTurtleAttacks; /* 0x45C9D8 */
 extern GXObjectData aObjectTypeTable[401]; /* 0x45CA38 */
-extern char szErrLoadTooBig[58]; /* 0x45EFD0 */
 extern ScriptEventTest *apfnScriptEvents[27]; /* 0x45F00C: Tests of the script events 1-26 (E_SEVENT), called once a tick by SCRIPT_RunObjectScripts. The tests of 1, 13, 16, 18, 19 (collisions) and 26 are always 0: ScriptObjClid and ScriptObjInit run those. */
 extern int aiTableAngles[289]; /* 0x45F200 */
 extern int aiTableDistances[289]; /* 0x45F688 */
@@ -561,7 +511,8 @@ extern short u16StaticVramX; /* 0x460040 */
 extern short u16StaticVramY; /* 0x460042 */
 extern uint aPixcBrightness[32]; /* 0x460048 */
 extern short u16StaticVramColW; /* 0x4600C8 */
-extern StaticNoiseImage oStaticNoise; /* 0x460258: TV static, 64 x 32, 4 bits per pixel */
+extern ushort auStaticNoisePixels[NOISE_WIDTH / 4 * NOISE_HEIGHT];
+extern CD_UIMAGE oStaticNoise; /* 0x460258: TV static, 64 x 32, 4 bits per pixel */
 extern char bStaticNoise; /* 0x460674 */
 extern uint uBackgroundRgb; /* 0x460678 */
 extern char bFramePresented; /* 0x46067C */
@@ -571,7 +522,6 @@ extern ushort apStaticPalettes_2[19]; /* 0x4606D8 */
 extern ushort *apStaticPalettes[3]; /* 0x460700 */
 extern uint uStaticNoiseSeed; /* 0x46070C */
 extern DrawTexInfo *pTileTexInfo; /* 0x460E08 */
-extern char szFmtResolvedTo[5]; /* 0x460EA0 */
 extern int uWipeColour; /* 0x460F48 */
 extern int iWipeEase; /* 0x460F4C */
 extern int uShrinkColour; /* 0x460F50 */
@@ -586,40 +536,12 @@ extern ushort auStaticPlut[16]; /* 0x4610A0: moving greys of the static effect (
 extern SprtFunc *apfnDrawSprt[4]; /* 0x4610D8 */
 extern SprtFunc *apfnDrawSprtSemi[4]; /* 0x4610E8 */
 extern int iMusicTrack; /* 0x4626A0 */
-extern int *pAviDone; /* 0x4626A4 */
-extern MCIDEVICEID uAviDeviceId; /* 0x4626A8 */
-extern int bAviPaused; /* 0x4626AC */
-extern int nAviTimeLeftMs; /* 0x4626B0 */
-extern int nJoyPollTicks; /* 0x4626B4 */
-extern HKEY hDesktopKey; /* 0x4626B8 */
-extern uint idVblankTimer; /* 0x4626BC */
-extern int bPowerSettingsChanged; /* 0x4626C0 */
-extern WNDPROC pfnOldEditProc; /* 0x4626C8 */
-extern WNDPROC pfnOldVolumeWedgeProc; /* 0x4626D0 */
-extern HWND hSettingsPage; /* 0x4626D8 */
-extern int nDirLastPart; /* 0x4626E4 */
 extern uint uFrameVblankCount; /* 0x4626EC */
 extern int iLevelStartGameMode; /* 0x4626F0 */
 extern int bSceneUninitialized; /* 0x4626F4 */
-extern void *pGXDataFile; /* 0x4626F8 */
 extern int nObjIntroListsCnt; /* 0x4626FC */
 extern int bGXDataLoading; /* 0x462700 */
-extern void *PTR32 *ppGXDataBlocks; /* 0x462704 */
-extern void *pBlockMemA; /* 0x462708 */
-extern void *pBlockMemB; /* 0x46270C */
-extern int iFreeBlockHead; /* 0x462710 */
-extern int nBlockLoads; /* 0x462714 */
-extern int bBlockSupportOpened; /* 0x462718 */
-extern void **apFreeBlocks; /* 0x46271C */
-extern int nBlockReads; /* 0x462720 */
-extern int iBlockLoadClose; /* 0x462724 */
-extern int iBlockLoadTail; /* 0x462728 */
-extern int iBlockReadHead; /* 0x46272C */
-extern int iBlockLoadCur; /* 0x462730 */
-extern int iFreeBlockTail; /* 0x462734 */
-extern int iBlockReadTail; /* 0x462738 */
-extern BlockRead aBlockReads[9]; /* 0x462740 */
-extern BlockLoad aBlockLoads[10]; /* 0x462A58 */
+extern LevelPart *pGXDataPart; /* 0x462704 */
 extern int iTallyUnusedAnim; /* 0x462C60: Written, never read */
 extern int iTallyUnusedXVel; /* 0x462C64: Written, never read */
 extern int nOptionsVoiceTimer; /* 0x462C68 */
@@ -670,14 +592,14 @@ extern int iFaceSpinAngle; /* 0x462E80 */
 extern GXObject *pAttackHitbox0; /* 0x462E84 */
 extern GXObject *pAttackHitbox1; /* 0x462E88 */
 extern int iSwirlFrame; /* 0x462E8C */
-extern Plut256 oBreathPlut; /* 0x462E90: Copy of the palette of Gex, changed every tick while a breath is ready */
+extern ushort auBreathPlut[PLUT_HEADER + 256]; /* 0x462E90: Copy of the palette of Gex, changed every tick while a breath is ready */
 extern int aiGhostYScale[8]; /* 0x463098 */
 extern int aiGhostXScale[8]; /* 0x4630B8 */
 extern GXObject *pAltHitbox0; /* 0x4630D8 */
 extern GXObject *pAltHitbox1; /* 0x4630DC */
-extern Plut256 oSphereFrontPlut; /* 0x4630E0 */
+extern ushort auSphereFrontPlut[PLUT_HEADER + 256]; /* 0x4630E0 */
 extern int nPlayerPuffs; /* 0x4632E4 */
-extern Plut256 oSphereBackPlut; /* 0x4632E8 */
+extern ushort auSphereBackPlut[PLUT_HEADER + 256]; /* 0x4632E8 */
 extern int aiGhostAngle[8]; /* 0x4634F0 */
 extern int aiGhostFrameGroup[8]; /* 0x463510 */
 extern int aiGhostY[8]; /* 0x463530 */
@@ -710,13 +632,9 @@ extern ListType alstCloByClass[12]; /* 0x463698 */
 extern ListType lstInactiveCollisionObjs; /* 0x463728 */
 extern int nCldNormalChecks; /* 0x463734 */
 extern int nCldFunkyAngleChecks; /* 0x463738 */
-extern M1TileAnim *apTileAnims[64]; /* 0x463740 */
-extern int bLoadFilePending; /* 0x463840 */
+extern M1TileAnims aTileAnims[64]; /* 0x463740 */
 extern int iLevelLoadStep; /* 0x463844 */
-extern AsyncLoad demoLoad; /* 0x463848 */
 extern E_LEVEL iLoadingLevel; /* 0x4638A4 */
-extern void *PTR32 *ppLoadFileBlocks; /* 0x4638A8 */
-extern void *pLoadFileData; /* 0x4638AC */
 extern int iVoiceLoadingSituation; /* 0x4638B0 */
 extern int nVoiceCandidates; /* 0x4638B4 */
 extern int iVoiceBuffer; /* 0x4638B8 */
@@ -732,9 +650,8 @@ extern int iVoiceSituation; /* 0x4639DC */
 extern Controller aControllers[2]; /* 0x4639E0 */
 extern Controller *pControllersUnused; /* 0x463A28: Written, never read */
 extern int bIdleAnimsLoading; /* 0x463A2C */
-extern void *pIdleAnimsFile; /* 0x463A30 */
 extern int iIdleAnimsPart; /* 0x463A34 */
-extern void *PTR32 *ppIdleAnimsBlocks; /* 0x463A38 */
+extern LevelPart *pIdleAnimsPart; /* 0x463A38 */
 extern ParallaxSlot aParallaxSlots[8]; /* 0x463A40 */
 extern int iLevelSelectRow; /* 0x463AA0 */
 extern int iBreathSpread; /* 0x463AA4 */
@@ -795,9 +712,9 @@ extern int iZoomViewTop; /* 0x463F14 */
 extern int iZoomViewRight; /* 0x463F98 */
 extern int aZoomHistory[16]; /* 0x463FA0 */
 extern int bBreathHitWall; /* 0x463FE0 */
-extern Plut256 oBurnPlut; /* 0x463FE8 */
+extern ushort auPulsePlut[PLUT_HEADER + 16]; /* 0x464210 */
+extern ushort auBurnPlut[PLUT_HEADER + 256]; /* 0x463FE8 */
 extern GXAniScript RemovedScriptCtx; /* 0x4641F0: Shared context of the event 26 REMOVED (ScriptObjInit) */
-extern Plut32 oPulsePlut; /* 0x464210 */
 extern GXAniScript EventScriptCtx; /* 0x464258: Shared context of the event scripts run by SCRIPT_RunObjectScripts. It is never reset: an event script that waits would delay the next event of any object. */
 extern int bScriptTraceEnabled; /* 0x464278 */
 extern GXAniScript ClidScriptCtx; /* 0x464280: Shared context of the collision events (ScriptObjClid) */
@@ -815,7 +732,7 @@ extern int iScriptTemp; /* 0x4642C8: Script machine: second register, only used 
 extern int nRezOutsInARow; /* 0x4642D0 */
 extern uint uLastRezOutTime; /* 0x4642D4 */
 extern uint uRezStaticTime; /* 0x4642D8 */
-extern Plut256 oRezPlut; /* 0x4642E0: palette of random black and white, new every tick */
+extern ushort auRezPlut[PLUT_HEADER + 256]; /* 0x4642E0: palette of random black and white, new every tick */
 extern GXObject *apTurtleNeck[10]; /* 0x4644E8 */
 extern GXObject *pTurtle; /* 0x464510 */
 extern GXObject *pTurtleHead; /* 0x464518 */
@@ -872,19 +789,17 @@ extern int iSkullOffsetY; /* 0x464E1C */
 extern int bSkullsWaitForAim; /* 0x464E20 */
 extern int iMorphinaUnused; /* 0x464E24 */
 extern DrawCacheSlot lstClut16Slots; /* 0x464E28 */
-extern char bUnusedFrameBuilt; /* 0x464E3C */
-extern uint *pUnusedCelListA; /* 0x464E40 */
 extern VramUpload *pVramUploadQueue; /* 0x464E48 */
 extern DrawCacheSlot aClut256Slots[64]; /* 0x464E58 */
 extern DrawCacheSlot lstDrawCacheSlots; /* 0x465358 */
 extern DrawCacheSlot aClut16Slots[384]; /* 0x465370 */
-extern uchar bCelListBuffer; /* 0x467170 */
-extern uint aCelListA[2]; /* 0x467178 */
-extern uint aCelListB[2]; /* 0x467180 */
+extern int bCelListBuffer; /* 0x467170 */
+extern P_TAG aCelListA[2]; /* 0x467178 */
+extern P_TAG aCelListB[2]; /* 0x467180 */
 extern DrawCacheSlot aImageCacheSlots[660]; /* 0x467188 */
 extern DrawCacheSlot lstClut256Slots; /* 0x46A518 */
 extern char bNoBackground; /* 0x46A530 */
-extern void *pStaticNoisePlut; /* 0x46A534 */
+extern ushort *pStaticNoisePlut; /* 0x46A534 */
 extern DISPENV aDispEnv[2]; /* 0x46A560 */
 extern DRAWENV aDrawEnv[2]; /* 0x46A588 */
 extern int iFadeB; /* 0x46A640 */
@@ -900,14 +815,8 @@ extern uchar u8FontU; /* 0x46A664 */
 extern uchar u8FontV; /* 0x46A668 */
 extern ushort u16FontTPage; /* 0x46A66C */
 extern DrawTexInfo aTileTexInfo[700]; /* 0x46A678 */
-extern uint u32TileHiListA; /* 0x46BC58 */
-extern uint u32TileHiListB; /* 0x46BC5C */
-extern uint u32TileLoListB; /* 0x46BC60 */
-extern uint u32TileLoListA; /* 0x46BC64 */
-extern uint *pTileHiTailB; /* 0x46BC68 */
-extern uint *pTileHiTailA; /* 0x46BC6C */
-extern uint *pTileLoTailB; /* 0x46BC70 */
-extern uint *pTileLoTailA; /* 0x46BC74 */
+extern TileCelList tileHiList; /* 0x46BC58 */
+extern TileCelList tileLoList; /* 0x46BC64 */
 extern int nTileTexInfo; /* 0x46BC78 */
 extern uint cShrinkCel0[3]; /* 0x46BC80 */
 extern uint cShrinkCel1[3]; /* 0x46BC8C */
@@ -921,114 +830,28 @@ extern uint cWipeCel2[3]; /* 0x46BCE0 */
 extern uint cWipeCel3[3]; /* 0x46BCEC */
 extern int nObjTexInfo; /* 0x46BCF8 */
 extern DrawTexInfo aObjTexInfo[1000]; /* 0x46BD00 */
-extern uint aPrimBuffer[17500]; /* 0x46DC40 */
 extern uint uStaticPlutTime; /* 0x47EDB0 */
 extern int iSprtTintR; /* 0x47EDB4 */
 extern int bSprtTint; /* 0x47EDB8 */
 extern int iSprtTintG; /* 0x47EDBC */
 extern int iSprtTintB; /* 0x47EDC0 */
 extern char acCheatKeys[64]; /* 0x47EF30 */
-extern int nRIMPAllocCnt; /* 0x47EF70 */
-extern void *apRimpAllocs[32]; /* 0x47EF80 */
-extern HGLOBAL pIdleFileData; /* 0x47F000 */
-extern uint nFileHandles; /* 0x47F004 */
-extern HANDLE apFileHandles[8]; /* 0x47F010 */
-extern CDIO_Directory rootDirectory; /* 0x47F030 */
-extern int iDlgOldDisplayMode; /* 0x47F03C */
-extern int bDlgSfx; /* 0x47F040 */
-extern int nDlgVoiceVolume; /* 0x47F044 */
-extern int bDlgMusic; /* 0x47F048 */
-extern int nDlgMusicVolume; /* 0x47F04C */
-extern int iDlgJoystickId; /* 0x47F050 */
-extern STARTUPINFOA oJoyCplStartup; /* 0x47F060 */
-extern int bDlgVoice; /* 0x47F0A4 */
-extern int bDlgWindowSizeShown; /* 0x47F0A8 */
-extern int nDlgSfxVolume; /* 0x47F0AC */
-extern PROCESS_INFORMATION oJoyCplProcess; /* 0x47F0B0 */
-extern int iDlgDisplayMode; /* 0x47F0C0 */
-extern HBITMAP hDispBitmap8bit; /* 0x47F0C4 */
-extern HDC hMemoryDC; /* 0x47F0C8 */
-extern byte aRgb15To8Lut[32768]; /* 0x47F0D0: BGR555 colour -> entry of hPalette, for 256 colour mode */
-extern HGDIOBJ hSelectedDispBitmap; /* 0x4870D0 */
-extern HBITMAP hDispBitmap16bit555; /* 0x4870D4 */
-extern BITMAPINFO256 bitmapInfo; /* 0x4870E0 */
-extern HBITMAP hDispBitmap16bit565; /* 0x487508 */
-extern HWND hVramWnd; /* 0x48750C */
-extern HDC hVramWndDC; /* 0x487510 */
-extern char szReadmeError[128]; /* 0x487520: Loaded in WinMain */
-extern HWND hMainWindow; /* 0x4875A0 */
-extern uint uLaunchTime; /* 0x4875A4 */
-extern char szSoundPageTitle[32]; /* 0x4875B0 */
-extern char szDisplayPageTitle[32]; /* 0x4875D0 */
-extern char szKeyboardPageTitle[32]; /* 0x4875F0 */
-extern char szControllerPageTitle[32]; /* 0x487610 */
-extern char szSoundDeviceInUse[256]; /* 0x487630 */
-extern char szOptionsTitle[32]; /* 0x487730 */
-extern char szProductID[24]; /* 0x487750 */
-extern int nWindowFrameWidth; /* 0x487768 */
-extern DWORD uGameThreadId; /* 0x48776C */
-extern char szErrorText[256]; /* 0x487770 */
-extern char szErrNoBrowser[128]; /* 0x487970 */
-extern DWORD uSoundThreadId; /* 0x4879F0 */
-extern int bDebuggerEnabled; /* 0x4879F4 */
-extern double dVersion; /* 0x4879F8 */
-extern HANDLE hGameThread; /* 0x487A00 */
-extern int iWindowClientW; /* 0x487A04 */
-extern int iWindowClientH; /* 0x487A08 */
-extern CHAR szErrGexCouldNotOpenFile[128]; /* 0x487A10 */
-extern int nFramesPresented; /* 0x487A90 */
-extern HGDIOBJ hOldFont; /* 0x487A94 */
-extern int iShowFunctions; /* 0x487A98 */
-extern RTL_CRITICAL_SECTION csUnused; /* 0x487AA0: Created and deleted, never entered */
-extern HFONT hGraphicInitFont; /* 0x487AB8 */
-extern char szUnusedString12[128]; /* 0x487AC0: Loaded in WinMain, never read */
-extern CHAR sz60HzTimerErr[128]; /* 0x487B40 */
-extern int bIsVramWndOpen; /* 0x487BC0 */
-extern uint nJoyCenterX; /* 0x487BC4 */
-extern uint nJoyCenterY; /* 0x487BC8 */
-extern CHAR szDirectDrawRequired[128]; /* 0x487BD0 */
-extern int bIsWinNT; /* 0x487C50: Written, never read */
-extern uint nJoyDeadZoneY; /* 0x487C54 */
-extern uint nJoyDeadZoneX; /* 0x487C58 */
-extern char szWindowTitle[128]; /* 0x487C60 */
-extern char szWindowClass[128]; /* 0x487CE0 */
-extern CHAR szErrMsgBuffer[126]; /* 0x487D60 */
-extern char szHelpFilePath[260]; /* 0x487DE0 */
-extern int bShowFps; /* 0x487EE4 */
-extern CHAR szRunLOADERErr[128]; /* 0x487EF0 */
 extern ushort *pDibBits; /* 0x487F70 */
-extern int bShowingErrorBox; /* 0x487F74: While set: no fullscreen and no pause */
-extern HMENU hMainMenu; /* 0x487F78 */
-extern HDC hMainWindowDC; /* 0x487F7C */
-extern int iWindowLeft; /* 0x487F80 */
-extern int iWindowTop; /* 0x487F84 */
 extern int bGameActive; /* 0x487F88 */
-extern HANDLE hSoundThread; /* 0x487F8C */
-extern HINSTANCE hAppInstance; /* 0x487F90 */
-extern char szButtonNameFormat[32]; /* 0x487FA0 */
-extern int bJoystickRequested; /* 0x487FC0 */
-extern HBITMAP hDlgLogoBitmap; /* 0x487FC4 */
-extern WNDPROC pfnOldDlgLogoProc; /* 0x487FC8 */
-extern HPALETTE hDlgLogoPalette; /* 0x487FCC */
 extern char *pszPassword; /* 0x487FD0 */
-extern char cLastKey; /* 0x487FD4 */
-extern char *pResStringCursor; /* 0x487FD8 */
-extern int nResStringSpace; /* 0x487FDC */
+extern int iLastKey; /* 0x487FD4 */
 extern char *pszStart; /* 0x487FE0 */
 extern char *pszWRONG; /* 0x487FE4 */
-extern LPCSTR pszRestartConfirmation; /* 0x487FE8 */
+extern char *pszRestartConfirmation; /* 0x487FE8 */
 extern char *pszExit; /* 0x487FEC */
 extern char *pszUpDown; /* 0x487FF0 */
 extern char *pszGuideTurnOnTV; /* 0x487FF4 */
 extern int bTypingPassword; /* 0x487FF8 */
 extern char *pszCancel; /* 0x487FFC */
 extern char *pszEnterPassword; /* 0x488000 */
-extern HWND hJoyPollWindow; /* 0x488004 */
 extern char *pszDemo; /* 0x488008 */
-extern char cQueuedKey; /* 0x48800C */
-extern char acResStrings[8192]; /* 0x488010 */
 extern char *pszEnter; /* 0x48A010 */
-extern LPCSTR pszExitConfirmation; /* 0x48A014 */
+extern char *pszExitConfirmation; /* 0x48A014 */
 extern char *pszUsePassword; /* 0x48A018 */
 extern char *pszEsc; /* 0x48A01C */
 extern char *pszGuideControls; /* 0x48A020 */
@@ -1036,37 +859,12 @@ extern char *pszPressAnyKey; /* 0x48A024 */
 extern char *pszGuideEnterLevel; /* 0x48A028 */
 extern char *pszPressJump; /* 0x48A02C */
 extern int iMusicVolume; /* 0x48A030 */
-extern int iStreamMusicRequest; /* 0x48A034 */
-extern int iMusicHalfToFill; /* 0x48A038 */
-extern int bStreamPauseRequest; /* 0x48A03C */
-extern IDirectSoundBuffer *pMusicBuffer; /* 0x48A040 */
-extern int iMusicVolumeSet; /* 0x48A044 */
-extern int bStreamThreadQuit; /* 0x48A048 */
-extern HANDLE hMusicFile; /* 0x48A04C */
-extern byte abMusicRing[65536]; /* 0x48A050 */
-extern int iMusicLoopOffset; /* 0x49A050 */
-extern int iStreamVoiceRequest; /* 0x49A054 */
-extern uint nMusicRingWrite; /* 0x49A058 */
-extern uint nMusicRingBytes; /* 0x49A05C */
-extern uint nMusicRingRead; /* 0x49A060 */
-extern int bStreamThreadActive; /* 0x49A064 */
-extern IDirectSoundBuffer *pVoiceBuffer; /* 0x49A068 */
-extern int iTestSound; /* 0x49A06C */
-extern IDirectSound *pDirectSound; /* 0x49A070 */
 extern int aiStreamVoiceFile[2]; /* 0x49A078 */
-extern byte abMusicResumeData[22050]; /* 0x49A080 */
 extern byte *apSfxData[281]; /* 0x49F6B0 */
-extern uint nMusicResumePos; /* 0x49FB14 */
 extern int iNextSfxBuffer; /* 0x49FB18 */
-extern int bSoundWasOn; /* 0x49FB1C */
 extern int iSfxVolume; /* 0x49FB20 */
-extern int bMusicWasOn; /* 0x49FB24 */
-extern IDirectSoundBuffer *pTestSoundBuffer; /* 0x49FB28 */
-extern IDirectSoundBuffer *apSfxBuffers[8]; /* 0x49FB30 */
 extern int iVoiceVolume; /* 0x49FB50 */
 extern byte *pSfxFile; /* 0x49FB54 */
-extern WINDOWPLACEMENT wndplBeforeFullscreen; /* 0x49FB60 */
-extern E_ColorMode eDesktopColorMode; /* 0x49FB8C */
 extern int iScriptFuncValue; /* 0x49FB90: In: accumulator when a script function is called. Out: its result, copied back into iScriptAcc */
 extern GXObject *pScriptCreator; /* 0x49FB94: Object that ran the last CREATE command. The commands after it work on the new object until CREATE_DONE */
 extern byte *pRezSequence; /* 0x49FB98 */
@@ -1190,11 +988,10 @@ extern ListType alstActiveObjs[10]; /* 0x4A28A0 */
 extern int bSavedVoiceEnabled; /* 0x4A2918 */
 extern int bSavedSfxEnabled; /* 0x4A291C */
 extern int bSavedMusicEnabled; /* 0x4A2920 */
-extern int nFreeBlocks; /* 0x4A2924 */
 extern int iPreservedPlayerY; /* 0x4A2928 */
 extern int iPreservedPlayerX; /* 0x4A292C */
 extern int iCamWindowYUnused; /* 0x4A2930: Written, never read */
-extern GXObjecTableEntry *paObjectLoadDataTable; /* 0x4A2934 */
+extern RM_Map *pObjectMap; /* 0x4A2934 */
 extern int iCamPlayerYOffset; /* 0x4A2938 */
 extern int iParallaxX; /* 0x4A293C */
 extern int iCameraShakeY; /* 0x4A2940 */
@@ -1223,7 +1020,6 @@ extern int abBonusEntered[7]; /* 0x4A29A0 */
 extern M1Level mainLevel; /* 0x4A29C0: The level being played; pLevelBuffer points here */
 extern CDIO_Directory worldDirectory; /* 0x4A29F0 */
 extern int iPrevCameraX; /* 0x4A29FC */
-extern int iUnusedMusicHandle; /* 0x4A2A00: Never written; passed to SND_StopMusic, which ignores it */
 extern int bCameraFollowEnabled; /* 0x4A2A04 */
 extern int iMusicPlaying; /* 0x4A2A08 */
 extern int bPlayingDemo; /* 0x4A2A0C */
@@ -1245,7 +1041,6 @@ extern E_LEVEL iPrevLevel; /* 0x4A2A74 */
 extern ObjectIntroTracker **apObjIntroLists; /* 0x4A2A78 */
 extern E_EXITTRANS eExitTransition; /* 0x4A2A7C */
 extern int bQuitGame; /* 0x4A2A80 */
-extern int bGameThreadRunning; /* 0x4A2A84 */
 extern int iLevelRespawnMusic; /* 0x4A2A88 */
 extern byte bNewGameRequested; /* 0x4A2A8C */
 extern int iCameraShakeX; /* 0x4A2A90 */
@@ -1263,10 +1058,10 @@ extern int bParallaxEnabled; /* 0x4A2ACC */
 extern int bIntroducingObjectsDisabled; /* 0x4A2AD0 */
 extern GXLoadObject *pPlayerObjectLoadData; /* 0x4A2AD4 */
 extern int iVoiceSituationOverride; /* 0x4A2AD8 */
-extern uint *pPrimBufEnd; /* 0x4A2ADC */
-extern uint *pPrimBufStart; /* 0x4A2AE0 */
-extern uint *pPrimBufCursor; /* 0x4A2AE4 */
-extern M1Block *PTR32 *pDrawBlockList; /* 0x4A2AE8 */
+extern byte *pPrimBufEnd; /* 0x4A2ADC */
+extern byte *pPrimBufStart; /* 0x4A2AE0 */
+extern byte *pPrimBufCursor; /* 0x4A2AE4 */
+extern M1Block **pDrawBlockList; /* 0x4A2AE8 */
 extern int iTxtDrawY; /* 0x4A2AEC */
 extern int iTxtDrawX; /* 0x4A2AF0 */
 extern FONTType *pLoadedFontType; /* 0x4A2AF4 */
@@ -1277,10 +1072,10 @@ extern uint uFadeRgb; /* 0x4A2AFC */
 extern int bFading; /* 0x4A2B00 */
 extern int iStaticPalette; /* 0x4A2B04: palette of the TV static background: 0, 1 or 2 (script global 62) */
 extern int iDisplayBuffer; /* 0x4A2B08 */
-extern uint *pBgCelTailA; /* 0x4A2B0C */
-extern uint *pBgCelTailB; /* 0x4A2B10 */
-extern uint *pCelListTailB; /* 0x4A2B14 */
-extern uint *pCelListTailA; /* 0x4A2B18 */
+extern P_TAG *pBgCelTailA; /* 0x4A2B0C */
+extern P_TAG *pBgCelTailB; /* 0x4A2B10 */
+extern P_TAG *pCelListTailB; /* 0x4A2B14 */
+extern P_TAG *pCelListTailA; /* 0x4A2B18 */
 extern VramUpload **pVramUploadTail; /* 0x4A2B1C */
 extern ushort u16LastTPage; /* 0x4A2B20 */
 extern uchar aColorModTable[1024]; /* 0x4A2B50 */

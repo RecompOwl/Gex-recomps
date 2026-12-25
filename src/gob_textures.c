@@ -17,13 +17,13 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
     if (obj->gdo_currentFrameNdx < 0 || obj->gdo_currentFrameGroup < 0) {
         return;
     }
-    frame = obj->gdo_objectLoadData->gxlob_anims[obj->gdo_currentFrameGroup][obj->gdo_currentFrameNdx];
+    frame = GOB_GetAnimFrame(obj->gdo_objectLoadData, obj->gdo_currentFrameGroup, obj->gdo_currentFrameNdx);
     if (frame == NULL) {
-        frame = obj->gdo_objectLoadData->gxlob_anims[obj->gdo_currentFrameGroup][0];
+        frame = GOB_GetAnimFrame(obj->gdo_objectLoadData, obj->gdo_currentFrameGroup, 0);
         obj->gdo_currentFrameNdx = 0;
     }
     for (i = 0; (img = frame->gxfrm_images[i]) != NULL; i++) {
-        if (img->gximg_image->cdu_parts[0].cdp_dataOffset == 0) {
+        if (img->gximg_image->cdu_nParts == 0) {
             continue;
         }
         info = &img->gximg_image->cdu_image;
@@ -38,64 +38,57 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
     }
 }
 
-/* 0x440E70
-   Uploads the object textures (level part 3) to VRAM and frees the part. Two lists of sets, each ended by 0 */
-void GOB_LoadTextures(void *PTR32 *blockList, uint rootPtr)
+/* Uploads a set of texture cells to VRAM and stores the place of each one. A cell: width in VRAM pixels, height, pixels.
+   Returns the number of entries in the table */
+int DRAW_LoadTexCells(LevelPart *part, uint setPos, DrawTexInfo *table, int nMax, int nCells)
 {
-    TexCell *PTR32 *PTR32 *sets;
-    TexCell *cell;
     RectT rect;
-    int nCells;
-    int nUploaded;
-    int nEnds;
-    int set;
+    uint pos;
     int i;
 
-    nCells = 0;
-    DEBUG_Printf("Loaded Object Texture data... Transferring...\n");
-    /* Turn all block pointers into addresses; the sets end after two zeros */
-    sets = BLOC_ResolvePtr(blockList, rootPtr);
-    nEnds = 0;
-    for (set = 0; nEnds < 2; set++) {
-        if (sets[set] == NULL) {
-            nEnds++;
+    for (i = 0; (pos = PART_Follow(part, setPos + i * 4)) != 0; i++) {
+        rect.width = PART_GetU16(part, pos);
+        rect.height = PART_GetU16(part, pos + 2);
+        /* Empty cells get no entry */
+        if (rect.width == 0) {
             continue;
         }
-        sets[set] = BLOC_ResolvePtr(blockList, (uint)sets[set]);
-        for (i = 0; sets[set][i] != NULL; i++) {
-            sets[set][i] = BLOC_ResolvePtr(blockList, (uint)sets[set][i]);
-            if (sets[set][i]->txc_width != 0) {
-                nCells++;
-            }
+        if (nCells >= nMax) {
+            ERR_Fatal("Too many textures");
         }
+        DRAW_AllocStaticVram(&rect);
+        GFX_CopyBlockToVram(&rect, PART_GetBytes(part, pos + 4, rect.width * rect.height * sizeof(ushort)));
+        table[nCells].dti_x = rect.x;
+        table[nCells].dti_y = rect.y;
+        nCells++;
     }
+    return nCells;
+}
+
+/* 0x440E70
+   Uploads the object textures (level part 3) to VRAM and frees the part. Two lists of sets, each ended by 0 */
+void GOB_LoadTextures(LevelPart *part)
+{
+    uint setPos;
+    int nCells;
+    int nEnds;
+    int set;
+
+    DEBUG_Printf("Loaded Object Texture data... Transferring...\n");
     /* The only place that sets the table: without part 3 in the level file it stays null */
     pObjTexInfo = aObjTexInfo;
-    /* Upload each cell and store its place; empty cells (width 0) get no entry */
-    nUploaded = 0;
+    nCells = 0;
     nEnds = 0;
     for (set = 0; nEnds < 2; set++) {
-        if (sets[set] == NULL) {
+        setPos = PART_Follow(part, part->lpt_root + set * 4);
+        if (setPos == 0) {
             nEnds++;
             continue;
         }
-        for (i = 0; (cell = sets[set][i]) != NULL; i++) {
-            if (cell->txc_width != 0) {
-                rect.width = cell->txc_width;
-                rect.height = cell->txc_height;
-                DRAW_AllocStaticVram(&rect);
-                DEBUG_Printf("Transferring object cell %x (%d) to %d,%d\n", cell, nUploaded, rect.x, rect.y);
-                DEBUG_Printf("\tw = %d, h = %d\n", (ushort)cell->txc_width, (ushort)cell->txc_height);
-                GFX_CopyBlockToVram(&rect, cell->txc_pixels);
-                aObjTexInfo[nUploaded].dti_x = rect.x;
-                aObjTexInfo[nUploaded].dti_y = rect.y;
-                nUploaded++;
-            }
-        }
+        nCells = DRAW_LoadTexCells(part, setPos, aObjTexInfo, COUNT_OF(aObjTexInfo), nCells);
     }
     DEBUG_Printf("All texture data transferred. %d object cells.\n", nCells);
-    BLOC_FreeBlocks(blockList);
-    DEBUG_Printf("After GOB_LoadTextures, freeblocks = %ld\n", nFreeBlocks);
+    PART_Free(part);
     nObjTexInfo = 0;
 }
 
@@ -104,23 +97,19 @@ void GOB_LoadTextures(void *PTR32 *blockList, uint rootPtr)
    [OFFICIAL_STRING] function prints its own name in the PC build */
 void GOB_ExtraResolve(CD_UIMAGE *image)
 {
-    CD_IMAGEPART *part;
+    int i;
     DrawTexInfo *info;
     int depth;
 
     if (image->cdu_image.cdi_cacheSlot >= 0 || (image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) == 0) {
         return;
     }
-    DEBUG_Printf("GOB_ExtraResolve on %x\n", image);
     /* The slot number is now an index into pObjTexInfo */
     image->cdu_image.cdi_cacheSlot = (short)nObjTexInfo;
     depth = image->cdu_image.cdi_flags & IMG_DEPTH_MASK;
-    for (part = image->cdu_parts; part->cdp_dataOffset != 0; part++) {
-        DEBUG_Printf("Setting up ot %d prefix %x, header %x, offset %x\n", nObjTexInfo, image, part,
-                     (short)part->cdp_dataOffset);
+    for (i = 0; i < image->cdu_nParts; i++) {
         /* Crashes here for levels 23-26, 38, 40 and 45: no part 3, so no table */
         info = &pObjTexInfo[nObjTexInfo];
-        DEBUG_Printf("At position %d,%d\n", (ushort)info->dti_x, (ushort)info->dti_y);
         info->dti_tpage = TPAGE(info->dti_x, info->dti_y, depth);
         info->dti_v = (uchar)info->dti_y;
         info->dti_u = DRAW_TexelColumn(info->dti_x, depth);

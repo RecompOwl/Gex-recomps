@@ -45,7 +45,7 @@ void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved)
 
 /* 0x40DEE0
    Unimplemented menu: empty */
-void MNU_UnimpMenu(void)
+void MNU_UnimpMenu(GXObject *obj)
 {
 }
 
@@ -206,7 +206,7 @@ void MNU_PrintPassScreen(TitleScreen *obj)
         SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
     }
     MNU_TitleCheckCheats();
-    if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+    if (abPadPressed.jump != 0 || iLastKey == KEY_ENTER) {
         MNU_TitleChoose(obj->tit_selectedId);
     }
     else if (iPadDirection != 0) {
@@ -349,9 +349,8 @@ void StaticPanelDraw(StaticPanel *obj)
     int n;
     int i;
 
-    src = (*(*obj->gob_objectLoadData->gxlob_anims[obj->gob_currentFrameGroup])->gxfrm_images)->gximg_plut;
-    plut = obj->gob_workPLUT;
-    obj->gob_dummy_for_pluts = PLUT_NOT_CACHED | PLUT_IS_16;
+    src = GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, 0)->gxfrm_images[0]->gximg_plut;
+    plut = GOB_StartWorkPlut(obj);
     plut[0] = src[0];
     if (obj->sp_bFirstDraw != 0) {
         /* Start with the palette of the picture */
@@ -374,7 +373,7 @@ void StaticPanelDraw(StaticPanel *obj)
     savedPlut = obj->gob_plut;
     savedY = obj->gob_ypos;
     savedFrame = obj->gob_currentFrameIndex;
-    obj->gob_plut = obj->gob_workPLUT;
+    obj->gob_plut = plut;
     obj->gob_ypos = savedY - obj->sp_scroll - (iCurrentLevel == LV_SCREEN_134 ? GEX_POS(24) : GEX_POS(8));
     obj->gob_currentFrameIndex = 0;
     obj->gob_xpos = GEX_POS(159);
@@ -441,40 +440,40 @@ static void PasswordTry(void)
 
 static void PasswordHandleKeys(MenuItem *item)
 {
-    /* cLastKey is a virtual key */
-    if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+    /* iLastKey is a virtual key */
+    if (abPadPressed.jump != 0 || iLastKey == KEY_ENTER) {
         PasswordTry();
     }
-    else if (abPadPressed.tail != 0 || cLastKey == VK_ESCAPE) {
+    else if (abPadPressed.tail != 0 || iLastKey == KEY_ESCAPE) {
         PasswordLeaveEntry(item);
     }
-    else if (abPadPressed.up != 0 || cLastKey == VK_UP) {
+    else if (abPadPressed.up != 0 || iLastKey == KEY_UP) {
         PasswordChangeLetter(1);
     }
-    else if (abPadPressed.down != 0 || cLastKey == VK_DOWN) {
+    else if (abPadPressed.down != 0 || iLastKey == KEY_DOWN) {
         PasswordChangeLetter(-1);
     }
-    else if (abPadPressed.left != 0 || cLastKey == VK_LEFT || cLastKey == VK_BACK) {
+    else if (abPadPressed.left != 0 || iLastKey == KEY_LEFT || iLastKey == KEY_BACKSPACE) {
         if (iPasswordCursor != 0) {
             iPasswordCursor--;
             SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
         }
     }
-    else if (abPadPressed.right != 0 || cLastKey == VK_RIGHT) {
+    else if (abPadPressed.right != 0 || iLastKey == KEY_RIGHT) {
         if (iPasswordCursor < PASSWORD_LENGTH - 1) {
             iPasswordCursor++;
             SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
         }
     }
-    else if ((cLastKey >= 'A' && cLastKey <= 'Z') || (cLastKey >= 'a' && cLastKey <= 'z')) {
-        if (cLastKey >= 'a') {
-            cLastKey -= 'a' - 'A';
+    else if ((iLastKey >= 'A' && iLastKey <= 'Z') || (iLastKey >= 'a' && iLastKey <= 'z')) {
+        if (iLastKey >= 'a') {
+            iLastKey -= 'a' - 'A';
         }
         /* No sound when the last letter stays the same */
-        if (iPasswordCursor != PASSWORD_LENGTH - 1 || (byte)szPasswordEntry[PASSWORD_LENGTH - 1] != cLastKey) {
+        if (iPasswordCursor != PASSWORD_LENGTH - 1 || (byte)szPasswordEntry[PASSWORD_LENGTH - 1] != iLastKey) {
             SND_PlaySound2D(SFX_MENU_MOVE, SFX_2D_FULL_VOLUME);
         }
-        szPasswordEntry[iPasswordCursor] = cLastKey;
+        szPasswordEntry[iPasswordCursor] = iLastKey;
         if (iPasswordCursor < PASSWORD_LENGTH - 1) {
             iPasswordCursor++;
         }

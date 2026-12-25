@@ -638,7 +638,7 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         InitPlayerStartFromCamera(player);
     }
     else {
-        DEBUG_Printf("Bad Start Door Type %ld\n", iStartDoorType);
+        DEBUG_Printf("Bad Start Door Type %d\n", iStartDoorType);
     }
     iStartDoorType = DOOR_NONE;
 }

@@ -179,11 +179,11 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
 
     satChange = saturation * 255 / 100;
     valueChange = value * 255 / 100;
-    *(uint *)(dst - PLUT_HEADER) = *(uint *)(src - PLUT_HEADER) | PLUT_NOT_CACHED;
+    PLUT_MarkAsNew(dst, PLUT_KIND(src));
     if (hue == 0 && satChange == 0 && valueChange == 0) {
         return;
     }
-    nColours = (byte)dst[-PLUT_HEADER] == PLUT_IS_16 ? 16 : 256;
+    nColours = PLUT_KIND(dst) == PLUT_IS_16 ? 16 : 256;
     for (i = 0; i < nColours; i++) {
         if (src[i] == 0) {
             /* Stays transparent */
@@ -231,4 +231,41 @@ int UTL_CoarseAngle(int x1, int y1, int x2, int y2)
         index |= COA_STRAIGHT;
     }
     return aiCoarseAngles[index];
+}
+
+/* 0x437E50
+   Product of two 16.16 numbers. The product of the two fractions is read with a sign: when it is 0.5 or more, the result
+   is 1 too small */
+int UTL_FixMul(int a, int b)
+{
+    return (int)((uint)b * (uint)FIXED_INT(a) + (uint)FIXED_INT(b) * FIXED_FRACTION(a) +
+                 (uint)FIXED_INT((int)((uint)FIXED_FRACTION(b) * FIXED_FRACTION(a))));
+}
+
+/* Numbers in files, lowest byte first, at any address */
+ushort UTL_ReadU16(const byte *data)
+{
+    return (ushort)(data[0] | data[1] << 8);
+}
+
+uint UTL_ReadU32(const byte *data)
+{
+    return data[0] | (uint)data[1] << 8 | (uint)data[2] << 16 | (uint)data[3] << 24;
+}
+
+void UTL_WriteU32(byte *data, uint value)
+{
+    data[0] = (byte)value;
+    data[1] = (byte)(value >> 8);
+    data[2] = (byte)(value >> 16);
+    data[3] = (byte)(value >> 24);
+}
+
+/* rand() of the C library that the original was built with, for the same sequence on every system */
+int UTL_Rand(void)
+{
+    static uint state = 1;
+
+    state = state * 214013u + 2531011u;
+    return (int)(state >> 16 & 0x7fff);
 }

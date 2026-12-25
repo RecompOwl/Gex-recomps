@@ -10,12 +10,12 @@ void M1_MakePassword(char *password)
     int bitPos;
     int i;
 
-    for (i = 0; i < _countof(abPasswordBits); i++) {
+    for (i = 0; i < COUNT_OF(abPasswordBits); i++) {
         abPasswordBits[i] = 0;
     }
     bitPos = 0;
     /* The map where Gex is */
-    for (i = 0; i < _countof(abPasswordMapLevels); i++) {
+    for (i = 0; i < COUNT_OF(abPasswordMapLevels); i++) {
         if (abPasswordMapLevels[i] == iCurrentLevel) {
             PASS_PutBits(abPasswordBits, i, 0, PWB_MAP);
             bitPos = PWB_MAP;
@@ -24,7 +24,7 @@ void M1_MakePassword(char *password)
     }
     /* Highest open level */
     highestLevel = 0;
-    for (i = 0; i < _countof(abPasswordLevels); i++) {
+    for (i = 0; i < COUNT_OF(abPasswordLevels); i++) {
         if ((abLevelProgress[abPasswordLevels[i]] & LVP_OPEN) != 0 || abBarRemote[abPasswordLevels[i]] != 0) {
             highestLevel = i;
         }
@@ -32,7 +32,7 @@ void M1_MakePassword(char *password)
     PASS_PutBits(abPasswordBits, highestLevel, bitPos, PWB_LEVEL);
     bitPos += PWB_LEVEL;
     /* Number of finished Planet X levels */
-    for (nPlanetX = 0; nPlanetX < _countof(abPasswordPlanetX); nPlanetX++) {
+    for (nPlanetX = 0; nPlanetX < COUNT_OF(abPasswordPlanetX); nPlanetX++) {
         if ((abLevelProgress[abPasswordPlanetX[nPlanetX]] & LVP_FINISHED) == 0) {
             break;
         }
@@ -40,7 +40,7 @@ void M1_MakePassword(char *password)
     PASS_PutBits(abPasswordBits, nPlanetX, bitPos, PWB_PLANET_X);
     bitPos += PWB_PLANET_X;
     /* Boss won, or the map behind it opened */
-    for (i = 0; i < _countof(abPasswordBossLevels); i++) {
+    for (i = 0; i < COUNT_OF(abPasswordBossLevels); i++) {
         PASS_PutBits(abPasswordBits,
                      (abLevelProgress[abPasswordBossLevels[i]] & LVP_FINISHED) != 0 ||
                          abBarRemote[abPasswordMapLevels[i + 1]] != 0,
@@ -80,7 +80,7 @@ int M1_ApplyPassword(char *password)
         return 0;
     }
     PASS_Decode(abPasswordBits, password + PASSWORD_CHECK_LETTERS);
-    DEBUG_Printf("sizeof main_map = %d\n", _countof(abPasswordMapLevels));
+    DEBUG_Printf("sizeof main_map = %d\n", COUNT_OF(abPasswordMapLevels));
     iCurrentLevel = abPasswordMapLevels[PASS_GetBits(abPasswordBits, 0, PWB_MAP)];
     bitPos = PWB_MAP;
     DEBUG_Printf("Found level number %d\n", iCurrentLevel);
@@ -91,7 +91,7 @@ int M1_ApplyPassword(char *password)
     for (i = 0; i < nLevels; i++) {
         abLevelProgress[abPasswordLevels[i]] |= LVP_FINISHED | LVP_OPEN;
     }
-    if (nLevels < _countof(abPasswordLevels)) {
+    if (nLevels < COUNT_OF(abPasswordLevels)) {
         abLevelProgress[abPasswordLevels[nLevels]] |= LVP_OPEN;
     }
     nPlanetX = PASS_GetBits(abPasswordBits, bitPos, PWB_PLANET_X) & 0xff;
@@ -99,11 +99,11 @@ int M1_ApplyPassword(char *password)
     for (i = 0; i < nPlanetX; i++) {
         abLevelProgress[abPasswordPlanetX[i]] |= LVP_FINISHED | LVP_OPEN;
     }
-    if (nPlanetX < _countof(abPasswordPlanetX)) {
+    if (nPlanetX < COUNT_OF(abPasswordPlanetX)) {
         abLevelProgress[abPasswordPlanetX[nPlanetX]] |= LVP_OPEN;
     }
     /* Bosses: a won one opens the map of the next world */
-    for (i = 0; i < _countof(abPasswordBossLevels); i++) {
+    for (i = 0; i < COUNT_OF(abPasswordBossLevels); i++) {
         if (PASS_GetBits(abPasswordBits, bitPos, 1) == 0) {
             abLevelProgress[abPasswordBossLevels[i]] &= ~LVP_FINISHED;
         }
@@ -144,12 +144,12 @@ int PASS_Check(char *password)
     uint sum;
 
     for (i = 0; i < PASSWORD_LENGTH; i++) {
-        for (n = 0; n < _countof(acPasswordLetters); n++) {
+        for (n = 0; n < COUNT_OF(acPasswordLetters); n++) {
             if (acPasswordLetters[n] == password[i]) {
                 break;
             }
         }
-        if (n == _countof(acPasswordLetters)) {
+        if (n == COUNT_OF(acPasswordLetters)) {
             return 0;
         }
     }
@@ -185,7 +185,7 @@ void PASS_PutBits(byte *pBits, int value, int bitPos, int nBits)
     int nFree;
     int nHere;
 
-    DEBUG_Printf("Put value %d %d %d %2x (addr = %x)\n", value, bitPos, nBits, pBits[bitPos / 8], &pBits[bitPos / 8]);
+    DEBUG_Printf("Put value %d %d %d %2x (addr = %p)\n", value, bitPos, nBits, pBits[bitPos / 8], (void *)&pBits[bitPos / 8]);
     if (1 << nBits <= value) {
         DEBUG_Printf("Error: numbits %d too small for value %d\n", nBits, value);
     }

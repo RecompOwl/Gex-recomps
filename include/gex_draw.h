@@ -49,33 +49,18 @@
 /* Every part of the colour divided by 2: the sum of two such colours is the mix of both */
 #define RGB555_HALF(colour) (((colour) >> 1) & 0x3def)
 
-/* 16-bit colours of Windows: 5 bits each, or 6 for green. Blue is in the lowest bits */
-#define WIN555_RED 0x7c00
-#define WIN555_GREEN 0x03e0
-#define WIN555_BLUE 0x001f
-#define WIN565_RED 0xf800
-#define WIN565_GREEN 0x07e0
-#define MAKE_WIN555(r, g, b) ((b) | ((g) << 5) | ((r) << 10))
-#define MAKE_WIN565(r, g, b) ((b) | ((g) << 6) | ((r) << 11))
-/* 256 colours: 10 colours of Windows at each end, between them all mixes of these levels */
-#define SYSTEM_COLOURS 10
-#define LAST_SYSTEM_COLOURS (256 - SYSTEM_COLOURS)
-#define RED_LEVELS 6
-#define GREEN_LEVELS 9
-#define BLUE_LEVELS 4
-
 /* aPausedImage and aBannerImage */
 #define PAUSED_IMAGE_WIDTH 138
 #define PAUSED_IMAGE_HEIGHT 27
 #define BANNER_IMAGE_WIDTH 160
 #define BANNER_IMAGE_HEIGHT 21
 
-/* A palette has a header in front of its first colour. colours[-2]: number of colours, colours[-1]: its number in the
-   palette cache. PLUT_NOT_CACHED for both at once: the colours are new and must be loaded */
+/* A palette has a header in front of its first colour. colours[-2]: number of colours (in the lowest byte), colours[-1]: its
+   number in the palette cache, NOT_CACHED: the colours are new and must be loaded */
 #define PLUT_HEADER 2
 #define PLUT_IS_16 0
 #define PLUT_IS_256 1
-#define PLUT_NOT_CACHED 0xffffff00
+#define PLUT_KIND(plut) ((byte)(plut)[-PLUT_HEADER])
 /* End of a list of colours */
 #define COLOUR_LIST_END 0xffff
 
@@ -109,6 +94,12 @@
 #define IMG_PACKED 0x04
 #define IMG_STATIC_TEXTURE 0x40
 
+/* TV static: oStaticNoise */
+#define NOISE_WIDTH 64
+#define NOISE_HEIGHT 32
+/* Characters in the font */
+#define NUM_FONT_GLYPHS 96
+
 /* Bits per pixel of a texture: iTexDepth, cdi_flags & IMG_DEPTH_MASK */
 enum E_TEXDEPTH { TEX_4BIT = 0, TEX_8BIT = 1, TEX_16BIT = 2 };
 
@@ -136,9 +127,8 @@ enum E_TEXDEPTH { TEX_4BIT = 0, TEX_8BIT = 1, TEX_16BIT = 2 };
 #define RGB24_R(rgb) ((uchar)(rgb))
 #define RGB24_G(rgb) ((uchar)((rgb) >> 8))
 #define RGB24_B(rgb) ((uchar)((rgb) >> 16))
-/* Tag of a primitive: address of the next one, its length in the highest byte */
-#define PRIM_ADDRESS_MASK 0xffffff
-#define PRIM_LIST_END 0xffffff
+/* Memory for the primitives of the last frames. (The original has 70000 bytes, but there a primitive is smaller) */
+#define PRIM_BUFFER_SIZE 0x40000
 /* Codes of the primitives */
 enum E_PRIM {
     PRIM_TRANSPARENT = 0x02,
@@ -155,8 +145,5 @@ enum E_PRIM {
 #define FADE_TO_NORMAL 0, 255, 0, 255, 0, 255
 #define FADE_TO_BLACK 0, 0, 0, 0, 0, 0
 #define FADE_TO_WHITE 255, 255, 255, 255, 255, 255
-
-/* Size of a primitive for DRAW_AllocPrim, which counts in words of 32 bits */
-#define PRIM_WORDS(type) (sizeof(type) / 4)
 
 #endif

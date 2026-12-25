@@ -34,6 +34,7 @@ void DrawPulsingRed(GXObject *obj)
     int savedX;
     int savedY;
     ushort red;
+    ushort *plut;
     int i;
 
     savedX = obj->gob_xpos;
@@ -48,12 +49,13 @@ void DrawPulsingRed(GXObject *obj)
         red = auPulseReds[0];
     }
     /* Palette with one red for all colours */
-    oPulsePlut.header = PLUT_NOT_CACHED | PLUT_IS_16;
-    for (i = 0; i < _countof(oPulsePlut.colours); i++) {
-        oPulsePlut.colours[i] = red;
+    plut = &auPulsePlut[PLUT_HEADER];
+    PLUT_MarkAsNew(plut, PLUT_IS_16);
+    for (i = 0; i < 16; i++) {
+        plut[i] = red;
     }
-    oPulsePlut.colours[0] = 0;
-    obj->gob_plut = oPulsePlut.colours;
+    plut[0] = 0;
+    obj->gob_plut = plut;
     nPulseTicks--;
     if (nPulseTicks <= 0) {
         nPulseTicks = 3;

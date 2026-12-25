@@ -1,0 +1,177 @@
+/* The settings: a text file with "name = value" lines. The original keeps them in the registry of Windows */
+#include "gex.h"
+
+#include <SDL.h>
+
+#define DEFAULT_SFX_VOLUME 100
+#define DEFAULT_VOICE_VOLUME 100
+#define DEFAULT_MUSIC_VOLUME 80
+
+Settings oSettings = {
+    .set_bFullscreen = 0,
+    .set_windowWidth = SCREEN_WIDTH * 3,
+    .set_windowHeight = PICTURE_HEIGHT * 3,
+    .set_bSmooth = 0,
+    .set_bPauseInBackground = 1,
+    .set_bVideos = 1,
+    .set_bSfx = 1,
+    .set_bVoice = 1,
+    .set_bMusic = 1,
+    .set_nSfxVolume = DEFAULT_SFX_VOLUME,
+    .set_nVoiceVolume = DEFAULT_VOICE_VOLUME,
+    .set_nMusicVolume = DEFAULT_MUSIC_VOLUME,
+    .set_aKeys = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_X,
+                  SDL_SCANCODE_Z, SDL_SCANCODE_C, SDL_SCANCODE_V},
+    .set_aPadButtons = {[BIND_JUMP] = SDL_CONTROLLER_BUTTON_A,
+                        [BIND_WHIP] = SDL_CONTROLLER_BUTTON_X,
+                        [BIND_LASH] = SDL_CONTROLLER_BUTTON_B,
+                        [BIND_RUN] = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
+};
+
+typedef struct NumberSetting {
+    const char *nse_name;
+    int *nse_value;
+    int nse_min;
+    int nse_max;
+} NumberSetting;
+
+static const NumberSetting aNumberSettings[] = {
+    {"fullscreen", &oSettings.set_bFullscreen, 0, 1},
+    {"window_width", &oSettings.set_windowWidth, SCREEN_WIDTH / 2, 16384},
+    {"window_height", &oSettings.set_windowHeight, PICTURE_HEIGHT / 2, 16384},
+    {"smooth_scaling", &oSettings.set_bSmooth, 0, 1},
+    {"pause_in_background", &oSettings.set_bPauseInBackground, 0, 1},
+    {"videos", &oSettings.set_bVideos, 0, 1},
+    {"sound_effects", &oSettings.set_bSfx, 0, 1},
+    {"voice", &oSettings.set_bVoice, 0, 1},
+    {"music", &oSettings.set_bMusic, 0, 1},
+    {"sound_effects_volume", &oSettings.set_nSfxVolume, 0, 100},
+    {"voice_volume", &oSettings.set_nVoiceVolume, 0, 100},
+    {"music_volume", &oSettings.set_nMusicVolume, 0, 100},
+};
+
+static const char *const apszBindingNames[NUM_BINDINGS] = {"up", "down", "left", "right", "jump", "whip", "lash", "run"};
+
+static FILE *SYS_OpenSettings(const char *mode)
+{
+    char path[1100];
+    char *folder;
+    FILE *file;
+
+    folder = SDL_GetPrefPath("", "GexDecomp");
+    if (folder == NULL) {
+        return NULL;
+    }
+    snprintf(path, sizeof(path), "%s%s", folder, "gex.ini");
+    SDL_free(folder);
+    file = fopen(path, mode);
+    return file;
+}
+
+/* Rest of the text behind the start, NULL when it starts with something else */
+static const char *SYS_SkipStart(const char *text, const char *start)
+{
+    size_t length;
+
+    length = strlen(start);
+    return strncmp(text, start, length) == 0 ? text + length : NULL;
+}
+
+static void SYS_ApplySetting(const char *name, const char *value)
+{
+    const NumberSetting *setting;
+    const char *action;
+    int number;
+    size_t i;
+
+    if (strcmp(name, "folder") == 0) {
+        snprintf(oSettings.set_folder, sizeof(oSettings.set_folder), "%s", value);
+        return;
+    }
+    for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
+        setting = &aNumberSettings[i];
+        if (strcmp(name, setting->nse_name) == 0) {
+            number = atoi(value);
+            *setting->nse_value = min(max(number, setting->nse_min), setting->nse_max);
+            return;
+        }
+    }
+    for (i = 0; i < NUM_BINDINGS; i++) {
+        action = SYS_SkipStart(name, "key_");
+        if (action != NULL && strcmp(action, apszBindingNames[i]) == 0) {
+            number = SDL_GetScancodeFromName(value);
+            if (number != SDL_SCANCODE_UNKNOWN) {
+                oSettings.set_aKeys[i] = number;
+            }
+            return;
+        }
+        action = SYS_SkipStart(name, "pad_");
+        if (action != NULL && i >= FIRST_PAD_BINDING && strcmp(action, apszBindingNames[i]) == 0) {
+            number = SDL_GameControllerGetButtonFromString(value);
+            if (number != SDL_CONTROLLER_BUTTON_INVALID) {
+                oSettings.set_aPadButtons[i] = number;
+            }
+            return;
+        }
+    }
+}
+
+/* Cuts the spaces off both ends */
+static char *SYS_Trim(char *text)
+{
+    size_t length;
+
+    while (isspace((byte)*text)) {
+        text++;
+    }
+    length = strlen(text);
+    while (length > 0 && isspace((byte)text[length - 1])) {
+        length--;
+    }
+    text[length] = '\0';
+    return text;
+}
+
+void SYS_LoadSettings(void)
+{
+    char line[1200];
+    char *value;
+    FILE *file;
+
+    file = SYS_OpenSettings("r");
+    if (file == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        value = strchr(line, '=');
+        if (line[0] != '#' && value != NULL) {
+            *value = '\0';
+            SYS_ApplySetting(SYS_Trim(line), SYS_Trim(value + 1));
+        }
+    }
+    fclose(file);
+}
+
+void SYS_SaveSettings(void)
+{
+    FILE *file;
+    size_t i;
+
+    file = SYS_OpenSettings("w");
+    if (file == NULL) {
+        return;
+    }
+    fprintf(file, "# Settings of Gex. The names of keys and gamepad buttons are those of SDL\n");
+    fprintf(file, "folder = %s\n", oSettings.set_folder);
+    for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
+        fprintf(file, "%s = %d\n", aNumberSettings[i].nse_name, *aNumberSettings[i].nse_value);
+    }
+    for (i = 0; i < NUM_BINDINGS; i++) {
+        fprintf(file, "key_%s = %s\n", apszBindingNames[i], SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[i]));
+    }
+    for (i = FIRST_PAD_BINDING; i < NUM_BINDINGS; i++) {
+        fprintf(file, "pad_%s = %s\n", apszBindingNames[i],
+                SDL_GameControllerGetStringForButton((SDL_GameControllerButton)oSettings.set_aPadButtons[i]));
+    }
+    fclose(file);
+}

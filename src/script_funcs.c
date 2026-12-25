@@ -10,7 +10,7 @@ int SCRIPT_ReadInt32(byte **ppScript)
 
     p = *ppScript;
     *ppScript += 4;
-    return p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+    return (int)UTL_ReadU32(p);
 }
 
 /* 0x417F40
@@ -19,7 +19,7 @@ int SCRIPT_ReadUInt16(byte **ppScript)
 {
     ushort value;
 
-    value = *(ushort *)*ppScript;
+    value = UTL_ReadU16(*ppScript);
     *ppScript += 2;
     return (uint)value;
 }
@@ -35,7 +35,8 @@ byte *SCRIPT_CheckTileAtPos(byte *script, GXObject *obj)
     int attr;
 
     attr =
-        M1_GetAttributeAt(pLevData, obj->gob_field[*script] + obj->gob_xpos, obj->gob_field[script[1]] + obj->gob_ypos);
+        M1_GetAttributeAt(pLevData, GOB_GetField(obj, script[0]) + obj->gob_xpos,
+                          GOB_GetField(obj, script[1]) + obj->gob_ypos);
     iScriptFuncValue = aTileAttributes[attr].til_flags;
     return script + 2;
 }
@@ -67,7 +68,7 @@ byte *SCRIPT_MoveToHotSpot(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0CAB0 */
 byte *SCRIPT_SetLoadObject(byte *script, GXObject *obj)
 {
-    obj->gob_objectLoadData = IntToPtr(iScriptFuncValue);
+    obj->gob_objectLoadData = SCRIPT_GraphicsWithNumber(iScriptFuncValue);
     return script;
 }
 
@@ -81,7 +82,7 @@ byte *SCRIPT_GetFieldFromParent(byte *script, GXObject *obj)
     GXObject *parent;
 
     parent = obj->gob_parent != NULL ? obj->gob_parent : pScriptCreator;
-    iScriptFuncValue = parent != NULL ? parent->gob_field[*script] : -1;
+    iScriptFuncValue = parent != NULL ? GOB_GetField(parent, *script) : -1;
     return script + 1;
 }
 
@@ -92,7 +93,7 @@ byte *SCRIPT_GetFieldFromParent(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0CBA0 */
 byte *SCRIPT_LookupObjectData(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = (int)paObjectLoadDataTable[(ushort)iScriptFuncValue - 1].gte_loadData;
+    iScriptFuncValue = SCRIPT_NumberOfGraphics(GOB_GetTableGraphics((ushort)iScriptFuncValue));
     return script;
 }
 
@@ -186,7 +187,7 @@ byte *SCRIPT_TrackGXPositionX(byte *script, GXObject *obj)
 }
 
 /* 0x418270
-   Script function 9 (i range): acc = rand() % range.
+   Script function 9 (i range): acc = UTL_Rand() % range.
    [OFFICIAL_ALPHA] name verified against alpha 0xb0f8 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x0B0F8
    3DO retail (LaunchMe) address: 0x0CEC0 */
@@ -195,7 +196,7 @@ byte *SCRIPT_Random(byte *script, GXObject *obj)
     int range;
 
     range = SCRIPT_ReadInt32(&script);
-    iScriptFuncValue = rand() % range;
+    iScriptFuncValue = UTL_Rand() % range;
     return script;
 }
 
@@ -226,9 +227,9 @@ byte *SCRIPT_CopyFieldToChildren(byte *script, GXObject *obj)
     int value;
 
     field = *script;
-    value = obj->gob_field[field];
+    value = GOB_GetField(obj, field);
     for (child = obj->gob_child; child != NULL; child = child->gob_sibling) {
-        child->gob_field[field] = value;
+        GOB_SetField(child, field, value);
     }
     return script + 1;
 }
@@ -265,12 +266,11 @@ byte *SCRIPT_LinkObject(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0D0AC */
 byte *SCRIPT_CopyFieldToRoot(byte *script, GXObject *obj)
 {
-    int *ownFields;
+    GXObject *root;
 
-    ownFields = obj->gob_field;
-    for (; obj->gob_parent != NULL; obj = obj->gob_parent) {
+    for (root = obj; root->gob_parent != NULL; root = root->gob_parent) {
     }
-    obj->gob_field[*script] = ownFields[*script];
+    GOB_SetField(root, *script, GOB_GetField(obj, *script));
     return script + 1;
 }
 
@@ -282,7 +282,7 @@ byte *SCRIPT_CopyFieldToRoot(byte *script, GXObject *obj)
 byte *SCRIPT_CopyFieldToParent(byte *script, GXObject *obj)
 {
     if (obj->gob_parent != NULL) {
-        obj->gob_parent->gob_field[*script] = obj->gob_field[*script];
+        GOB_SetField(obj->gob_parent, *script, GOB_GetField(obj, *script));
     }
     return script + 1;
 }
@@ -397,7 +397,7 @@ byte *SCRIPT_SwitchBlocks(byte *script, GXObject *obj)
         nBlockSwitch3Flips++;
         break;
     default:
-        DEBUG_PrintToDebugger("ERROR:Bad Switch Number #%ld\n", switchNo);
+        DEBUG_Printf("ERROR:Bad Switch Number #%d\n", switchNo);
         return script;
     }
     /* All cells of every map screen */
@@ -411,7 +411,7 @@ byte *SCRIPT_SwitchBlocks(byte *script, GXObject *obj)
             for (column = 0; column < SCREEN_TILES; column++) {
                 plot = &screen->rms_Rows[row].rmr_plots[column];
                 block = BLOCK_AT(pLevData->lvl_blocks, *plot);
-                if (TIL_SWITCH(aTileAttributes[block->blk_attributeID].til_flags) == switchNo) {
+                if ((int)TIL_SWITCH(aTileAttributes[block->blk_attributeID].til_flags) == switchNo) {
                     *plot = block->blk_alternateID;
                 }
             }
@@ -502,7 +502,7 @@ byte *SCRIPT_GetCLIDObjType(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0D868 */
 byte *SCRIPT_GetCLIDObjField(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = obj->gob_pgobClidWith->gob_field[*script];
+    iScriptFuncValue = GOB_GetField(obj->gob_pgobClidWith, *script);
     return script + 1;
 }
 
@@ -584,7 +584,7 @@ byte *SCRIPT_RezIn(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0DB24 */
 byte *SCRIPT_SetCLIDCheckRoutine(byte *script, GXObject *obj)
 {
-    obj->gob_pCheckClidFunc = (ObjectPairFunc *)apfnScriptClidChecks[*script];
+    obj->gob_pCheckClidFunc = apfnScriptClidChecks[*script];
     return script + 1;
 }
 
@@ -620,7 +620,7 @@ byte *SCRIPT_SnapToContour(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0DC78 */
 byte *SCRIPT_SubFields(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = obj->gob_field[*script] - obj->gob_field[script[1]];
+    iScriptFuncValue = GOB_GetField(obj, *script) - GOB_GetField(obj, script[1]);
     return script + 2;
 }
 
@@ -662,8 +662,8 @@ byte *SCRIPT_AdjustPlut(byte *script, GXObject *obj)
     value = SCRIPT_ReadInt32(&script);
     frame = GOB_GetFrameNoFallback(obj);
     if (frame != NULL && frame->gxfrm_images != NULL) {
-        UTL_AdjustPLUT(frame->gxfrm_images[0]->gximg_plut, obj->gob_workPLUT, hue, saturation, value);
-        obj->gob_plut = obj->gob_workPLUT;
+        obj->gob_plut = &obj->gob_workPLUT[PLUT_HEADER];
+        UTL_AdjustPLUT(frame->gxfrm_images[0]->gximg_plut, obj->gob_plut, hue, saturation, value);
     }
     return script;
 }
@@ -756,7 +756,7 @@ byte *SCRIPT_PlaySoundNoPosition(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E10C */
 byte *SCRIPT_LinkObject2(byte *script, GXObject *obj)
 {
-    obj->gob_field[*script] = PtrToInt(pScriptCreator);
+    GOB_SetField(obj, *script, SCRIPT_NumberOfObject(pScriptCreator));
     return script + 1;
 }
 
@@ -789,7 +789,7 @@ byte *SCRIPT_WhackWhack(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E20C */
 byte *SCRIPT_ModWorkField(byte *script, GXObject *obj)
 {
-    iScriptFuncValue %= obj->gob_field[*script];
+    iScriptFuncValue %= GOB_GetField(obj, *script);
     return script + 1;
 }
 
@@ -799,7 +799,7 @@ byte *SCRIPT_ModWorkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E278 */
 byte *SCRIPT_AddWorkField(byte *script, GXObject *obj)
 {
-    iScriptFuncValue += obj->gob_field[*script];
+    iScriptFuncValue += GOB_GetField(obj, *script);
     return script + 1;
 }
 
@@ -809,7 +809,7 @@ byte *SCRIPT_AddWorkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E2D4 */
 byte *SCRIPT_SubWorkField(byte *script, GXObject *obj)
 {
-    iScriptFuncValue -= obj->gob_field[*script];
+    iScriptFuncValue -= GOB_GetField(obj, *script);
     return script + 1;
 }
 
@@ -819,7 +819,7 @@ byte *SCRIPT_SubWorkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E330 */
 byte *SCRIPT_GetObjectLoadData(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = PtrToInt(obj->gob_objectLoadData);
+    iScriptFuncValue = SCRIPT_NumberOfGraphics(obj->gob_objectLoadData);
     return script;
 }
 
@@ -829,7 +829,7 @@ byte *SCRIPT_GetObjectLoadData(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E380 */
 byte *SCRIPT_notImplemented(byte *script, GXObject *obj)
 {
-    DEBUG_PrintToDebugger("ERROR: Attempt to call non-implemented script function.\nProbably need new code\n");
+    DEBUG_Printf("ERROR: Attempt to call non-implemented script function.\nProbably need new code\n");
     return script;
 }
 
@@ -949,7 +949,7 @@ byte *SCRIPT_AdjustScreenPalette(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E830 */
 byte *SCRIPT_GetGlobalArrayValue(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = apScriptGlobals[SCRIPT_ReadUInt16(&script)][iScriptFuncValue];
+    iScriptFuncValue = SCRIPT_GetArrayElement(SCRIPT_ReadUInt16(&script), iScriptFuncValue);
     return script;
 }
 
@@ -976,7 +976,7 @@ byte *SCRIPT_SetFrameIndex(byte *script, GXObject *obj)
 /* The object whose address is in a field, stored by SCRIPT_LinkObject2 */
 static GXObject *SCRIPT_GetLinkedObject(GXObject *obj, int field)
 {
-    return IntToPtr(obj->gob_field[field]);
+    return SCRIPT_ObjectWithNumber(GOB_GetField(obj, field));
 }
 
 /* 0x418F50
@@ -992,7 +992,7 @@ byte *SCRIPT_SetLinkField(byte *script, GXObject *obj)
     linked = SCRIPT_GetLinkedObject(obj, script[0]);
     field = script[1];
     script += 2;
-    linked->gob_field[field] = SCRIPT_ReadInt32(&script);
+    GOB_SetField(linked, field, SCRIPT_ReadInt32(&script));
     return script;
 }
 
@@ -1002,7 +1002,7 @@ byte *SCRIPT_SetLinkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0E9B4 */
 byte *SCRIPT_GetLinkField(byte *script, GXObject *obj)
 {
-    iScriptFuncValue = SCRIPT_GetLinkedObject(obj, script[0])->gob_field[script[1]];
+    iScriptFuncValue = GOB_GetField(SCRIPT_GetLinkedObject(obj, script[0]), script[1]);
     return script + 2;
 }
 
@@ -1012,7 +1012,7 @@ byte *SCRIPT_GetLinkField(byte *script, GXObject *obj)
    3DO retail (LaunchMe) address: 0x0EA10 */
 byte *SCRIPT_PutLinkField(byte *script, GXObject *obj)
 {
-    SCRIPT_GetLinkedObject(obj, script[0])->gob_field[script[1]] = iScriptFuncValue;
+    GOB_SetField(SCRIPT_GetLinkedObject(obj, script[0]), script[1], iScriptFuncValue);
     return script + 2;
 }
 
@@ -1024,7 +1024,7 @@ byte *SCRIPT_PutLinkField(byte *script, GXObject *obj)
 byte *SCRIPT_PrintWithFont(byte *script, GXObject *obj)
 {
     TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, *script, 0, OBT_SCENERY, -1,
-                             IntToPtr(obj->gob_field[script[1]]), (MenuItem *)obj);
+                             obj->mb_text != NULL ? obj->mb_text : "", (MenuItem *)obj);
     return script + 2;
 }
 
@@ -1061,7 +1061,7 @@ byte *SCRIPT_ClearController(byte *script, GXObject *obj)
     /* This version has the buttons of one pad only. The last three buttons stay */
     held = (byte *)&abPadHeld + script[0] * PAD_BUTTONS_SIZE;
     pressed = (byte *)&abPadPressed + script[0] * PAD_BUTTONS_SIZE;
-    for (n = 0; n < offsetof(PadButtons, extra12); n++) {
+    for (n = 0; n < (int)offsetof(PadButtons, extra12); n++) {
         held[n] = 0;
         pressed[n] = 0;
     }

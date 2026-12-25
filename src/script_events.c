@@ -250,21 +250,21 @@ void ScriptObjStepY(GXObject *obj, int dy)
 
 /* 0x438980
    Always 0: this event comes from ScriptObjClid */
-int SCRIPT_EventGxHit(void)
+int SCRIPT_EventGxHit(GXObject *obj)
 {
     return 0;
 }
 
 /* 0x438990
    Always 0: this event comes from ScriptObjClid */
-int SCRIPT_EventHitGx(void)
+int SCRIPT_EventHitGx(GXObject *obj)
 {
     return 0;
 }
 
 /* 0x4389A0
    Always 0: this event comes from ScriptObjClid */
-int SCRIPT_EventHitPlat(void)
+int SCRIPT_EventHitPlat(GXObject *obj)
 {
     return 0;
 }
@@ -274,7 +274,7 @@ static int ScriptObjReportEvent(GXObject *obj, char *name)
 {
     if (iDebugLevel > 1) {
         DEBUG_Printf("Object Type #%d: ", obj->gob_type);
-        DEBUG_Printf(name);
+        DEBUG_Printf("%s", name);
     }
     return 1;
 }
@@ -396,14 +396,14 @@ int SCRIPT_EventEndPath(GXObject *obj)
 
 /* 0x438E20
    Always 0: this event comes from ScriptObjClid */
-int SCRIPT_EventWhacked(void)
+int SCRIPT_EventWhacked(GXObject *obj)
 {
     return 0;
 }
 
 /* 0x438E30
    Always 0: this event comes from ScriptObjClid */
-int SCRIPT_EventHitMonster(void)
+int SCRIPT_EventHitMonster(GXObject *obj)
 {
     return 0;
 }
@@ -457,7 +457,7 @@ int SCRIPT_EventWallBreak(GXObject *obj)
 
 /* 0x439080
    Event 26 REMOVED: always 0, ScriptObjInit runs this event itself */
-int SCRIPT_EventRemoved(void)
+int SCRIPT_EventRemoved(GXObject *obj)
 {
     return 0;
 }

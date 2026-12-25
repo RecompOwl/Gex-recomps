@@ -161,7 +161,7 @@ void GOB_KeepOutOfTiles(GXObject *obj)
         GOB_PushOutUp(obj, &fi);
         break;
     case TOP_LEFT | TOP_RIGHT | BOTTOM_LEFT | BOTTOM_RIGHT:
-        DEBUG_PrintToDebugger("GOB_KeepOutOfTiles: ERROR : Your inside too many things!!!\n");
+        DEBUG_Printf("GOB_KeepOutOfTiles: ERROR : Your inside too many things!!!\n");
         break;
     }
 }
@@ -479,7 +479,7 @@ int PlayerCheckBounceRequest(GXPlayer *player)
 
 /* 0x421340
    X tile callback moving left: on a wall hit stores xVel in iWallHitXVel and stops */
-int PlayerHitWallLeft(GXPlayer *player)
+int PlayerHitWallLeft(GXPlayer *player, M1Block *block)
 {
     if (iBounceRequest == 0) {
         if (player->gob_xVel < 0 && bTileHitInFront != 0) {
@@ -492,7 +492,7 @@ int PlayerHitWallLeft(GXPlayer *player)
 
 /* 0x421380
    X tile callback moving right: on a wall hit stores xVel in iWallHitXVel and stops */
-int PlayerHitWallRight(GXPlayer *player)
+int PlayerHitWallRight(GXPlayer *player, M1Block *block)
 {
     if (iBounceRequest == 0) {
         if (player->gob_xVel > 0 && bTileHitInFront != 0) {
@@ -509,9 +509,9 @@ void PlayerCheckWalls(M1Level *lev, GXPlayer *player)
 {
     TileHitFunc *pfnHit;
 
-    pfnHit = (TileHitFunc *)PlayerHitWallRight;
+    pfnHit = PlayerHitWallRight;
     if (player->gob_xVel < 0) {
-        pfnHit = (TileHitFunc *)PlayerHitWallLeft;
+        pfnHit = PlayerHitWallLeft;
     }
     TILES_CheckXTileClid(lev, (GXObject *)player, pfnHit);
 }
@@ -781,7 +781,7 @@ uint PlayerBreakTilesAtHotspots(GXPlayer *player)
 
 /* 0x4219C0
    Y tile callback: a hit while falling sets bLandedOnTile; yVel = 0 unless a bounce is pending */
-int PlayerHitFloorOrCeiling(GXPlayer *player)
+int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block)
 {
     if (player->gob_yVel > 0) {
         bLandedOnTile = 1;
@@ -863,7 +863,7 @@ int PlayerTryGrabWall(GXPlayer *player)
    FLIRT false positive unknown_libname_1 inside game code
    TILES_CheckOneXPoint callback: sets bWallAhead
    */
-int PlayerFlagWallAhead(void)
+int PlayerFlagWallAhead(GXPlayer *player, M1Block *block)
 {
     bWallAhead = 1;
     return 0;
@@ -1167,7 +1167,7 @@ void PlayerEatObject(GXObject *obj)
     E_OBJTYPE type;
 
     if (pEatenObject != NULL) {
-        DEBUG_PrintToDebugger("Error: Can't eat two objects at once\n");
+        DEBUG_Printf("Error: Can't eat two objects at once\n");
         return;
     }
     type = obj->gob_type;
@@ -1282,12 +1282,12 @@ void PlayerBreatheOrSpit(GXPlayer *player)
             pMouthObject->gob_xpos = player->gob_xpos + spotX;
             pMouthObject->gob_ypos = player->gob_ypos + spotY;
             PlayerAimProjectile(player, pMouthObject);
-            pMouthObject->gob_doitFunc = IntToPtr(pMouthObject->gob_sWork0);
-            pMouthObject->gob_drawFunc = IntToPtr(pMouthObject->gob_sWork1);
-            pMouthObject->gob_clidFunc = IntToPtr(pMouthObject->gob_sWork2);
-            pMouthObject->gob_flags = pMouthObject->gob_sWork3;
+            pMouthObject->gob_doitFunc = pMouthObject->frz_doitFunc;
+            pMouthObject->gob_drawFunc = pMouthObject->frz_drawFunc;
+            pMouthObject->gob_clidFunc = pMouthObject->frz_clidFunc;
+            pMouthObject->gob_flags = pMouthObject->frz_flags;
             CLD_AddObjectCollision(pMouthObject, pMouthObject->gob_ClidPriority, CLD_TYPE(pMouthObject->gob_flags),
-                                   (checkClidFunc *)pMouthObject->gob_pCheckClidFunc);
+                                   pMouthObject->gob_pCheckClidFunc);
             pMouthObject->gob_flags2 |= OB2_EVENT_SPIT;
             pMouthObject = NULL;
             GOB_MakeSound((GXObject *)player, SFX_BREATH, SFX_FULL_VOLUME, 96);

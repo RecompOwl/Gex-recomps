@@ -233,14 +233,14 @@ enum E_MAPTV_values {
     MTV_SLOW_JUMP = 0x10000000,
     MTV_REZ_DOME = 0x20000000,
     MTV_NO_PICTURE = 0x40000000,
-    MTV_MARKED = 0x80000000
 };
 typedef unsigned int E_MAPTV; /* flags use bit 31: must be unsigned */
+/* The highest bit does not fit into an enum of C */
+#define MTV_MARKED 0x80000000u
 
 typedef enum E_MBF { MBF_READY = 1, MBF_WAIT_FOR_KEY = 2, MBF_FREEZE_SCENE = 4, MBF_REMOVE_WHEN_CLOSED = 8 } E_MBF;
 
 typedef enum E_MIF {
-    MIF_ONLY_AFTER_BOSS = 0x80000000,
     MIF_HIDDEN = 0x1,
     MIF_FADE_IN = 0x2,
     MIF_COLOUR_SPEED2 = 0x4,
@@ -249,6 +249,8 @@ typedef enum E_MIF {
     MIF_FADE_STEP_MASK = 0xf00000,
     MIF_NOT_AFTER_BOSS = 0x40000000
 } E_MIF;
+/* The highest bit does not fit into an enum of C */
+#define MIF_ONLY_AFTER_BOSS 0x80000000u
 
 typedef enum E_MIKIND {
     MIK_TEXT = 0,
@@ -296,9 +298,10 @@ enum E_OB_values {
     OB_EVENTMASK = 0x1f000000,
     OB_EVENT_PCALL = 0x20000000,
     OB_FLIPY = 0x40000000,
-    OB_FLIPX = 0x80000000
 };
 typedef unsigned int E_OB; /* flags use bit 31: must be unsigned */
+/* The highest bit does not fit into an enum of C */
+#define OB_FLIPX 0x80000000u
 
 /* Collision type as a number, as the CLD functions want it: CLD_TYPE(OB_CLD_PLAYER) = 2 */
 #define CLD_TYPE(flags) (((flags) & OB_CLDTYPE_MASK) >> 8)
@@ -627,9 +630,10 @@ enum E_PLAT_values {
     PLAT_PINGPONG = 0x4000,
     PLAT_SOLID_ON_FACE = 0x8000,
     PLAT_PUSH_ASIDE = 0x10000,
-    PLAT_STARTED = 0x80000000
 };
 typedef unsigned int E_PLAT; /* flags use bit 31: must be unsigned */
+/* The highest bit does not fit into an enum of C */
+#define PLAT_STARTED 0x80000000u
 
 typedef enum E_POWERUP {
     PU_NONE = -1,
@@ -664,10 +668,10 @@ enum E_PSF_values {
     PSF_CAM_FACE = 0x30000000,
     PSF_CAM_AIR = 0x40000000,
     PSF_CAM_TUBE = 0x50000000,
-    PSF_CAM_MASK = 0xf0000000
 };
 typedef unsigned int E_PSF; /* must be unsigned for PSF_CAM_MODE */
 #define PSF_CAM_MODE(flags) ((flags) >> 28)
+#define PSF_CAM_MASK 0xf0000000u
 
 typedef enum E_REZCMD {
     RC_NONE = 0,
@@ -730,7 +734,8 @@ typedef enum E_SEVENT {
     SEV_REMOVED = 26
 } E_SEVENT;
 
-/* Field numbers of the scripts and of the start values: field n = dword at +0x68 + n*4 of the GXObject */
+/* Field numbers of the scripts and of the start values, see GOB_GetField. In the original field n is the dword at
+   +0x68 + n*4 of the GXObject */
 typedef enum E_SFIELD {
     SFD_points = 0,
     SFD_flags = 1,
@@ -796,6 +801,14 @@ typedef enum E_SFIELD {
     SFD_last_y = 101,
     SFD_gap = 102
 } E_SFIELD;
+
+/* Numbers of apScriptGlobals that are no int: objects, graphics and an array */
+typedef enum E_SGLOBAL {
+    SGL_pPlayerObjectLoadData = 71,
+    SGL_pIdleAnims = 72,
+    SGL_abBonusEntered = 74,
+    SGL_pPlayer = 77
+} E_SGLOBAL;
 
 /* Commands of the object scripts (byte & 0x7F; bytes below 0x80 are a move). SCRIPT_Interpret */
 typedef enum E_SOP {
@@ -960,17 +973,18 @@ enum E_TILE_values {
     TIL_BREAKABLE = 0x10000000,
     TIL_NO_CORNER = 0x20000000,
     TIL_CLIMB = 0x40000000,
-    TIL_SOLID = 0x80000000,
-    /* A wall or ceiling Gex can crawl on */
-    TIL_WALL = 0xc0000000
 };
 typedef unsigned int E_TILE; /* flags use bit 31: must be unsigned */
+/* The highest bit does not fit into an enum of C */
+#define TIL_SOLID 0x80000000u
 /* Number of the block switch (1-3) that changes this tile */
 #define TIL_SWITCH(flags) (((flags) & TIL_SWITCH_MASK) >> 20)
 /* gob_oldContourDist: the object was not near a surface */
 #define SURFACE_FAR 0x7fffffff
 /* Result of M1_GetContourDistAt when the block has no contour */
 #define NO_CONTOUR (-0x7f000000)
+/* A wall or ceiling Gex can crawl on */
+#define TIL_WALL 0xc0000000u
 
 #define TIL_SLOPE_BITS (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_CEIL_SOLID_TL | TIL_CEIL_SOLID_TR)
 
@@ -1086,7 +1100,7 @@ typedef enum PlayerState {
 #define LEAP_UP 0x10000
 
 /* aSidePlatCornerIn, aSidePlatCornerOut: corner of a climb object */
-#define CORNER_NONE (-1)
+#define CORNER_NONE 0xffffffffu
 #define CORNER_RIGHT 1
 #define CORNER_BOTTOM 0x10
 
@@ -1213,7 +1227,7 @@ typedef enum E_PLATHIT { PHT_NONE = -1, PHT_ON_TOP = 0, PHT_END_OF_CONTOUR = 4 }
 /* Points of a platform path (ObjPath) */
 #define PATH_END (-127)
 /* Step in 16.16. Only 7 bits with sign count: -64 to 63 pixels */
-#define PATH_STEP(d) (((d) << 25) >> 9)
+#define PATH_STEP(d) (((((d) & 0x7f) ^ 0x40) - 0x40) * 65536)
 
 /* iStartDoorType */
 typedef enum E_DOORTYPE { DOOR_NONE = -1, DOOR_PORTAL = 0, DOOR_CAMERA = 1 } E_DOORTYPE;
@@ -1320,7 +1334,7 @@ typedef enum E_PSPAD {
 } E_PSPAD;
 
 /* Buttons of the 3DO pad: GXINP_GetControlPad. The last three are not from the 3DO */
-#define PAD3DO_DOWN 0x80000000
+#define PAD3DO_DOWN 0x80000000u
 #define PAD3DO_UP 0x40000000
 #define PAD3DO_RIGHT 0x20000000
 #define PAD3DO_LEFT 0x10000000
@@ -1334,7 +1348,7 @@ typedef enum E_PSPAD {
 #define PAD3DO_TRIANGLE 0x100000
 #define PAD3DO_R2 0x80000
 #define PAD3DO_L2 0x40000
-#define PAD_BITS_END 0xffffffff /* last entry of auPadBits */
+#define PAD_BITS_END 0xffffffffu /* last entry of auPadBits */
 
 /* Directions in ctl_bits */
 typedef enum E_PADDIR { PADDIR_LEFT = 1, PADDIR_RIGHT = 2, PADDIR_UP = 4, PADDIR_DOWN = 8 } E_PADDIR;
@@ -1398,7 +1412,7 @@ typedef enum E_PADINDEX {
 /* Texts of a menu: gob_currentFrameIndex tells whether the colours of the text change */
 #define MENU_SELECTED 0
 #define MENU_NORMAL (-1)
-#define NO_COLOUR_CYCLE 0xffffffff /* uMenuTextColorPhase */
+#define NO_COLOUR_CYCLE 0xffffffffu /* uMenuTextColorPhase */
 /* TXT_DrawObjectFontString */
 #define FONT_LARGE 90
 #define FONT_SMALL 91
@@ -1482,7 +1496,7 @@ typedef enum E_PASSCARTOON2 { PWC_CLOSED, PWC_FINISHED, PWC_OPEN } E_PASSCARTOON
 typedef enum E_MSGBOXSTATE { MBS_CLOSED, MBS_NEW, MBS_GROWS, MBS_OPEN, MBS_SHRINKS, MBS_JUST_CLOSED } E_MSGBOXSTATE;
 #define MBS_MASK 0xfU
 #define MBS_TOUCHED 0x10U
-#define MBS_UNUSED_BITS 0xf0000000
+#define MBS_UNUSED_BITS 0xf0000000u
 
 /* MsgBoxSplitLine */
 typedef enum E_MSGBOXLINE { MBL_LAST = 1, MBL_NORMAL = 2, MBL_CENTRED = 4 } E_MSGBOXLINE;
@@ -1669,7 +1683,7 @@ typedef enum E_LOADSTEP {
 #define NUM_LEVEL_TILES 700
 #define SECTOR_SIZE 2048
 #define BLOCK_ANIM_END 0xffff /* blk_tileID at the end of a list of blocks */
-#define VALUE_IS_POINTER 0x80000000 /* flag in the type of the start values of an object */
+#define VALUE_IS_POINTER 0x80000000u /* flag in the type of the start values of an object */
 /* Objects are created and removed that far outside of the screen */
 #define OBJECT_INTRO_DISTANCE GEX_POS(160)
 #define OBJECT_REMOVE_DISTANCE GEX_POS(192)
@@ -1692,8 +1706,7 @@ enum E_COLOURPART { COL_R = 0, COL_G = 1, COL_B = 2, COL_HUE = 3, COL_SATURATION
 /* All level data lies in blocks. A pointer in it: number of the block in bits 20-30, place in the block in bits 1-19,
    and bit 0 is set until BLOC_ResolvePtr has made an address of it */
 #define BLOCK_SIZE 0x2000
-#define NUM_BLOCKS (nBlockMemSize / BLOCK_SIZE)
-#define IS_BLOCK_PTR(pointer) (((UINT_PTR)(pointer) & 1) != 0)
+#define IS_BLOCK_PTR(pointer) (((pointer) & 1) != 0)
 #define BLOCK_PTR_NUMBER(pointer) (((pointer) >> 20) & 0x7ff)
 #define BLOCK_PTR_OFFSET(pointer) ((pointer) & 0xffffe)
 /* Labels at the start of a script: offsets in the file, later addresses */

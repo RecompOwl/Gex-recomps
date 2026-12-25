@@ -164,9 +164,9 @@ void PlatformPathInit(Platform *obj, int bRemoved)
 {
     GXObFrame *frame;
 
-    frame = **obj->gob_objectLoadData->gxlob_anims;
+    frame = GOB_GetAnimFrame(obj->gob_objectLoadData, 0, 0);
     if (frame != NULL && (frame->gxfrm_left & FRM_HAS_PATH) != 0) {
-        obj->plt_path = (ObjPath *)frame->gxfrm_path;
+        obj->plt_path = frame->gxfrm_path;
     }
     if (obj->plt_frameSpeed == 0) {
         obj->plt_frameSpeed = DEFAULT_FRAME_SPEED;
@@ -210,7 +210,7 @@ void HazardPathInit(Platform *obj, int bRemoved)
 
     frame = GOB_GetFrame((GXObject *)obj);
     if (frame != NULL && (frame->gxfrm_left & FRM_HAS_PATH) != 0) {
-        obj->plt_path = (ObjPath *)frame->gxfrm_path;
+        obj->plt_path = frame->gxfrm_path;
     }
     obj->plt_frameSpeed = ScriptedFrameSpeed((GXObject *)obj, obj->plt_frameSpeed);
     GOB_InitPath(obj);
@@ -245,7 +245,7 @@ void HazardPathClid(Platform *obj, CollideInfo *clid)
 
 /* 0x43D570
    Object init of a rez-in portal door: when the level is set up, the one matching iDoorIdx becomes the start */
-void PortalDoorInit(PortalDoor *obj)
+void PortalDoorInit(PortalDoor *obj, int bRemoved)
 {
     int dist;
 

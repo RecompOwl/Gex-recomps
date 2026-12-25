@@ -2,10 +2,6 @@
 #include "gex.h"
 
 ClipRect clipRect = {0, 320, 8, 232, 320, 224}; /* 0x450008 */
-IDirectDraw *pDirectDraw; /* 0x451030 */
-int iDisplayModeCode; /* 0x451038 */
-int iScreenMode; /* 0x45103C */
-int bChangingScreenMode; /* 0x451040 */
 int anSfxSize[281] = {
     0, 2452, 2648, 3341, 3373, 396, 3782, 1297, 7197, 6424, 18142, 6784, 7168, 14017, 11359, 3680, 1224, 10960,
     3514, 5064, 12278, 15601, 8256, 6584, 6416, 6064, 5232, 6526, 14478, 7230, 3373, 8104, 7608, 6128, 2911, 3424,
@@ -26,8 +22,6 @@ int anSfxSize[281] = {
 }; /* 0x451048 */
 int nSoundE7Skipped; /* 0x4514AC */
 int nSound7ASkipped; /* 0x4514B0 */
-int bInSetAppActive; /* 0x4514B4 */
-char szSoundErrorTitle[4] = "GEX"; /* 0x45152C */
 MusicTrack aMusicTracks[39] = {
     {100},
     {27, 1088611},
@@ -68,13 +62,7 @@ MusicTrack aMusicTracks[39] = {
     {202},
     {112, 306985}
 }; /* 0x451530 */
-char szPercentOne[4] = "%1"; /* 0x451760 */
 char szEmpty[4]; /* 0x451778 */
-char szHtmExtension[8] = ".htm"; /* 0x45177C */
-HWND hAviWindow; /* 0x451794 */
-int bAviPlaying; /* 0x451798 */
-int nFpsTicks; /* 0x4517E0 */
-uint uVblankCount; /* 0x4517E4 */
 uint uNextFrameTime; /* 0x4517E8 */
 ushort aPausedImage[3726] = {
     0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x1460, 0x1460, 0x1460,
@@ -585,59 +573,8 @@ ushort aBannerImage[3360] = {
     0x0000, 0x0c40, 0x0820, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0820, 0x1460,
     0x1460, 0x1460, 0x1460, 0x0c40
 }; /* 0x453510 */
-char szFormatFps[4] = "%3d"; /* 0x454F50 */
-char szFpsText[12] = "0"; /* 0x454FA8 */
-int nFpsTextLen = 1; /* 0x454FB4 */
-int bVramWndFrozen; /* 0x454FB8 */
-int bAppActive; /* 0x454FBC */
+int bVideoPlaying;
 int bInputActive = 1; /* 0x454FC0 */
-int bJoystickPresent; /* 0x454FC4 */
-E_ColorMode iVideoMode; /* 0x454FC8 */
-char szLauncherCmdlineArg[24] = "XAchWieGutDasKeinerWeis"; /* 0x454FD0 */
-int bSavedScreenSaverOn; /* 0x454FE8 */
-char szSavedLowPowerActive[4] = "0"; /* 0x454FEC */
-char szSavedPowerOffActive[4] = "0"; /* 0x454FF0 */
-DWORD nPowerSettingSize = 2; /* 0x454FFC */
-int bOptionSfx = 1; /* 0x455000 */
-int bOptionVoice = 1; /* 0x455004 */
-int bOptionMusic = 1; /* 0x455008 */
-int nOptionSfxVolume = 100; /* 0x45500C */
-int nOptionVoiceVolume = 100; /* 0x455010 */
-int nOptionMusicVolume = 80; /* 0x455014 */
-int iJoystickId = -1; /* 0x455018 */
-int bStartFullScreen = 1; /* 0x45501C */
-LOGPALETTE256 logicalPalette = {768, 256}; /* 0x455070 */
-HPALETTE hPalette; /* 0x455474 */
-HPALETTE hOldPalette; /* 0x455478 */
-HANDLE hDisplayMemoryMapping; /* 0x45547C */
-KeyBinding aKeyBindings[8] = {
-    {"Up", "Up", VK_UP, DEFAULT_KEY(KF_EXTENDED | 0x48, VK_UP), IDC_KEY_UP, "Key_Up"},
-    {"Down", "Down", VK_DOWN, DEFAULT_KEY(KF_EXTENDED | 0x50, VK_DOWN), IDC_KEY_DOWN, "Key_Down"},
-    {"Left", "Left", VK_LEFT, DEFAULT_KEY(KF_EXTENDED | 0x4b, VK_LEFT), IDC_KEY_LEFT, "Key_Left"},
-    {"Right", "Right", VK_RIGHT, DEFAULT_KEY(KF_EXTENDED | 0x4d, VK_RIGHT), IDC_KEY_RIGHT, "Key_Right"},
-    {"X", "X", 'X', DEFAULT_KEY(0x2d, 'X'), IDC_KEY_JUMP, "Key_Jump"},
-    {"Z", "Z", 'Z', DEFAULT_KEY(0x2c, 'Z'), IDC_KEY_WHIP, "Key_Whip"},
-    {"C", "C", 'C', DEFAULT_KEY(0x2e, 'C'), IDC_KEY_LASH, "Key_Lash"},
-    {"V", "V", 'V', DEFAULT_KEY(0x2f, 'V'), IDC_KEY_RUN, "Key_Run"}
-}; /* 0x455480 */
-KeyBinding aJoyBindings[4] = {
-    {"Button 1", "Button 1", JOY_BUTTON2, JOY_BUTTON2, IDC_JOY_JUMP, "Joy_Jump"},
-    {"Button 2", "Button 2", JOY_BUTTON3, JOY_BUTTON3, IDC_JOY_WHIP, "Joy_Whip"},
-    {"Button 3", "Button 3", JOY_BUTTON1, JOY_BUTTON1, IDC_JOY_LASH, "Joy_Lash"},
-    {"Button 4", "Button 4", JOY_BUTTON4, JOY_BUTTON4, IDC_JOY_RUN, "Joy_Run"}
-}; /* 0x455660 */
-uint auBindableKeys[76] = {
-    192, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 189, 187, 8, 81, 87, 69, 82, 84, 89, 85, 73, 79, 80, 219,
-    221, 220, 65, 83, 68, 70, 71, 72, 74, 75, 76, 186, 222, 90, 88, 67, 86, 66, 78, 77, 188, 190, 191, 32,
-    45, 36, 33, 46, 35, 34, 37, 38, 39, 40, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109,
-    110, 111
-}; /* 0x455750 */
-CDIO_Directory *pRootDirectory = &rootDirectory; /* 0x455998 */
-char szErrCDIOOutOfFHandles[26] = "CDIO: Out of FileHandles\n"; /* 0x45599C */
-char szErrUnkFileHandle[44] = "CDIO: Unknown FileHandle used in FileClose\n"; /* 0x4559B8 */
-char szIdleFilePath[15] = "IDL\\GEX000.IDL"; /* 0x4559F4 */
-char szErrAllocsOutOfBounds[31] = "MEM: Need more than 16 Allocs\n"; /* 0x455A34 */
-char szErrMemFree[40] = "MEM: can't free mem (unknown ptr used)\n"; /* 0x455A54 */
 E_CHEAT u8CheatToActivate = CHEAT_NONE; /* 0x455B38 */
 char *apszCheatWords[11] = {
     "modgnikafos",
@@ -688,7 +625,6 @@ int bLevelSelectMode; /* 0x455C1C */
 int nFixedLivesCnt; /* 0x455C24 */
 int bInvincibilityCheatEnabled; /* 0x455C28 */
 int iDemoIndex = 3; /* 0x455C34 */
-int iUnusedMusicVolume = 160; /* 0x455C38 */
 E_GAMEMODE iGameMode = GM_LEVEL_SELECT; /* 0x455C3C */
 E_LEVEL iLoadedLevel = LV_NONE; /* 0x455C40 */
 int bLoadScenesEnabled = 1; /* 0x455C44 */
@@ -709,8 +645,6 @@ byte abLevelSequence[71] = {
     LV_SCREEN_89, LV_SCREEN_90, LV_SCREEN_91, LV_SCREEN_92, LV_SCREEN_93, LV_SCREEN_94, LV_SCREEN_117,
     LV_SCREEN_135, LV_SCREEN_134, 0, LV_CREDITS
 }; /* 0x455C68 */
-int nBlockMemSize = 138 * BLOCK_SIZE; /* 0x455EF0 */
-int nBlockMemSizeA = 67 * BLOCK_SIZE; /* 0x455EF4 */
 int bPlayerAutoWalk; /* 0x456018 */
 int iQueuedMusicTrack; /* 0x45601C */
 int bMusicTestPlaying = 1; /* 0x456020 */
@@ -1400,21 +1334,13 @@ byte abPadDirection[16] = {
 }; /* 0x457C38 */
 ReadBitsFunc *apfnReadBits[6] = {
     ReadBitsFromDigital,
-    (ReadBitsFunc *)ReadBitsFromAnalog,
-    (ReadBitsFunc *)ReadBitsFromMouse,
-    (ReadBitsFunc *)ReadBitsFromKeyboard,
-    (ReadBitsFunc *)ReadBitsFromUnknown,
+    ReadBitsFromAnalog,
+    ReadBitsFromMouse,
+    ReadBitsFromKeyboard,
+    ReadBitsFromUnknown,
     ReadBitsFromAI
 }; /* 0x457C48 */
 int aiDigitalAxis[3] = {-127, 0, 127}; /* 0x457C60 */
-ReadAxisFunc *apfnReadAxis[6] = {
-    ReadAxisFromDigital,
-    (ReadAxisFunc *)ReadAxisFromAnalog,
-    (ReadAxisFunc *)ReadAxisFromMouse,
-    (ReadAxisFunc *)ReadAxisFromKeyboard,
-    (ReadAxisFunc *)ReadAxisFromUnknown,
-    ReadAxisFromAI
-}; /* 0x457C70 */
 uint auPadBits[16] = {
     PADDIR_LEFT, PADDIR_RIGHT, PADDIR_UP, PADDIR_DOWN, PAD3DO_A, PAD3DO_B, PAD3DO_C, PAD3DO_X, PAD3DO_LEFT_SHIFT,
     PAD3DO_RIGHT_SHIFT, PAD3DO_START, PAD3DO_X, PAD3DO_TRIANGLE, PAD3DO_L2, PAD3DO_R2, PAD_BITS_END
@@ -1743,26 +1669,26 @@ int iScriptVar4; /* 0x458C88 */
 uint uRemotePieces; /* 0x458C8C */
 ObjectFunc *apfnScriptDoits[4] = {
     ScriptObjDoit,
-    (ObjectFunc *)PowerUpDoit,
-    (ObjectFunc *)PlatformDoit,
+    PowerUpDoit,
+    PlatformDoit,
     ScriptPathObjDoit
 }; /* 0x458C90 */
 ObjectClidFunc *apfnScriptClids[4] = {
     ScriptObjClid,
-    (ObjectClidFunc *)PowerUpClid,
-    (ObjectClidFunc *)PlatformClid,
+    PowerUpClid,
+    PlatformClid,
     ScriptPlatformClid
 }; /* 0x458CA0 */
 ObjectFunc *apfnScriptDraws[4] = {
     ScriptObjDraw,
     GOB_DrawWithParentOffset,
-    (ObjectFunc *)BurningObjDraw,
+    BurningObjDraw,
     NULL
 }; /* 0x458CB0 */
-ObjectFunc *apfnScriptClidChecks[4] = {
-    (ObjectFunc *)CLD_CheckCollisionNormal,
-    (ObjectFunc *)CLD_CheckCollisionAngle,
-    (ObjectFunc *)CLD_CheckCollisionFunkyAngle,
+ObjectPairFunc *apfnScriptClidChecks[4] = {
+    CLD_CheckCollisionNormal,
+    CLD_CheckCollisionAngle,
+    CLD_CheckCollisionFunkyAngle,
     NULL
 }; /* 0x458CC0 */
 ScriptFunc *apfnScriptFuncs[86] = {
@@ -1961,7 +1887,6 @@ uint aCldClassMask[12] = {
     /* OB_CLD_OBJECT_PLAT */ CLD_BIT(OB_CLD_PLAYER) | CLD_BIT(OB_CLD_PLATFORM) | CLD_BIT(OB_CLD_BREATH)
 }; /* 0x4594F8 */
 char szErrOutOfCollisionObjects[26] = "Out of Collision Objects\n"; /* 0x4595E8 */
-AsyncLoad *pDemoLoadCtx = &demoLoad; /* 0x459640 */
 int aiTallyMusicByWorld[10] = {0, 126, 127, 128, 129, 131, 130, 0, 0, 0}; /* 0x459648 */
 int aiGameOverMusicByWorld[10] = {0, 117, 118, 119, 120, 122, 121, 0, 0, 0}; /* 0x459670 */
 int aiDemoFile[4] = {4, 5, 6, 0}; /* 0x459698 */
@@ -2467,14 +2392,16 @@ ushort auBurnPalette[91] = {
     0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0xffff
 }; /* 0x45B158 */
 ushort *apBurnPalettes[2] = {auBurnPalette, NULL}; /* 0x45B210 */
-Plut16 oShockPlutWhite = {0xffff0000, {
+ushort auShockPlutWhite[PLUT_HEADER + 16] = {
+    0x0000, 0xffff, /* 16 colours, not in the palette cache */
     0, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
     0xffff, 0xffff
-}}; /* 0x45B218 */
-Plut16 oShockPlutBlack = {0xffff0000, {
+}; /* 0x45B218 */
+ushort auShockPlutBlack[PLUT_HEADER + 16] = {
+    0x0000, 0xffff, /* 16 colours, not in the palette cache */
     0, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
     0x8000, 0x8000
-}}; /* 0x45B240 */
+}; /* 0x45B240 */
 IntPoint aIceShardVel[15] = {
     {GEX_POS(-4), GEX_POS(-3)},
     {GEX_POS(-0.5), GEX_POS(-4)},
@@ -2492,11 +2419,12 @@ IntPoint aIceShardVel[15] = {
     {GEX_POS(2.5), GEX_POS(-1)},
     {GEX_POS(6), GEX_POS(-1.5)}
 }; /* 0x45B268 */
-Plut32 oFrozenPlut = {0xffff0000, {
+ushort auFrozenPlut[PLUT_HEADER + 32] = {
+    0x0000, 0xffff, /* 16 colours, not in the palette cache */
     0, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
     0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00,
     0xfc00, 0xfc00, 0xfc00, 0xfc00, 0xfc00
-}}; /* 0x45B2E0 */
+}; /* 0x45B2E0 */
 IcePiece aIcePieces[8] = {
     {GEX_POS(-46), GEX_POS(-40), GEX_POS(-1), GEX_POS(-2)},
     {GEX_POS(-46), GEX_POS(-15), GEX_POS(-1), GEX_POS(-1)},
@@ -2540,14 +2468,14 @@ char *apszScriptEventNames[27] = {
 int nPulseTicks = 3; /* 0x45B5E8 */
 int iPulseStep; /* 0x45B5EC */
 PlatFunc *apfnPlatformStateInit[3] = {
-    (PlatFunc *)PlatformInitPathState,
-    (PlatFunc *)PlatformInitFallState,
-    (PlatFunc *)PlatformInitStopState
+    PlatformInitPathState,
+    PlatformInitFallState,
+    PlatformInitStopState
 }; /* 0x45B608 */
 PlatFunc *apfnPlatformState[3] = {
-    (PlatFunc *)PlatformPathMove,
-    (PlatFunc *)PlatformFallState,
-    (PlatFunc *)PlatformStopState
+    PlatformPathMove,
+    PlatformFallState,
+    PlatformStopState
 }; /* 0x45B618 */
 int aiPlatformSide[32] = {
     -1, PLS_LEFT, PLS_RIGHT, -1, PLS_TOP, PLS_LEFT, PLS_RIGHT, -1, PLS_BOTTOM, PLS_LEFT, PLS_RIGHT, -1, -1, -1, -1,
@@ -2640,13 +2568,13 @@ int *apScriptGlobals[89] = {
     &nBonusGoal,
     &iAutoscrollSpeedX,
     &iAutoscrollSpeedY,
-    (void *)&pPlayerObjectLoadData,
-    (void *)&pIdleAnims,
+    NULL, /* pPlayerObjectLoadData, see SCRIPT_GetGlobal */
+    NULL, /* pIdleAnims */
     &bCameraFollowEnabled,
     abBonusEntered,
     &bInBonusLev,
     &iBonusReturnDoor,
-    (void *)&pPlayer,
+    NULL, /* pPlayer */
     &iAirMaxXVel,
     &iRunAirMaxXVel,
     &bInvincibilityPowerUp,
@@ -2800,12 +2728,12 @@ int aiTurtleReachY[5] = {0, 0, -70, 70, 100}; /* 0x45C9C0 */
 int iTurtleNextPath = 1; /* 0x45C9D4 */
 int nTurtleAttacks; /* 0x45C9D8 */
 GXObjectData aObjectTypeTable[401] = {
-    /* OBT_SCENERY */ {(ObjectInitFunc *)SceneryInit, (ObjectFunc *)SceneryDoit, (ObjectFunc *)SceneryDraw, (ObjectClidFunc *)SceneryClid, 250},
-    /* OBT_PLAYER */ {(ObjectInitFunc *)PlayerInit, PlayerDoit, PlayerDraw, (ObjectClidFunc *)PlayerClid, 250, OB_CLD_PLAYER | OB_CLDPRIO(7) | OB_LAYER(4)},
-    /* OBT_POWERUP */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_CLD_PICKUP | OB_CLDPRIO(3)},
-    /* OBT_PLATFORM */ {(ObjectInitFunc *)PlatformInit, (ObjectFunc *)PlatformDoit, (ObjectFunc *)PlatformDraw, (ObjectClidFunc *)PlatformClid, 250, OB_CLD_PLATFORM | OB_CLDPRIO(1)},
-    /* OBT_PARALLAX */ {(ObjectInitFunc *)PAR_InitObject, NULL, (ObjectFunc *)PAR_DrawObject, NULL, 250, OB_INIT_ON_REMOVE},
-    /* OBT_PARALLAX_2 */ {(ObjectInitFunc *)PAR_InitNothing, NULL, (ObjectFunc *)PAR_DrawObject, NULL, 250, OB_INIT_ON_REMOVE},
+    /* OBT_SCENERY */ {SceneryInit, SceneryDoit, SceneryDraw, SceneryClid, 250},
+    /* OBT_PLAYER */ {PlayerInit, PlayerDoit, PlayerDraw, PlayerClid, 250, OB_CLD_PLAYER | OB_CLDPRIO(7) | OB_LAYER(4)},
+    /* OBT_POWERUP */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_CLD_PICKUP | OB_CLDPRIO(3)},
+    /* OBT_PLATFORM */ {PlatformInit, PlatformDoit, PlatformDraw, PlatformClid, 250, OB_CLD_PLATFORM | OB_CLDPRIO(1)},
+    /* OBT_PARALLAX */ {PAR_InitObject, NULL, PAR_DrawObject, NULL, 250, OB_INIT_ON_REMOVE},
+    /* OBT_PARALLAX_2 */ {PAR_InitNothing, NULL, PAR_DrawObject, NULL, 250, OB_INIT_ON_REMOVE},
     /* OBT_FREDDY */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_FRANKIE */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_KILLER_TOMATO */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
@@ -2857,16 +2785,16 @@ GXObjectData aObjectTypeTable[401] = {
     /* OBT_ROCKET_TV */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_SHOOT_TV */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 56 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_PU_EXTRA_LIFE */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_INVINCIBILITY */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_SPEED */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_DRAGONFLY */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_ICE_BREATH */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_FIRE_BREATH */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_ELECTRIC_BREATH */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_EXTRA_PAW */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_SUPER_JUMP */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_PU_FULL_HEALTH */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_EXTRA_LIFE */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_INVINCIBILITY */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_SPEED */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_DRAGONFLY */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_ICE_BREATH */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_FIRE_BREATH */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_ELECTRIC_BREATH */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_EXTRA_PAW */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_SUPER_JUMP */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_PU_FULL_HEALTH */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
     /* 67 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 68 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 69 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
@@ -2889,13 +2817,13 @@ GXObjectData aObjectTypeTable[401] = {
     /* 86 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 87 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 88 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_PLATFORM_SCRIPTED */ {(ObjectInitFunc *)PlatformScriptedInit, (ObjectFunc *)PlatformScriptedDoit, (ObjectFunc *)PlatformScriptedDraw, (ObjectClidFunc *)PlatformScriptedClid, 250, OB_CLD_PLATFORM},
-    /* OBT_HAZARD_SCRIPTED */ {(ObjectInitFunc *)HazardScriptedInit, (ObjectFunc *)HazardScriptedDoit, (ObjectFunc *)HazardScriptedDraw, (ObjectClidFunc *)HazardScriptedClid, 250, OB_CLD_HAZARD},
-    /* OBT_TITLE_LOGO */ {(ObjectInitFunc *)MNU_PrintMainMenu, (ObjectFunc *)MNU_UnimpMenu, (ObjectFunc *)MNU_PrintPassScreen, NULL, 250},
-    /* OBT_PARTICLE */ {NULL, NULL, (ObjectFunc *)ParticleDraw, NULL, 250},
-    /* OBT_FIRE_BREATH */ {(ObjectInitFunc *)FireBreathInit, (ObjectFunc *)FireBreathDoit, (ObjectFunc *)FireBreathDraw, (ObjectClidFunc *)FireBreathClid, 250, OB_CLD_BREATH},
-    /* OBT_ELECTRIC_BREATH */ {(ObjectInitFunc *)ElectricBreathInit, (ObjectFunc *)ElectricBreathDoit, (ObjectFunc *)ElectricBreathDraw, (ObjectClidFunc *)ElectricBreathClid, 250, OB_CLD_BREATH},
-    /* OBT_ICE_BREATH */ {(ObjectInitFunc *)IceBreathInit, (ObjectFunc *)IceBreathDoit, (ObjectFunc *)IceBreathDraw, (ObjectClidFunc *)IceBreathClid, 250, OB_CLD_BREATH},
+    /* OBT_PLATFORM_SCRIPTED */ {PlatformScriptedInit, PlatformScriptedDoit, PlatformScriptedDraw, PlatformScriptedClid, 250, OB_CLD_PLATFORM},
+    /* OBT_HAZARD_SCRIPTED */ {HazardScriptedInit, HazardScriptedDoit, HazardScriptedDraw, HazardScriptedClid, 250, OB_CLD_HAZARD},
+    /* OBT_TITLE_LOGO */ {MNU_PrintMainMenu, MNU_UnimpMenu, MNU_PrintPassScreen, NULL, 250},
+    /* OBT_PARTICLE */ {NULL, NULL, ParticleDraw, NULL, 250},
+    /* OBT_FIRE_BREATH */ {FireBreathInit, FireBreathDoit, FireBreathDraw, FireBreathClid, 250, OB_CLD_BREATH},
+    /* OBT_ELECTRIC_BREATH */ {ElectricBreathInit, ElectricBreathDoit, ElectricBreathDraw, ElectricBreathClid, 250, OB_CLD_BREATH},
+    /* OBT_ICE_BREATH */ {IceBreathInit, IceBreathDoit, IceBreathDraw, IceBreathClid, 250, OB_CLD_BREATH},
     /* OBT_PINE_TREE */ {ScriptPathObjInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_CLD_PLATFORM},
     /* OBT_FIREWORKS_CRATE */ {ScriptPathObjInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_CLD_PLATFORM},
     /* OBT_DRAGON_FIRE_TRAP */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
@@ -2909,27 +2837,27 @@ GXObjectData aObjectTypeTable[401] = {
     /* 106 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 107 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_DAGGER */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_MENU_TV_ROOM */ {(ObjectInitFunc *)MnuZoomTransitionInit, (ObjectFunc *)MnuZoomTransitionDoit, (ObjectFunc *)MnuZoomTransitionDraw, NULL, 250},
-    /* OBT_SAVE_SCREEN_ITEM */ {(ObjectInitFunc *)SaveScreenItemInit, (ObjectFunc *)SaveScreenItemDoit, (ObjectFunc *)SaveScreenItemDraw, NULL, 250},
+    /* OBT_MENU_TV_ROOM */ {MnuZoomTransitionInit, MnuZoomTransitionDoit, MnuZoomTransitionDraw, NULL, 250},
+    /* OBT_SAVE_SCREEN_ITEM */ {SaveScreenItemInit, SaveScreenItemDoit, SaveScreenItemDraw, NULL, 250},
     /* 111 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH9},
-    /* OBT_EXIT_TV */ {ScriptObjInit, ScriptObjDoit, (ObjectFunc *)PortalDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
+    /* OBT_EXIT_TV */ {ScriptObjInit, ScriptObjDoit, PortalDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
     /* 113 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_REMOTE */ {(ObjectInitFunc *)RemoteInit, (ObjectFunc *)RemoteDoit, (ObjectFunc *)RemoteDraw, (ObjectClidFunc *)RemoteClid, 250, OB_CLD_TOUCH6},
-    /* OBT_PORTAL_DOOR */ {(ObjectInitFunc *)PortalDoorInit, ScriptObjDoit, (ObjectFunc *)PortalDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
+    /* OBT_REMOTE */ {RemoteInit, RemoteDoit, RemoteDraw, RemoteClid, 250, OB_CLD_TOUCH6},
+    /* OBT_PORTAL_DOOR */ {PortalDoorInit, ScriptObjDoit, PortalDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
     /* OBT_CAMERA_SWITCH */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_VIDEO_TAPE */ {(ObjectInitFunc *)VideoTapeInit, (ObjectFunc *)VideoTapeDoit, (ObjectFunc *)VideoTapeDraw, HeldRemoteClid, 250, OB_CLD_TOUCH6},
+    /* OBT_VIDEO_TAPE */ {VideoTapeInit, VideoTapeDoit, VideoTapeDraw, HeldRemoteClid, 250, OB_CLD_TOUCH6},
     /* 118 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_BASKET */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
-    /* OBT_PLATFORM_PATH */ {(ObjectInitFunc *)PlatformPathInit, (ObjectFunc *)PlatformPathDoit, (ObjectFunc *)PlatformPathDraw, (ObjectClidFunc *)PlatformPathClid, 250, OB_CLD_PLATFORM},
-    /* OBT_HAZARD_PATH */ {(ObjectInitFunc *)HazardPathInit, (ObjectFunc *)HazardPathDoit, (ObjectFunc *)HazardPathDraw, (ObjectClidFunc *)HazardPathClid, 250, OB_CLD_HAZARD},
-    /* OBT_SAVE_SCREEN_PANEL */ {(ObjectInitFunc *)SaveScreenPanelInit, (ObjectFunc *)SaveScreenPanelDoit, (ObjectFunc *)SaveScreenPanelDraw, NULL, 250},
-    /* OBT_MENU_FONT */ {(ObjectInitFunc *)MenuItemInit, (ObjectFunc *)MenuItemDoit, (ObjectFunc *)MNU_DrawTextObject, NULL, 250},
+    /* OBT_PLATFORM_PATH */ {PlatformPathInit, PlatformPathDoit, PlatformPathDraw, PlatformPathClid, 250, OB_CLD_PLATFORM},
+    /* OBT_HAZARD_PATH */ {HazardPathInit, HazardPathDoit, HazardPathDraw, HazardPathClid, 250, OB_CLD_HAZARD},
+    /* OBT_SAVE_SCREEN_PANEL */ {SaveScreenPanelInit, SaveScreenPanelDoit, SaveScreenPanelDraw, NULL, 250},
+    /* OBT_MENU_FONT */ {MenuItemInit, MenuItemDoit, MNU_DrawTextObject, NULL, 250},
     /* OBT_FALLING_ANVIL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 125 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 126 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_CRUMBLING_LEDGE */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
     /* OBT_CRUMBLING_CARROT */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
-    /* OBT_CARTOON_DOOR */ {(ObjectInitFunc *)PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
+    /* OBT_CARTOON_DOOR */ {PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 130 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 131 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 132 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
@@ -3006,40 +2934,40 @@ GXObjectData aObjectTypeTable[401] = {
     /* 203 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_SATELLITE_DISH */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 205 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
-    /* OBT_CAMERA_STOP */ {(ObjectInitFunc *)CamStopInit, CamStopDoit, NULL, NULL, 250},
+    /* OBT_CAMERA_STOP */ {CamStopInit, CamStopDoit, NULL, NULL, 250},
     /* 207 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_SKULL_LOG */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
     /* OBT_LOG */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
-    /* 210 */ {(ObjectInitFunc *)PortalDoorInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_CLD_OBJECT},
+    /* 210 */ {PortalDoorInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_CLD_OBJECT},
     /* OBT_FART_CLOUD */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_OPTIONS_SCREEN */ {(ObjectInitFunc *)OptionsScreenInit, (ObjectFunc *)OptionsScreenDoit, (ObjectFunc *)OptionsScreenDraw, NULL, 250},
+    /* OBT_OPTIONS_SCREEN */ {OptionsScreenInit, OptionsScreenDoit, OptionsScreenDraw, NULL, 250},
     /* 213 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_HUD */ {(ObjectInitFunc *)GOB_InitHud, NULL, GOB_DrawHud, NULL, 250},
-    /* OBT_SCORE_POPUP */ {(ObjectInitFunc *)ScorePopupInit, NULL, (ObjectFunc *)ScorePopupDraw, NULL, 250},
+    /* OBT_HUD */ {GOB_InitHud, NULL, GOB_DrawHud, NULL, 250},
+    /* OBT_SCORE_POPUP */ {ScorePopupInit, NULL, ScorePopupDraw, NULL, 250},
     /* 216 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 217 */ {NULL, NULL, NULL, NULL, 250, OB_CLD_OBJECT},
-    /* OBT_PLATFORM_SINE */ {(ObjectInitFunc *)SineMoveInit, (ObjectFunc *)SineMoveDoit, (ObjectFunc *)PlatformPathDraw, (ObjectClidFunc *)PlatformPathClid, 250, OB_CLD_PLATFORM},
-    /* OBT_HAZARD_SINE */ {(ObjectInitFunc *)SineMoveInit, (ObjectFunc *)SineMoveDoit, (ObjectFunc *)HazardPathDraw, (ObjectClidFunc *)HazardPathClid, 250, OB_CLD_HAZARD},
-    /* OBT_MAP_TV */ {(ObjectInitFunc *)MapTvInit, (ObjectFunc *)MapTvDoit, (ObjectFunc *)MapTvDraw, NULL, 250},
+    /* OBT_PLATFORM_SINE */ {SineMoveInit, SineMoveDoit, PlatformPathDraw, PlatformPathClid, 250, OB_CLD_PLATFORM},
+    /* OBT_HAZARD_SINE */ {SineMoveInit, SineMoveDoit, HazardPathDraw, HazardPathClid, 250, OB_CLD_HAZARD},
+    /* OBT_MAP_TV */ {MapTvInit, MapTvDoit, MapTvDraw, NULL, 250},
     /* OBT_MAP_NODE */ {NULL, NULL, NULL, NULL, 250},
     /* OBT_MUSIC_NOTE */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_CLD_PLATFORM},
-    /* OBT_MAP_PLAYER */ {(ObjectInitFunc *)MapPlayerInit, (ObjectFunc *)MapPlayerDoit, (ObjectFunc *)MapPlayerDraw, (ObjectClidFunc *)MapPlayerClid, 250, OB_CLD_PLAYER},
+    /* OBT_MAP_PLAYER */ {MapPlayerInit, MapPlayerDoit, MapPlayerDraw, MapPlayerClid, 250, OB_CLD_PLAYER},
     /* OBT_MAP_CROW */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 225 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_MAP_ZOMBIE_HAND */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 227 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
     /* OBT_TOXIC_TURTLE */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_REZ_BOSS */ {(ObjectInitFunc *)RezBossInit, (ObjectFunc *)RezBossDoit, (ObjectFunc *)RezBossDraw, (ObjectClidFunc *)RezBossClid, 250, OB_INIT_ON_REMOVE | OB_CLD_OBJECT | OB_LAYER(5)},
+    /* OBT_REZ_BOSS */ {RezBossInit, RezBossDoit, RezBossDraw, RezBossClid, 250, OB_INIT_ON_REMOVE | OB_CLD_OBJECT | OB_LAYER(5)},
     /* OBT_REZ_ARENA_PART */ {NULL, NULL, RezArenaPartDraw, NULL, 250},
-    /* OBT_REZ_ARENA_MONITOR */ {(ObjectInitFunc *)RezArenaMonitorInit, (ObjectFunc *)RezArenaMonitorDoit, (ObjectFunc *)RezArenaMonitorDraw, NULL, 250},
-    /* OBT_REZ_ARENA_TV */ {ScriptObjInit, (ObjectFunc *)RezArenaTvDoit, (ObjectFunc *)RezArenaTvDraw, (ObjectClidFunc *)PlatformClid, 250, OB_CLD_PLATFORM},
-    /* OBT_ZOOM_CAMERA */ {(ObjectInitFunc *)ZoomCamInit, (ObjectFunc *)ZoomCamDoit, NULL, NULL, 250},
-    /* OBT_REZ_ARENA_TURRET */ {(ObjectInitFunc *)RezArenaTurretInit, (ObjectFunc *)RezArenaTurretDoit, RezArenaPartDraw, (ObjectClidFunc *)RezArenaTurretClid, 250, OB_CLD_OBJECT},
+    /* OBT_REZ_ARENA_MONITOR */ {RezArenaMonitorInit, RezArenaMonitorDoit, RezArenaMonitorDraw, NULL, 250},
+    /* OBT_REZ_ARENA_TV */ {ScriptObjInit, RezArenaTvDoit, RezArenaTvDraw, PlatformClid, 250, OB_CLD_PLATFORM},
+    /* OBT_ZOOM_CAMERA */ {ZoomCamInit, ZoomCamDoit, NULL, NULL, 250},
+    /* OBT_REZ_ARENA_TURRET */ {RezArenaTurretInit, RezArenaTurretDoit, RezArenaPartDraw, RezArenaTurretClid, 250, OB_CLD_OBJECT},
     /* OBT_STONE_BUTTON */ {ScriptPathObjInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_CLD_PLATFORM},
     /* 236 */ {ScriptObjInit, ScriptObjDoit, NULL, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_WATER_SPLASH */ {(ObjectInitFunc *)SharedLoadDataInit, NULL, NULL, ScriptPlatformClid, 250},
+    /* OBT_WATER_SPLASH */ {SharedLoadDataInit, NULL, NULL, ScriptPlatformClid, 250},
     /* OBT_LITTLE_GULP */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_AUTOSCROLL_TRIGGER */ {NULL, NULL, (ObjectFunc *)AutoscrollTriggerDoit, NULL, 250},
+    /* OBT_AUTOSCROLL_TRIGGER */ {NULL, NULL, AutoscrollTriggerDoit, NULL, 250},
     /* 240 */ {Obj240Init, Obj240Doit, Obj240Draw, NULL, 250},
     /* OBT_MAP_PARROT */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_MAP_CLOUD_1 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
@@ -3056,13 +2984,13 @@ GXObjectData aObjectTypeTable[401] = {
     /* 253 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_BOUNCY_SOFA */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
     /* OBT_MOON_PLATFORM */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_TALLY_REMOTE */ {(ObjectInitFunc *)TallyInit, (ObjectFunc *)TallyDoit, (ObjectFunc *)TallyDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_CHECKPOINT_CAMERA */ {(ObjectInitFunc *)CameraDoorInit, (ObjectFunc *)CameraDoorDoit, (ObjectFunc *)CameraDoorDraw, (ObjectClidFunc *)CameraDoorClid, 250, OB_CLD_TOUCH9},
-    /* OBT_MORPHINA */ {(ObjectInitFunc *)MorphinaInit, (ObjectFunc *)MorphinaDoit, (ObjectFunc *)MorphinaDraw, (ObjectClidFunc *)MorphinaClid, 250, OB_INIT_ON_REMOVE | OB_CLD_OBJECT},
-    /* OBT_SKULL_WHEEL */ {(ObjectInitFunc *)SkullWheelInit, (ObjectFunc *)SkullWheelDoit, (ObjectFunc *)SkullWheelDraw, NULL, 250, OB_INIT_ON_REMOVE},
+    /* OBT_TALLY_REMOTE */ {TallyInit, TallyDoit, TallyDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
+    /* OBT_CHECKPOINT_CAMERA */ {CameraDoorInit, CameraDoorDoit, CameraDoorDraw, CameraDoorClid, 250, OB_CLD_TOUCH9},
+    /* OBT_MORPHINA */ {MorphinaInit, MorphinaDoit, MorphinaDraw, MorphinaClid, 250, OB_INIT_ON_REMOVE | OB_CLD_OBJECT},
+    /* OBT_SKULL_WHEEL */ {SkullWheelInit, SkullWheelDoit, SkullWheelDraw, NULL, 250, OB_INIT_ON_REMOVE},
     /* 260 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_CYAN_SKULL */ {(ObjectInitFunc *)CyanSkullInit, (ObjectFunc *)CyanSkullDoit, (ObjectFunc *)CyanSkullDraw, (ObjectClidFunc *)CyanSkullClid, 250, OB_CLD_OBJECT},
-    /* OBT_MAP_SCENERY */ {(ObjectInitFunc *)MapSceneryInit, (ObjectFunc *)MapSceneryDoit, (ObjectFunc *)MapSceneryDraw, NULL, 250},
+    /* OBT_CYAN_SKULL */ {CyanSkullInit, CyanSkullDoit, CyanSkullDraw, CyanSkullClid, 250, OB_CLD_OBJECT},
+    /* OBT_MAP_SCENERY */ {MapSceneryInit, MapSceneryDoit, MapSceneryDraw, NULL, 250},
     /* OBT_MAP_SPARK */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_MAP_SCREENS */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_MAP_LIGHT_BEAM */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
@@ -3070,24 +2998,24 @@ GXObjectData aObjectTypeTable[401] = {
     /* 267 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_MAP_RADAR_HORN */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_MAP_CONVEYOR */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_MAP_TV_PICTURE */ {(ObjectInitFunc *)MapTvPictureInit, (ObjectFunc *)MapTvPictureDoit, (ObjectFunc *)MapTvPictureDraw, NULL, 250},
-    /* OBT_SUCTION_TUBE */ {(ObjectInitFunc *)SuctionTubeInit, (ObjectFunc *)SuctionTubeDoit, (ObjectFunc *)SuctionTubeDraw, (ObjectClidFunc *)SuctionTubeClid, 250, OB_CLD_TOUCH6},
+    /* OBT_MAP_TV_PICTURE */ {MapTvPictureInit, MapTvPictureDoit, MapTvPictureDraw, NULL, 250},
+    /* OBT_SUCTION_TUBE */ {SuctionTubeInit, SuctionTubeDoit, SuctionTubeDraw, SuctionTubeClid, 250, OB_CLD_TOUCH6},
     /* OBT_LEAVES */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, NULL, 250},
     /* OBT_MAP_CITY */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_DIGITIZED_MAN */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 275 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 276 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_BRICK_WALL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
-    /* OBT_STATIC_PANEL */ {(ObjectInitFunc *)StaticPanelInit, (ObjectFunc *)StaticPanelDoit, (ObjectFunc *)StaticPanelDraw, NULL, 250},
+    /* OBT_STATIC_PANEL */ {StaticPanelInit, StaticPanelDoit, StaticPanelDraw, NULL, 250},
     /* OBT_MAP_DECO_279 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_MAP_RADAR */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_MAP_BACKGROUND */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 282 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_HOT_GARG_OIL */ {ScriptPathObjInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_BUMPER_FLASH */ {(ObjectInitFunc *)BumperFlashInit, (ObjectFunc *)BumperFlashDoit, NULL, NULL, 250},
+    /* OBT_BUMPER_FLASH */ {BumperFlashInit, BumperFlashDoit, NULL, NULL, 250},
     /* 285 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_ONE_EYE_WILLIE_PATH */ {ScriptPathObjInit, ScriptPathObjDoit, ScriptObjDraw, ScriptPlatformClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT_PLAT},
-    /* OBT_RAIN */ {(ObjectInitFunc *)RainInit, (ObjectFunc *)RainDoit, (ObjectFunc *)RainDraw, NULL, 250},
+    /* OBT_RAIN */ {RainInit, RainDoit, RainDraw, NULL, 250},
     /* 288 */ {Obj288Init, Obj288Doit, Obj288Draw, NULL, 250},
     /* 289 */ {Obj289Init, Obj289Doit, Obj289Draw, NULL, 250},
     /* 290 */ {Obj290Init, Obj290Doit, Obj290Draw, NULL, 250},
@@ -3104,24 +3032,24 @@ GXObjectData aObjectTypeTable[401] = {
     /* 301 */ {NULL, NULL, NULL, NULL, 250, OB_EDIBLE | OB_CLD_PICKUP},
     /* OBT_PLAYER_ATTACK_BOX */ {NULL, NULL, NULL, HitboxClid, 250, OB_CLD_PLAYER},
     /* OBT_PLAYER_ALT_BOX */ {NULL, NULL, NULL, AltHitboxClid, 250, OB_CLD_PLAYER},
-    /* OBT_PU_HEALTH */ {(ObjectInitFunc *)PowerUpInit, (ObjectFunc *)PowerUpDoit, (ObjectFunc *)PowerUpDraw, (ObjectClidFunc *)PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
-    /* OBT_LIGHTNING */ {LightningInit, (ObjectFunc *)LightningDoit, LightningDraw, NULL, 250},
+    /* OBT_PU_HEALTH */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_EDIBLE | OB_CLD_PICKUP},
+    /* OBT_LIGHTNING */ {LightningInit, LightningDoit, LightningDraw, NULL, 250},
     /* OBT_FLAME */ {FlameInit, FlameDoit, FlameDraw, NULL, 250, OB_INIT_ON_REMOVE},
-    /* OBT_RED_PULSE */ {(ObjectInitFunc *)RedPulseInit, (ObjectFunc *)RedPulseDoit, (ObjectFunc *)RedPulseDraw, NULL, 250, OB_INIT_ON_REMOVE},
+    /* OBT_RED_PULSE */ {RedPulseInit, RedPulseDoit, RedPulseDraw, NULL, 250, OB_INIT_ON_REMOVE},
     /* 308 */ {Obj308Init, Obj308Doit, Obj308Draw, NULL, 250},
     /* OBT_STATIC_CRACK */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, NULL, 250},
     /* 310 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_GOLDEN_FLY */ {(ObjectInitFunc *)GoldenFlyInit, (ObjectFunc *)GoldenFlyDoit, (ObjectFunc *)GoldenFlyDraw, (ObjectClidFunc *)CollectFlyClid, 250, OB_CLD_TOUCH9},
+    /* OBT_GOLDEN_FLY */ {GoldenFlyInit, GoldenFlyDoit, GoldenFlyDraw, CollectFlyClid, 250, OB_CLD_TOUCH9},
     /* OBT_REZ_DOME */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_REZ_DOME_EXPLODING */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_GLASS_PANEL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
-    /* OBT_SUN_SNAKE */ {(ObjectInitFunc *)SunSnakeInit, (ObjectFunc *)SunSnakeDoit, (ObjectFunc *)SunSnakeDraw, (ObjectClidFunc *)SunSnakeClid, 250, OB_CLD_OBJECT},
+    /* OBT_SUN_SNAKE */ {SunSnakeInit, SunSnakeDoit, SunSnakeDraw, SunSnakeClid, 250, OB_CLD_OBJECT},
     /* OBT_COCO_KONG_BOSS */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* OBT_BOSS_BOULDER */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT_PLAT},
     /* 318 */ {NULL, NULL, NULL, NULL, 250},
     /* OBT_WASTEWATER_TAP */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250},
     /* OBT_WASTEWATER_POURING */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250},
-    /* OBT_BONUS_CLOCK */ {(ObjectInitFunc *)BonusClockInit, (ObjectFunc *)BonusClockDoit, BonusClockDraw, BonusClockClid, 250, OB_INIT_ON_REMOVE},
+    /* OBT_BONUS_CLOCK */ {BonusClockInit, BonusClockDoit, BonusClockDraw, BonusClockClid, 250, OB_INIT_ON_REMOVE},
     /* OBT_BONUS_CONTROLLER */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250},
     /* OBT_YELLOW_BARREL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
     /* OBT_SILVER_FLY */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PICKUP},
@@ -3152,7 +3080,7 @@ GXObjectData aObjectTypeTable[401] = {
     /* 349 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 350 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 351 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_HINT_BOX */ {(ObjectInitFunc *)MsgBoxInit, (ObjectFunc *)MsgBoxDoit, (ObjectFunc *)MsgBoxDraw, (ObjectClidFunc *)MsgBoxClid, 250, OB_CLD_TOUCH9},
+    /* OBT_HINT_BOX */ {MsgBoxInit, MsgBoxDoit, MsgBoxDraw, MsgBoxClid, 250, OB_CLD_TOUCH9},
     /* OBT_LOADING_L101 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 354 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 355 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
@@ -3169,10 +3097,10 @@ GXObjectData aObjectTypeTable[401] = {
     /* OBT_SOUND_REZ */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_SOUND_JUNGLE */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* 368 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
-    /* OBT_BREATH_4 */ {(ObjectInitFunc *)Breath369Init, (ObjectFunc *)Breath369Doit, (ObjectFunc *)Breath369Draw, (ObjectClidFunc *)Breath369Clid, 250, OB_CLD_BREATH},
-    /* OBT_VOICE_CONTROL */ {(ObjectInitFunc *)VoiceControlInit, NULL, NULL, NULL, 250},
-    /* OBT_PERSP_BLOCK */ {(ObjectInitFunc *)PerspBlockInit, (ObjectFunc *)PerspBlockDoit, (ObjectFunc *)PerspBlockDraw, (ObjectClidFunc *)PerspBlockClid, 250, OB_CLD_PLATFORM},
-    /* OBT_INTRO_DISTANCE */ {(ObjectInitFunc *)IntroDistanceInit, NULL, NULL, NULL, 250},
+    /* OBT_BREATH_4 */ {Breath369Init, Breath369Doit, Breath369Draw, Breath369Clid, 250, OB_CLD_BREATH},
+    /* OBT_VOICE_CONTROL */ {VoiceControlInit, NULL, NULL, NULL, 250},
+    /* OBT_PERSP_BLOCK */ {PerspBlockInit, PerspBlockDoit, PerspBlockDraw, PerspBlockClid, 250, OB_CLD_PLATFORM},
+    /* OBT_INTRO_DISTANCE */ {IntroDistanceInit, NULL, NULL, NULL, 250},
     /* OBT_CREDITS_FONT */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, NULL, 250},
     /* OBT_CREDITS_CONTROLLER */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS},
     /* 375 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS},
@@ -3189,7 +3117,7 @@ GXObjectData aObjectTypeTable[401] = {
     /* OBT_PLACEHOLDER_386 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_FLATULATOR */ {ScriptObjInit, ScriptObjDoit, FlatulatorDraw, ScriptObjClid, 250, OB_CLD_OBJECT_PLAT},
     /* OBT_ROPE_ANVIL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_PLATFORM},
-    /* OBT_PORTAL_DOOR_2 */ {(ObjectInitFunc *)PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
+    /* OBT_PORTAL_DOOR_2 */ {PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
     /* OBT_LOADING_L136 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_LOADING_L140 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
     /* OBT_LOADING_L143 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
@@ -3202,10 +3130,9 @@ GXObjectData aObjectTypeTable[401] = {
     /* 399 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
     /* 400 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT}
 }; /* 0x45CA38 */
-char szErrLoadTooBig[58] = "ERROR: Attempt to load '%ld' bytes into area '%ld' bytes\n"; /* 0x45EFD0 */
 ScriptEventTest *apfnScriptEvents[27] = {
     NULL,
-    (ScriptEventTest *)SCRIPT_EventGxHit,
+    SCRIPT_EventGxHit,
     SCRIPT_EventHitRight,
     SCRIPT_EventHitLeft,
     SCRIPT_EventHitGround,
@@ -3217,20 +3144,20 @@ ScriptEventTest *apfnScriptEvents[27] = {
     SCRIPT_Event45Left,
     SCRIPT_EventPCall,
     SCRIPT_EventHitCeiling,
-    (ScriptEventTest *)SCRIPT_EventHitGx,
+    SCRIPT_EventHitGx,
     SCRIPT_EventTopWall,
     SCRIPT_EventGotSpit,
-    (ScriptEventTest *)SCRIPT_EventHitPlat,
+    SCRIPT_EventHitPlat,
     SCRIPT_EventEndPath,
-    (ScriptEventTest *)SCRIPT_EventWhacked,
-    (ScriptEventTest *)SCRIPT_EventHitMonster,
+    SCRIPT_EventWhacked,
+    SCRIPT_EventHitMonster,
     SCRIPT_EventHitContour,
     SCRIPT_EventContourGone,
     SCRIPT_EventFlamed,
     SCRIPT_EventButtonPressed,
     SCRIPT_EventVoiceFinished,
     SCRIPT_EventWallBreak,
-    (ScriptEventTest *)SCRIPT_EventRemoved
+    SCRIPT_EventRemoved
 }; /* 0x45F00C */
 int aiTableAngles[289] = {
     96, 99, 102, 105, 109, 113, 118, 123, 128, 133, 138, 143, 147, 151, 154, 157, 160, 93, 96, 99, 103, 107,
@@ -3305,7 +3232,11 @@ uint aPixcBrightness[32] = {
     0xffffff, 0x808080
 }; /* 0x460048 */
 short u16StaticVramColW; /* 0x4600C8 */
-StaticNoiseImage oStaticNoise = {{{0, 0, 0, 0, 128, 0, -1}, {{28, 64, 32}}}}; /* 0x460258 */
+ushort auStaticNoisePixels[NOISE_WIDTH / 4 * NOISE_HEIGHT]; /* 0x460274 */
+static CD_IMAGEPART oStaticNoisePart = {0, NOISE_WIDTH, NOISE_HEIGHT, 0, 0};
+CD_UIMAGE oStaticNoise = {
+    {0, 0, 0, 0, 128, 0, NOT_CACHED}, 1, &oStaticNoisePart, (byte *)auStaticNoisePixels, sizeof(auStaticNoisePixels)
+}; /* 0x460258 */
 char bStaticNoise; /* 0x460674 */
 uint uBackgroundRgb = 0xffffffff; /* 0x460678 */
 char bFramePresented; /* 0x46067C */
@@ -3328,7 +3259,6 @@ ushort *apStaticPalettes[3] = {
 }; /* 0x460700 */
 uint uStaticNoiseSeed = 100001; /* 0x46070C */
 DrawTexInfo *pTileTexInfo; /* 0x460E08 */
-char szFmtResolvedTo[5] = " %x\n"; /* 0x460EA0 */
 int uWipeColour = 1024; /* 0x460F48 */
 int iWipeEase = 4; /* 0x460F4C */
 int uShrinkColour = 1024; /* 0x460F50 */
@@ -3356,40 +3286,12 @@ SprtFunc *apfnDrawSprtSemi[4] = {
     NULL
 }; /* 0x4610E8 */
 int iMusicTrack; /* 0x4626A0 */
-int *pAviDone; /* 0x4626A4 */
-MCIDEVICEID uAviDeviceId; /* 0x4626A8 */
-int bAviPaused; /* 0x4626AC */
-int nAviTimeLeftMs; /* 0x4626B0 */
-int nJoyPollTicks; /* 0x4626B4 */
-HKEY hDesktopKey; /* 0x4626B8 */
-uint idVblankTimer; /* 0x4626BC */
-int bPowerSettingsChanged; /* 0x4626C0 */
-WNDPROC pfnOldEditProc; /* 0x4626C8 */
-WNDPROC pfnOldVolumeWedgeProc; /* 0x4626D0 */
-HWND hSettingsPage; /* 0x4626D8 */
-int nDirLastPart; /* 0x4626E4 */
 uint uFrameVblankCount; /* 0x4626EC */
 int iLevelStartGameMode; /* 0x4626F0 */
 int bSceneUninitialized; /* 0x4626F4 */
-void *pGXDataFile; /* 0x4626F8 */
 int nObjIntroListsCnt; /* 0x4626FC */
 int bGXDataLoading; /* 0x462700 */
-void *PTR32 *ppGXDataBlocks; /* 0x462704 */
-void *pBlockMemA; /* 0x462708 */
-void *pBlockMemB; /* 0x46270C */
-int iFreeBlockHead; /* 0x462710 */
-int nBlockLoads; /* 0x462714 */
-int bBlockSupportOpened; /* 0x462718 */
-void **apFreeBlocks; /* 0x46271C */
-int nBlockReads; /* 0x462720 */
-int iBlockLoadClose; /* 0x462724 */
-int iBlockLoadTail; /* 0x462728 */
-int iBlockReadHead; /* 0x46272C */
-int iBlockLoadCur; /* 0x462730 */
-int iFreeBlockTail; /* 0x462734 */
-int iBlockReadTail; /* 0x462738 */
-BlockRead aBlockReads[9]; /* 0x462740 */
-BlockLoad aBlockLoads[10]; /* 0x462A58 */
+LevelPart *pGXDataPart; /* 0x462704 */
 int iTallyUnusedAnim; /* 0x462C60 */
 int iTallyUnusedXVel; /* 0x462C64 */
 int nOptionsVoiceTimer; /* 0x462C68 */
@@ -3440,14 +3342,14 @@ int iFaceSpinAngle; /* 0x462E80 */
 GXObject *pAttackHitbox0; /* 0x462E84 */
 GXObject *pAttackHitbox1; /* 0x462E88 */
 int iSwirlFrame; /* 0x462E8C */
-Plut256 oBreathPlut; /* 0x462E90 */
+ushort auBreathPlut[PLUT_HEADER + 256]; /* 0x462E90 */
 int aiGhostYScale[8]; /* 0x463098 */
 int aiGhostXScale[8]; /* 0x4630B8 */
 GXObject *pAltHitbox0; /* 0x4630D8 */
 GXObject *pAltHitbox1; /* 0x4630DC */
-Plut256 oSphereFrontPlut; /* 0x4630E0 */
+ushort auSphereFrontPlut[PLUT_HEADER + 256]; /* 0x4630E0 */
 int nPlayerPuffs; /* 0x4632E4 */
-Plut256 oSphereBackPlut; /* 0x4632E8 */
+ushort auSphereBackPlut[PLUT_HEADER + 256]; /* 0x4632E8 */
 int aiGhostAngle[8]; /* 0x4634F0 */
 int aiGhostFrameGroup[8]; /* 0x463510 */
 int aiGhostY[8]; /* 0x463530 */
@@ -3480,13 +3382,9 @@ ListType alstCloByClass[12]; /* 0x463698 */
 ListType lstInactiveCollisionObjs; /* 0x463728 */
 int nCldNormalChecks; /* 0x463734 */
 int nCldFunkyAngleChecks; /* 0x463738 */
-M1TileAnim *apTileAnims[64]; /* 0x463740 */
-int bLoadFilePending; /* 0x463840 */
+M1TileAnims aTileAnims[64]; /* 0x463740 */
 int iLevelLoadStep; /* 0x463844 */
-AsyncLoad demoLoad; /* 0x463848 */
 E_LEVEL iLoadingLevel = LV_GRAVE1; /* 0x4638A4 */
-void *PTR32 *ppLoadFileBlocks; /* 0x4638A8 */
-void *pLoadFileData; /* 0x4638AC */
 int iVoiceLoadingSituation; /* 0x4638B0 */
 int nVoiceCandidates; /* 0x4638B4 */
 int iVoiceBuffer; /* 0x4638B8 */
@@ -3502,9 +3400,8 @@ int iVoiceSituation; /* 0x4639DC */
 Controller aControllers[2]; /* 0x4639E0 */
 Controller *pControllersUnused; /* 0x463A28 */
 int bIdleAnimsLoading; /* 0x463A2C */
-void *pIdleAnimsFile; /* 0x463A30 */
 int iIdleAnimsPart; /* 0x463A34 */
-void *PTR32 *ppIdleAnimsBlocks; /* 0x463A38 */
+LevelPart *pIdleAnimsPart; /* 0x463A38 */
 ParallaxSlot aParallaxSlots[8]; /* 0x463A40 */
 int iLevelSelectRow; /* 0x463AA0 */
 int iBreathSpread; /* 0x463AA4 */
@@ -3565,9 +3462,9 @@ int iZoomViewTop; /* 0x463F14 */
 int iZoomViewRight; /* 0x463F98 */
 int aZoomHistory[16]; /* 0x463FA0 */
 int bBreathHitWall; /* 0x463FE0 */
-Plut256 oBurnPlut; /* 0x463FE8 */
+ushort auPulsePlut[PLUT_HEADER + 16]; /* 0x464210 */
+ushort auBurnPlut[PLUT_HEADER + 256]; /* 0x463FE8 */
 GXAniScript RemovedScriptCtx; /* 0x4641F0 */
-Plut32 oPulsePlut; /* 0x464210 */
 GXAniScript EventScriptCtx; /* 0x464258 */
 int bScriptTraceEnabled; /* 0x464278 */
 GXAniScript ClidScriptCtx; /* 0x464280 */
@@ -3585,7 +3482,7 @@ int iScriptTemp; /* 0x4642C8 */
 int nRezOutsInARow; /* 0x4642D0 */
 uint uLastRezOutTime; /* 0x4642D4 */
 uint uRezStaticTime; /* 0x4642D8 */
-Plut256 oRezPlut; /* 0x4642E0 */
+ushort auRezPlut[PLUT_HEADER + 256]; /* 0x4642E0 */
 GXObject *apTurtleNeck[10]; /* 0x4644E8 */
 GXObject *pTurtle; /* 0x464510 */
 GXObject *pTurtleHead; /* 0x464518 */
@@ -3642,19 +3539,17 @@ int iSkullOffsetY; /* 0x464E1C */
 int bSkullsWaitForAim; /* 0x464E20 */
 int iMorphinaUnused; /* 0x464E24 */
 DrawCacheSlot lstClut16Slots; /* 0x464E28 */
-char bUnusedFrameBuilt; /* 0x464E3C */
-uint *pUnusedCelListA; /* 0x464E40 */
 VramUpload *pVramUploadQueue; /* 0x464E48 */
 DrawCacheSlot aClut256Slots[64]; /* 0x464E58 */
 DrawCacheSlot lstDrawCacheSlots; /* 0x465358 */
 DrawCacheSlot aClut16Slots[384]; /* 0x465370 */
-uchar bCelListBuffer; /* 0x467170 */
-uint aCelListA[2]; /* 0x467178 */
-uint aCelListB[2]; /* 0x467180 */
+int bCelListBuffer; /* 0x467170 */
+P_TAG aCelListA[2]; /* 0x467178 */
+P_TAG aCelListB[2]; /* 0x467180 */
 DrawCacheSlot aImageCacheSlots[660]; /* 0x467188 */
 DrawCacheSlot lstClut256Slots; /* 0x46A518 */
 char bNoBackground; /* 0x46A530 */
-void *pStaticNoisePlut; /* 0x46A534 */
+ushort *pStaticNoisePlut; /* 0x46A534 */
 DISPENV aDispEnv[2]; /* 0x46A560 */
 DRAWENV aDrawEnv[2]; /* 0x46A588 */
 int iFadeB; /* 0x46A640 */
@@ -3670,14 +3565,8 @@ uchar u8FontU; /* 0x46A664 */
 uchar u8FontV; /* 0x46A668 */
 ushort u16FontTPage; /* 0x46A66C */
 DrawTexInfo aTileTexInfo[700]; /* 0x46A678 */
-uint u32TileHiListA; /* 0x46BC58 */
-uint u32TileHiListB; /* 0x46BC5C */
-uint u32TileLoListB; /* 0x46BC60 */
-uint u32TileLoListA; /* 0x46BC64 */
-uint *pTileHiTailB; /* 0x46BC68 */
-uint *pTileHiTailA; /* 0x46BC6C */
-uint *pTileLoTailB; /* 0x46BC70 */
-uint *pTileLoTailA; /* 0x46BC74 */
+TileCelList tileHiList; /* 0x46BC58 */
+TileCelList tileLoList; /* 0x46BC64 */
 int nTileTexInfo; /* 0x46BC78 */
 uint cShrinkCel0[3]; /* 0x46BC80 */
 uint cShrinkCel1[3]; /* 0x46BC8C */
@@ -3691,114 +3580,28 @@ uint cWipeCel2[3]; /* 0x46BCE0 */
 uint cWipeCel3[3]; /* 0x46BCEC */
 int nObjTexInfo; /* 0x46BCF8 */
 DrawTexInfo aObjTexInfo[1000]; /* 0x46BD00 */
-uint aPrimBuffer[17500]; /* 0x46DC40 */
 uint uStaticPlutTime; /* 0x47EDB0 */
 int iSprtTintR; /* 0x47EDB4 */
 int bSprtTint; /* 0x47EDB8 */
 int iSprtTintG; /* 0x47EDBC */
 int iSprtTintB; /* 0x47EDC0 */
 char acCheatKeys[64]; /* 0x47EF30 */
-int nRIMPAllocCnt; /* 0x47EF70 */
-void *apRimpAllocs[32]; /* 0x47EF80 */
-HGLOBAL pIdleFileData; /* 0x47F000 */
-uint nFileHandles; /* 0x47F004 */
-HANDLE apFileHandles[8]; /* 0x47F010 */
-CDIO_Directory rootDirectory; /* 0x47F030 */
-int iDlgOldDisplayMode; /* 0x47F03C */
-int bDlgSfx; /* 0x47F040 */
-int nDlgVoiceVolume; /* 0x47F044 */
-int bDlgMusic; /* 0x47F048 */
-int nDlgMusicVolume; /* 0x47F04C */
-int iDlgJoystickId; /* 0x47F050 */
-STARTUPINFOA oJoyCplStartup; /* 0x47F060 */
-int bDlgVoice; /* 0x47F0A4 */
-int bDlgWindowSizeShown; /* 0x47F0A8 */
-int nDlgSfxVolume; /* 0x47F0AC */
-PROCESS_INFORMATION oJoyCplProcess; /* 0x47F0B0 */
-int iDlgDisplayMode; /* 0x47F0C0 */
-HBITMAP hDispBitmap8bit; /* 0x47F0C4 */
-HDC hMemoryDC; /* 0x47F0C8 */
-byte aRgb15To8Lut[32768]; /* 0x47F0D0 */
-HGDIOBJ hSelectedDispBitmap; /* 0x4870D0 */
-HBITMAP hDispBitmap16bit555; /* 0x4870D4 */
-BITMAPINFO256 bitmapInfo; /* 0x4870E0 */
-HBITMAP hDispBitmap16bit565; /* 0x487508 */
-HWND hVramWnd; /* 0x48750C */
-HDC hVramWndDC; /* 0x487510 */
-char szReadmeError[128]; /* 0x487520 */
-HWND hMainWindow; /* 0x4875A0 */
-uint uLaunchTime; /* 0x4875A4 */
-char szSoundPageTitle[32]; /* 0x4875B0 */
-char szDisplayPageTitle[32]; /* 0x4875D0 */
-char szKeyboardPageTitle[32]; /* 0x4875F0 */
-char szControllerPageTitle[32]; /* 0x487610 */
-char szSoundDeviceInUse[256]; /* 0x487630 */
-char szOptionsTitle[32]; /* 0x487730 */
-char szProductID[24]; /* 0x487750 */
-int nWindowFrameWidth; /* 0x487768 */
-DWORD uGameThreadId; /* 0x48776C */
-char szErrorText[256]; /* 0x487770 */
-char szErrNoBrowser[128]; /* 0x487970 */
-DWORD uSoundThreadId; /* 0x4879F0 */
-int bDebuggerEnabled; /* 0x4879F4 */
-double dVersion; /* 0x4879F8 */
-HANDLE hGameThread; /* 0x487A00 */
-int iWindowClientW; /* 0x487A04 */
-int iWindowClientH; /* 0x487A08 */
-CHAR szErrGexCouldNotOpenFile[128]; /* 0x487A10 */
-int nFramesPresented; /* 0x487A90 */
-HGDIOBJ hOldFont; /* 0x487A94 */
-int iShowFunctions; /* 0x487A98 */
-RTL_CRITICAL_SECTION csUnused; /* 0x487AA0 */
-HFONT hGraphicInitFont; /* 0x487AB8 */
-char szUnusedString12[128]; /* 0x487AC0 */
-CHAR sz60HzTimerErr[128]; /* 0x487B40 */
-int bIsVramWndOpen; /* 0x487BC0 */
-uint nJoyCenterX; /* 0x487BC4 */
-uint nJoyCenterY; /* 0x487BC8 */
-CHAR szDirectDrawRequired[128]; /* 0x487BD0 */
-int bIsWinNT; /* 0x487C50 */
-uint nJoyDeadZoneY; /* 0x487C54 */
-uint nJoyDeadZoneX; /* 0x487C58 */
-char szWindowTitle[128]; /* 0x487C60 */
-char szWindowClass[128]; /* 0x487CE0 */
-CHAR szErrMsgBuffer[126]; /* 0x487D60 */
-char szHelpFilePath[260]; /* 0x487DE0 */
-int bShowFps; /* 0x487EE4 */
-CHAR szRunLOADERErr[128]; /* 0x487EF0 */
 ushort *pDibBits; /* 0x487F70 */
-int bShowingErrorBox; /* 0x487F74 */
-HMENU hMainMenu; /* 0x487F78 */
-HDC hMainWindowDC; /* 0x487F7C */
-int iWindowLeft; /* 0x487F80 */
-int iWindowTop; /* 0x487F84 */
 int bGameActive; /* 0x487F88 */
-HANDLE hSoundThread; /* 0x487F8C */
-HINSTANCE hAppInstance; /* 0x487F90 */
-char szButtonNameFormat[32]; /* 0x487FA0 */
-int bJoystickRequested; /* 0x487FC0 */
-HBITMAP hDlgLogoBitmap; /* 0x487FC4 */
-WNDPROC pfnOldDlgLogoProc; /* 0x487FC8 */
-HPALETTE hDlgLogoPalette; /* 0x487FCC */
 char *pszPassword; /* 0x487FD0 */
-char cLastKey; /* 0x487FD4 */
-char *pResStringCursor; /* 0x487FD8 */
-int nResStringSpace; /* 0x487FDC */
+int iLastKey; /* 0x487FD4 */
 char *pszStart; /* 0x487FE0 */
 char *pszWRONG; /* 0x487FE4 */
-LPCSTR pszRestartConfirmation; /* 0x487FE8 */
+char *pszRestartConfirmation; /* 0x487FE8 */
 char *pszExit; /* 0x487FEC */
 char *pszUpDown; /* 0x487FF0 */
 char *pszGuideTurnOnTV; /* 0x487FF4 */
 int bTypingPassword; /* 0x487FF8 */
 char *pszCancel; /* 0x487FFC */
 char *pszEnterPassword; /* 0x488000 */
-HWND hJoyPollWindow; /* 0x488004 */
 char *pszDemo; /* 0x488008 */
-char cQueuedKey; /* 0x48800C */
-char acResStrings[8192]; /* 0x488010 */
 char *pszEnter; /* 0x48A010 */
-LPCSTR pszExitConfirmation; /* 0x48A014 */
+char *pszExitConfirmation; /* 0x48A014 */
 char *pszUsePassword; /* 0x48A018 */
 char *pszEsc; /* 0x48A01C */
 char *pszGuideControls; /* 0x48A020 */
@@ -3806,37 +3609,12 @@ char *pszPressAnyKey; /* 0x48A024 */
 char *pszGuideEnterLevel; /* 0x48A028 */
 char *pszPressJump; /* 0x48A02C */
 int iMusicVolume; /* 0x48A030 */
-int iStreamMusicRequest; /* 0x48A034 */
-int iMusicHalfToFill; /* 0x48A038 */
-int bStreamPauseRequest; /* 0x48A03C */
-IDirectSoundBuffer *pMusicBuffer; /* 0x48A040 */
-int iMusicVolumeSet; /* 0x48A044 */
-int bStreamThreadQuit; /* 0x48A048 */
-HANDLE hMusicFile; /* 0x48A04C */
-byte abMusicRing[65536]; /* 0x48A050 */
-int iMusicLoopOffset; /* 0x49A050 */
-int iStreamVoiceRequest; /* 0x49A054 */
-uint nMusicRingWrite; /* 0x49A058 */
-uint nMusicRingBytes; /* 0x49A05C */
-uint nMusicRingRead; /* 0x49A060 */
-int bStreamThreadActive; /* 0x49A064 */
-IDirectSoundBuffer *pVoiceBuffer; /* 0x49A068 */
-int iTestSound; /* 0x49A06C */
-IDirectSound *pDirectSound; /* 0x49A070 */
 int aiStreamVoiceFile[2]; /* 0x49A078 */
-byte abMusicResumeData[22050]; /* 0x49A080 */
 byte *apSfxData[281]; /* 0x49F6B0 */
-uint nMusicResumePos; /* 0x49FB14 */
 int iNextSfxBuffer; /* 0x49FB18 */
-int bSoundWasOn; /* 0x49FB1C */
 int iSfxVolume; /* 0x49FB20 */
-int bMusicWasOn; /* 0x49FB24 */
-IDirectSoundBuffer *pTestSoundBuffer; /* 0x49FB28 */
-IDirectSoundBuffer *apSfxBuffers[8]; /* 0x49FB30 */
 int iVoiceVolume; /* 0x49FB50 */
 byte *pSfxFile; /* 0x49FB54 */
-WINDOWPLACEMENT wndplBeforeFullscreen; /* 0x49FB60 */
-E_ColorMode eDesktopColorMode; /* 0x49FB8C */
 int iScriptFuncValue; /* 0x49FB90 */
 GXObject *pScriptCreator; /* 0x49FB94 */
 byte *pRezSequence; /* 0x49FB98 */
@@ -3960,11 +3738,10 @@ ListType alstActiveObjs[10]; /* 0x4A28A0 */
 int bSavedVoiceEnabled; /* 0x4A2918 */
 int bSavedSfxEnabled; /* 0x4A291C */
 int bSavedMusicEnabled; /* 0x4A2920 */
-int nFreeBlocks; /* 0x4A2924 */
 int iPreservedPlayerY; /* 0x4A2928 */
 int iPreservedPlayerX; /* 0x4A292C */
 int iCamWindowYUnused; /* 0x4A2930 */
-GXObjecTableEntry *paObjectLoadDataTable; /* 0x4A2934 */
+RM_Map *pObjectMap; /* 0x4A2934 */
 int iCamPlayerYOffset; /* 0x4A2938 */
 int iParallaxX; /* 0x4A293C */
 int iCameraShakeY; /* 0x4A2940 */
@@ -3993,7 +3770,6 @@ int abBonusEntered[7]; /* 0x4A29A0 */
 M1Level mainLevel; /* 0x4A29C0 */
 CDIO_Directory worldDirectory; /* 0x4A29F0 */
 int iPrevCameraX; /* 0x4A29FC */
-int iUnusedMusicHandle; /* 0x4A2A00 */
 int bCameraFollowEnabled; /* 0x4A2A04 */
 int iMusicPlaying; /* 0x4A2A08 */
 int bPlayingDemo; /* 0x4A2A0C */
@@ -4015,7 +3791,6 @@ E_LEVEL iPrevLevel = LV_GRAVE1; /* 0x4A2A74 */
 ObjectIntroTracker **apObjIntroLists; /* 0x4A2A78 */
 E_EXITTRANS eExitTransition = ET_TV_STATIC; /* 0x4A2A7C */
 int bQuitGame; /* 0x4A2A80 */
-int bGameThreadRunning; /* 0x4A2A84 */
 int iLevelRespawnMusic; /* 0x4A2A88 */
 byte bNewGameRequested; /* 0x4A2A8C */
 int iCameraShakeX; /* 0x4A2A90 */
@@ -4033,10 +3808,10 @@ int bParallaxEnabled; /* 0x4A2ACC */
 int bIntroducingObjectsDisabled; /* 0x4A2AD0 */
 GXLoadObject *pPlayerObjectLoadData; /* 0x4A2AD4 */
 int iVoiceSituationOverride; /* 0x4A2AD8 */
-uint *pPrimBufEnd; /* 0x4A2ADC */
-uint *pPrimBufStart; /* 0x4A2AE0 */
-uint *pPrimBufCursor; /* 0x4A2AE4 */
-M1Block *PTR32 *pDrawBlockList; /* 0x4A2AE8 */
+byte *pPrimBufEnd; /* 0x4A2ADC */
+byte *pPrimBufStart; /* 0x4A2AE0 */
+byte *pPrimBufCursor; /* 0x4A2AE4 */
+M1Block **pDrawBlockList; /* 0x4A2AE8 */
 int iTxtDrawY; /* 0x4A2AEC */
 int iTxtDrawX; /* 0x4A2AF0 */
 FONTType *pLoadedFontType; /* 0x4A2AF4 */
@@ -4047,10 +3822,10 @@ uint uFadeRgb; /* 0x4A2AFC */
 int bFading; /* 0x4A2B00 */
 int iStaticPalette; /* 0x4A2B04 */
 int iDisplayBuffer; /* 0x4A2B08 */
-uint *pBgCelTailA; /* 0x4A2B0C */
-uint *pBgCelTailB; /* 0x4A2B10 */
-uint *pCelListTailB; /* 0x4A2B14 */
-uint *pCelListTailA; /* 0x4A2B18 */
+P_TAG *pBgCelTailA; /* 0x4A2B0C */
+P_TAG *pBgCelTailB; /* 0x4A2B10 */
+P_TAG *pCelListTailB; /* 0x4A2B14 */
+P_TAG *pCelListTailA; /* 0x4A2B18 */
 VramUpload **pVramUploadTail; /* 0x4A2B1C */
 ushort u16LastTPage; /* 0x4A2B20 */
 uchar aColorModTable[1024]; /* 0x4A2B50 */

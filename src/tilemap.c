@@ -1,5 +1,13 @@
 #include "gex.h"
 
+static void RM_StartCelList(TileCelList *list)
+{
+    list->tcl_headA.next = NULL;
+    list->tcl_tailA = &list->tcl_headA;
+    list->tcl_headB.next = NULL;
+    list->tcl_tailB = &list->tcl_headB;
+}
+
 /* 0x43FB40
    Draws the visible map screens (256 x 256 pixels each), up to 3 x 2 */
 void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
@@ -19,14 +27,8 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     /* The picture in between shows the place of the camera before: the whole movement more on each side */
     marginX = min(camX, GEX_POS(abs(i16CamHalfDX) * 2));
     marginY = min(camY, GEX_POS(abs(i16CamHalfDY) * 2));
-    pTileLoTailA = &u32TileLoListA;
-    pTileHiTailA = &u32TileHiListA;
-    u32TileLoListA = PRIM_LIST_END;
-    u32TileHiListA = PRIM_LIST_END;
-    pTileLoTailB = &u32TileLoListB;
-    pTileHiTailB = &u32TileHiListB;
-    u32TileLoListB = PRIM_LIST_END;
-    u32TileHiListB = PRIM_LIST_END;
+    RM_StartCelList(&tileLoList);
+    RM_StartCelList(&tileHiList);
     firstCol = GEX_POS_SCREEN_INDEX(camX - marginX);
     firstRow = GEX_POS_SCREEN_INDEX(camY - marginY);
     nCols = min(map->rmp_screensAcross - firstCol, 3);
@@ -50,13 +52,13 @@ void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY)
     }
 }
 
-/* Appends a primitive to tile lists A and B */
-static void RM_LinkPrims(uint **ppTailA, uint **ppTailB, uint *tagA, uint *tagB)
+/* Appends a primitive to both lists */
+static void RM_LinkPrims(TileCelList *list, P_TAG *primA, P_TAG *primB)
 {
-    **ppTailA = PtrToUint(tagA);
-    *ppTailA = tagA;
-    **ppTailB = PtrToUint(tagB);
-    *ppTailB = tagB;
+    list->tcl_tailA->next = primA;
+    list->tcl_tailA = primA;
+    list->tcl_tailB->next = primB;
+    list->tcl_tailB = primB;
 }
 
 /* 0x43FCE0
@@ -72,8 +74,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
     SPRT *sprt;
     DR_MODE *mode;
     POLY_FT4 *poly;
-    uint **ppTailA;
-    uint **ppTailB;
+    TileCelList *list;
     ushort *pLastTPage;
     ushort aLastTPage[2]; /* of the low and the high list */
     ushort blockID;
@@ -139,7 +140,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 tileID = layer == 0 ? block->blk_tileID : block->blk_tile2ID;
                 tile = &tiles[TILE_NUMBER(tileID)];
                 image = tile->mt_image;
-                if (image == NULL || image->cdu_parts[0].cdp_dataOffset == 0 || image->cdu_image.cdi_xOffset < 0) {
+                if (image == NULL || image->cdu_nParts == 0 || image->cdu_image.cdi_xOffset < 0) {
                     continue;
                 }
                 part = &image->cdu_parts[0];
@@ -148,24 +149,22 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 texInfo = &pTileTexInfo[image->cdu_image.cdi_cacheSlot];
                 transparent = (tile->mt_pixc & PIXC_TRANSPARENT) != 0 ? PRIM_TRANSPARENT : 0;
                 if ((tileID & TILE_IN_FRONT) == 0) {
-                    ppTailA = &pTileLoTailA;
-                    ppTailB = &pTileLoTailB;
+                    list = &tileLoList;
                     pLastTPage = &aLastTPage[0];
                 }
                 else {
-                    ppTailA = &pTileHiTailA;
-                    ppTailB = &pTileHiTailB;
+                    list = &tileHiList;
                     pLastTPage = &aLastTPage[1];
                 }
                 /* 16-bit pictures have no palette */
                 clut = (image->cdu_image.cdi_flags & IMG_DEPTH_MASK) != TEX_16BIT ? DRAW_CacheClut(tile->mt_plut) : 0;
                 /* The copy for list B is moved by half of the camera movement */
                 if ((tileID & (ID_FLIP_X | ID_FLIP_Y)) == 0) {
-                    sprt = DRAW_AllocPrim(2 * PRIM_WORDS(SPRT));
-                    sprt->r0 = u8FadeR;
-                    sprt->g0 = u8FadeG;
-                    sprt->b0 = u8FadeB;
-                    sprt->code = PRIM_SPRT | transparent;
+                    sprt = DRAW_AllocPrim(2 * sizeof(SPRT));
+                    sprt->tag.r0 = u8FadeR;
+                    sprt->tag.g0 = u8FadeG;
+                    sprt->tag.b0 = u8FadeB;
+                    sprt->tag.code = PRIM_SPRT | transparent;
                     sprt->x0 = blockX + part->cdp_x;
                     sprt->y0 = blockY + part->cdp_y;
                     sprt->w = w;
@@ -179,12 +178,12 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                     if (*pLastTPage != texInfo->dti_tpage) {
                         /* Other texture page: a DR_MODE comes first */
                         *pLastTPage = texInfo->dti_tpage;
-                        mode = DRAW_AllocPrim(2 * PRIM_WORDS(DR_MODE));
+                        mode = DRAW_AllocPrim(2 * sizeof(DR_MODE));
                         SetDrawMode(mode, 0, 1, texInfo->dti_tpage);
                         mode[1] = mode[0];
-                        RM_LinkPrims(ppTailA, ppTailB, &mode[0].tag, &mode[1].tag);
+                        RM_LinkPrims(list, &mode[0].tag, &mode[1].tag);
                     }
-                    RM_LinkPrims(ppTailA, ppTailB, &sprt[0].tag, &sprt[1].tag);
+                    RM_LinkPrims(list, &sprt[0].tag, &sprt[1].tag);
                     continue;
                 }
                 /* Flipped: POLY_FT4 with mirrored corners */
@@ -204,11 +203,11 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                     top = blockY + part->cdp_y;
                     bottom = top + h;
                 }
-                poly = DRAW_AllocPrim(2 * PRIM_WORDS(POLY_FT4));
-                poly->r0 = u8FadeR;
-                poly->g0 = u8FadeG;
-                poly->b0 = u8FadeB;
-                poly->code = PRIM_POLY_FT4 | transparent;
+                poly = DRAW_AllocPrim(2 * sizeof(POLY_FT4));
+                poly->tag.r0 = u8FadeR;
+                poly->tag.g0 = u8FadeG;
+                poly->tag.b0 = u8FadeB;
+                poly->tag.code = PRIM_POLY_FT4 | transparent;
                 poly->tpage = texInfo->dti_tpage;
                 *pLastTPage = texInfo->dti_tpage;
                 poly->clut = clut;
@@ -216,7 +215,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
                 DRAW_SetPolyTexture(poly, texInfo->dti_u, texInfo->dti_v, texInfo->dti_u + w - 1,
                                     texInfo->dti_v + h - 1);
                 DRAW_CopyPoly(poly, i16CamHalfDX, i16CamHalfDY);
-                RM_LinkPrims(ppTailA, ppTailB, &poly[0].tag, &poly[1].tag);
+                RM_LinkPrims(list, &poly[0].tag, &poly[1].tag);
             }
         }
     }
@@ -224,7 +223,7 @@ void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y)
 
 /* 0x440430
    M1Block of map cell (x,y), no bounds check; empty cells return blocks[0] */
-M1Block *RM_GetBlockAt(RM_Map *map, M1Block *PTR32 *blocks, int x, int y)
+M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
 {
     RM_Screen *screen;
     ushort blockID;
@@ -250,6 +249,20 @@ ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
     return &screen->rms_Rows[GEX_POS_SCREEN_ROW_INDEX(y)].rmr_plots[GEX_POS_SCREEN_ROW_INDEX(x)];
 }
 
+/* Hangs tiles into the drawing lists */
+static void RM_LinkCelList(TileCelList *list)
+{
+    if (list->tcl_headA.next != NULL) {
+        pCelListTailA->next = list->tcl_headA.next;
+        pCelListTailA = list->tcl_tailA;
+    }
+    if (list->tcl_headB.next != NULL) {
+        pCelListTailB->next = list->tcl_headB.next;
+        pCelListTailB = list->tcl_tailB;
+    }
+    u16LastTPage = TPAGE_NONE;
+}
+
 /* 0x440510
    Hangs the tiles behind the objects into the cel lists
    [OFFICIAL_ALPHA] name verified against alpha 0x11120 (also a retail tracer name)
@@ -257,16 +270,7 @@ ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
    3DO retail (LaunchMe) address: 0x14C34 */
 void RM_LinkLoPriCels(void)
 {
-    if (u32TileLoListA != PRIM_LIST_END) {
-        /* Hangs the tiles drawn behind objects into the drawing list */
-        *pCelListTailA = u32TileLoListA;
-        pCelListTailA = pTileLoTailA;
-    }
-    if (u32TileLoListB != PRIM_LIST_END) {
-        *pCelListTailB = u32TileLoListB;
-        pCelListTailB = pTileLoTailB;
-    }
-    u16LastTPage = TPAGE_NONE;
+    RM_LinkCelList(&tileLoList);
 }
 
 /* 0x440560
@@ -276,68 +280,26 @@ void RM_LinkLoPriCels(void)
    3DO retail (LaunchMe) address: 0x14D54 */
 void RM_LinkHiPriCels(void)
 {
-    if (u32TileHiListA != PRIM_LIST_END) {
-        /* Hangs the tiles drawn in front of objects into the drawing list */
-        *pCelListTailA = u32TileHiListA;
-        pCelListTailA = pTileHiTailA;
-    }
-    if (u32TileHiListB != PRIM_LIST_END) {
-        *pCelListTailB = u32TileHiListB;
-        pCelListTailB = pTileHiTailB;
-    }
-    u16LastTPage = TPAGE_NONE;
+    RM_LinkCelList(&tileHiList);
 }
 
 /* 0x4405B0
    Uploads the tile textures (level part 2) to VRAM and frees the part. List of sets, each a list of TexCell */
-void RM_LoadTextures(void *PTR32 *blockList, uint rootPtr)
+void RM_LoadTextures(LevelPart *part)
 {
-    TexCell *PTR32 *PTR32 *sets;
-    TexCell *cell;
-    RectT rect;
+    uint setPos;
     int nCells;
-    int nUploaded;
     int set;
-    int i;
 
-    nCells = 0;
     DEBUG_Printf("Loaded Tile Texture data... Transferring...\n");
-    /* Turn all block pointers into addresses */
-    sets = BLOC_ResolvePtr(blockList, rootPtr);
-    for (set = 0; sets[set] != NULL; set++) {
-        DEBUG_Printf("Resolving tl %x to", sets[set]);
-        sets[set] = BLOC_ResolvePtr(blockList, (uint)sets[set]);
-        DEBUG_Printf(szFmtResolvedTo, sets[set]);
-        for (i = 0; sets[set][i] != NULL; i++) {
-            DEBUG_Printf("Resolving tile image %x to", sets[set][i]);
-            sets[set][i] = BLOC_ResolvePtr(blockList, (uint)sets[set][i]);
-            DEBUG_Printf(szFmtResolvedTo, sets[set][i]);
-            if (sets[set][i]->txc_width != 0) {
-                nCells++;
-            }
-        }
-    }
-    /* Upload each cell and store its place; empty cells (width 0) get no entry */
-    nUploaded = 0;
     pTileTexInfo = aTileTexInfo;
-    for (set = 0; sets[set] != NULL; set++) {
-        for (i = 0; (cell = sets[set][i]) != NULL; i++) {
-            if (cell->txc_width != 0) {
-                rect.width = cell->txc_width;
-                rect.height = cell->txc_height;
-                DRAW_AllocStaticVram(&rect);
-                DEBUG_Printf("Transferring cell %x to %d,%d\n", cell, rect.x, rect.y);
-                GFX_CopyBlockToVram(&rect, cell->txc_pixels);
-                aTileTexInfo[nUploaded].dti_x = rect.x;
-                aTileTexInfo[nUploaded].dti_y = rect.y;
-                nUploaded++;
-            }
-        }
+    nCells = 0;
+    for (set = 0; (setPos = PART_Follow(part, part->lpt_root + set * 4)) != 0; set++) {
+        nCells = DRAW_LoadTexCells(part, setPos, aTileTexInfo, COUNT_OF(aTileTexInfo), nCells);
     }
     DEBUG_Printf("All texture data transferred. %d cells.\n", nCells);
     /* The pixels are in VRAM now */
-    BLOC_FreeBlocks(blockList);
-    DEBUG_Printf("After RM_LoadTextures, freeblocks = %ld\n", nFreeBlocks);
+    PART_Free(part);
     nTileTexInfo = 0;
 }
 
@@ -351,11 +313,10 @@ void RM_ExtraResolve(CD_UIMAGE *image)
     int depth;
 
     slotNo = image->cdu_image.cdi_cacheSlot;
-    if (slotNo >= 0 || image->cdu_parts[0].cdp_dataOffset == 0) {
+    if (slotNo >= 0 || image->cdu_nParts == 0) {
         DEBUG_Printf("Tile already loaded at position %d, with cache_slot %d\n", nTileTexInfo, slotNo);
         return;
     }
-    DEBUG_Printf("RM_ExtraResolve on %x, (tile %d)\n", image, nTileTexInfo);
     /* The slot number is now an index into pTileTexInfo */
     image->cdu_image.cdi_cacheSlot = (short)nTileTexInfo;
     info = &pTileTexInfo[nTileTexInfo];

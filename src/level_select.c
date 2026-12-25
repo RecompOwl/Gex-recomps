@@ -57,8 +57,7 @@ void GAME_ModeLevelSelect(void)
 {
     LevelSelectEntry *entries;
     CDIO_Directory backDir;
-    void *PTR32 *ppBackBlocks;
-    GXLoadObject *backLoadData;
+    LevelPart *backPart;
     GXObject backObj;
     int nLevels;
     int row;
@@ -82,12 +81,14 @@ void GAME_ModeLevelSelect(void)
     while (GOB_ResolveLoadObject() == 0) {
     }
     /* Background picture */
-    CDIO_OpenDirectory(pRootDirectory, &backDir, GFILE_LEVEL_SELECT);
-    BLOC_LoadBlocks(&backDir, 1, &ppBackBlocks, (void **)&backLoadData);
-    BLOC_WaitForBlocksToLoad();
-    backLoadData = GOB_ResolveObjectData(ppBackBlocks, (uint)backLoadData->gxlob_anims);
+    memset(&backDir, 0, sizeof(backDir));
+    CDIO_OpenDirectory(&backDir, GFILE_LEVEL_SELECT);
+    backPart = PART_Load(&backDir, 1);
+    CDIO_CloseDirectory(&backDir);
     backObj.gob_flags2 |= OB2_NO_INTERPOLATION;
-    backObj.gob_objectLoadData = backLoadData;
+    if (backPart != NULL) {
+        backObj.gob_objectLoadData = GOB_ResolveObjectData(backPart, PART_Follow(backPart, backPart->lpt_root));
+    }
     PAL_ResetFade();
     do {
         GXINP_ReadPads();
@@ -137,8 +138,7 @@ void GAME_ModeLevelSelect(void)
     } while (bDone == 0 && bQuitGame == 0);
     PAL_StartFade(2, FADE_TO_BLACK);
     PAL_WaitForFade();
-    BLOC_FreeBlocks(ppBackBlocks);
-    CDIO_CloseDirectory(&backDir);
+    PART_Free(backPart);
     iHealthPoints = 3;
     nPawContainers = 3;
     iCurrentLevel = entries[iLevelSelectRow].lse_levelPlus1 - 1;

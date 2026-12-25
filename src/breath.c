@@ -109,7 +109,7 @@ void BreathSpawnPuffs(Breath *obj, int bIce)
 
 /* 0x431DC0
    Fire breath (type 93): frame group, random timers */
-void FireBreathInit(Breath *obj)
+void FireBreathInit(Breath *obj, int bRemoved)
 {
     int random;
 
@@ -176,6 +176,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     GXObFrame *frame;
     GXObImage *image;
     Particle *ember;
+    ushort *plut;
     ushort *ramp;
     int nBurned;
     int x;
@@ -191,7 +192,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     if (frame == NULL) {
         return 0;
     }
-    obj->gob_plut = obj->gob_workPLUT;
+    plut = GOB_StartWorkPlut(obj);
     obj->gob_yScale -= FIXED(1) / 256;
     if (obj->brn_nColours != MAX_BURNED_COLOURS) {
         obj->brn_nColours++;
@@ -227,23 +228,22 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
             }
             return 1;
         }
-        if ((byte)image->gximg_plut[-PLUT_HEADER] == PLUT_IS_16) {
-            obj->gob_dummy_for_pluts = PLUT_NOT_CACHED | PLUT_IS_16;
-            obj->gob_workPLUT[0] = 0;
+        if (PLUT_KIND(image->gximg_plut) == PLUT_IS_16) {
+            plut[0] = 0;
             for (i = 1; i < max(nBurned, 16); i++) {
-                obj->gob_workPLUT[i] = i < nBurned ? ramp[i - 1] : image->gximg_plut[i];
+                plut[i] = i < nBurned ? ramp[i - 1] : image->gximg_plut[i];
             }
         }
         else {
             /* 256 colours: 8 rows of 32, the first colours of each row burn */
-            obj->gob_plut = oBurnPlut.colours;
-            oBurnPlut.header = PLUT_NOT_CACHED | PLUT_IS_256;
+            plut = &auBurnPlut[PLUT_HEADER];
+            PLUT_MarkAsNew(plut, PLUT_IS_256);
             for (row = 0; row < 256; row += MAX_BURNED_COLOURS) {
                 for (i = 0; i < MAX_BURNED_COLOURS; i++) {
-                    oBurnPlut.colours[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
+                    plut[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
                 }
             }
-            oBurnPlut.colours[0] = 0;
+            plut[0] = 0;
         }
         if ((obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -414,7 +414,7 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
 
 /* 0x432650
    Electric breath (type 94): frame group, random timers */
-void ElectricBreathInit(Breath *obj)
+void ElectricBreathInit(Breath *obj, int bRemoved)
 {
     obj->gob_currentFrameGroup = GXA_ELECTRIC_BREATH;
     obj->gob_removeDist = GEX_POS(32);
@@ -486,11 +486,11 @@ void ShockedObjDraw(ShockedObj *obj)
     spark.gob_angle = 0;
     spark.gob_objectLoadData = pPlayerObjectLoadData;
     spark.gob_pixc = PIXC_SPARK;
-    spark.gob_plut = oShockPlutWhite.colours;
+    spark.gob_plut = &auShockPlutWhite[PLUT_HEADER];
     spark.gob_xScale = FIXED(1);
     spark.gob_yScale = FIXED(1);
     if (obj->shk_bInvert == 0) {
-        spark.gob_plut = oShockPlutBlack.colours;
+        spark.gob_plut = &auShockPlutBlack[PLUT_HEADER];
     }
     /* A spark in the opposite colour */
     GOB_DisplayObject(&spark);
@@ -499,9 +499,9 @@ void ShockedObjDraw(ShockedObj *obj)
         obj->gob_plut = NULL;
     }
     else {
-        obj->gob_plut = oShockPlutBlack.colours;
+        obj->gob_plut = &auShockPlutBlack[PLUT_HEADER];
         if (obj->shk_bInvert == 0) {
-            obj->gob_plut = oShockPlutWhite.colours;
+            obj->gob_plut = &auShockPlutWhite[PLUT_HEADER];
         }
     }
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
@@ -574,7 +574,7 @@ void ElectricBreathClid(Breath *obj, CollideInfo *clid)
 
 /* 0x432A70
    Ice breath (type 95): frame group, random timers */
-void IceBreathInit(Breath *obj)
+void IceBreathInit(Breath *obj, int bRemoved)
 {
     int random;
 
@@ -655,7 +655,7 @@ void UnfreezeObjectTree(FrozenObj *obj)
     obj->gob_clidFunc = obj->frz_clidFunc;
     obj->gob_flags = obj->frz_flags;
     CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, CLD_TYPE(obj->frz_flags),
-                           (checkClidFunc *)obj->gob_pCheckClidFunc);
+                           obj->gob_pCheckClidFunc);
 }
 
 /* 0x432D10
@@ -799,7 +799,7 @@ void FrozenObjDraw(FrozenObj *obj)
     pixc = obj->gob_pixc;
     obj->gob_pixc = PIXC_GLOW;
     plut = obj->gob_plut;
-    obj->gob_plut = oFrozenPlut.colours;
+    obj->gob_plut = &auFrozenPlut[PLUT_HEADER];
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     obj->gob_pixc = pixc;
     obj->gob_plut = plut;
@@ -921,7 +921,7 @@ void Breath369OnHit(void)
 
 /* 0x433380
    Breath type 369: frame group, random timers */
-void Breath369Init(Breath *obj)
+void Breath369Init(Breath *obj, int bRemoved)
 {
     int random;
 

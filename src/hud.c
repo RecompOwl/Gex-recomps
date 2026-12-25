@@ -5,7 +5,7 @@
 
 /* 0x41B750
    Type 214: remembers the object as pHudObject and puts it in front */
-void GOB_InitHud(GXObject *obj)
+void GOB_InitHud(GXObject *obj, int bRemoved)
 {
     GOB_SetObjectDisplayPriority(obj, LAYER_FRONT);
     pHudObject = obj;
@@ -43,7 +43,7 @@ void GOB_DrawHud(GXObject *obj)
     if (iScore > MAX_SCORE) {
         iScore = MAX_SCORE;
     }
-    sprintf(text, "%07ld", iScore);
+    sprintf(text, "%07d", iScore);
     HudDrawDigits(obj, text, 7, GEX_POS(28));
     /* Fly picture and number of flies, 100 flies = one life */
     if (uTimer % 2 != 0) {
@@ -65,7 +65,7 @@ void GOB_DrawHud(GXObject *obj)
         SND_PlaySound2D(SFX_EXTRA_LIFE, 256);
         nLives++;
     }
-    sprintf(text, "%02ld", iFlies);
+    sprintf(text, "%02d", iFlies);
     HudDrawDigits(obj, text, 2, GEX_POS(190));
     /* Picture of Gex and lives */
     obj->gob_currentFrameGroup = HUDA_GEX;
@@ -78,7 +78,7 @@ void GOB_DrawHud(GXObject *obj)
     if (nLives > MAX_LIVES) {
         nLives = MAX_LIVES;
     }
-    sprintf(text, "%02ld", nLives);
+    sprintf(text, "%02d", nLives);
     HudDrawDigits(obj, text, 2, GEX_POS(144));
     /* Paws from x 296 to the left, closer when there are more */
     spacing = GEX_POS(17) - nPawContainers * GEX_POS(2);
@@ -153,7 +153,7 @@ void GOB_DrawHud(GXObject *obj)
         else if (iBonusCountdownClock > 99) {
             iBonusCountdownClock = 99;
         }
-        sprintf(text, "%02ld", iBonusCountdownClock);
+        sprintf(text, "%02d", iBonusCountdownClock);
         HudDrawDigits(obj, text, 2, GEX_POS(280));
         obj->gob_currentFrameGroup = HUDA_GEX;
         obj->gob_currentFrameIndex = 0;
@@ -168,14 +168,14 @@ void GOB_DrawHud(GXObject *obj)
         else if (nBonusScore > 999) {
             nBonusScore = 999;
         }
-        sprintf(text, "%03ld", nBonusScore);
+        sprintf(text, "%03d", nBonusScore);
         HudDrawDigits(obj, text, 3, GEX_POS(30));
     }
 }
 
 /* 0x41BCE0
    Object type 215 init: empty */
-void ScorePopupInit(void)
+void ScorePopupInit(GXObject *obj, int bRemoved)
 {
 }
 
@@ -194,7 +194,7 @@ void ScorePopupDraw(ScorePopup *obj)
     number = obj->spo_score;
     if (number < 0) {
         number = -number;
-        format = "%ldUP";
+        format = "%dUP";
     }
     else {
         format = szFormatNumber;

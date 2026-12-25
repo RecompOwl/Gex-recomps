@@ -142,8 +142,8 @@ void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, 
     cosine = UTL_Cos(GEX_ANGLE_STEP(angle));
     for (i = 0; i < 4; i++) {
         /* Scaled and rotated, around (xRotated, yRotated) */
-        x = FIXED8(FIXED8(pts->ap_rect[i].x) * xScale);
-        y = FIXED8(FIXED8(pts->ap_rect[i].y) * yScale);
+        x = FIXED8(WRAP_MUL(FIXED8(pts->ap_rect[i].x), xScale));
+        y = FIXED8(WRAP_MUL(FIXED8(pts->ap_rect[i].y), yScale));
         pts->ap_rotated[i].x = FIXED8(x * FIXED8(cosine)) - FIXED8(y * FIXED8(sine)) + xRotated;
         pts->ap_rotated[i].y = FIXED8(y * FIXED8(cosine)) + FIXED8(x * FIXED8(sine)) + yRotated;
         /* The other set is only moved. Its size ignores the scale */
@@ -458,7 +458,7 @@ void CLD_ProcessCollisions(void)
             continue;
         }
         if ((obj->gob_flags & OB_REMOVED) != 0) {
-            DEBUG_PrintToDebugger("Error: Object on MOVE list of Typ %ld with collide is marked for removal!!!\n",
+            DEBUG_Printf("Error: Object on MOVE list of Typ %d with collide is marked for removal!!!\n",
                                   obj->gob_type);
         }
         /* BUG: classes 12 to 15 are behind the table. Objects with garbage flags in level 42 crash the game here */
@@ -474,12 +474,12 @@ void CLD_ProcessCollisions(void)
                 continue;
             }
             if ((obj->gob_flags & OB_REMOVED) != 0) {
-                DEBUG_PrintToDebugger("Error: Object Typ %ld with collide is marked for removal!!!\n", obj->gob_type);
+                DEBUG_Printf("Error: Object Typ %d with collide is marked for removal!!!\n", obj->gob_type);
             }
             CLD_CollideWithRest(cldType, clo);
         }
         if ((CollideObject *)lstInactiveCollisionObjs.lst_tailPred->nd_next == clo) {
-            DEBUG_PrintToDebugger("Error: Processing collisions on free list #%ld\n", cldType);
+            DEBUG_Printf("Error: Processing collisions on free list #%d\n", cldType);
         }
     }
     CLD_CallAllCollisions();
@@ -567,24 +567,24 @@ void CLD_RemoveObjectCollision(GXObject *obj)
    [OFFICIAL_ALPHA] name verified against alpha 0x1c534 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x1C534
    3DO retail (LaunchMe) address: 0x22164 */
-void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, checkClidFunc *checkClidFunc)
+void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairFunc *checkFunc)
 {
     CollideObject *clo;
 
     if ((obj->gob_flags & OB_REMOVED) != 0) {
-        DEBUG_PrintToDebugger("Error: Trying to add collision to removed object type #%ld\n", obj->gob_type);
+        DEBUG_Printf("Error: Trying to add collision to removed object type #%d\n", obj->gob_type);
         return;
     }
     if (cldType != 0) {
         clo = (CollideObject *)LST_PopNode(&lstInactiveCollisionObjs);
         if (clo == NULL) {
-            DEBUG_Printf(szErrOutOfCollisionObjects);
+            DEBUG_Printf("%s", szErrOutOfCollisionObjects);
             return;
         }
         nCollideObjs++;
         clo->clo_pgobThis = obj;
         obj->gob_ClidPriority = cldPrio;
-        obj->gob_pCheckClidFunc = (ObjectPairFunc *)checkClidFunc;
+        obj->gob_pCheckClidFunc = checkFunc;
         obj->gob_pclo = clo;
         obj->gob_flags = (obj->gob_flags & ~OB_CLDTYPE_MASK) | OB_CLDTYPE(cldType);
         LST_AddNode(&lstPendingClo, &clo->clo_node);
@@ -599,7 +599,7 @@ void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, checkClidFu
 void CLD_SetObjectCollisionType(GXObject *obj, int cldType)
 {
     CLD_RemoveObjectCollision(obj);
-    CLD_AddObjectCollision(obj, obj->gob_ClidPriority, cldType, (checkClidFunc *)obj->gob_pCheckClidFunc);
+    CLD_AddObjectCollision(obj, obj->gob_ClidPriority, cldType, obj->gob_pCheckClidFunc);
 }
 
 /* 0x41E8B0
@@ -619,11 +619,11 @@ void CLD_FreeAllRemovedCldObjectsFromList(ListType *list, int cldType)
             CLD_FreeNode(clo);
         }
         else if ((obj->gob_flags & OB_REMOVED) != 0) {
-            DEBUG_PrintToDebugger("Error: Object Typ %ld with collide is marked for removal!!!\n", obj->gob_type);
+            DEBUG_Printf("Error: Object Typ %d with collide is marked for removal!!!\n", obj->gob_type);
         }
     }
     if ((CollideObject *)lstInactiveCollisionObjs.lst_tailPred->nd_next == clo) {
-        DEBUG_PrintToDebugger("Error: Processing collisions on free list #%ld\n", cldType);
+        DEBUG_Printf("Error: Processing collisions on free list #%d\n", cldType);
     }
 }
 

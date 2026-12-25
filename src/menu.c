@@ -8,7 +8,7 @@ static void MNU_ResetPadMap(void)
 {
     int i;
 
-    for (i = 0; i < _countof(abAssignableButtons); i++) {
+    for (i = 0; i < COUNT_OF(abAssignableButtons); i++) {
         abPadMap[abAssignableButtons[i]] = abAssignableButtons[i];
     }
 }
@@ -19,7 +19,7 @@ void MNU_SaveAndResetPadMap(void)
 {
     int i;
 
-    for (i = 0; i < _countof(abAssignableButtons); i++) {
+    for (i = 0; i < COUNT_OF(abAssignableButtons); i++) {
         abSavedPadMap[i] = abPadMap[abAssignableButtons[i]];
     }
     MNU_ResetPadMap();
@@ -31,14 +31,14 @@ void MNU_RestorePadMap(void)
 {
     int i;
 
-    for (i = 0; i < _countof(abAssignableButtons); i++) {
+    for (i = 0; i < COUNT_OF(abAssignableButtons); i++) {
         abPadMap[abAssignableButtons[i]] = abSavedPadMap[i];
     }
 }
 
 /* 0x40BA50
    Object type 109 init: menu zoom transition, starts with a small picture */
-void MnuZoomTransitionInit(MnuZoom *obj)
+void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved)
 {
     eExitTransition = ET_FADE;
     obj->mz_width = SCREEN_WIDTH / 5;
@@ -103,19 +103,19 @@ void MnuZoomTransitionDraw(MnuZoom *obj)
 /* 0x40BC20
    Object type 110 init: emptied. Item of the save screen in level 67 (three video decks with play, erase,
    copy) */
-void SaveScreenItemInit(void)
+void SaveScreenItemInit(GXObject *obj, int bRemoved)
 {
 }
 
 /* 0x40BC30
    Object type 110 doit: emptied, see SaveScreenItemInit */
-void SaveScreenItemDoit(void)
+void SaveScreenItemDoit(GXObject *obj)
 {
 }
 
 /* 0x40BC40
    Object type 110 draw: emptied. With GOB_DisplayObject here the save screen shows up */
-void SaveScreenItemDraw(void)
+void SaveScreenItemDraw(GXObject *obj)
 {
 }
 
@@ -245,19 +245,19 @@ GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id)
 
 /* 0x40C170
    Object type 122 init: emptied. Background panel of the save screen in level 67 */
-void SaveScreenPanelInit(void)
+void SaveScreenPanelInit(GXObject *obj, int bRemoved)
 {
 }
 
 /* 0x40C180
    Object type 122 doit: emptied */
-void SaveScreenPanelDoit(void)
+void SaveScreenPanelDoit(GXObject *obj)
 {
 }
 
 /* 0x40C190
    Object type 122 draw: emptied */
-void SaveScreenPanelDraw(void)
+void SaveScreenPanelDraw(GXObject *obj)
 {
 }
 
@@ -291,7 +291,7 @@ int MNU_TextCommand(int id, uint uCommands)
 
 /* 0x40C210
    Type 123 init: one line of a menu */
-void MenuItemInit(MenuItem *item)
+void MenuItemInit(MenuItem *item, int bRemoved)
 {
     eExitTransition = ET_FADE;
     bBackgroundStatic = 0;
@@ -328,7 +328,7 @@ void MenuItemInitButton(MenuItem *item)
 {
     int i;
 
-    for (i = 0; i < _countof(aOptionsButtons); i++) {
+    for (i = 0; i < COUNT_OF(aOptionsButtons); i++) {
         if (aOptionsButtons[i].itemId == item->mi_id) {
             item->mi_text = aOptionsButtons[i].glyph;
         }
@@ -338,7 +338,7 @@ void MenuItemInitButton(MenuItem *item)
 
 /* 0x40C330
    Object type 123 doit: empty */
-void MenuItemDoit(void)
+void MenuItemDoit(GXObject *obj)
 {
 }
 
@@ -386,7 +386,7 @@ void MNU_DrawTextObject(MenuItem *obj)
             text = obj->mi_text;
         }
         TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, fontId, obj->mi_id, OBT_MENU_FONT,
-                                 savedFrame == MENU_SELECTED ? uMenuTextColorPhase : -1, text, NULL);
+                                 savedFrame == MENU_SELECTED ? (int)uMenuTextColorPhase : -1, text, NULL);
     }
     obj->gob_currentFrameIndex = savedFrame;
     if (savedFrame == MENU_SELECTED) {

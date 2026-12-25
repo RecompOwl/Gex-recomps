@@ -1,13 +1,21 @@
 #include "gex.h"
 
 /* 0x409880
-   Requests the Gex graphics, a loose file */
+   Loads the Gex graphics, a loose file. The original loads them in the background */
 void GOB_LoadGXData(void)
 {
+    CDIO_Directory dir;
+
     if (pPlayerObjectLoadData == NULL) {
         DRAW_CacheClear(1);
         DEBUG_Printf("Loading GX Data\n");
-        BLOC_LoadBlocks(pRootDirectory, GFILE_GEX, &ppGXDataBlocks, &pGXDataFile);
+        memset(&dir, 0, sizeof(dir));
+        CDIO_OpenDirectory(&dir, GFILE_GEX);
+        pGXDataPart = PART_Load(&dir, 0);
+        CDIO_CloseDirectory(&dir);
+        if (pGXDataPart == NULL) {
+            ERR_Fatal("The graphics of Gex are missing");
+        }
         bGXDataLoading = 1;
     }
 }
@@ -18,13 +26,9 @@ void GOB_LoadGXData(void)
 int GOB_ResolveLoadObject(void)
 {
     if (pPlayerObjectLoadData == NULL && bGXDataLoading != 0) {
-        if (pGXDataFile == NULL) {
-            return 0;
-        }
         bGXDataLoading = 0;
         DEBUG_Printf("GOB_ResolveLoadObject()\n");
-        pPlayerObjectLoadData = GOB_ResolveObjectData(ppGXDataBlocks, *(uint *)pGXDataFile);
-        DEBUG_Printf("freeblocks = %ld\n", nFreeBlocks);
+        pPlayerObjectLoadData = GOB_ResolveObjectData(pGXDataPart, pGXDataPart->lpt_root);
     }
     return 1;
 }
@@ -34,8 +38,8 @@ int GOB_ResolveLoadObject(void)
 void GOB_FreeGXData(void)
 {
     if (pPlayerObjectLoadData != NULL) {
-        BLOC_FreeBlocks(ppGXDataBlocks);
+        PART_Free(pGXDataPart);
         pPlayerObjectLoadData = NULL;
-        pGXDataFile = NULL;
+        pGXDataPart = NULL;
     }
 }

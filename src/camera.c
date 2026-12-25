@@ -14,7 +14,7 @@ static void CAM_SetWindow(int *window, int start, int end)
 /* 0x40FE00
    Object type 206 init: camera barrier. Saves the object offset from the camera and snaps the camera once
    (CAM_ApplyStop with snap) */
-void CamStopInit(CamStop *obj)
+void CamStopInit(CamStop *obj, int bRemoved)
 {
     obj->cst_screenX = obj->gob_xpos - iCameraX;
     obj->cst_screenY = obj->gob_ypos - iCameraY;
@@ -168,7 +168,7 @@ static int CAM_FollowPlayerX(int screenX, int playerDx)
         }
         /* Movement of the last 8 ticks; more than 13 pixels to one side moves the window */
         if (playerDx != 0) {
-            CAM_AddToHistory(aCamPlayerDxHistory, _countof(aCamPlayerDxHistory), &iCamPlayerDxIndex, &iCamPlayerDxSum,
+            CAM_AddToHistory(aCamPlayerDxHistory, COUNT_OF(aCamPlayerDxHistory), &iCamPlayerDxIndex, &iCamPlayerDxSum,
                              playerDx);
         }
         if (playerDx > 0) {
@@ -246,7 +246,7 @@ static int CAM_FollowPlayerY(int screenY, int playerDy)
     maxStep = iCamMaxYSpeed + abs(playerDy);
     if (pCamPlayerPlatform != NULL && (iCamMode == CAM_GROUND || iCamMode == CAM_DUCK)) {
         /* On a platform: looks ahead in its direction */
-        CAM_AddToHistory(aCamPlayerDyHistory, _countof(aCamPlayerDyHistory), &iCamPlayerDyIndex, &iCamPlayerDySum,
+        CAM_AddToHistory(aCamPlayerDyHistory, COUNT_OF(aCamPlayerDyHistory), &iCamPlayerDyIndex, &iCamPlayerDySum,
                          playerDy);
         if (playerDy < 0 && screenY < aCamWindowY[0]) {
             CAM_TakeMovingWindow(aCamWindowY, aCamWindowYMovingUp, aCamWindowYDefault);
@@ -275,7 +275,7 @@ static int CAM_FollowPlayerY(int screenY, int playerDy)
         }
         return CAM_SmoothYSpeed(maxStep);
     }
-    CAM_AddToHistory(aCamPlayerDyHistory, _countof(aCamPlayerDyHistory), &iCamPlayerDyIndex, &iCamPlayerDySum, 0);
+    CAM_AddToHistory(aCamPlayerDyHistory, COUNT_OF(aCamPlayerDyHistory), &iCamPlayerDyIndex, &iCamPlayerDySum, 0);
     if (iCamPlayerState == PS_Slide45) {
         iCamTargetY = GEX_POS(150);
         return maxStep;

@@ -71,12 +71,12 @@ int M1_BreakTilesAt(int x, int y)
     /* The centre tile says which graphics the pieces use */
     kind = M1_GetAttributeAt(pLevData, left + TILE_SIZE, top + TILE_SIZE) - TA_BREAKABLE_CENTRE;
     if (kind < 0 || kind >= NUM_BREAKABLE_KINDS) {
-        DEBUG_PrintToDebugger("Error: Breakable center not found at (%ld, %ld)\n", left / TILE_SIZE + 1,
+        DEBUG_Printf("Error: Breakable center not found at (%d, %d)\n", left / TILE_SIZE + 1,
                               top / TILE_SIZE + 1);
         return 1;
     }
     if (apBreakableLoadData[kind] == NULL) {
-        DEBUG_PrintToDebugger("Error: no breakable object for break type %ld\n", kind);
+        DEBUG_Printf("Error: no breakable object for break type %d\n", kind);
         return 1;
     }
     SND_PlaySound2D(SFX_BLOCK_BREAKS, 128);
@@ -125,18 +125,18 @@ void GOB_ClearSharedLoadData(void)
 
 /* 0x41B3E0
    Object init: registers its graphics for splash, sand, message boxes or breakable tiles, then removes itself */
-void SharedLoadDataInit(SharedDataObj *obj)
+void SharedLoadDataInit(SharedDataObj *obj, int bRemoved)
 {
     switch (obj->sdo_kind) {
     case SDK_BREAKABLE:
         if (obj->sdo_index < 0 || obj->sdo_index >= NUM_BREAKABLE_KINDS) {
-            DEBUG_PrintToDebugger("ERROR:SubID %ld for Breakable tile out of range\n", obj->sdo_index);
+            DEBUG_Printf("ERROR:SubID %d for Breakable tile out of range\n", obj->sdo_index);
         }
         else if (apBreakableLoadData[obj->sdo_index] == NULL) {
             apBreakableLoadData[obj->sdo_index] = obj->gob_objectLoadData;
         }
         else {
-            DEBUG_PrintToDebugger("ERROR:Breakable tile for subID %ld already filled\n", obj->sdo_index);
+            DEBUG_Printf("ERROR:Breakable tile for subID %d already filled\n", obj->sdo_index);
         }
         break;
     case SDK_SPLASH:
@@ -149,7 +149,7 @@ void SharedLoadDataInit(SharedDataObj *obj)
         apMsgBoxLoadData[obj->sdo_index] = obj->gob_objectLoadData;
         break;
     default:
-        DEBUG_Printf("Unknown Data ID %ld\n", obj->sdo_kind);
+        DEBUG_Printf("Unknown Data ID %d\n", obj->sdo_kind);
     }
     GOB_RemoveObject((GXObject *)obj);
 }

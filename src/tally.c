@@ -7,7 +7,7 @@
 
 /* 0x40CF60
    Object type 256 init: tally screen after a level (LV_TALLY) */
-void TallyInit(Tally *obj)
+void TallyInit(Tally *obj, int bRemoved)
 {
     bPlayerAutoWalk = 1;
     eExitTransition = ET_FADE;

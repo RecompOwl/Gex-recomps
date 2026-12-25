@@ -87,11 +87,121 @@ static E_OB GOB_GetTypeFlags(E_OBJTYPE type)
     return (flags & ~OB_LAYER_MASK) | ((flags & OB_LAYER_MASK) + 1);
 }
 
-/* Start values of an object from the level file: a list of field numbers and values */
-static void GOB_SetStartValues(GXObject *obj, GXObjectInitData *values)
+/* Where the members with a number are. SFD_plut and SFD_platform are addresses, they have no entry */
+static const size_t auFieldOffset[] = {
+    [SFD_points] = offsetof(GXObject, gob_points),
+    [SFD_flags] = offsetof(GXObject, gob_flags),
+    [SFD_state] = offsetof(GXObject, gob_state),
+    [SFD_newState] = offsetof(GXObject, gob_newState),
+    [SFD_xpos] = offsetof(GXObject, gob_xpos),
+    [SFD_ypos] = offsetof(GXObject, gob_ypos),
+    [SFD_xVel] = offsetof(GXObject, gob_xVel),
+    [SFD_maxxVel] = offsetof(GXObject, gob_maxxVel),
+    [SFD_xAccl] = offsetof(GXObject, gob_xAccl),
+    [SFD_yVel] = offsetof(GXObject, gob_yVel),
+    [SFD_maxyVel] = offsetof(GXObject, gob_maxyVel),
+    [SFD_yAccl] = offsetof(GXObject, gob_yAccl),
+    [SFD_work0] = offsetof(GXObject, gob_work0),
+    [SFD_work1] = offsetof(GXObject, gob_work1),
+    [SFD_work2] = offsetof(GXObject, gob_work2),
+    [SFD_work3] = offsetof(GXObject, gob_work3),
+    [SFD_work4] = offsetof(GXObject, gob_work4),
+    [SFD_work5] = offsetof(GXObject, gob_work5),
+    [SFD_work6] = offsetof(GXObject, gob_work6),
+    [SFD_work7] = offsetof(GXObject, gob_work7),
+    [SFD_flashTime] = offsetof(GXObject, gob_flashTime),
+    [SFD_pixc] = offsetof(GXObject, gob_pixc),
+    [SFD_angle] = offsetof(GXObject, gob_angle),
+    [SFD_xScale] = offsetof(GXObject, gob_xScale),
+    [SFD_yScale] = offsetof(GXObject, gob_yScale),
+    [SFD_removeDist] = offsetof(GXObject, gob_removeDist),
+    [SFD_xold] = offsetof(GXObject, gob_xold),
+    [SFD_yold] = offsetof(GXObject, gob_yold),
+    [SFD_oldContourDist] = offsetof(GXObject, gob_oldContourDist),
+    [SFD_flags2] = offsetof(GXObject, gob_flags2),
+    [SFD_leftEdge] = offsetof(GXObject, gob_leftEdge),
+    [SFD_rightEdge] = offsetof(GXObject, gob_rightEdge),
+    [SFD_topEdge] = offsetof(GXObject, gob_topEdge),
+    [SFD_bottomEdge] = offsetof(GXObject, gob_bottomEdge),
+    [SFD_oldGroup] = offsetof(GXObject, gob_oldGroup),
+    [SFD_oldIndex] = offsetof(GXObject, gob_oldIndex),
+    [SFD_oldFlags] = offsetof(GXObject, gob_oldFlags),
+    [SFD_sWork0] = offsetof(GXObject, gob_sWork0),
+    [SFD_sWork1] = offsetof(GXObject, gob_sWork1),
+    [SFD_sWork2] = offsetof(GXObject, gob_sWork2),
+    [SFD_sWork3] = offsetof(GXObject, gob_sWork3),
+    [SFD_platHitType] = offsetof(GXObject, gob_platHitType),
+};
+
+/* Member of an object by its number (E_SFIELD), for scripts and start values */
+int GOB_GetField(GXObject *obj, uint field)
 {
-    for (; values->goid_gobPropertyOffset != 0; values++) {
-        obj->gob_field[GOB_FIELD_NUMBER(values->goid_gobPropertyOffset)] = values->goid_gobPropertyValue;
+    int value;
+
+    if (obj == NULL || field >= COUNT_OF(auFieldOffset) || auFieldOffset[field] == 0) {
+        DEBUG_Printf("Unknown field %d read\n", field);
+        return 0;
+    }
+    memcpy(&value, (byte *)obj + auFieldOffset[field], sizeof(value));
+    return value;
+}
+
+void GOB_SetField(GXObject *obj, uint field, int value)
+{
+    if (obj != NULL && field == SFD_plut) {
+        /* Scripts can only remove it */
+        obj->gob_plut = NULL;
+        return;
+    }
+    if (obj == NULL || field >= COUNT_OF(auFieldOffset) || auFieldOffset[field] == 0) {
+        DEBUG_Printf("Unknown field %d written\n", field);
+        return;
+    }
+    memcpy((byte *)obj + auFieldOffset[field], &value, sizeof(value));
+    /* In the original these two are the address of the path and of the next step in it */
+    if (field == SFD_work3) {
+        obj->plt_path = NULL;
+    }
+    else if (field == SFD_work4) {
+        obj->plt_pos = NULL;
+    }
+}
+
+/* One start value of an object from the level file */
+static void GOB_SetStartValue(GXObject *obj, StartValue *value)
+{
+    if ((value->svl_type & VALUE_IS_POINTER) == 0) {
+        GOB_SetField(obj, GOB_FIELD_NUMBER(value->svl_type), value->svl_value);
+    }
+    else if (GOB_FIELD_NUMBER(value->svl_type) == SFD_work3) {
+        obj->plt_path = value->svl_path;
+    }
+    else {
+        obj->mb_text = value->svl_text;
+    }
+}
+
+/* Graphics with a number in the table of the level (from 1), NULL = no such number */
+GXLoadObject *GOB_GetTableGraphics(int number)
+{
+    GXObjecTableEntry *entry;
+
+    entry = M1_GetObjectEntry(number);
+    return entry != NULL ? entry->gte_loadData : NULL;
+}
+
+/* Start values that belong to these graphics */
+static void GOB_SetTableValues(GXObject *obj, int number)
+{
+    GXObjecTableEntry *entry;
+    StartValue *value;
+
+    entry = M1_GetObjectEntry(number);
+    if (entry == NULL) {
+        return;
+    }
+    for (value = entry->gte_initData; value->svl_type != 0; value++) {
+        GOB_SetStartValue(obj, value);
     }
 }
 
@@ -122,8 +232,8 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
 
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
     if (obj != NULL) {
-        GOB_SetupObject(obj, type, x, y, paObjectLoadDataTable[id - 1].gte_loadData, GOB_GetTypeFlags(type));
-        GOB_SetStartValues(obj, paObjectLoadDataTable[id - 1].gte_initData);
+        GOB_SetupObject(obj, type, x, y, GOB_GetTableGraphics(id), GOB_GetTypeFlags(type));
+        GOB_SetTableValues(obj, id);
         GOB_ExecInitFunc(obj, 0);
         nActiveObjects++;
     }
@@ -146,7 +256,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
 {
     GXObject *obj;
     GXObjectData *typeData;
-    ObjectIntro_Wired *wired;
+    StartValue *wired;
     ObjectIntro *linked;
     int layer;
     int loadId;
@@ -159,7 +269,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     memset(obj, 0, sizeof(*obj));
     layer = OIN_LAYER(intro->oin_FlagsNLoadID) + 1;
     if (layer >= LAYER_FRONT) {
-        DEBUG_PrintToDebugger("Error: Object type %ld has too high a priority %ld\n",
+        DEBUG_Printf("Error: Object type %d has too high a priority %d\n",
                               OIN_TYPE(intro->oin_IndexByYNType), layer);
         /* Give the object back. BUG: it was not counted yet, so nActiveObjects is wrong now */
         LST_AddNode(&lstVacantGXObjects, &obj->gob_node);
@@ -171,7 +281,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     typeData = &aObjectTypeTable[obj->gob_type];
     loadId = OIN_LOAD_ID(intro->oin_FlagsNLoadID);
     if (loadId != 0) {
-        obj->gob_objectLoadData = paObjectLoadDataTable[loadId - 1].gte_loadData;
+        obj->gob_objectLoadData = GOB_GetTableGraphics(loadId);
     }
     obj->gob_xpos = OIN_X(intro->oin_InitPos);
     obj->gob_ypos = OIN_Y(intro->oin_InitPos);
@@ -194,16 +304,16 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
                            CLD_CheckCollisionNormal);
     if (loadId != 0) {
         /* Shared by all objects with these graphics */
-        GOB_SetStartValues(obj, paObjectLoadDataTable[loadId - 1].gte_initData);
+        GOB_SetTableValues(obj, loadId);
     }
     /* Start values of this object, or other map objects to create */
-    for (wired = intro->oin_pWired; wired->type != 0; wired++) {
-        if ((wired->type & WIRED_CREATE_OBJECT) == 0) {
-            obj->gob_field[GOB_FIELD_NUMBER(wired->type)] = wired->data;
+    for (wired = intro->oin_pWired; wired->svl_type != 0; wired++) {
+        if ((wired->svl_type & WIRED_CREATE_OBJECT) == 0) {
+            GOB_SetStartValue(obj, wired);
         }
         else {
-            list = WIRED_LIST(wired->data);
-            linked = &apObjIntroLists[list]->oit_rgOinFirst[WIRED_ENTRY(wired->data)];
+            list = WIRED_LIST(wired->svl_value);
+            linked = &apObjIntroLists[list]->oit_rgOinFirst[WIRED_ENTRY(wired->svl_value)];
             if ((linked->oin_IndexByYNType & OIN_SPAWNED) == 0) {
                 GOB_AddMapObject(linked, apObjIntroLists[list]);
             }
@@ -243,7 +353,7 @@ void GOB_RemoveAllObjects(void)
         }
     }
     if (nActiveObjects != 0) {
-        DEBUG_PrintToDebugger("ERROR: *** FREEING ALL OBJECTS, LIST CORRUPT! ***\n");
+        DEBUG_Printf("ERROR: *** FREEING ALL OBJECTS, LIST CORRUPT! ***\n");
     }
     nActiveObjects = 0;
     CLD_RemoveAllCollisionObjects();
@@ -316,7 +426,7 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
         return 0;
     }
     hotTable = frame->gxfrm_hotspots;
-    if (hotTable == NULL || hotTable->gxhtb_numTables < table) {
+    if (hotTable == NULL || table >= hotTable->gxhtb_numTables) {
         return 0;
     }
     /* Number of spots, then x and y of each */
@@ -405,7 +515,7 @@ int GOB_CheckLanding(GXObject *obj, int yOffset)
     dist = GOB_GetNearestContourDist(pLevData, obj);
     obj->gob_ypos -= yOffset;
     if (iDebugLevel > 2 && (GXObject *)pPlayer == obj) {
-        DEBUG_Printf("landeddist = %ld, old = %ld\n", GEX_POS_PIXEL(dist), GEX_POS_PIXEL(obj->gob_oldContourDist));
+        DEBUG_Printf("landeddist = %d, old = %d\n", GEX_POS_PIXEL(dist), GEX_POS_PIXEL(obj->gob_oldContourDist));
     }
     /* Only if it was not more than 2 px below the surface before, or there was none (nearly NO_CONTOUR: the test of
        the neighbour tiles adds 32 px) */
@@ -432,7 +542,7 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
     /* Nearest surface, up to 16 px away */
     dist = GOB_GetNearestContourDist(lev, obj);
     if (iDebugLevel > 2 && obj == (GXObject *)pPlayer) {
-        DEBUG_Printf("gluedist = %ld\n", GEX_POS_PIXEL(dist));
+        DEBUG_Printf("gluedist = %d\n", GEX_POS_PIXEL(dist));
     }
     if (abs(dist) < GEX_POS(16) && (!onPlatform || (obj->gob_oldContourDist > 0 && dist <= 0))) {
         obj->gob_oldContourDist = 0;
@@ -518,85 +628,102 @@ void SND_PlaySound2D(int snd, int volume)
     SND_PlaySound(snd, 0, 0, volume >> 1, 64, 1000);
 }
 
-/* The frames of an animation. NULL if there are none, or if a number is out of range (only tested if gxlob_version is
-   set) */
-static GXObFrame *PTR32 *GOB_FindAnim(GXObject *obj, int group, int index, char *groupError, char *indexError)
+/* A frame of an animation. NULL: no such frame */
+GXObFrame *GOB_GetAnimFrame(GXLoadObject *loadData, int group, int index)
+{
+    if (loadData == NULL || group < 0 || group >= loadData->gxlob_nAnims || index < 0 ||
+        index >= loadData->gxlob_anims[group].gan_nFrames) {
+        return NULL;
+    }
+    return loadData->gxlob_anims[group].gan_frames[index];
+}
+
+/* A script of graphics. NULL: no such script */
+byte *GOB_GetScript(GXLoadObject *loadData, int number)
+{
+    return loadData != NULL && number < loadData->gxlob_nScripts ? loadData->gxlob_scripts[number] : NULL;
+}
+
+/* Is there an animation with this number, and is the number of the frame possible? The number behind the last frame is */
+static bool GOB_CheckFrame(GXObject *obj, int group, int index, char *groupError, char *indexError)
 {
     GXLoadObject *loadData;
 
     loadData = obj->gob_objectLoadData;
     if (loadData == NULL || index < 0 || group < 0) {
-        return NULL;
+        return false;
     }
+    /* The graphics have these numbers only if gxlob_version is set */
     if (loadData->gxlob_version != 0) {
         if (group >= loadData->gxlob_numAnims) {
-            DEBUG_PrintToDebugger(groupError, obj->gob_type);
-            return NULL;
+            DEBUG_Printf(groupError, obj->gob_type);
+            return false;
         }
         if (index > loadData->gxlob_numFrames[group]) {
-            DEBUG_PrintToDebugger(indexError, obj->gob_type);
-            return NULL;
+            DEBUG_Printf(indexError, obj->gob_type);
+            return false;
         }
     }
-    return loadData->gxlob_anims[group];
+    return true;
 }
 
-static GXObFrame *PTR32 *GOB_FindCurrentAnim(GXObject *obj)
+static bool GOB_CheckCurrentFrame(GXObject *obj)
 {
-    return GOB_FindAnim(obj, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex,
-                        "ERROR: currentFrameGroup out of range for ob type #%ld\n",
-                        "ERROR: currentFrameIndex out of range for ob type #%ld\n");
+    return GOB_CheckFrame(obj, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex,
+                          "ERROR: currentFrameGroup out of range for ob type #%d\n",
+                          "ERROR: currentFrameIndex out of range for ob type #%d\n");
 }
 
 /* 0x41A380
    GXObFrame of the current group/index, falling back to frame 0 of the group; range errors printed */
 GXObFrame *GOB_GetFrame(GXObject *obj)
 {
-    GXObFrame *PTR32 *anim;
+    GXObFrame *frame;
 
-    anim = GOB_FindCurrentAnim(obj);
-    if (anim == NULL) {
+    if (!GOB_CheckCurrentFrame(obj)) {
         return NULL;
     }
-    return anim[obj->gob_currentFrameIndex] != NULL ? anim[obj->gob_currentFrameIndex] : anim[0];
+    frame = GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex);
+    return frame != NULL ? frame : GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, 0);
 }
 
 /* 0x41A400
    Like GOB_GetFrame for gob_oldGroup/gob_oldIndex */
 GXObFrame *GOB_GetOldFrame(GXObject *obj)
 {
-    GXObFrame *PTR32 *anim;
+    GXObFrame *frame;
 
-    anim = GOB_FindAnim(obj, obj->gob_oldGroup, obj->gob_oldIndex, "ERROR: oldGroup out of range for ob type #%ld\n",
-                        "ERROR: oldIndex out of range for ob type #%ld\n");
-    if (anim == NULL) {
+    if (!GOB_CheckFrame(obj, obj->gob_oldGroup, obj->gob_oldIndex, "ERROR: oldGroup out of range for ob type #%d\n",
+                        "ERROR: oldIndex out of range for ob type #%d\n")) {
         return NULL;
     }
-    return anim[obj->gob_oldIndex] != NULL ? anim[obj->gob_oldIndex] : anim[0];
+    frame = GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_oldGroup, obj->gob_oldIndex);
+    return frame != NULL ? frame : GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_oldGroup, 0);
 }
 
 /* 0x41A480
    GXObFrame of the current group/index, 0 when the slot is empty (end of an animation) */
 GXObFrame *GOB_GetFrameNoFallback(GXObject *obj)
 {
-    GXObFrame *PTR32 *anim;
-
-    anim = GOB_FindCurrentAnim(obj);
-    return anim != NULL ? anim[obj->gob_currentFrameIndex] : NULL;
+    if (!GOB_CheckCurrentFrame(obj)) {
+        return NULL;
+    }
+    return GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex);
 }
 
 /* 0x41A500
    Like GOB_GetFrame, but at the end of an animation it also sets gob_currentFrameIndex back to 0 */
 GXObFrame *GOB_GetCurrentFrame(GXObject *obj)
 {
-    GXObFrame *PTR32 *anim;
+    GXObFrame *frame;
 
-    anim = GOB_FindCurrentAnim(obj);
-    if (anim == NULL) {
+    if (!GOB_CheckCurrentFrame(obj)) {
         return NULL;
     }
-    if (anim[obj->gob_currentFrameIndex] == NULL) {
+    frame = GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex);
+    if (frame == NULL) {
         obj->gob_currentFrameIndex = 0;
+        frame = GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, 0);
     }
-    return anim[obj->gob_currentFrameIndex];
+    return frame;
 }

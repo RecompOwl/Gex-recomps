@@ -9,7 +9,7 @@ void M1_ReturnToMap(void)
     if (bInBonusLev == 0) {
         mapLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
         if (mapLevel < LV_MAP_GRAVE || mapLevel > LV_MAP_KUNGFU) {
-            DEBUG_PrintToDebugger("ERROR: Bad map level #%ld\n", mapLevel);
+            DEBUG_Printf("ERROR: Bad map level #%d\n", mapLevel);
         }
         iCurrentLevel = mapLevel;
     }
@@ -345,6 +345,8 @@ void PlayerDisplay(GXObject *playerObj)
     Particle *sparkle;
     GXLoadObject *origLoadData;
     ushort *plut;
+    ushort *breathPlut;
+    int nColours;
     ushort colour;
     uint origPixc;
     uint random;
@@ -438,6 +440,9 @@ void PlayerDisplay(GXObject *playerObj)
                 break;
             case PU_SUPER_JUMP:
                 GOB_MakeSoundDefault(playerObj, SFX_SUPER_JUMP);
+                break;
+            default:
+                break;
             }
         }
         else {
@@ -473,9 +478,12 @@ void PlayerDisplay(GXObject *playerObj)
                     break;
                 case PU_FOURTH_BREATH:
                     PlayerStartBreath(PU_FOURTH_BREATH, BE_FOURTH);
+                    break;
+                default:
+                    break;
                 }
             }
-            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, oSphereBackPlut.colours, uSphereBackPixc);
+            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, &auSphereBackPlut[PLUT_HEADER], uSphereBackPixc);
         }
     }
     else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
@@ -543,6 +551,7 @@ void PlayerDisplay(GXObject *playerObj)
                 playerObj->gob_plut = apBreathColours[iBreathElement] + PLUT_HEADER;
             }
             else {
+                breathPlut = &auBreathPlut[PLUT_HEADER];
                 frame = GOB_GetFrame(playerObj);
                 if (frame != NULL) {
                     if (iBreathElement != BE_ELECTRIC || playerObj->gob_currentFrameIndex >= 0) {
@@ -556,33 +565,34 @@ void PlayerDisplay(GXObject *playerObj)
                             colour = apBreathColours[iBreathElement][PLUT_HEADER + 1];
                         }
                         plut = frame->gxfrm_images[0]->gximg_plut;
-                        oBreathPlut.header = *(uint *)(plut - PLUT_HEADER) | PLUT_NOT_CACHED;
+                        PLUT_MarkAsNew(breathPlut, PLUT_KIND(plut));
+                        nColours = PLUT_KIND(plut) == PLUT_IS_16 ? 16 : 256;
                         if (iBreathElement != BE_ELECTRIC) {
                             /* Fire, ice, fourth breath: mix every colour half and half with the current one */
-                            for (i = 0; i < 256; i++) {
-                                oBreathPlut.colours[i] =
+                            for (i = 0; i < nColours; i++) {
+                                breathPlut[i] =
                                     RGB555_HALF(plut[i]) + (RGB555_HALF(colour) | RGB555_TRANSPARENT);
                             }
-                            oBreathPlut.colours[0] = 0;
+                            breathPlut[0] = 0;
                         }
-                        else if ((oBreathPlut.header & 0xff) == PLUT_IS_16) {
-                            for (i = 0; i < 32; i++) {
-                                oBreathPlut.colours[i] = plut[i];
+                        else if (nColours == 16) {
+                            for (i = 0; i < 16; i++) {
+                                breathPlut[i] = plut[i];
                             }
                         }
                         else {
                             /* Electric breath: 15 neighbouring palette entries get the bright colour and run through
                                the palette */
                             for (i = 0; i < 256; i++) {
-                                oBreathPlut.colours[i] = plut[i];
+                                breathPlut[i] = plut[i];
                             }
                             for (i = 1; i < 16; i++) {
-                                oBreathPlut.colours[iBreathSparkPos * 4 + i] = colour;
+                                breathPlut[iBreathSparkPos * 4 + i] = colour;
                             }
                             iBreathSparkPos = (iBreathSparkPos + 1) % 32;
                         }
                     }
-                    playerObj->gob_plut = oBreathPlut.colours;
+                    playerObj->gob_plut = breathPlut;
                 }
                 iBreathColour++;
             }
@@ -715,7 +725,7 @@ void PlayerDisplay(GXObject *playerObj)
     }
     if (iFreezeTime != 0) {
         if (bPowerUpAnimRunning != 0) {
-            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, oSphereFrontPlut.colours, uSphereFrontPixc);
+            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, &auSphereFrontPlut[PLUT_HEADER], uSphereFrontPixc);
             /* Next step of the animation */
             nPowerUpAnimTimer--;
             if (nPowerUpAnimTimer <= 0) {
@@ -835,7 +845,7 @@ void PlayerDraw(GXObject *obj)
    Init function of the player object (object type 1), run when Gex is placed in a level.
    Clears the per-life player state, then adopts obj as pPlayer and creates its four hitbox helper objects.
    A second Gex in the same level is reported and removed. */
-void PlayerInit(GXObject *obj)
+void PlayerInit(GXObject *obj, int bRemoved)
 {
     /* Forget objects Gex was eating, holding, climbing or touching */
     pEatenObject = NULL;
@@ -883,8 +893,8 @@ void PlayerInit(GXObject *obj)
         return;
     }
     /* Duplicate Gex in the map: report and remove it */
-    DEBUG_PrintToDebugger("ERROR: player already introed!\n");
-    DEBUG_PrintToDebugger("duplicate GX at (%ld, %ld)\n", obj->gob_xpos, obj->gob_ypos);
+    DEBUG_Printf("ERROR: player already introed!\n");
+    DEBUG_Printf("duplicate GX at (%d, %d)\n", obj->gob_xpos, obj->gob_ypos);
     GOB_RemoveMapObject(obj);
 }
 

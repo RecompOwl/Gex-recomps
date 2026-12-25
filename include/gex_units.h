@@ -11,8 +11,8 @@
 #define FIXED_FRACTION(x) ((x) & 0xffff)
 /* 16.16 to 24.8: the product of two such numbers is 16.16 again and fits into 32 bits */
 #define FIXED8(x) ((x) >> 8)
-/* Product of two 16.16 numbers in 32 bits: the lowest 8 bits of both are lost */
-#define FIXED_MUL(a, b) (FIXED8(a) * FIXED8(b))
+/* Product of two 16.16 numbers in 32 bits: the lowest 8 bits of both are lost. The zoom of the last fight overflows */
+#define FIXED_MUL(a, b) WRAP_MUL(FIXED8(a), FIXED8(b))
 /* 1 / x in 32 bits: the lowest 4 bits of x are lost. For numbers below 16 it is not possible, they get the highest value */
 #define FIXED_INVERSE(x) (FIXED(4096) / ((x) >> 4))
 #define FIXED_INVERSE_MAX FIXED(4096)
@@ -58,7 +58,8 @@
 #define MAP_SCREEN_SIZE (SCREEN_TILES * TILE_SIZE)
 
 /* Numbers in the level data. Blocks are in groups of 32 */
-#define BLOCK_AT(blocks, blockID) (&(blocks)[(blockID) >> 5][(blockID) & 31])
+#define BLOCKS_IN_GROUP 32
+#define BLOCK_AT(blocks, blockID) (&(blocks)[(blockID) / BLOCKS_IN_GROUP][(blockID) % BLOCKS_IN_GROUP])
 /* Contours (blk_contourID) and tiles: the number has two flags, the shape or picture is mirrored */
 #define ID_FLIP_X 0x4000
 #define ID_FLIP_Y 0x8000

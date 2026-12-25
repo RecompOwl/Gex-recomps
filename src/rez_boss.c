@@ -225,7 +225,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
    type */
 void RezBossInit(RezBoss *obj, int bRemove)
 {
-    byte *PTR32 *labels;
+    byte *script;
     int i;
 
     if (obj->rez_part != RZP_BOSS) {
@@ -235,12 +235,10 @@ void RezBossInit(RezBoss *obj, int bRemove)
         pRezThrownRemote = NULL;
         return;
     }
-    if (obj->gob_objectLoadData->gxlob_scripts != NULL && obj->gob_objectLoadData->gxlob_scripts[0] != NULL) {
-        labels = obj->gob_objectLoadData->gxlob_scripts[0];
-        for (i = 0; i < NUM_REZ_STATES; i++) {
-            if (labels[i] != NULL) {
-                aBossScripts[NUM_ENERGY_STATES + i].gas_scriptPtr = labels[i];
-            }
+    for (i = 0; i < NUM_REZ_STATES; i++) {
+        script = GOB_GetScript(obj->gob_objectLoadData, i);
+        if (script != NULL) {
+            aBossScripts[NUM_ENERGY_STATES + i].gas_scriptPtr = script;
         }
     }
     pPlayer->gob_flags2 |= OB2_SCALED_DRAW;
@@ -280,9 +278,9 @@ int BOSS_ReadWord(byte **seq)
 {
     short value;
 
-    value = *(short *)*seq;
+    value = (short)UTL_ReadU16(*seq);
     *seq += 2;
-    return (int)value;
+    return value;
 }
 
 static void PadClear(PadButtons *pad)
@@ -411,6 +409,9 @@ static int RezRunCommand(RezBoss *rez, E_REZCMD cmd)
         /* End of the hit reaction */
         rez->gob_flashTime = 0;
         pRezSequence = pRezNextPhase;
+        break;
+    default:
+        break;
     }
     return 0;
 }
@@ -526,7 +527,7 @@ void RezBossDoit(RezBoss *rez)
     }
     RezRunOrder(rez);
     /* Same event test as SCRIPT_RunObjectScripts, with its own context */
-    for (i = 0; i < _countof(rez->gob_events); i++) {
+    for (i = 0; i < COUNT_OF(rez->gob_events); i++) {
         event = rez->gob_events[i].goe_eventType;
         if (event != SEV_NONE && apfnScriptEvents[event]((GXObject *)rez) != 0) {
             SCRIPT_RunForObject((GXObject *)rez, &oRezEventContext, rez->gob_events[i].goe_eventScript, event);
@@ -736,7 +737,7 @@ void RezArenaMonitorInit(RezMonitor *obj, int bRemoved)
     int r;
 
     obj->gob_flags2 |= OB2_SCALED_DRAW;
-    r = rand();
+    r = UTL_Rand();
     obj->rmo_hoverTicks = HOVER_TICKS;
     obj->rmo_hoverStep = r % NUM_HOVER_STEPS;
 }
@@ -790,7 +791,7 @@ static void RezTvPieceDoit(RezTv *piece)
     int x;
     int y;
 
-    spot = rand() % 4;
+    spot = UTL_Rand() % 4;
     piece->gob_xVel += piece->gob_xAccl;
     piece->gob_yVel += piece->gob_yAccl;
     piece->gob_xpos += piece->gob_xVel;
@@ -836,7 +837,7 @@ static void RezTvExplode(RezTv *obj)
         if (piece == NULL) {
             continue;
         }
-        rnd = rand();
+        rnd = UTL_Rand();
         piece->gob_currentFrameGroup = 3;
         piece->gob_currentFrameIndex = spot + 1;
         piece->rtv_part = RZP_TV_PIECE;
@@ -894,7 +895,7 @@ void RezArenaTvDraw(RezTv *obj)
 /* 0x431280
    Camera of the Rez fight (type 233): starts at (816, 400), zoom 1.0. It resets only 8 of the 16 old zoom
    values, and not the old centres that ZOOM_FrameTargets uses */
-void ZoomCamInit(void)
+void ZoomCamInit(GXObject *obj, int bRemoved)
 {
     int cameraX;
     int cameraY;
@@ -914,7 +915,7 @@ void ZoomCamInit(void)
 
 /* 0x431300
    Object type 233 doit: frames the player, the boss and its helper by iZoomCamMode (ZOOM_FrameTargets) */
-void ZoomCamDoit(void)
+void ZoomCamDoit(GXObject *obj)
 {
     switch (iZoomCamMode) {
     case RC_CAM_GEX:
@@ -941,7 +942,7 @@ void ZoomCamDoit(void)
    of its own states; RZP_TURRET: turret with something to eat */
 void RezArenaTurretInit(RezTurret *obj, int bRemoved)
 {
-    byte *PTR32 *labels;
+    byte *script;
     int i;
 
     if (obj->rtu_part == RZP_TURRET) {
@@ -951,14 +952,12 @@ void RezArenaTurretInit(RezTurret *obj, int bRemoved)
     }
     else if (obj->rtu_part == RZP_ENERGY) {
         ScriptObjInit((GXObject *)obj, 0);
-        if (obj->gob_objectLoadData->gxlob_scripts != NULL && obj->gob_objectLoadData->gxlob_scripts[0] != NULL) {
-            /* Label 1 = fight plan, then the states */
-            labels = obj->gob_objectLoadData->gxlob_scripts[0];
-            pRezSequence = labels[1];
-            for (i = 0; i < NUM_ENERGY_STATES; i++) {
-                if (labels[2 + i] != NULL) {
-                    aBossScripts[i].gas_scriptPtr = labels[2 + i];
-                }
+        /* Script 1 = fight plan, then the states */
+        pRezSequence = GOB_GetScript(obj->gob_objectLoadData, 1);
+        for (i = 0; i < NUM_ENERGY_STATES; i++) {
+            script = GOB_GetScript(obj->gob_objectLoadData, 2 + i);
+            if (script != NULL) {
+                aBossScripts[i].gas_scriptPtr = script;
             }
         }
         pRezArenaPart = (GXObject *)obj;

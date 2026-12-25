@@ -33,9 +33,9 @@ void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
         *toY = -1;
         return;
     }
-    from = rand() % nVisible;
+    from = UTL_Rand() % nVisible;
     do {
-        to = rand() % nVisible;
+        to = UTL_Rand() % nVisible;
     } while (to == from);
     *fromX = aSunSnakeVisibleHoles[from].x;
     *fromY = aSunSnakeVisibleHoles[from].y;

@@ -2,14 +2,14 @@
 
 /* 0x40C4D0
    Object type 212 init: options screen in level 65 (GEX115.LEV). Nothing in the PC game leads there */
-void OptionsScreenInit(OptionsScreen *obj)
+void OptionsScreenInit(OptionsScreen *obj, int bRemoved)
 {
     int i;
 
     bMusicTestUsed = 0;
     bBackgroundStatic = 0;
     eExitTransition = ET_FADE;
-    for (i = 0; i < _countof(aOptionsGexAnims); i++) {
+    for (i = 0; i < COUNT_OF(aOptionsGexAnims); i++) {
         aOptionsGexAnims[i].frame = 0;
     }
     /* Gex dances only to music. (The first select sets another animation) */
@@ -173,7 +173,7 @@ void OptionsApplyButtonMap(void)
     byte action;
     int i;
 
-    for (i = 0; i < _countof(aOptionsButtons); i++) {
+    for (i = 0; i < COUNT_OF(aOptionsButtons); i++) {
         switch (aOptionsButtons[i].itemId) {
         case OPTI_TONGUE:
         case OPTI_HURL:
@@ -246,8 +246,8 @@ void OptionsAssignButton(int id, char *glyph)
 
     item = MNU_FindItem(id);
     oldGlyph = item->mi_text;
-    DEBUG_PrintToDebugger("Trying to make index %d (button %s) be button %s\n", id, oldGlyph, glyph);
-    DEBUG_PrintToDebugger("Active gob = %x\n", item);
+    DEBUG_Printf("Trying to make index %d (button %s) be button %s\n", id, oldGlyph, glyph);
+    DEBUG_Printf("Active gob = %p\n", (void *)item);
     if (strcmp(oldGlyph, glyph) != 0) {
         item->mi_text = glyph;
         for (slot = 0; slot < NUM_OPTIONS_BUTTONS; slot++) {
@@ -264,7 +264,7 @@ void OptionsAssignButton(int id, char *glyph)
         if (otherId != -1) {
             /* The action that had this button gets the old one */
             otherItem = MNU_FindItem(otherId);
-            DEBUG_PrintToDebugger("Found button %s\n", otherItem->mi_text);
+            DEBUG_Printf("Found button %s\n", otherItem->mi_text);
             otherItem->mi_text = oldGlyph;
         }
         aOptionsButtons[otherSlot].itemId = aOptionsButtons[slot].itemId;

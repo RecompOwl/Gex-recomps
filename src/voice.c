@@ -18,10 +18,10 @@ void SND_VoiceAddCandidate(int fileNo, int vsit)
     aiVoiceCandidateFile[iVoiceCandidateHead] = fileNo;
     aiVoiceCandidateSituation[iVoiceCandidateHead] = vsit;
     iVoiceCandidateHead++;
-    if (iVoiceCandidateHead >= (int)_countof(aiVoiceCandidateFile)) {
+    if (iVoiceCandidateHead >= (int)COUNT_OF(aiVoiceCandidateFile)) {
         iVoiceCandidateHead = 0;
     }
-    if (nVoiceCandidates < (int)_countof(aiVoiceCandidateFile)) {
+    if (nVoiceCandidates < (int)COUNT_OF(aiVoiceCandidateFile)) {
         nVoiceCandidates++;
     }
 }
@@ -45,8 +45,8 @@ void SND_VoiceAddSituation(int vsit)
         return;
     }
     situation = iVoiceSituationOverride != 0 ? iVoiceSituationOverride : vsit;
-    if (situation <= 0 || situation >= (int)_countof(apVoiceSituationClips)) {
-        DEBUG_PrintToDebugger("ERROR: vsit #%ld out of range!!!\n", situation);
+    if (situation <= 0 || situation >= (int)COUNT_OF(apVoiceSituationClips)) {
+        DEBUG_Printf("ERROR: vsit #%d out of range!!!\n", situation);
         return;
     }
     clips = apVoiceSituationClips[situation];
@@ -55,7 +55,7 @@ void SND_VoiceAddSituation(int vsit)
     }
     for (i = 0; clips[i] != 0; i++) {
         if (clips[i] < FIRST_VOICE_CLIP || clips[i] > LAST_VOICE_CLIP) {
-            DEBUG_PrintToDebugger("ERROR: voicefx #%ld out of range!!!\n", clips[i]);
+            DEBUG_Printf("ERROR: voicefx #%d out of range!!!\n", clips[i]);
         }
         else {
             SND_VoiceAddCandidate(clips[i], vsit);
@@ -79,14 +79,14 @@ void SND_VoicePreloadRandom(void)
         /* One of the newest entries, but not a clip from the last two loads */
         slot = iVoiceCandidateHead - UTL_ReallyRandom(nVoiceCandidates) - 1;
         if (slot < 0) {
-            slot += _countof(aiVoiceCandidateFile);
+            slot += COUNT_OF(aiVoiceCandidateFile);
         }
         fileNo = aiVoiceCandidateFile[slot];
         iVoiceLoadingSituation = aiVoiceCandidateSituation[slot];
         triesLeft--;
     } while ((aiVoiceBufferFile[0] == fileNo || aiVoiceBufferFile[1] == fileNo) && triesLeft != 0);
     if (fileNo == 0) {
-        DEBUG_PrintToDebugger("ERROR: Bad Voice Index!!!\n");
+        DEBUG_Printf("ERROR: Bad Voice Index!!!\n");
         return;
     }
     SND_LoadVoice(pWorldDirectory, fileNo, iVoiceBuffer);
@@ -159,7 +159,7 @@ void SND_VoiceUpdate(void)
 
 /* 0x41FB50
    1 when no clip is playing */
-BOOL SND_VoiceIsIdle(void)
+int SND_VoiceIsIdle(void)
 {
     if (bVoicePlaying != 0) {
         bVoicePlaying = SND_VoiceFinished() == 0;
@@ -179,7 +179,7 @@ void SND_VoiceSetSituation(int vsit)
 
 /* 0x41FBA0
    1 when a clip of the forced situation is loaded */
-BOOL SND_VoiceSituationReady(void)
+int SND_VoiceSituationReady(void)
 {
     return aiVoiceBufferSituation[0] == iVoiceSituation;
 }
@@ -195,7 +195,7 @@ void SND_VoiceClearSituation(void)
 /* 0x41FBD0
    Type 370 init: tells the voice system what to do: add a situation, force one, clear the pool or end the
    forced one */
-void VoiceControlInit(VoiceControl *obj)
+void VoiceControlInit(VoiceControl *obj, int bRemoved)
 {
     if (obj->vct_addSituation != 0) {
         SND_VoiceAddSituation(obj->vct_addSituation);

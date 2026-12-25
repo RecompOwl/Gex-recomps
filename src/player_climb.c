@@ -70,7 +70,7 @@ void PlayerSnapToPlatformCorner(GXPlayer *player, uint corner)
     FrameInfo box;
 
     if (corner == CORNER_NONE) {
-        DEBUG_PrintToDebugger("Error: Non supported plat corner!?!?\n");
+        DEBUG_Printf("Error: Non supported plat corner!?!?\n");
         return;
     }
     if (PlayerGetClimbObjectTop(pClimbObject, &box, &yLeft, &yRight) != 0) {
@@ -463,7 +463,7 @@ void PlayerSideInside90Trans(GXPlayer *player)
 void InitPlayerSideInside90Trans(GXPlayer *player)
 {
     PlayerBeginState(player);
-    DEBUG_PrintToDebugger("Error:InitPlayerSideInside90Trans, invalid\n");
+    DEBUG_Printf("Error:InitPlayerSideInside90Trans, invalid\n");
 }
 
 /* 0x411FF0
@@ -1366,11 +1366,11 @@ void PlayerSideJump(GXPlayer *player)
             PlayerMoveX(player);
             PlayerCheckWalls(pLevData, player);
             PlayerMoveY(player);
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+            TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
         }
         else {
             PlayerMoveY(player);
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+            TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
             PlayerMoveX(player);
             PlayerCheckWalls(pLevData, player);
         }
@@ -1577,7 +1577,7 @@ void PlayerBounceFall(GXPlayer *player)
         if (PlayerTryGrabWall(player) == 0) {
             PlayerMoveY(player);
             broke = PlayerBreakTilesAtHotspots(player);
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+            TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
             /* Smashed a tile: spring back up */
             if (broke != 0) {
                 InitPlayerTailBounce(player);
@@ -1663,7 +1663,7 @@ void PlayerBounceRise(GXPlayer *player)
         PlayerCheckWalls(pLevData, player);
         if (PlayerTryGrabWall(player) == 0) {
             PlayerMoveY(player);
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+            TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
             PlayerCheckSplash(player);
             if (PlayerCheckLanding(player) != 0) {
                 InitPlayerStand(player);
@@ -1851,7 +1851,7 @@ void PlayerFaceCrawlToAir(GXPlayer *player)
     PlayerCheckWalls(pLevData, player);
     if (PlayerTryGrabWall(player) == 0) {
         PlayerMoveY(player);
-        TILES_CheckYTileClid(pLevData, (GXObject *)player, (TileHitFunc *)PlayerHitFloorOrCeiling);
+        TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
         PlayerCheckSplash(player);
         if (PlayerCheckBounceRequest(player) != 0) {
             player->gob_ypos += GEX_POS(32);

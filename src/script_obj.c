@@ -19,7 +19,7 @@ void ScriptObjInit(GXObject *obj, int bRemoved)
     int i;
 
     if (bRemoved != 0) {
-        for (i = 0; i < _countof(obj->gob_events); i++) {
+        for (i = 0; i < COUNT_OF(obj->gob_events); i++) {
             if (obj->gob_events[i].goe_eventType == SEV_REMOVED) {
                 SCRIPT_RunForObject(obj, &RemovedScriptCtx, obj->gob_events[i].goe_eventScript, SEV_REMOVED);
             }
@@ -44,7 +44,7 @@ static void ScriptObjRunEvent(GXObject *obj, E_SEVENT event)
 {
     int i;
 
-    for (i = 0; i < _countof(obj->gob_events); i++) {
+    for (i = 0; i < COUNT_OF(obj->gob_events); i++) {
         if (obj->gob_events[i].goe_eventType == event) {
             SCRIPT_RunForObject(obj, &ClidScriptCtx, obj->gob_events[i].goe_eventScript, event);
         }
@@ -92,7 +92,7 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
           otherArea == HA_ATTACK || otherArea == HA_ATTACK_NO_BOUNCE))) {
         /* Hit by the tail, a stomp or something Gex spat. SEV_WHACKED only for the tail or an invincible Gex */
         pScriptClidArg = clid;
-        for (i = 0; i < _countof(obj->gob_events); i++) {
+        for (i = 0; i < COUNT_OF(obj->gob_events); i++) {
             event = obj->gob_events[i].goe_eventType;
             if (event == SEV_GXHIT ||
                 (event == SEV_WHACKED &&

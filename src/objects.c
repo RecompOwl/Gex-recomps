@@ -3,7 +3,7 @@
 /* Frames of PerspBlock */
 #define PBF_BACK 1
 #define PBF_FRONT 2
-#define MAX_RAIN_DROPS _countof(abRainDropActive)
+#define MAX_RAIN_DROPS COUNT_OF(abRainDropActive)
 #define NUM_THUNDERS 4
 #define NUM_TUBE_FRAMES 29
 
@@ -36,7 +36,7 @@ static GXObject *PerspBlockAddFace(PerspBlock *obj, GXObject *old, int frameNo, 
 
 /* 0x43A870
    Object type 371 init: fake 3D block; adds a back face and a front face */
-void PerspBlockInit(PerspBlock *obj)
+void PerspBlockInit(PerspBlock *obj, int bRemoved)
 {
     obj->pbk_back = PerspBlockAddFace(obj, obj->pbk_back, PBF_BACK, LAYER_PLAYER - 2);
     obj->pbk_front = PerspBlockAddFace(obj, obj->pbk_front, PBF_FRONT, LAYER_PLAYER + 2);
@@ -218,7 +218,7 @@ void LightningDoit(Lightning *obj)
     if (bFading != 0) {
         return;
     }
-    bStrikes = rand() % 900 <= obj->lgt_chance;
+    bStrikes = UTL_Rand() % 900 <= obj->lgt_chance;
     if (bLightningWhite != 0) {
         /* Slowly back to normal */
         PAL_StartFade(4, FADE_TO_NORMAL);
@@ -351,7 +351,7 @@ void Obj308Draw(GXObject *obj)
 
 /* 0x43B090
    Type 287 init: no drops yet, sets the density */
-void RainInit(Rain *obj)
+void RainInit(Rain *obj, int bRemoved)
 {
     memset(abRainDropActive, 0, sizeof(abRainDropActive));
     obj->gob_currentFrameGroup = 2;
@@ -362,7 +362,7 @@ void RainInit(Rain *obj)
 /* 0x43B0C0
    Type 287 doit: up to MAX_RAIN_DROPS drops. New ones start along the top and right screen edges and move down-left;
    they end outside the screen */
-void RainDoit(void)
+void RainDoit(GXObject *obj)
 {
     int nSpawn;
     int edgePos;
@@ -371,7 +371,7 @@ void RainDoit(void)
     int i;
 
     nSpawn = 0;
-    r = rand() % 100;
+    r = UTL_Rand() % 100;
     if (r <= iRainDensity) {
         nSpawn = (iRainDensity - r) / 8 + 1;
     }
@@ -385,8 +385,8 @@ void RainDoit(void)
         }
         else if (nSpawn != 0) {
             nSpawn--;
-            speed = rand() % GEX_POS(8);
-            edgePos = rand() % (SCREEN_WIDTH + SCREEN_HEIGHT);
+            speed = UTL_Rand() % GEX_POS(8);
+            edgePos = UTL_Rand() % (SCREEN_WIDTH + SCREEN_HEIGHT);
             abRainDropActive[i] = 1;
             if (edgePos < SCREEN_WIDTH) {
                 /* Top edge */

@@ -218,7 +218,7 @@ static void RemoteBarIdle(RemoteBar *bar)
     remote = PlayerTakeHeldRemote();
     if (remote == RK_NONE) {
         /* No new remote: wait for tail-whip/Tab to open the bar */
-        if (abPadPressed.tail != 0 || cLastKey == VK_TAB) {
+        if (abPadPressed.tail != 0 || iLastKey == KEY_TAB) {
             bRemoteBarBusy = 1;
             bar->rba_targetY = BAR_OPEN_Y;
             bar->gob_state = RB_OPENS;
@@ -261,7 +261,7 @@ static void RemoteBarIdle(RemoteBar *bar)
         /* Remote of a level: mark it in the bar, then fly it from Gex into its slot */
         player = M1_FindObjectByType(OBT_MAP_PLAYER);
         if (player == NULL) {
-            DEBUG_PrintToDebugger("ERROR: Couldn't find GX on map\n");
+            DEBUG_Printf("ERROR: Couldn't find GX on map\n");
         }
         bar->rba_flyLevel = REMOTE_LEVEL(remote);
         abBarRemote[bar->rba_flyLevel] = REMOTE_COLOUR(remote) + 1;
@@ -304,7 +304,7 @@ static int RemoteBarFire(RemoteBar *bar)
         tv = M1_FindOtherWorldTv();
     }
     if (tv == NULL) {
-        DEBUG_PrintToDebugger("ERROR: Remote is not for TV in this level!!!\n");
+        DEBUG_Printf("ERROR: Remote is not for TV in this level!!!\n");
         return 0;
     }
     SND_PlaySound2D(SFX_REMOTE_ACCEPTED, SFX_2D_FULL_VOLUME);
@@ -322,7 +322,7 @@ static void RemoteBarChoose(RemoteBar *bar)
     MapTv *tv;
     GXObject *obj;
 
-    if (abPadPressed.tail != 0 || cLastKey == VK_TAB || cLastKey == VK_ESCAPE) {
+    if (abPadPressed.tail != 0 || iLastKey == KEY_TAB || iLastKey == KEY_ESCAPE) {
         bar->rba_targetY = BAR_HIDDEN_Y;
         SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
         bar->gob_state = RB_CLOSES;
@@ -333,7 +333,7 @@ static void RemoteBarChoose(RemoteBar *bar)
     else if (abPadPressed.right != 0) {
         bar->rba_selected = min(bar->rba_selected + 1, bar->rba_nRemotes);
     }
-    else if (abPadPressed.jump != 0 || cLastKey == VK_RETURN) {
+    else if (abPadPressed.jump != 0 || iLastKey == KEY_ENTER) {
         /* The first place is the help */
         if (bar->rba_selected == 0) {
             MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
@@ -998,7 +998,7 @@ static void MapPlayerSpeak(MapPlayer *player)
    stands or goes to, mpl_nextPath = path that he takes after it without a stop, mpl_nFrames = number of
    frames, mpl_move = E_MAPMOVE, mpl_frameClock = frame (16.16), mpl_dir / mpl_wantedDir = direction now /
    wanted (E_MAPDIR) */
-void MapPlayerInit(MapPlayer *player)
+void MapPlayerInit(MapPlayer *player, int bRemoved)
 {
     RemoteBar *bar;
     int i;
@@ -1019,7 +1019,7 @@ void MapPlayerInit(MapPlayer *player)
     /* The bar with the remotes at the top is a scenery object with its own functions */
     bar = (RemoteBar *)GOB_AddObject(OBT_SCENERY, 0, 0, player->gob_objectLoadData);
     if (bar == NULL) {
-        DEBUG_PrintToDebugger("ERROR:Couldn't create bar object\n");
+        DEBUG_Printf("ERROR:Couldn't create bar object\n");
     }
     bar->gob_initFunc = NULL;
     bar->gob_doitFunc = (ObjectFunc *)RemoteBarDoit;
@@ -1076,7 +1076,7 @@ void MapPlayerDrawWarp(int x, int y)
 /* Start of the walk to the next TV: copies the whole node object to oMapPath */
 static void MapPlayerStartPath(MapPlayer *obj, MapNode *node)
 {
-    memcpy(&oMapPath, node, sizeof(oMapPath));
+    oMapPath = *node;
     GOB_InitPath(&oMapPath);
     oMapPath.gob_yVel = 0;
     oMapPath.plt_frameSpeed = 0;
@@ -1220,7 +1220,7 @@ void MapPlayerDoit(MapPlayer *obj)
         if (bRemoteBarBusy != 0) {
             return;
         }
-        if (abPadPressed.pause == 0 && (abPadPressed.jump != 0 || cLastKey == VK_RETURN)) {
+        if (abPadPressed.pause == 0 && (abPadPressed.jump != 0 || iLastKey == KEY_ENTER)) {
             MapPlayerEnterTv(obj);
             return;
         }
@@ -1246,12 +1246,12 @@ void MapPlayerDoit(MapPlayer *obj)
         }
         node = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, nodeId);
         if (node == NULL) {
-            DEBUG_Printf("TV %ld's path %ld does not exist\n", obj->mpl_tvId, nodeId);
+            DEBUG_Printf("TV %d's path %d does not exist\n", obj->mpl_tvId, nodeId);
             return;
         }
         tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, node->mnd_destTv);
         if (tv == NULL) {
-            DEBUG_Printf("Path %ld's destination TV %ld does not exist\n", nodeId, node->mnd_destTv);
+            DEBUG_Printf("Path %d's destination TV %d does not exist\n", nodeId, node->mnd_destTv);
             return;
         }
         if ((tv->mtv_flags & MTV_ONLY_WHEN_OPEN) != 0 && (abLevelProgress[tv->mtv_level] & LVP_OPEN) == 0) {
@@ -1306,7 +1306,7 @@ int MapPlayerPlaceAtTv(MapPlayer *player, int tvId)
         tv = (MapTv *)GOB_FindByTypeAndId(OBT_MAP_TV, tvId);
     }
     if (tv == NULL) {
-        DEBUG_PrintToDebugger("ERROR: Couldn't find TV for level #%ld\n", iPrevLevel);
+        DEBUG_Printf("ERROR: Couldn't find TV for level #%d\n", iPrevLevel);
         tv = M1_FindMarkedTv();
         if (tv == NULL) {
             tv = (MapTv *)M1_FindObjectByType(OBT_MAP_TV);
@@ -1696,6 +1696,6 @@ void MapPlayerTurnStep(MapPlayer *player)
 
 /* 0x42CBA0
    Gex on the world map: empty */
-void MapPlayerClid(void)
+void MapPlayerClid(GXObject *obj, CollideInfo *info)
 {
 }

@@ -13,7 +13,7 @@ void M1_CheatKeyTyped(char key)
     lowerKey = (char)tolower((int)key);
     u8CheatToActivate = CHEAT_NONE;
     acCheatKeys[0] = lowerKey;
-    for (cheat = 0; cheat < (int)_countof(apszCheatWords); cheat++) {
+    for (cheat = 0; cheat < (int)COUNT_OF(apszCheatWords); cheat++) {
         word = apszCheatWords[cheat];
         if (strncmp(word, acCheatKeys, strlen(word)) == 0) {
             u8CheatToActivate = (E_CHEAT)cheat;

@@ -1,144 +1,41 @@
+/* All functions of the game, by source file */
 #ifndef GEX_FUNCTIONS_H
 #define GEX_FUNCTIONS_H
 
 #include "gex_types.h"
 
-/* gfx_ddraw.c */
-E_ColorMode GFX_DetectColorMode(void);
-int GFX_MakeDirectDrawInterface(void);
-int GFX_FreeDirectDrawIfNull(void);
-int GFX_SetDisplayMode(int modeCode, int want16bit);
-int GFX_EnterFullscreen(int modeCode, int hideMenu, int want16bit);
-void GFX_GetOutputRect(RECT *rect);
-void GFX_SetScreenMode(uint mode);
-
 /* sound.c */
-int SND_CreateBuffer(IDirectSound *ds, IDirectSoundBuffer **ppBuffer, uint nBytes, uint sampleRate);
-int SND_WriteBuffer(IDirectSoundBuffer *buffer, uint offset, byte *data, uint nBytes);
-int SND_ReadFileToBuffer(IDirectSoundBuffer *buffer, void *hFile, uint nBytes);
 int SND_LoadVoice(CDIO_Directory *dir, int fileNo, int buffer);
 int SND_VoiceLoaded(void);
-void SND_StartVoice(void);
 void SND_PlayVoiceBuffer(int buffer);
 int SND_VoiceFinished(void);
-void SND_UnloadLevelSounds(void);
 void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int unused6);
-void SND_PlayTestSound(int snd, int dsVolume);
-void SND_FinishLoadSounds(void *PTR32 *blockList);
-void SND_SetSfxVolume(int percent, int bPlayTest);
-void SND_SetVoiceVolume(int percent, int bPlayTest);
-void SND_SetMusicVolume(int percent, int bPlayTest);
 void SND_LoadSfxFile(void);
 void SND_FreeSfxFile(void);
 void SND_Init(void);
 void SND_Shutdown(void);
-void SND_SetAppActive(int bActive);
 
 /* gpu_clut.c */
 ushort *GPU_GetShadedClut(uchar r, uchar g, uchar b, int clut, int count);
 
 /* music.c */
-void SND_FillMusicHalf(int half);
-void SND_UpdateMusicBuffer(void);
-void SND_ReadMusicAhead(void);
-void SND_SilenceMusicBuffer(uint offset, uint nBytes);
-int SND_CreateMusicBuffer(void);
-void SND_StartMusicStream(void);
-uint __stdcall SND_StreamThreadProc(LPVOID lpThreadParameter);
-void SND_PauseStreamThread(void);
-void SND_ResumeStreamThread(void);
 int SND_SetMusicTrack(int track);
 int SND_MusicFinished(void);
 int SND_MusicReady(void);
+void SND_FreeMusic(void);
 void SND_PlayMusicTrack(int bLoop);
 void SND_ResumeMusic(void);
 void SND_StartLevelMusic(void);
 void SND_StopMusic(void);
-void SND_MusicStarted(void);
-
-/* win_main.c */
-uint WIN_GetVblankCount(void);
-int WIN_OpenReadme(void);
-int WIN_OpenGexWebPage(int bOnlyCheck);
-int WIN_HandleMenuBarItems(HWND hWnd, int msg, E_Menu commandId);
-INT_PTR __stdcall WIN_AboutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
-INT_PTR __stdcall WIN_CreditsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-LRESULT __stdcall WIN_MainWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-LRESULT __stdcall DEBUG_VramWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-void WIN_PostPlayAvi(char *file, int *pDone);
-void WIN_PostStopAvi(void);
-void WIN_TickAviTimeout(void);
-void WIN_PlayAvi(char *file, int *pDone);
-void WIN_ShowAviError(MCIERROR err);
-void WIN_StopAvi(void);
-void WIN_PauseAvi(void);
-void WIN_ResumeAvi(void);
-void WIN_PlaceAviWindow(void);
-void WIN_RealizeAviPalette(void);
-void __stdcall WIN_VblankTimerProc(UINT uTimerID, UINT uMsg, DWORD_PTR dwUser, DWORD_PTR dw1, DWORD_PTR dw2);
-int WIN_PollKeyboardAndJoystick(int nPad);
-char *WIN_GetResourceString(uint uID);
-void WIN_LoadGameStrings(void);
-void WIN_RequestClose(void);
-void WIN_KillGameThreads(void);
-uint __stdcall WIN_GameThreadProc(LPVOID lpThreadParameter);
-BOOL WIN_FrameLimiter(void);
-void WIN_RepaintIfNeeded(void);
-void WIN_PauseGame(void);
-void WIN_ResumeGame(void);
-int WIN_ExitGameConfirm(void);
-int WIN_NewGameConfirm(void);
-void DEBUG_PrintToDebugger(LPCSTR format, ...);
-void DEBUG_Printf(char *format, ...);
-void GFX_DrawPauseOverlay(void);
-void GFX_DrawBanner(void);
-void GFX_ChangeResolution(int width, int height);
-HPALETTE WIN_CreateDibPalette(BITMAPINFOHEADER *header, int *pnColors);
-HBITMAP WIN_LoadBitmapResource(HMODULE hModule, char *lpName, HPALETTE *pPalette);
-int DEBUG_CreateVRAMWindow(void);
-int DEBUG_DestroyVRAMWindow(void);
-LRESULT __stdcall WIN_AboutLogoWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, char *lpCmdLine, int nShowCmd);
-void ERR_SpawnErrorBox(int code, char *format, ...);
-void GAME_Exit(void);
-void GFX_CreateDisplayBuffers(void);
-void GFX_ClearFrameBuffer(void);
-void GFX_BlitToWindow(void);
-int UTL_LowestBit(uint bits);
-
-/* win_settings.c */
-int WIN_ShowSettingsDialog(uint startPage);
-INT_PTR __stdcall WIN_DisplaySettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-INT_PTR __stdcall WIN_SoundSettingsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
-LRESULT __stdcall WIN_KeyEditWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-INT_PTR __stdcall WIN_KeyboardSettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-LRESULT __stdcall WIN_JoyEditWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-INT_PTR __stdcall WIN_ControllerSettingsDlgProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-LRESULT __stdcall WIN_VolumeWedgeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-int WIN_LoadSettingsFromRegistry(void);
-void WIN_SaveSettingsToRegistry(void);
 
 /* cdio.c */
-HANDLE CDIO_Open(CHAR *lpFileName);
-void CDIO_FileClose(HANDLE hFile);
-void CDIO_Read(HANDLE hFile, void *lpBuffer, uint nNumberOfBytesToRead);
-uint CDIO_GetFileSize(HANDLE hFile);
-void CDIO_Seek(HANDLE hFile, LONG lDistanceToMove, uint dwMoveMethod);
-int CDIO_CloseDirectory(CDIO_Directory *dir);
-int CDIO_OpenDirectory(CDIO_Directory *rootDir, CDIO_Directory *dir, int fileNo);
-int CDIO_ReadDirectoryTable(CDIO_Directory *dir);
-int CDIO_LevFileOpen(CDIO_Directory *dir, CDIO_File *file, int fileNo);
-void CDIO_LevFileClose(CDIO_File *file);
-int CDIO_ReadFileToMem(CDIO_File *file, void *fileData, uint size);
-int CDIO_LoadIdleFile(void);
-void CDIO_CloseFileSystem(void);
-void *CDIO_LoadLevToMem(CDIO_Directory *dir, int fileNo);
-int CDIO_AsyncRead(CDIO_File *file, AsyncRequest *request, void *fileData, uint size, void *doneFunc);
+void CDIO_CloseDirectory(CDIO_Directory *dir);
+void CDIO_OpenDirectory(CDIO_Directory *dir, int fileNo);
+byte *CDIO_GetPart(CDIO_Directory *dir, int partNo, uint *pSize);
 
 /* memory.c */
-void *RIMP_Malloc(SIZE_T dwBytes);
-void RIMP_Free(void *hMem);
-void RIMP_Init(void);
+void *RIMP_Malloc(size_t size);
+void RIMP_Free(void *mem);
 void RIMP_FreeAll(void);
 
 /* cheats.c */
@@ -156,7 +53,7 @@ void OBI_SetIntroDistance(int distance);
 void M1_ResetCameraAndPlayerState(M1Level *lev);
 void M1_HandleCheatCodes(void);
 void GFX_ClearFrame(void);
-BOOL M1_PlayLevel(M1Level *levDataPtr);
+int M1_PlayLevel(M1Level *levDataPtr);
 void M1_ExitLevel(M1Level *lev);
 void M1_OpenLevelDirectories(void);
 void M1_CloseLevelDirectories(void);
@@ -173,43 +70,30 @@ void GAME_RunLevelLoop(void);
 void GAME_Run(void);
 int GAME_Main(int bSkipIntro);
 void GAME_WaitWhilePaused(void);
-int GAME_RequestPause(void);
-void GAME_ClearPause(void);
-
-/* bloc.c */
-void *BLOC_ResolvePtr(void *PTR32 *blockList, uint blockPtr);
-void BLOC_Loaded(uint (*ioReq)[7]);
-int BLOC_BlockLoader(void);
-void **BLOC_AddBlocks(void **list, void *mem, int nBlocks);
-void BLOC_OpenBlockSupport(void);
-void BLOC_CloseBlockSupport(void);
-void BLOC_FreeBlocks(void *PTR32 *blockList);
-int BLOC_LoadBlocks(CDIO_Directory *dir, int fileNo, void *PTR32 **pBlockList, void **pData);
-void BLOC_WaitForBlocksToLoad(void);
 
 /* menu.c */
 void MNU_SaveAndResetPadMap(void);
 void MNU_RestorePadMap(void);
-void MnuZoomTransitionInit(MnuZoom *obj);
+void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved);
 void MnuZoomTransitionDoit(MnuZoom *obj);
 void MnuZoomTransitionDraw(MnuZoom *obj);
-void SaveScreenItemInit(void);
-void SaveScreenItemDoit(void);
-void SaveScreenItemDraw(void);
+void SaveScreenItemInit(GXObject *obj, int bRemoved);
+void SaveScreenItemDoit(GXObject *obj);
+void SaveScreenItemDraw(GXObject *obj);
 void MNU_AdvanceTextColor(int amount);
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text, MenuItem *obj);
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
-void SaveScreenPanelInit(void);
-void SaveScreenPanelDoit(void);
-void SaveScreenPanelDraw(void);
+void SaveScreenPanelInit(GXObject *obj, int bRemoved);
+void SaveScreenPanelDoit(GXObject *obj);
+void SaveScreenPanelDraw(GXObject *obj);
 int MNU_TextCommand(int id, uint uCommands);
-void MenuItemInit(MenuItem *item);
+void MenuItemInit(MenuItem *item, int bRemoved);
 void MenuItemInitButton(MenuItem *item);
-void MenuItemDoit(void);
+void MenuItemDoit(GXObject *obj);
 void MNU_DrawTextObject(MenuItem *obj);
 
 /* options.c */
-void OptionsScreenInit(OptionsScreen *obj);
+void OptionsScreenInit(OptionsScreen *obj, int bRemoved);
 void OptionsScreenDoit(OptionsScreen *obj);
 void OptionsApplyButtonMap(void);
 void OptionsSelectItem(OptionsScreen *obj, int id);
@@ -218,7 +102,7 @@ void OptionsPickGexAnim(OptionsScreen *obj);
 void OptionsScreenDraw(OptionsScreen *obj);
 
 /* tally.c */
-void TallyInit(Tally *obj);
+void TallyInit(Tally *obj, int bRemoved);
 void TallyDoit(Tally *obj);
 void TallyPrintNumber(int id, int value);
 void TallyDraw(Tally *obj);
@@ -228,7 +112,7 @@ void Obj329Init(GXObject *obj, int bRemoved);
 void Obj329Doit(GXObject *obj);
 void Obj329Draw(GXObject *obj);
 void MNU_InGameDialogBox(int x, int y, char *text, int iPicture);
-void MsgBoxInit(MsgBox *obj);
+void MsgBoxInit(MsgBox *obj, int bRemoved);
 void MsgBoxOpen(MsgBox *obj);
 char *MsgBoxSplitLine(char *text, uint *pFlags);
 void MsgBoxDoit(MsgBox *obj);
@@ -237,7 +121,7 @@ void MsgBoxDraw(MsgBox *obj);
 
 /* title.c */
 void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved);
-void MNU_UnimpMenu(void);
+void MNU_UnimpMenu(GXObject *obj);
 void MNU_PrintPassScreen(TitleScreen *obj);
 void MNU_TitleDrawGex(TitleScreen *obj);
 void MNU_TitleDrawLogo(TitleScreen *obj);
@@ -249,8 +133,10 @@ void MNU_DrawPasswordEntry(MenuItem *item);
 void MNU_DrawPasswordHelp(MenuItem *obj);
 
 /* gob_data.c */
-GXLoadObject *GOB_ResolveObjectData(void *PTR32 *blockList, uint objectPtr);
-void GOB_UncacheObjectData(GXLoadObject *data);
+ObjPath *PART_ConvertPath(LevelPart *part, uint pos);
+ushort *PART_ConvertPalette(LevelPart *part, uint pos);
+CD_UIMAGE *PART_ConvertImage(LevelPart *part, uint pos);
+GXLoadObject *GOB_ResolveObjectData(LevelPart *part, uint pos);
 void GOB_DoitObjectList(GXObject *obj);
 void GOB_DrawObjectList(GXObject *obj);
 
@@ -268,10 +154,10 @@ void GOB_ExecInitFunc(GXObject *obj, int isRemoving);
 /* controller.c */
 void InitControllers(int count, Controller *controllers);
 uint ReadBitsFromDigital(int nPad);
-uint ReadBitsFromAnalog(void);
-uint ReadBitsFromMouse(void);
-uint ReadBitsFromKeyboard(void);
-uint ReadBitsFromUnknown(void);
+uint ReadBitsFromAnalog(int nPad);
+uint ReadBitsFromMouse(int nPad);
+uint ReadBitsFromKeyboard(int nPad);
+uint ReadBitsFromUnknown(int nPad);
 uint ReadBitsFromAI(int nPad);
 uint ReadControllerNoPlayback(int nPad);
 void CheckIdle(int bPressed);
@@ -286,19 +172,20 @@ int ReadAxisFromKeyboard(void);
 int ReadAxisFromUnknown(void);
 int ReadAxisFromAI(int nPad, int axis);
 void RemapInputBits(uint bits, byte *map, byte *out);
-void StartInputPlayback(int nPad, byte *data, void **opcodeFuncs);
+void StartInputPlayback(int nPad, byte *data, PlaybackFunc **opcodeFuncs);
 void FinishInputPlayback(int nPad);
 int GXINP_GetControlPad(int nPad, int bWait, uint *pBits);
+void PAD_LoadDemo(int fileNo);
 
 /* object_intro.c */
 void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker);
 void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed);
 int OBI_CheckRemoveObject(GXObject *obj);
-void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, void *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
-ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, void *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
+void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
+ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
 
 /* camera.c */
-void CamStopInit(CamStop *obj);
+void CamStopInit(CamStop *obj, int bRemoved);
 void CAM_ApplyStop(CamStop *obj, int unused, int snap);
 void CamStopDoit(GXObject *obj);
 void AutoscrollTriggerDoit(AutoscrollTrigger *obj);
@@ -429,7 +316,7 @@ void PlayerDoit2(GXPlayer *player);
 void PlayerDoit(GXObject *obj);
 void PlayerDisplay(GXObject *playerObj);
 void PlayerDraw(GXObject *obj);
-void PlayerInit(GXObject *obj);
+void PlayerInit(GXObject *obj, int bRemoved);
 void HitboxClid(GXObject *hitbox, CollideInfo *clid);
 void AltHitboxClid(GXObject *obj, CollideInfo *clid);
 void PlayerClid(GXPlayer *player, CollideInfo *clid);
@@ -525,6 +412,9 @@ byte *SCRIPT_CheckContour(byte *script, GXObject *obj);
 /* gob.c */
 void GOB_InitObjects(void);
 void GOB_RemoveObject(GXObject *obj);
+int GOB_GetField(GXObject *obj, uint field);
+void GOB_SetField(GXObject *obj, uint field, int value);
+GXLoadObject *GOB_GetTableGraphics(int number);
 GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData);
 GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id);
 void GOB_RemoveMapObject(GXObject *obj);
@@ -532,7 +422,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker);
 void GOB_RemoveAnyObject(GXObject *obj);
 void GOB_RemoveAllObjects(void);
 void GOB_FreeAllRemovedObjects(void);
-void GOB_SetObjectDisplayPriority(GXObject *node, int layerOff);
+void GOB_SetObjectDisplayPriority(GXObject *obj, int layer);
 void GOB_PutObjectBehindObject(GXObject *obj, GXObject *other);
 void GOB_PutObjectInfrontOfObject(GXObject *obj, GXObject *other);
 int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY);
@@ -545,6 +435,8 @@ void GOB_MakeSound(GXObject *obj, int snd, int volume, int unused4);
 void GOB_MakeSoundHalfVolume(GXObject *obj, int snd, int volume);
 void GOB_MakeSoundDefault(GXObject *obj, int snd);
 void SND_PlaySound2D(int snd, int volume);
+GXObFrame *GOB_GetAnimFrame(GXLoadObject *loadData, int group, int index);
+byte *GOB_GetScript(GXLoadObject *loadData, int number);
 GXObFrame *GOB_GetFrame(GXObject *obj);
 GXObFrame *GOB_GetOldFrame(GXObject *obj);
 GXObFrame *GOB_GetFrameNoFallback(GXObject *obj);
@@ -557,12 +449,12 @@ void M1_ClearReachedCheckpoints(void);
 void PlayerAddHeldRemote(uint remote);
 void PlayerClearHeldRemotes(void);
 uint PlayerTakeHeldRemote(void);
-void CameraDoorInit(CameraDoor *obj);
+void CameraDoorInit(CameraDoor *obj, int bRemoved);
 void CameraFlashDraw(CameraFlash *flash);
 void CameraDoorDoit(CameraDoor *obj);
 void CameraDoorDraw(CameraDoor *obj);
 void CameraDoorClid(CameraDoor *obj, CollideInfo *clid);
-void RemoteInit(Remote *obj);
+void RemoteInit(Remote *obj, int bRemoved);
 void RemoteDoit(Remote *obj);
 void RemoteClid(Remote *obj, CollideInfo *clid);
 void RemoteDraw(Remote *obj);
@@ -575,7 +467,7 @@ void VideoTapeDraw(VideoTape *obj);
 void M1_SwapToAlternateBlock(int x, int y);
 int M1_BreakTilesAt(int x, int y);
 void GOB_ClearSharedLoadData(void);
-void SharedLoadDataInit(SharedDataObj *obj);
+void SharedLoadDataInit(SharedDataObj *obj, int bRemoved);
 void BumperFlashInit(BumperFlash *obj, int bRemove);
 void BumperFlashDoit(BumperFlash *obj);
 void BumperFlashSwapBlocks(int x, int y, int side, int bBig, int step);
@@ -583,9 +475,9 @@ void BumperSwapBlockTimes(int x, int y, int n);
 void BumperFlashFinish(BumperFlash *flash);
 
 /* hud.c */
-void GOB_InitHud(GXObject *obj);
+void GOB_InitHud(GXObject *obj, int bRemoved);
 void GOB_DrawHud(GXObject *obj);
-void ScorePopupInit(void);
+void ScorePopupInit(GXObject *obj, int bRemoved);
 void ScorePopupDraw(ScorePopup *obj);
 void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy);
 void GOB_AddObjectScore(GXObject *obj, int dx, int dy);
@@ -610,7 +502,7 @@ void CLD_ResetCollides(void);
 void CLD_CallAllCollisions(void);
 void CLD_CollideWithRest(int cldType, CollideObject *clo);
 void CLD_RemoveObjectCollision(GXObject *obj);
-void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, checkClidFunc *checkClidFunc);
+void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairFunc *checkFunc);
 void CLD_SetObjectCollisionType(GXObject *obj, int cldType);
 void CLD_FreeAllRemovedCldObjectsFromList(ListType *list, int cldType);
 void CLD_FreeAllRemovedCollisionObjects(void);
@@ -620,9 +512,9 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid);
 
 /* level_load.c */
 void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo);
-int M1_LoadLevelFileIfPresent(CDIO_Directory *dir, int fileNo, void *PTR32 **pBlockList, void **pData);
 int M1_LevelLoadStep(M1Level *lev);
 void M1_RelocateLevel(M1Level *lev);
+GXObjecTableEntry *M1_GetObjectEntry(int number);
 void M1_UnloadLevel(M1Level *lev);
 void M1_ProcessBlockAnims(M1Level *lev);
 void M1_ProcessTileAnims(M1Level *lev);
@@ -636,11 +528,11 @@ void SND_VoicePreloadRandom(void);
 int SND_VoicePollLoad(void);
 int SND_VoicePlay(int vsit);
 void SND_VoiceUpdate(void);
-BOOL SND_VoiceIsIdle(void);
+int SND_VoiceIsIdle(void);
 void SND_VoiceSetSituation(int vsit);
-BOOL SND_VoiceSituationReady(void);
+int SND_VoiceSituationReady(void);
 void SND_VoiceClearSituation(void);
-void VoiceControlInit(VoiceControl *obj);
+void VoiceControlInit(VoiceControl *obj, int bRemoved);
 
 /* pad.c */
 void GXINP_InitPads(void);
@@ -652,12 +544,10 @@ void GOB_LoadIdleAnims(int part);
 
 /* parallax.c */
 void PAR_InitObject(ParallaxObject *obj, int phase);
-void PAR_InitNothing(void);
+void PAR_InitNothing(GXObject *obj, int bRemoved);
 void PAR_DrawObject(ParallaxObject *obj);
 void PAR_DrawParallax(Parallax *par, int camX, int camY);
-Parallax *PAR_ResolveParallax(void *PTR32 *blockList, uint parallaxPtr);
-Parallax *PTR32 *PAR_LoadParallaxs(int fileNo, void *PTR32 **pBlockList);
-void PAR_FreeParallaxs(void *PTR32 *blockList);
+Parallax **PAR_LoadParallaxs(LevelPart *part);
 void PAR_ClearParallaxs(void);
 
 /* level_select.c */
@@ -689,8 +579,8 @@ int PlayerApplyConveyors(GXPlayer *player);
 void PlayerApplySuctionX(GXPlayer *player);
 void PlayerApplySuctionY(GXPlayer *player);
 int PlayerCheckBounceRequest(GXPlayer *player);
-int PlayerHitWallLeft(GXPlayer *player);
-int PlayerHitWallRight(GXPlayer *player);
+int PlayerHitWallLeft(GXPlayer *player, M1Block *block);
+int PlayerHitWallRight(GXPlayer *player, M1Block *block);
 void PlayerCheckWalls(M1Level *lev, GXPlayer *player);
 void PlayerMoveX(GXPlayer *player);
 void PlayerMoveY(GXPlayer *player);
@@ -702,9 +592,9 @@ void PlayerNudgeOffLedge(GXPlayer *player);
 int PlayerHasLowCeiling(GXPlayer *player);
 int PlayerAtNoLeapTile(GXPlayer *player);
 uint PlayerBreakTilesAtHotspots(GXPlayer *player);
-int PlayerHitFloorOrCeiling(GXPlayer *player);
+int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block);
 int PlayerTryGrabWall(GXPlayer *player);
-int PlayerFlagWallAhead(void);
+int PlayerFlagWallAhead(GXPlayer *player, M1Block *block);
 void PlayerFollowClimbObject(GXPlayer *player);
 void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side);
 void PlayerTouchSolidTop(void);
@@ -837,6 +727,11 @@ void PAL_RgbToHsv(int *color);
 void PAL_HsvToRgb(int *color);
 void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value);
 int UTL_CoarseAngle(int x1, int y1, int x2, int y2);
+int UTL_FixMul(int a, int b);
+ushort UTL_ReadU16(const byte *data);
+uint UTL_ReadU32(const byte *data);
+void UTL_WriteU32(byte *data, uint value);
+int UTL_Rand(void);
 
 /* password.c */
 void M1_MakePassword(char *password);
@@ -871,7 +766,7 @@ void MapSceneryDraw(MapScenery *obj);
 void MapTvPictureInit(MapTvPicture *obj, int bRemoved);
 void MapTvPictureDoit(MapTvPicture *obj);
 void MapTvPictureDraw(MapTvPicture *obj);
-void MapPlayerInit(MapPlayer *player);
+void MapPlayerInit(MapPlayer *player, int bRemoved);
 void MapPlayerDrawWarp(int x, int y);
 void MapPlayerDoit(MapPlayer *obj);
 int MapPlayerPlaceAtTv(MapPlayer *player, int tvId);
@@ -880,7 +775,7 @@ void MapPlayerChooseTurn(MapPlayer *player);
 void MapPlayerDraw(MapPlayer *obj);
 void MapPlayerFaceDirection(MapPlayer *player, int dx, int dy);
 void MapPlayerTurnStep(MapPlayer *player);
-void MapPlayerClid(void);
+void MapPlayerClid(GXObject *obj, CollideInfo *info);
 
 /* list.c */
 void LST_InsertNodeBefore(NodeType *node, NodeType *objToPut);
@@ -894,7 +789,7 @@ void LST_Init(ListType *list);
 void TILE_KillPlayer(int unused, GXObject *obj);
 int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
 int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
-M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block *PTR32 *blocks, int x, int y);
+M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y);
 int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset);
 int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
 int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
@@ -977,8 +872,8 @@ void RezArenaMonitorDoit(RezMonitor *obj);
 void RezArenaMonitorDraw(RezMonitor *obj);
 void RezArenaTvDoit(RezTv *obj);
 void RezArenaTvDraw(RezTv *obj);
-void ZoomCamInit(void);
-void ZoomCamDoit(void);
+void ZoomCamInit(GXObject *obj, int bRemoved);
+void ZoomCamDoit(GXObject *obj);
 void RezArenaTurretInit(RezTurret *obj, int bRemoved);
 void RezArenaTurretDoit(RezTurret *obj);
 void RezArenaTurretClid(RezTurret *obj, CollideInfo *clid);
@@ -999,20 +894,20 @@ int BreathWallHit(GXObject *obj, M1Block *block);
 void BreathCheckWallAt(Breath *obj, int x, int y);
 int BreathCheckWalls(Breath *obj);
 void BreathSpawnPuffs(Breath *obj, int bIce);
-void FireBreathInit(Breath *obj);
+void FireBreathInit(Breath *obj, int bRemoved);
 void FireBreathDoit(Breath *obj);
 void FireBreathDraw(Breath *obj);
 int BurningObjUpdate(BurningObj *obj, int paletteSet);
 void BurningObjDraw(BurningObj *obj);
 void BurnObjectTree(BurningObj *obj, int direction);
 void FireBreathClid(Breath *obj, CollideInfo *clid);
-void ElectricBreathInit(Breath *obj);
+void ElectricBreathInit(Breath *obj, int bRemoved);
 void ElectricBreathDoit(Breath *obj);
 void ElectricBreathDraw(Breath *obj);
 void ShockedObjDraw(ShockedObj *obj);
 void ShockObjectTree(ShockedObj *obj);
 void ElectricBreathClid(Breath *obj, CollideInfo *clid);
-void IceBreathInit(Breath *obj);
+void IceBreathInit(Breath *obj, int bRemoved);
 void IceBreathDoit(Breath *obj);
 void IceBreathDraw(Breath *obj);
 void UnfreezeObjectTree(FrozenObj *obj);
@@ -1027,7 +922,7 @@ void FreezeObjectTree(FrozenObj *obj);
 void FreezeWholeObject(GXObject *obj);
 void IceBreathClid(IceBlock *obj, CollideInfo *clid);
 void Breath369OnHit(void);
-void Breath369Init(Breath *obj);
+void Breath369Init(Breath *obj, int bRemoved);
 void Breath369Doit(Breath *obj);
 void Breath369Draw(Breath *obj);
 void Breath369Clid(Breath *obj, CollideInfo *clid);
@@ -1051,15 +946,15 @@ void DrawPulsingRed(GXObject *obj);
 void GOB_DrawWithParentOffset(GXObject *obj);
 void PlatformPathSkip(Platform *plat, int nPoints);
 void PlatformPathMove(Platform *plat);
-void PlatformInitPathState(void);
+void PlatformInitPathState(Platform *plat);
 void PlatformFallState(Platform *plat);
 void PlatformInitFallState(Platform *plat);
-void PlatformStopState(void);
+void PlatformStopState(Platform *plat);
 void PlatformInitStopState(Platform *plat);
 void PlatformDoit(Platform *plat);
 void PlatformDraw(Platform *obj);
 void GOB_InitPath(Platform *obj);
-void PlatformInit(Platform *plat);
+void PlatformInit(Platform *plat, int bRemoved);
 void PlatformPushAside(Platform *plat, GXObject *obj);
 void PlatformCrushPlayer(Platform *plat, GXObject *player);
 void PlatformCollide(Platform *plat, CollideInfo *clid);
@@ -1070,13 +965,20 @@ void PowerUpClid(PowerUp *obj, CollideInfo *pClid);
 void PowerUpDoit(PowerUp *obj);
 void PowerUpDraw(PowerUp *obj);
 void PowerUpDrawShell(PowerUp *obj);
-void PowerUpInit(PowerUp *obj);
+void PowerUpInit(PowerUp *obj, int bRemoved);
 void GoldenFlyInit(GoldenFly *obj, int bRemoved);
 void GoldenFlyDoit(GoldenFly *obj);
 void GoldenFlyDraw(GoldenFly *obj);
 void CollectFlyClid(GoldenFly *obj, CollideInfo *clid);
 
 /* script.c */
+int SCRIPT_NumberOfObject(GXObject *obj);
+GXObject *SCRIPT_ObjectWithNumber(int number);
+int SCRIPT_NumberOfGraphics(GXLoadObject *loadData);
+GXLoadObject *SCRIPT_GraphicsWithNumber(int number);
+void SCRIPT_ForgetGraphics(void);
+int SCRIPT_GetGlobal(uint number);
+int SCRIPT_GetArrayElement(uint number, int index);
 byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script);
 void SCRIPT_Error(char *message);
 
@@ -1100,18 +1002,12 @@ void TurtleChooseAttackDirection(GXObject *obj);
 void TurtleHeadClid(GXObject *obj, CollideInfo *clid);
 int TurtleHeadAttack(GXObject *turtle);
 
-/* async.c */
-int UTL_FixMul(int a, int b);
-void ASYNC_LoadFileToMem(CDIO_Directory *dir, int fileNo, AsyncLoad *load, void *dest, int destSize);
-void ASYNC_MarkDone(uint (*ioReq)[7]);
-int ASYNC_DoneLoading(AsyncLoad *load);
-
 /* script_events.c */
 void ScriptObjStepX(GXObject *obj, int dx);
 void ScriptObjStepY(GXObject *obj, int dy);
-int SCRIPT_EventGxHit(void);
-int SCRIPT_EventHitGx(void);
-int SCRIPT_EventHitPlat(void);
+int SCRIPT_EventGxHit(GXObject *obj);
+int SCRIPT_EventHitGx(GXObject *obj);
+int SCRIPT_EventHitPlat(GXObject *obj);
 int SCRIPT_EventHitRight(GXObject *obj);
 int SCRIPT_EventHitLeft(GXObject *obj);
 int SCRIPT_EventHitGround(GXObject *obj);
@@ -1126,15 +1022,15 @@ int SCRIPT_EventHitCeiling(GXObject *obj);
 int SCRIPT_EventTopWall(GXObject *obj);
 int SCRIPT_EventGotSpit(GXObject *obj);
 int SCRIPT_EventEndPath(GXObject *obj);
-int SCRIPT_EventWhacked(void);
-int SCRIPT_EventHitMonster(void);
+int SCRIPT_EventWhacked(GXObject *obj);
+int SCRIPT_EventHitMonster(GXObject *obj);
 int SCRIPT_EventHitContour(GXObject *obj);
 int SCRIPT_EventContourGone(GXObject *obj);
 int SCRIPT_EventFlamed(GXObject *obj);
 int SCRIPT_EventButtonPressed(GXObject *obj);
 int SCRIPT_EventVoiceFinished(GXObject *obj);
 int SCRIPT_EventWallBreak(GXObject *obj);
-int SCRIPT_EventRemoved(void);
+int SCRIPT_EventRemoved(GXObject *obj);
 void ScriptObjMoveX(GXObject *obj);
 void ScriptObjMoveY(GXObject *obj);
 
@@ -1163,7 +1059,7 @@ void SunSnakeClid(SunSnake *obj, CollideInfo *clid);
 
 /* objects.c */
 void FlatulatorDraw(GXObject *obj);
-void PerspBlockInit(PerspBlock *obj);
+void PerspBlockInit(PerspBlock *obj, int bRemoved);
 void PerspBlockDoit(PerspBlock *obj);
 void PerspBlockDraw(PerspBlock *obj);
 void PerspBlockClid(PerspBlock *obj, CollideInfo *clid);
@@ -1184,8 +1080,8 @@ void RedPulseDraw(RedPulse *obj);
 void Obj308Init(GXObject *obj, int bRemoved);
 void Obj308Doit(GXObject *obj);
 void Obj308Draw(GXObject *obj);
-void RainInit(Rain *obj);
-void RainDoit(void);
+void RainInit(Rain *obj, int bRemoved);
+void RainDoit(GXObject *obj);
 void RainDraw(Rain *obj);
 void SuctionTubeInit(SuctionTube *obj, int bRemoved);
 void SuctionTubeDoit(SuctionTube *obj);
@@ -1231,11 +1127,12 @@ void HazardPathInit(Platform *obj, int bRemoved);
 void HazardPathDoit(Platform *obj);
 void HazardPathDraw(Platform *obj);
 void HazardPathClid(Platform *obj, CollideInfo *clid);
-void PortalDoorInit(PortalDoor *obj);
+void PortalDoorInit(PortalDoor *obj, int bRemoved);
 void SineMoveDoit(SineMover *obj);
 void SineMoveInit(SineMover *obj, int bRemoved);
 
 /* gfx.c */
+void GFX_StartCelLists(void);
 void GFX_InitCelLists(void);
 void GFX_CloseBackgroundCelList(void);
 void GFX_RenderFrame(int bDraw);
@@ -1246,14 +1143,15 @@ uint DRAW_PixcToRGB(uint pixc);
 void DRAW_CacheInit(void);
 void DRAW_CacheClear(int bResetAll);
 DrawCacheSlot *DRAW_CacheImage(CD_UIMAGE *image);
-void DRAW_UnpackImage(uint *dst, int *src, int size);
-void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, byte *data, int depth);
+void DRAW_UnpackImage(byte *dst, uint size, const byte *src, uint srcSize);
+void DRAW_QueueSlotUpload(DrawCacheSlot *slot, CD_IMAGEPART *part, const byte *pixels, uint size, int depth);
 DrawCacheSlot *DRAW_CacheImageMulti(CD_UIMAGE *image);
 void DRAW_ClearOverlappingSlots(RectT *rect, int bForever);
 void DRAW_AllocStaticVram(RectT *rect);
 ushort DRAW_CacheClut(ushort *plut);
 void DRAW_UncacheClut(ushort *plut);
 void DRAW_UncacheImage(CD_UIMAGE *image);
+void DRAW_ForgetOwners(const void *mem, size_t size);
 
 /* gfx_frame.c */
 void GFX_InitStaticNoise(void);
@@ -1265,6 +1163,10 @@ void GFX_DrawBackground(uint rgb555);
 void GFX_FlipBuffers(void);
 void GFX_PresentFrame(int bFlip);
 void GFX_ShowBannerOnce(void);
+void GFX_DrawPauseOverlay(void);
+void GFX_DrawBanner(void);
+void GFX_ClearFrameBuffer(void);
+void GFX_BlitToWindow(void);
 
 /* fade.c */
 void PAL_StepFade(void);
@@ -1273,8 +1175,7 @@ int PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int mi
 void PAL_WaitForFade(void);
 
 /* text.c */
-void TXT_LoadFont(FONTType *font, CDIO_Directory *dir, int fileNo);
-void TXT_UnloadFont(FONTType *font);
+void TXT_LoadFont(FONTType *font, int fileNo);
 void TXT_DrawPrint(char *str);
 void TXT_DrawPrintP(int x, int y, char *txt);
 void TXT_DrawPrintFP(int x, int y, char *txt, ...);
@@ -1283,11 +1184,11 @@ int TXT_PixelLength(char *text);
 /* tilemap.c */
 void RM_DrawTiles(RM_Map *map, M1Tile *tiles, int camX, int camY);
 void RM_DrawScreen(RM_Screen *screen, M1Tile *tiles, int x, int y);
-M1Block *RM_GetBlockAt(RM_Map *map, M1Block *PTR32 *blocks, int x, int y);
+M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y);
 ushort *RM_GetCellAt(RM_Map *map, uint x, uint y);
 void RM_LinkLoPriCels(void);
 void RM_LinkHiPriCels(void);
-void RM_LoadTextures(void *PTR32 *blockList, uint rootPtr);
+void RM_LoadTextures(LevelPart *part);
 void RM_ExtraResolve(CD_UIMAGE *image);
 void RM_ClearTexInfoTable(void);
 
@@ -1298,7 +1199,8 @@ void M1_TransitionGexAnim(void);
 
 /* gob_textures.c */
 void PAR_DrawParaObject(ParaObject *obj, int x, int y);
-void GOB_LoadTextures(void *PTR32 *blockList, uint rootPtr);
+int DRAW_LoadTexCells(LevelPart *part, uint setPos, DrawTexInfo *table, int nMax, int nCells);
+void GOB_LoadTextures(LevelPart *part);
 void GOB_ExtraResolve(CD_UIMAGE *image);
 void GOB_ClearTexInfoTable(void);
 
@@ -1326,7 +1228,7 @@ void GFX_DrawCelList(P_TAG *list);
 int DrawSync(int mode);
 ushort GetClut(int x, int y);
 ushort GetTPage(int tp, int abr, int x, int y);
-void GFX_CopyBlockToVram(RectT *rect, ushort *srcPixels);
+void GFX_CopyBlockToVram(RectT *rect, const void *srcPixels);
 DISPENV *PutDispEnv(DISPENV *env);
 DRAWENV *PutDrawEnv(DRAWENV *env);
 void SetDefDispEnv(DISPENV *env, short x, short y, short w, short h);
@@ -1349,5 +1251,25 @@ void GPU_DrawPolyFT4_16bpp(POLY_FT4 *prim, int bSemi);
 void GPU_DrawTexSpan_16bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi);
 void GPU_DrawPolyFT4_4bpp(POLY_FT4 *prim, int bSemi);
 void GPU_DrawTexSpan_4bpp(int xFrom, int xTo, int u, int v, int uTo, int vTo, int y, int bSemi);
+
+/* level_part.c */
+byte *PART_GetBytes(LevelPart *part, uint pos, uint size);
+ushort PART_GetU16(LevelPart *part, uint pos);
+uint PART_GetU32(LevelPart *part, uint pos);
+uint PART_Follow(LevelPart *part, uint pos);
+char *PART_GetText(LevelPart *part, uint pos);
+int PART_CountPointers(LevelPart *part, uint pos);
+void *PART_Alloc(LevelPart *part, size_t size);
+void *PART_Find(LevelPart *part, E_PARTSTRUCT kind, uint pos);
+void *PART_AllocShared(LevelPart *part, E_PARTSTRUCT kind, uint pos, size_t size);
+LevelPart *PART_Load(CDIO_Directory *dir, int partNo);
+void PART_Free(LevelPart *part);
+
+/* trace.c */
+void TRACE_Start(int level, int seed, int ticks, const char *fileName);
+int TRACE_StartLevel(int level);
+uint TRACE_GetVblankCount(void);
+void TRACE_Sound(int snd, int pan, int volume);
+void TRACE_Tick(void);
 
 #endif

@@ -3,7 +3,7 @@
 #define GEX_INLINE_H
 
 /* Sine of an angle (256 = 360 degrees) in 16.16, from the table of the first quarter */
-static __inline int UTL_Sin(int angle)
+static inline int UTL_Sin(int angle)
 {
     angle &= 0xff;
     if (angle <= DEGREES(90)) {
@@ -18,25 +18,25 @@ static __inline int UTL_Sin(int angle)
     return -aiSinQuarter[DEGREES(360) - angle];
 }
 
-static __inline int UTL_Cos(int angle)
+static inline int UTL_Cos(int angle)
 {
     return UTL_Sin(angle + DEGREES(90));
 }
 
 /* Text of a menu */
-static __inline MenuItem *MNU_FindItem(int id)
+static inline MenuItem *MNU_FindItem(int id)
 {
     return (MenuItem *)GOB_FindByTypeAndId(OBT_MENU_FONT, id);
 }
 
 /* 1 / iZoom */
-static __inline int ZOOM_GetInverse(void)
+static inline int ZOOM_GetInverse(void)
 {
     return iZoom <= 16 ? FIXED_INVERSE_MAX : FIXED_INVERSE(iZoom);
 }
 
 /* Drawing order of the skulls at the start: skulls 0-3 in front of the wheel, 4 and 5 behind Morphina */
-static __inline void SKULL_PutInCircle(int i)
+static inline void SKULL_PutInCircle(int i)
 {
     if (i < 4) {
         if (apCyanSkulls[i] != NULL && pSkullWheel != NULL) {
@@ -49,7 +49,7 @@ static __inline void SKULL_PutInCircle(int i)
 }
 
 /* Clears the picture that is shown next */
-static __inline void GFX_FillFrameBlack(void)
+static inline void GFX_FillFrameBlack(void)
 {
     int y;
 
@@ -58,51 +58,14 @@ static __inline void GFX_FillFrameBlack(void)
     }
 }
 
-/* Picture of the dialog that is closed */
-static __inline void WIN_FreeDlgLogo(void)
-{
-    if (hDlgLogoBitmap != NULL) {
-        DeleteObject(hDlgLogoBitmap);
-        hDlgLogoBitmap = NULL;
-    }
-    if (hDlgLogoPalette != NULL) {
-        DeleteObject(hDlgLogoPalette);
-        hDlgLogoPalette = NULL;
-    }
-}
-
-/* Middle and size of the joystick */
-static __inline void WIN_SetJoystickRange(JOYCAPSA *joyCaps)
-{
-    nJoyCenterX = (joyCaps->wXmax - joyCaps->wXmin) >> 1;
-    nJoyDeadZoneX = (joyCaps->wXmax - joyCaps->wXmin) / 5;
-    nJoyCenterY = (joyCaps->wYmax - joyCaps->wYmin) >> 1;
-    /* (Bug: subtracts the minimum of X, not of Y) */
-    nJoyDeadZoneY = (joyCaps->wYmax - joyCaps->wXmin) / 5;
-}
-
-/* Looks for the first joystick: sets bJoystickPresent */
-static __inline void WIN_FindJoystick(void)
-{
-    JOYINFO joyPos;
-    JOYCAPSA joyCaps;
-
-    bJoystickPresent = 0;
-    if (joyGetNumDevs() != 0 && joyGetDevCapsA(JOYSTICKID1, &joyCaps, sizeof(joyCaps)) == JOYERR_NOERROR &&
-        joyGetPos(JOYSTICKID1, &joyPos) == JOYERR_NOERROR) {
-        bJoystickPresent = 1;
-        WIN_SetJoystickRange(&joyCaps);
-    }
-}
-
 /* Next number of a random generator: shift register with feedback */
-static __inline uint UTL_NextRandom(uint seed)
+static inline uint UTL_NextRandom(uint seed)
 {
     return (int)seed > 0 ? seed * 2 : (seed * 2) ^ 0x1d872b41;
 }
 
 /* Waiting on a wall: next picture every 4 ticks */
-static __inline void PlayerAnimateSideWait(GXPlayer *player)
+static inline void PlayerAnimateSideWait(GXPlayer *player)
 {
     if (player->gob_currentFrameGroup != GXA_SIDE_WAIT) {
         player->gob_currentFrameGroup = GXA_SIDE_WAIT;
@@ -117,7 +80,7 @@ static __inline void PlayerAnimateSideWait(GXPlayer *player)
 }
 
 /* Crawling on a wall: 8 pictures, a step can be heard at the end */
-static __inline void PlayerAnimateSideCrawl(GXPlayer *player)
+static inline void PlayerAnimateSideCrawl(GXPlayer *player)
 {
     if (player->gob_currentFrameGroup != GXA_SIDE_CRAWL) {
         player->gob_currentFrameGroup = GXA_SIDE_CRAWL;
@@ -139,45 +102,64 @@ static __inline void PlayerAnimateSideCrawl(GXPlayer *player)
 }
 
 /* The two scripts of the graphics file; false = it has none */
-static __inline bool GOB_LoadScripts(GXObject *obj)
+static inline bool GOB_LoadScripts(GXObject *obj)
 {
-    byte *PTR32 *PTR32 *scripts;
+    byte *script;
 
-    scripts = obj->gob_objectLoadData->gxlob_scripts;
-    if (scripts == NULL || scripts[0] == NULL || scripts[0][0] == NULL) {
+    script = GOB_GetScript(obj->gob_objectLoadData, 0);
+    if (script == NULL) {
         return false;
     }
-    obj->gob_scripts[0].gas_scriptPtr = scripts[0][0];
-    if (scripts[0][1] != NULL) {
-        obj->gob_scripts[1].gas_scriptPtr = scripts[0][1];
+    obj->gob_scripts[0].gas_scriptPtr = script;
+    script = GOB_GetScript(obj->gob_objectLoadData, 1);
+    if (script != NULL) {
+        obj->gob_scripts[1].gas_scriptPtr = script;
     }
     return true;
 }
 
-/* Room for nWords in the primitive buffer. When it is full it starts again at the beginning */
-static __inline void *DRAW_AllocPrim(int nWords)
+/* Before the colours of a palette are changed: it has to be loaded into the VRAM again */
+static inline void PLUT_MarkAsNew(ushort *plut, uint kind)
 {
-    uint *prim;
+    plut[-PLUT_HEADER] = (ushort)(0xff00 | kind);
+    plut[-1] = (ushort)NOT_CACHED;
+}
 
-    if (pPrimBufCursor + nWords > pPrimBufEnd) {
+/* The palette with 16 colours that every object has for its own changes */
+static inline ushort *GOB_StartWorkPlut(GXObject *obj)
+{
+    ushort *plut;
+
+    plut = &obj->gob_workPLUT[PLUT_HEADER];
+    PLUT_MarkAsNew(plut, PLUT_IS_16);
+    return plut;
+}
+
+/* Room in the primitive buffer. When it is full it starts again at the beginning */
+static inline void *DRAW_AllocPrim(size_t size)
+{
+    byte *prim;
+
+    size = ROUND_UP(size, sizeof(MaxAlign));
+    if (size > (size_t)(pPrimBufEnd - pPrimBufCursor)) {
         pPrimBufCursor = pPrimBufStart;
     }
     prim = pPrimBufCursor;
-    pPrimBufCursor += nWords;
+    pPrimBufCursor += size;
     return prim;
 }
 
 /* Appends a primitive to the two drawing lists: A = picture of this tick, B = the picture in between */
-static __inline void DRAW_LinkPrims(uint *tagA, uint *tagB)
+static inline void DRAW_LinkPrims(P_TAG *primA, P_TAG *primB)
 {
-    *pCelListTailA = PtrToUint(tagA);
-    pCelListTailA = tagA;
-    *pCelListTailB = PtrToUint(tagB);
-    pCelListTailB = tagB;
+    pCelListTailA->next = primA;
+    pCelListTailA = primA;
+    pCelListTailB->next = primB;
+    pCelListTailB = primB;
 }
 
 /* Start of a doit function: keeps position, flags and frame of the last tick and forgets the tile edges */
-static __inline void GOB_SaveOldState(GXObject *obj)
+static inline void GOB_SaveOldState(GXObject *obj)
 {
     obj->gob_xold = obj->gob_xpos;
     obj->gob_yold = obj->gob_ypos;
@@ -196,7 +178,7 @@ static __inline void GOB_SaveOldState(GXObject *obj)
 }
 
 /* End of a doit function: without a platform hit since the last tick the object stands on no platform */
-static __inline void GOB_ResetPlatformHit(GXObject *obj)
+static inline void GOB_ResetPlatformHit(GXObject *obj)
 {
     if (obj->gob_platHitType == -1) {
         obj->gob_platform = NULL;
@@ -205,7 +187,7 @@ static __inline void GOB_ResetPlatformHit(GXObject *obj)
 }
 
 /* The colours, places and texture corners of polygons */
-static __inline void DRAW_SetPolyRect(POLY_FT4 *poly, int left, int top, int right, int bottom)
+static inline void DRAW_SetPolyRect(POLY_FT4 *poly, int left, int top, int right, int bottom)
 {
     poly->x0 = poly->x2 = left;
     poly->x1 = poly->x3 = right;
@@ -213,7 +195,7 @@ static __inline void DRAW_SetPolyRect(POLY_FT4 *poly, int left, int top, int rig
     poly->y2 = poly->y3 = bottom;
 }
 
-static __inline void DRAW_SetPolyTexture(POLY_FT4 *poly, int left, int top, int right, int bottom)
+static inline void DRAW_SetPolyTexture(POLY_FT4 *poly, int left, int top, int right, int bottom)
 {
     poly->u0 = poly->u2 = left;
     poly->u1 = poly->u3 = right;
@@ -222,7 +204,7 @@ static __inline void DRAW_SetPolyTexture(POLY_FT4 *poly, int left, int top, int 
 }
 
 /* poly[1] = copy of poly[0] for the picture in between, moved by dx, dy */
-static __inline void DRAW_CopyPoly(POLY_FT4 *poly, short dx, short dy)
+static inline void DRAW_CopyPoly(POLY_FT4 *poly, short dx, short dy)
 {
     poly[1] = poly[0];
     poly[1].x0 += dx;
@@ -241,7 +223,7 @@ typedef struct PartTextures {
     DrawCacheSlot *slot;
 } PartTextures;
 
-static __inline PartTextures DRAW_FindTextures(CD_UIMAGE *image)
+static inline PartTextures DRAW_FindTextures(CD_UIMAGE *image)
 {
     PartTextures textures;
 
@@ -250,7 +232,7 @@ static __inline PartTextures DRAW_FindTextures(CD_UIMAGE *image)
     if ((image->cdu_image.cdi_flags & IMG_STATIC_TEXTURE) != 0) {
         textures.table = pObjTexInfo + image->cdu_image.cdi_cacheSlot;
     }
-    else if (image->cdu_parts[1].cdp_dataOffset == 0) {
+    else if (image->cdu_nParts == 1) {
         textures.slot = DRAW_CacheImage(image);
     }
     else {
@@ -260,7 +242,7 @@ static __inline PartTextures DRAW_FindTextures(CD_UIMAGE *image)
 }
 
 /* The next part: its texture page and the corner in it */
-static __inline DrawTexInfo DRAW_NextTexture(PartTextures *textures, uint pixc)
+static inline DrawTexInfo DRAW_NextTexture(PartTextures *textures, uint pixc)
 {
     DrawTexInfo info;
 
@@ -280,7 +262,7 @@ static __inline DrawTexInfo DRAW_NextTexture(PartTextures *textures, uint pixc)
 }
 
 /* Column of the texel in its texture page. x counts 16 bit pixels */
-static __inline uchar DRAW_TexelColumn(int x, int depth)
+static inline uchar DRAW_TexelColumn(int x, int depth)
 {
     x &= TPAGE_STEP - 1;
     switch (depth) {
@@ -296,7 +278,7 @@ static __inline uchar DRAW_TexelColumn(int x, int depth)
 /* Where the image starts on the screen (16.16). The image can be mirrored in its frame, and the
    object with all its images. The result has OB_FLIPX / OB_FLIPY when both together mirror the image: then *x / *y is its
    right / lower edge */
-static __inline E_OB GOB_GetImagePos(E_OB objFlags, GXObImage *img, int objX, int objY, int *x, int *y)
+static inline E_OB GOB_GetImagePos(E_OB objFlags, GXObImage *img, int objX, int objY, int *x, int *y)
 {
     CD_IMAGE *info;
 
@@ -311,12 +293,12 @@ static __inline E_OB GOB_GetImagePos(E_OB objFlags, GXObImage *img, int objX, in
 }
 
 /* Direction of Gex on a wall: bits 0-2 = gob_angle in steps of 45 degrees, bit 3 = flipped */
-static __inline uint PlayerGetOrientation(GXPlayer *player)
+static inline uint PlayerGetOrientation(GXPlayer *player)
 {
     return ((player->gob_flags & OB_FLIPX) >> 28) | GEX_ANGLE_EIGHTH(player->gob_angle);
 }
 
-static __inline void PlayerSetOrientation(GXPlayer *player, uint orient)
+static inline void PlayerSetOrientation(GXPlayer *player, uint orient)
 {
     player->gob_angle = ORIENT_ANGLE(orient);
     player->gob_flags &= ~OB_FLIPX;
@@ -326,7 +308,7 @@ static __inline void PlayerSetOrientation(GXPlayer *player, uint orient)
 }
 
 /* Height of the floor in the tile at this position, 0 = none */
-static __inline int PlayerFloorHeightAt(int x, int y)
+static inline int PlayerFloorHeightAt(int x, int y)
 {
     M1Block *block;
 
@@ -340,48 +322,37 @@ static __inline int PlayerFloorHeightAt(int x, int y)
 /* Colour of a texel of the current texture page (pTexPage, palette pDrawClut). 0 = transparent */
 typedef ushort TexelFunc(int u, int v);
 
-static __inline ushort GPU_GetTexel4bpp(int u, int v)
+static inline ushort GPU_GetTexel4bpp(int u, int v)
 {
-    byte pair;
-
-    /* Even u: lower half of the byte, odd u: upper half */
-    pair = ((byte *)pTexPage)[v * VRAM_WIDTH * 2 + u / 2];
-    return pDrawClut[(u & 1) == 0 ? pair & 0xf : pair >> 4];
+    /* Four texels in one pixel of the VRAM, the first one in the lowest bits */
+    return pDrawClut[(pTexPage[v * VRAM_WIDTH + u / 4] >> (u & 3) * 4) & 0xf];
 }
 
-static __inline ushort GPU_GetTexel8bpp(int u, int v)
+static inline ushort GPU_GetTexel8bpp(int u, int v)
 {
-    return pDrawClut[((byte *)pTexPage)[v * VRAM_WIDTH * 2 + u]];
+    return pDrawClut[(pTexPage[v * VRAM_WIDTH + u / 2] >> (u & 1) * 8) & 0xff];
 }
 
-static __inline ushort GPU_GetTexel16bpp(int u, int v)
+static inline ushort GPU_GetTexel16bpp(int u, int v)
 {
     return pTexPage[v * VRAM_WIDTH + u];
 }
 
 /* The colour with another brightness of its parts. aColorModTable has a row of 32 entries for each brightness, the
    parameters are the starts of the rows */
-static __inline ushort GPU_TintColour(ushort colour, int rowR, int rowG, int rowB)
+static inline ushort GPU_TintColour(ushort colour, int rowR, int rowG, int rowB)
 {
-    return MAKE_RGB555(aColorModTable[rowR + RGB555_R(colour)], aColorModTable[rowG + RGB555_G(colour)],
+    return (ushort)MAKE_RGB555(aColorModTable[rowR + RGB555_R(colour)], aColorModTable[rowG + RGB555_G(colour)],
                        aColorModTable[rowB + RGB555_B(colour)]);
 }
 
 /* Half-transparent drawing: RGB555_TRANSPARENT colours half and half with the background, others opaque */
-static __inline ushort GPU_Blend(ushort pixel, ushort background)
+static inline ushort GPU_Blend(ushort pixel, ushort background)
 {
     if ((pixel & RGB555_TRANSPARENT) != 0) {
         return RGB555_HALF(pixel) + RGB555_HALF(background);
     }
     return pixel;
-}
-
-static __inline void SND_ReleaseBuffer(IDirectSoundBuffer **ppBuffer)
-{
-    if (*ppBuffer != NULL) {
-        (*ppBuffer)->lpVtbl->Release(*ppBuffer);
-        *ppBuffer = NULL;
-    }
 }
 
 #endif

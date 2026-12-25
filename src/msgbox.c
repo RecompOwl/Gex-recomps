@@ -65,7 +65,7 @@ void MNU_InGameDialogBox(int x, int y, char *text, int iPicture)
 
 /* 0x40D6D0
    Object type 352 init: message box (text and optional picture) */
-void MsgBoxInit(MsgBox *obj)
+void MsgBoxInit(MsgBox *obj, int bRemoved)
 {
     GXLoadObject *loadData;
     bool bOnePicture;
@@ -76,15 +76,11 @@ void MsgBoxInit(MsgBox *obj)
         *loadData->gxlob_numFrames == 1) {
         bOnePicture = true;
     }
-    if (obj->mb_font == NULL || !bOnePicture) {
-        obj->mb_font = loadData;
-    }
-    else {
-        /* Own graphics = picture of the box; the font comes from the object table */
+    if (obj->mb_fontNumber != 0 && bOnePicture) {
+        /* Own graphics = picture of the box; the font comes from the object table (start value) */
         obj->mb_picture = loadData;
-        obj->mb_font = paObjectLoadDataTable[WIRED_ENTRY((uint)obj->mb_font) - 1].gte_loadData;
+        obj->gob_objectLoadData = GOB_GetTableGraphics(WIRED_ENTRY(obj->mb_fontNumber));
     }
-    obj->gob_objectLoadData = obj->mb_font;
 }
 
 /* 0x40D740
@@ -107,7 +103,7 @@ void MsgBoxOpen(MsgBox *obj)
     MsgBoxSetState(obj, MBS_CLOSED);
     if (iMsgBoxStyle == MSGBOX_STYLE_PICTURE && obj->mb_picture != NULL) {
         /* The box fits round the picture, 16 px on each side */
-        pImage = (*(**obj->mb_picture->gxlob_anims)->gxfrm_images)->gximg_image;
+        pImage = GOB_GetAnimFrame(obj->mb_picture, 0, 0)->gxfrm_images[0]->gximg_image;
         boxW = FIXED_INT(pImage->cdu_image.cdi_width) + 2 * 16;
         boxH = FIXED_INT(pImage->cdu_image.cdi_height) + 2 * 16;
         if (boxW < 5 || boxH < 5) {
@@ -218,8 +214,8 @@ static void MsgBoxDrawText(MsgBox *obj, int boxX, int boxY)
 void MsgBoxDraw(MsgBox *obj)
 {
     GXObject picture;
-    uint fullWidth;
-    uint fullHeight;
+    int fullWidth;
+    int fullHeight;
     int boxX;
     int boxY;
 
@@ -233,7 +229,7 @@ void MsgBoxDraw(MsgBox *obj)
             }
         }
         else if (abPadPressed.run != 0 || abPadPressed.tongue != 0 || abPadPressed.jump != 0 ||
-                 abPadPressed.tail != 0 || abPadPressed.pause != 0 || cLastKey != 0) {
+                 abPadPressed.tail != 0 || abPadPressed.pause != 0 || iLastKey != 0) {
             MsgBoxClose(obj);
             abPadPressed.pause = 0;
         }
@@ -257,8 +253,8 @@ void MsgBoxDraw(MsgBox *obj)
         MsgBoxSetState(obj, MBS_GROWS);
         break;
     case MBS_GROWS:
-        obj->mb_width = min(obj->mb_width + obj->mb_growW, (int)fullWidth);
-        obj->mb_height = min((uint)(obj->mb_height + obj->mb_growH), fullHeight);
+        obj->mb_width = min(obj->mb_width + obj->mb_growW, fullWidth);
+        obj->mb_height = min(obj->mb_height + obj->mb_growH, fullHeight);
         if (obj->mb_width == fullWidth && obj->mb_height == fullHeight) {
             MsgBoxSetState(obj, MBS_OPEN);
         }

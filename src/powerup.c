@@ -131,7 +131,7 @@ void PowerUpDrawShell(PowerUp *obj)
 
 /* 0x435AB0
    Object types 57-66 and 304 init: power-ups. Kind 3 (type 60) is in no level and does nothing when eaten */
-void PowerUpInit(PowerUp *obj)
+void PowerUpInit(PowerUp *obj, int bRemoved)
 {
     if ((obj->pup_moveFlags & (PMF_SPINS | PMF_BOUNCES)) != 0) {
         obj->gob_yAccl = iPowerUpGravity;
@@ -156,6 +156,9 @@ void PowerUpInit(PowerUp *obj)
         break;
     case PU_ELECTRIC_BREATH:
         SND_VoiceAddSituation(VS_ELECTRIC_BREATH);
+        break;
+    default:
+        break;
     }
     if (iHealthPoints < nPawContainers) {
         SND_VoiceAddSituation(VS_POWER_UP_WHEN_HURT);

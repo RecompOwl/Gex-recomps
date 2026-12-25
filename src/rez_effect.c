@@ -13,20 +13,22 @@ void GOB_DisplayObjectAutoScaled(GXObject *obj)
 }
 
 /* 0x436CF0
-   Fills oRezPlut with new black and white noise, once per tick
+   Fills auRezPlut with new black and white noise, once per tick
    [OFFICIAL_ALPHA] name verified against alpha 0x1ddb4 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x1DDB4
    3DO retail (LaunchMe) address: 0x23ED4 */
 void RezInit(GXObject *obj)
 {
+    ushort *plut;
     int i;
 
     if (uTimer != uRezStaticTime) {
         uRezStaticTime = uTimer;
-        oRezPlut.header = PLUT_NOT_CACHED | PLUT_IS_256;
-        oRezPlut.colours[0] = 0;
-        for (i = 1; i < _countof(oRezPlut.colours); i++) {
-            oRezPlut.colours[i] = UTL_ReallyRandom32() % 2 == 0 ? RGB555_WHITE : 0;
+        plut = &auRezPlut[PLUT_HEADER];
+        PLUT_MarkAsNew(plut, PLUT_IS_256);
+        plut[0] = 0;
+        for (i = 1; i < 256; i++) {
+            plut[i] = UTL_ReallyRandom32() % 2 == 0 ? RGB555_WHITE : 0;
         }
     }
 }
@@ -59,11 +61,11 @@ static void RezDrawLayers(GXObject *obj, uint picturePixc, uint staticPixc)
     int savedXScale;
     int savedYScale;
 
+    savedX = obj->gob_xpos;
+    savedY = obj->gob_ypos;
+    savedXScale = obj->gob_xScale;
+    savedYScale = obj->gob_yScale;
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-        savedX = obj->gob_xpos;
-        savedY = obj->gob_ypos;
-        savedXScale = obj->gob_xScale;
-        savedYScale = obj->gob_yScale;
         ZOOM_ApplyToObjectShifted(obj);
     }
     if (picturePixc != 0) {
@@ -72,7 +74,7 @@ static void RezDrawLayers(GXObject *obj, uint picturePixc, uint staticPixc)
         GOB_DisplayObjectAutoScaled(obj);
     }
     obj->gob_pixc = staticPixc;
-    obj->gob_plut = oRezPlut.colours;
+    obj->gob_plut = &auRezPlut[PLUT_HEADER];
     GOB_DisplayObjectAutoScaled(obj);
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
         obj->gob_xpos = savedX;
