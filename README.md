@@ -1,4 +1,4 @@
-# Gex decompilation
+# Gex Recompilations
 
 A decompilation of the Windows 95 version of Gex (GOG release), and a cross-platform port based on SDL2. It runs on Windows,
 Linux and in web browsers.
