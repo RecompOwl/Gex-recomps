@@ -1,7 +1,7 @@
 #include "gex.h"
 
-/* The buttons that the options screen can assign */
-static const byte abAssignableButtons[NUM_OPTIONS_BUTTONS] = {
+/* The buttons of the pad without the directions */
+static const byte abAssignableButtons[8] = {
     PADI_TONGUE, PADI_JUMP, PADI_TAIL, PADI_RUN, PADI_RIGHT_SHIFT, PADI_EXTRA_12, PADI_EXTRA_13, PADI_EXTRA_14};
 
 static void MNU_ResetPadMap(void)
@@ -317,23 +317,6 @@ void MenuItemInit(MenuItem *item, int bRemoved)
     else {
         item->gob_currentFrameIndex = MENU_NORMAL;
     }
-    if (item->mi_kind == MIK_BUTTON) {
-        MenuItemInitButton(item);
-    }
-}
-
-/* 0x40C2C0
-   Options screen: links a button item to its entry in aOptionsButtons and sets the default button map */
-void MenuItemInitButton(MenuItem *item)
-{
-    int i;
-
-    for (i = 0; i < COUNT_OF(aOptionsButtons); i++) {
-        if (aOptionsButtons[i].itemId == item->mi_id) {
-            item->mi_text = aOptionsButtons[i].glyph;
-        }
-    }
-    MNU_ResetPadMap();
 }
 
 /* 0x40C330

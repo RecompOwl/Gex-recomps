@@ -104,7 +104,7 @@ char *TXT_NumberToString(uint value, char *buffer, uint base)
     length = 0;
     if (base == 10 && (int)value < 0) {
         buffer[length++] = '-';
-        value = -value;
+        value = 0 - value;
     }
     /* Last digit first */
     for (nDigits = 0; value != 0; value /= base) {

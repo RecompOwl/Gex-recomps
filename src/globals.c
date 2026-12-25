@@ -672,16 +672,6 @@ MusicTestEntry aMusicTest[20] = {
     {"SFMap", LV_MAP_SCIFI}
 }; /* 0x456038 */
 char *apszOffOn[2] = {"Off", "On"}; /* 0x4560E0 */
-OptionsButton aOptionsButtons[8] = {
-    {"$", OPTI_TONGUE, PADI_TONGUE},
-    {"%", OPTI_JUMP, PADI_JUMP},
-    {"^", OPTI_TAIL, PADI_TAIL},
-    {"L1", OPTI_RUN, PADI_RUN},
-    {"R1", -1, PADI_RIGHT_SHIFT},
-    {"#", -1, PADI_EXTRA_12},
-    {"L2", -1, PADI_EXTRA_13},
-    {"R2", -1, PADI_EXTRA_14}
-}; /* 0x4560F0 */
 OptionsGexAnim aOptionsGexAnims[6] = {
     {GXA_TAIL_BOUNCE, 9, 0, FIXED(0.375)},
     {GXA_JUMP, 6, 0, FIXED(0.25)},
@@ -704,14 +694,6 @@ int iTallyGexY = GEX_POS(200); /* 0x456208 */
 uint uMsgBoxRgb555 = 2; /* 0x456220 */
 uint uMsgBoxPixc = 0x1f81; /* 0x456224 */
 int nMsgBoxGrowTicks = 6; /* 0x456228 */
-char szPadL2[3] = "L2"; /* 0x45622C */
-char szPadR2[3] = "R2"; /* 0x456230 */
-char szPadSquare[2] = "#"; /* 0x456234 */
-char szPadL1[3] = "L1"; /* 0x456238 */
-char szPadR1[3] = "R1"; /* 0x45623C */
-char szPadCross[2] = "^"; /* 0x456240 */
-char szPadCircle[2] = "%"; /* 0x456244 */
-char szPadTriangle[2] = "$"; /* 0x456248 */
 char szFormatInt[3] = "%d"; /* 0x4562A8 */
 byte bTitleMenuShown; /* 0x456334 */
 char bWrongPassword; /* 0x456338 */
@@ -1649,7 +1631,7 @@ int aiCircleOffsets[33] = {
     GEX_POS(1), GEX_POS(1), GEX_POS(1), GEX_POS(1), 0, GEX_POS(1), 0, GEX_POS(1), GEX_POS(-1), GEX_POS(1),
     GEX_POS(-1), GEX_POS(1), GEX_POS(-1), 0, GEX_POS(-1), 0, GEX_POS(-1), GEX_POS(-1), GEX_POS(-1), GEX_POS(-1), 0,
     GEX_POS(-1), 0, GEX_POS(-1), GEX_POS(1), GEX_POS(-1), GEX_POS(1), GEX_POS(-1), GEX_POS(1), 0, GEX_POS(1), 0,
-    -0x80000000
+    INT_MIN
 }; /* 0x458AD8 */
 uint uSphereBackPixc = PIXC_GLOW_HALF; /* 0x458B5C */
 uint auFlashPixc[4] = {0x00000000, 0x00000000, 0x1e811e00, 0x1e811e00}; /* 0x458B60 */

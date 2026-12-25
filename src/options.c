@@ -1,7 +1,9 @@
+/* The options screen, level 65 (GEX115.LEV). It is in the files of the PC game, but nothing leads there: the PC version has
+   dialogs of Windows instead. Here the title menu opens it, and it changes the real settings */
 #include "gex.h"
 
 /* 0x40C4D0
-   Object type 212 init: options screen in level 65 (GEX115.LEV). Nothing in the PC game leads there */
+   Object type 212 init */
 void OptionsScreenInit(OptionsScreen *obj, int bRemoved)
 {
     int i;
@@ -19,10 +21,13 @@ void OptionsScreenInit(OptionsScreen *obj, int bRemoved)
     nOptionsVoiceTimer = 0;
 }
 
-/* Leaves the options: apply the buttons, restore the sound settings, back to the title */
+/* Leaves the options: saves them, back to the title */
 static void OptionsExit(void)
 {
-    OptionsApplyButtonMap();
+    oSettings.set_bSfx = bSavedSfxEnabled;
+    oSettings.set_bVoice = bSavedVoiceEnabled;
+    oSettings.set_bMusic = bSavedMusicEnabled;
+    SYS_SaveSettings();
     iGameMode = GM_PLAY_LEVEL;
     eExitTransition = ET_FADE;
     iCurrentLevel = LV_TITLE;
@@ -93,47 +98,44 @@ static void OptionsMusicTest(int id)
     }
 }
 
-/* Controls: give the pressed button to this action */
-static void OptionsChooseButton(int id)
+/* What the button of an item does, -1 = the item has no button */
+static int OptionsGetBinding(int id)
 {
-    char *glyph;
+    switch (id) {
+    case OPTI_TONGUE:
+    case OPTI_HURL:
+        return BIND_LASH;
+    case OPTI_TAIL:
+        return BIND_WHIP;
+    case OPTI_JUMP:
+        return BIND_JUMP;
+    case OPTI_RUN:
+        return BIND_RUN;
+    default:
+        return -1;
+    }
+}
 
-    if (abPadPressed.tongue != 0) {
-        glyph = szPadTriangle;
+/* Shows the key or the button of the gamepad behind each action */
+static void OptionsShowButtons(void)
+{
+    static const int aButtonItems[] = {OPTI_TONGUE, OPTI_TAIL, OPTI_JUMP, OPTI_RUN};
+    MenuItem *item;
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
+        item = MNU_FindItem(aButtonItems[i]);
+        if (item != NULL) {
+            item->mi_text = PAD_GetBindingName(OptionsGetBinding(aButtonItems[i]));
+        }
     }
-    else if (abPadPressed.jump != 0) {
-        glyph = szPadCircle;
-    }
-    else if (abPadPressed.tail != 0) {
-        glyph = szPadCross;
-    }
-    else if (abPadPressed.rightShift != 0) {
-        glyph = szPadR1;
-    }
-    else if (abPadPressed.run != 0) {
-        glyph = szPadL1;
-    }
-    else if (abPadPressed.extra12 != 0) {
-        glyph = szPadSquare;
-    }
-    else if (abPadPressed.extra14 != 0) {
-        glyph = szPadR2;
-    }
-    else if (abPadPressed.extra13 != 0) {
-        glyph = szPadL2;
-    }
-    else {
-        return;
-    }
-    OptionsAssignButton(id, glyph);
-    SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
-    nOptionsVoiceTimer = 0;
 }
 
 /* 0x40C540
    Object type 212 doit: moves in the options (E_OPTIONSITEM) and changes them */
 void OptionsScreenDoit(OptionsScreen *obj)
 {
+    OptionsShowButtons();
     if (iQueuedMusicTrack != 0 && SND_MusicReady() != 0) {
         /* Music test: start the queued track */
         SND_SetMusicTrack(iQueuedMusicTrack);
@@ -144,7 +146,8 @@ void OptionsScreenDoit(OptionsScreen *obj)
     if (obj->opt_idAbove == 0 || obj->opt_idBelow == 0) {
         OptionsSelectItem(obj, obj->opt_selectedId);
     }
-    else if (obj->opt_selectedId == OPTI_EXIT && abPadPressed.jump != 0) {
+    else if (iLastKey == KEY_ESCAPE ||
+             (obj->opt_selectedId == OPTI_EXIT && (abPadPressed.jump != 0 || iLastKey == KEY_ENTER))) {
         OptionsExit();
     }
     else if (abPadPressed.up != 0 || abPadPressed.down != 0) {
@@ -161,37 +164,9 @@ void OptionsScreenDoit(OptionsScreen *obj)
     else if (obj->opt_selectedKind == MIK_MUSIC_TEST) {
         OptionsMusicTest(obj->opt_selectedId);
     }
-    else if (obj->opt_selectedKind == MIK_BUTTON) {
-        OptionsChooseButton(obj->opt_selectedId);
-    }
-}
-
-/* 0x40C940
-   Writes the chosen buttons into abPadMap (used by RemapInputBits) */
-void OptionsApplyButtonMap(void)
-{
-    byte action;
-    int i;
-
-    for (i = 0; i < COUNT_OF(aOptionsButtons); i++) {
-        switch (aOptionsButtons[i].itemId) {
-        case OPTI_TONGUE:
-        case OPTI_HURL:
-            action = PADI_TONGUE;
-            break;
-        case OPTI_TAIL:
-            action = PADI_TAIL;
-            break;
-        case OPTI_JUMP:
-            action = PADI_JUMP;
-            break;
-        case OPTI_RUN:
-            action = PADI_RUN;
-            break;
-        default:
-            action = PADI_RIGHT_SHIFT;
-        }
-        abPadMap[aOptionsButtons[i].padIndex] = action;
+    else if (obj->opt_selectedKind == MIK_BUTTON && PAD_BindPressed(OptionsGetBinding(obj->opt_selectedId))) {
+        SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
+        nOptionsVoiceTimer = 0;
     }
 }
 
@@ -231,45 +206,6 @@ void OptionsSelectItem(OptionsScreen *obj, int id)
     }
     MNU_FindItem(OPTI_CURSOR)->gob_ypos = y;
     uMenuTextColorPhase = 0;
-}
-
-/* 0x40CB70
-   Gives a controller button to an action and swaps it with the action that had it */
-void OptionsAssignButton(int id, char *glyph)
-{
-    MenuItem *item;
-    MenuItem *otherItem;
-    char *oldGlyph;
-    int slot;
-    int otherSlot;
-    int otherId;
-
-    item = MNU_FindItem(id);
-    oldGlyph = item->mi_text;
-    DEBUG_Printf("Trying to make index %d (button %s) be button %s\n", id, oldGlyph, glyph);
-    DEBUG_Printf("Active gob = %p\n", (void *)item);
-    if (strcmp(oldGlyph, glyph) != 0) {
-        item->mi_text = glyph;
-        for (slot = 0; slot < NUM_OPTIONS_BUTTONS; slot++) {
-            if (aOptionsButtons[slot].itemId == id) {
-                break;
-            }
-        }
-        for (otherSlot = 0; otherSlot < NUM_OPTIONS_BUTTONS; otherSlot++) {
-            if (strcmp(aOptionsButtons[otherSlot].glyph, glyph) == 0) {
-                break;
-            }
-        }
-        otherId = aOptionsButtons[otherSlot].itemId;
-        if (otherId != -1) {
-            /* The action that had this button gets the old one */
-            otherItem = MNU_FindItem(otherId);
-            DEBUG_Printf("Found button %s\n", otherItem->mi_text);
-            otherItem->mi_text = oldGlyph;
-        }
-        aOptionsButtons[otherSlot].itemId = aOptionsButtons[slot].itemId;
-        aOptionsButtons[slot].itemId = otherId;
-    }
 }
 
 /* 0x40CCA0

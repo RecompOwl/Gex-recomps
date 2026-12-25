@@ -96,7 +96,6 @@ typedef struct PathPoint PathPoint;
 typedef struct ObjPath ObjPath;
 typedef struct ObjectIntro ObjectIntro;
 typedef struct ObjectIntroTracker ObjectIntroTracker;
-typedef struct OptionsButton OptionsButton;
 typedef struct OptionsGexAnim OptionsGexAnim;
 typedef struct POLY_FT4 POLY_FT4;
 typedef struct P_TAG P_TAG;
@@ -1211,12 +1210,6 @@ struct ObjectIntroTracker {
 
 typedef void ObjectListFunc(GXObject *obj);
 
-struct OptionsButton {
-    char glyph[4];  /* $ % ^ # are the PlayStation button shapes */
-    int itemId;  /* menu item (gob_work0) using this button, -1 = none */
-    byte padIndex;  /* index into abPadMap */
-    byte pad[3];
-};
 
 struct OptionsGexAnim {
     int group;  /* frame group of the Gex graphics */

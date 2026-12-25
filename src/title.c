@@ -1,5 +1,35 @@
 #include "gex.h"
 
+/* The original has no line for the options, although their screen exists. The lines move closer together */
+static void MNU_AddOptionsItem(MenuItem *itemStart, MenuItem *itemPassword, MenuItem *itemExit)
+{
+    MenuItem *itemOptions;
+    int lineHeight;
+
+    itemOptions = (MenuItem *)GOB_AddObject(OBT_MENU_FONT, itemExit->gob_xpos, itemExit->gob_ypos,
+                                            itemExit->gob_objectLoadData);
+    if (itemOptions == NULL) {
+        return;
+    }
+    /* Into the layer of the other lines */
+    LST_DetachNode(&itemOptions->gob_node);
+    itemOptions->gob_flags = itemExit->gob_flags;
+    LST_AddNode(&alstActiveObjs[itemExit->gob_flags & OB_LAYER_MASK], &itemOptions->gob_node);
+    itemOptions->mi_id = TITLE_OPTIONS;
+    itemOptions->mi_kind = itemExit->mi_kind;
+    itemOptions->mi_flags = itemExit->mi_flags;
+    itemOptions->mi_text = "Options";
+    itemOptions->mi_idAbove = TITLE_PASSWORD;
+    itemOptions->mi_idBelow = TITLE_EXIT;
+    itemPassword->mi_idBelow = TITLE_OPTIONS;
+    itemExit->mi_idAbove = TITLE_OPTIONS;
+    lineHeight = GEX_POS(20);
+    itemStart->gob_ypos -= GEX_POS(2);
+    itemPassword->gob_ypos = itemStart->gob_ypos + lineHeight;
+    itemOptions->gob_ypos = itemPassword->gob_ypos + lineHeight;
+    itemExit->gob_ypos = itemOptions->gob_ypos + lineHeight;
+}
+
 /* 0x40DDA0
    Title screen, init function of object type 91 */
 void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved)
@@ -41,6 +71,10 @@ void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved)
     itemPassword->mi_idBelow = TITLE_EXIT;
     itemExit->mi_idAbove = TITLE_PASSWORD;
     itemExit->mi_idBelow = TITLE_START;
+    /* Recordings of the original do not have the new line */
+    if (bTrace == 0) {
+        MNU_AddOptionsItem(itemStart, itemPassword, itemExit);
+    }
 }
 
 /* 0x40DEE0
@@ -66,8 +100,20 @@ static void MNU_ShowItem(int id)
     MenuItem *item;
 
     item = MNU_FindItem(id);
-    item->mi_flags &= ~MIF_HIDDEN;
-    item->gob_currentFrameIndex = MENU_NORMAL;
+    if (item != NULL) {
+        item->mi_flags &= ~MIF_HIDDEN;
+        item->gob_currentFrameIndex = MENU_NORMAL;
+    }
+}
+
+static void MNU_HideItem(int id)
+{
+    MenuItem *item;
+
+    item = MNU_FindItem(id);
+    if (item != NULL) {
+        item->mi_flags |= MIF_HIDDEN;
+    }
 }
 
 /* Logo and Gex slide in, one after the other */
@@ -160,10 +206,17 @@ static void MNU_TitleChoose(int id)
         WIN_RequestClose();
         SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
         break;
+    case TITLE_OPTIONS:
+        iCurrentLevel = LV_GLUE3;
+        iGameMode = GM_PLAY_LEVEL;
+        eExitTransition = ET_FADE;
+        SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
+        break;
     case TITLE_PASSWORD:
-        /* Hide Start and Exit, show the password line and the key help */
-        MNU_FindItem(TITLE_START)->mi_flags |= MIF_HIDDEN;
-        MNU_FindItem(TITLE_EXIT)->mi_flags |= MIF_HIDDEN;
+        /* Hide the other lines, show the password line and the key help */
+        MNU_HideItem(TITLE_START);
+        MNU_HideItem(TITLE_OPTIONS);
+        MNU_HideItem(TITLE_EXIT);
         entryItem = MNU_FindItem(TITLE_PASSWORD);
         entryItem->gob_drawFunc = (ObjectFunc *)MNU_DrawPasswordEntry;
         helpItem = MNU_FindItem(TITLE_PASSWORD_HELP);
@@ -300,6 +353,7 @@ void MNU_TitleDrawLogo(TitleScreen *obj)
             MNU_TextCommand(TITLE_START, MTC_RESET_COLOURS);
             obj->tit_selectedId = TITLE_START;
             MNU_ShowItem(TITLE_EXIT);
+            MNU_ShowItem(TITLE_OPTIONS);
             MNU_ShowItem(TITLE_PASSWORD);
         }
     }
@@ -416,8 +470,9 @@ static void PasswordLeaveEntry(MenuItem *item)
     MNU_DrawTextObject(item);
     item->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;
     bPassScreenDrawn = 0;
-    MNU_FindItem(TITLE_START)->mi_flags &= ~MIF_HIDDEN;
-    MNU_FindItem(TITLE_EXIT)->mi_flags &= ~MIF_HIDDEN;
+    MNU_ShowItem(TITLE_START);
+    MNU_ShowItem(TITLE_OPTIONS);
+    MNU_ShowItem(TITLE_EXIT);
     helpItem = MNU_FindItem(TITLE_PASSWORD_HELP);
     helpItem->mi_flags |= MIF_HIDDEN;
     helpItem->gob_drawFunc = (ObjectFunc *)MNU_DrawTextObject;

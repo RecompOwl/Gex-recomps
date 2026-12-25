@@ -100,7 +100,10 @@ void PAD_Open(void);
 void PAD_Close(void);
 void PAD_DeviceAdded(int device);
 void PAD_DeviceRemoved(int instance);
-void KEY_Pressed(int key);
+void KEY_Pressed(int key, int scancode);
+void PAD_ButtonPressed(int button);
+bool PAD_BindPressed(int binding);
+char *PAD_GetBindingName(int binding);
 int WIN_PollKeyboardAndJoystick(int nPad);
 
 /* audio.c */

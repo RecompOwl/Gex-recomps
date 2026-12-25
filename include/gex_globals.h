@@ -68,7 +68,6 @@ extern int bMusicTestPlaying; /* 0x456020 */
 extern uint uMenuTextColorPhase; /* 0x456034 */
 extern MusicTestEntry aMusicTest[20]; /* 0x456038 */
 extern char *apszOffOn[2]; /* 0x4560E0 */
-extern OptionsButton aOptionsButtons[8]; /* 0x4560F0 */
 extern OptionsGexAnim aOptionsGexAnims[6]; /* 0x456160 */
 extern byte abSavedPadMap[8]; /* 0x4561C0 */
 extern uint auTextFlashPixc[11]; /* 0x4561C8: Fading in of menu text, one step every 4 frames */
@@ -81,14 +80,6 @@ extern int iTallyGexY; /* 0x456208 */
 extern uint uMsgBoxRgb555; /* 0x456220: Colour of message boxes (was named ColorMode) */
 extern uint uMsgBoxPixc; /* 0x456224: Blend setting of message boxes, bit 0x80 = half transparent */
 extern int nMsgBoxGrowTicks; /* 0x456228 */
-extern char szPadL2[3]; /* 0x45622C */
-extern char szPadR2[3]; /* 0x456230 */
-extern char szPadSquare[2]; /* 0x456234 */
-extern char szPadL1[3]; /* 0x456238 */
-extern char szPadR1[3]; /* 0x45623C */
-extern char szPadCross[2]; /* 0x456240 */
-extern char szPadCircle[2]; /* 0x456244 */
-extern char szPadTriangle[2]; /* 0x456248 */
 extern char szFormatInt[3]; /* 0x4562A8 */
 extern byte bTitleMenuShown; /* 0x456334 */
 extern char bWrongPassword; /* 0x456338 */

@@ -88,16 +88,13 @@ void SaveScreenPanelDoit(GXObject *obj);
 void SaveScreenPanelDraw(GXObject *obj);
 int MNU_TextCommand(int id, uint uCommands);
 void MenuItemInit(MenuItem *item, int bRemoved);
-void MenuItemInitButton(MenuItem *item);
 void MenuItemDoit(GXObject *obj);
 void MNU_DrawTextObject(MenuItem *obj);
 
 /* options.c */
 void OptionsScreenInit(OptionsScreen *obj, int bRemoved);
 void OptionsScreenDoit(OptionsScreen *obj);
-void OptionsApplyButtonMap(void);
 void OptionsSelectItem(OptionsScreen *obj, int id);
-void OptionsAssignButton(int id, char *glyph);
 void OptionsPickGexAnim(OptionsScreen *obj);
 void OptionsScreenDraw(OptionsScreen *obj);
 

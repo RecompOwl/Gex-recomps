@@ -102,18 +102,18 @@ static void SYS_KeyDown(const SDL_KeyboardEvent *event)
             }
             break;
         case SDLK_ESCAPE:
-            /* On the password screen Esc goes back, in a video it ends the video */
+            /* On the password screen and in the options Esc goes back, in a video it ends the video */
             if (bPassScreenDrawn != 0 && iPlayingLevel == LV_TITLE) {
                 WIN_ResumeGame();
             }
-            else if (bVideoPlaying == 0) {
+            else if (bVideoPlaying == 0 && iPlayingLevel != LV_GLUE3) {
                 WIN_RequestClose();
                 return;
             }
             break;
         }
     }
-    KEY_Pressed(SYS_TranslateKey(event->keysym.sym));
+    KEY_Pressed(SYS_TranslateKey(event->keysym.sym), event->repeat == 0 ? (int)event->keysym.scancode : SDL_SCANCODE_UNKNOWN);
 }
 
 static void SYS_HandleEvent(const SDL_Event *event)
@@ -138,6 +138,9 @@ static void SYS_HandleEvent(const SDL_Event *event)
     case SDL_CONTROLLERBUTTONDOWN:
         if (event->cbutton.button == SDL_CONTROLLER_BUTTON_START) {
             WIN_TogglePause();
+        }
+        else {
+            PAD_ButtonPressed(event->cbutton.button);
         }
         break;
     case SDL_WINDOWEVENT:
@@ -373,6 +376,8 @@ int main(int argc, char *argv[])
         bSkipVideos = true;
     }
     else {
+        /* Ctrl+C in a terminal ends the program without a question */
+        SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
 #ifdef SDL_HINT_WINDOWS_DPI_AWARENESS
         /* Else Windows enlarges the window itself, which blurs the picture */
         SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
