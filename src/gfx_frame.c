@@ -16,36 +16,25 @@ void GFX_InitStaticNoise(void)
 }
 
 /* 0x43EF30
-   Sets up the two display and drawing environments (double buffer of the PS1)
+   Prepares the drawing into VRAM. On the PS1 there are two pictures in it: one is shown while the other is drawn. The PC
+   version always draws into the same one and copies it to the window (GFX_FlipBuffers)
    [OFFICIAL_STRING] evidence: function prints its own name in the PC build */
 void GFX_Init(void)
 {
     DEBUG_Printf("GFX_Init()\n");
     ResetGraph();
-    SetGraphDebug();
-    /* The two pictures are one below the other in VRAM: one is shown while the other is drawn */
-    SetDefDispEnv(&aDispEnv[0], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-    SetDefDispEnv(&aDispEnv[1], 0, SCREEN_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT);
-    SetDefDrawEnv(&aDrawEnv[0], 0, SCREEN_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT);
-    SetDefDrawEnv(&aDrawEnv[1], 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-    aDrawEnv[1].dfe = 1;
-    aDrawEnv[0].dfe = 1;
-    aDrawEnv[1].isbg = 1;
-    aDrawEnv[0].isbg = 1;
-    aDrawEnv[1].dtd = 0;
-    aDrawEnv[0].dtd = 0;
-    iDisplayBuffer = 0;
 }
 
 /* 0x43F000
-   Clears both frame buffers and opens the graphics
+   Clears the picture
    [OFFICIAL_STRING] evidence: function prints its own name in the PC build */
 void GFX_OpenGraphics(void)
 {
-    ClearImage(&aDispEnv[0].disp, 0, 0, 0);
-    ClearImage(&aDispEnv[1].disp, 0, 0, 0);
-    DrawSync(0);
-    GFX_SetGfxOpen(true);
+    int y;
+
+    for (y = 0; y < SCREEN_HEIGHT; y++) {
+        memset(FRAME_LINE(y), 0, SCREEN_WIDTH * sizeof(ushort));
+    }
     DEBUG_Printf("GFX_OpenGraphics\n");
 }
 
@@ -54,15 +43,7 @@ void GFX_OpenGraphics(void)
    [OFFICIAL_STRING] evidence: function prints its own name in the PC build */
 void GFX_CloseGraphics(void)
 {
-    GFX_SetGfxOpen(false);
     DEBUG_Printf("GFX_CloseGraphics\n");
-}
-
-/* 0x43F070
-   Sets bNoBackground, which nothing reads */
-void GFX_SetNoBackground(void)
-{
-    bNoBackground = 1;
 }
 
 /* 0x43F080
@@ -77,10 +58,7 @@ void GFX_DrawBackground(uint rgb555)
     int y;
 
     if (rgb555 != uBackgroundRgb) {
-        /* Plain colour: only the clear colour of both draw environments */
-        aDrawEnv[0].r0 = aDrawEnv[1].r0 = RECT_COLOUR_R(rgb555);
-        aDrawEnv[0].g0 = aDrawEnv[1].g0 = RECT_COLOUR_G(rgb555);
-        aDrawEnv[0].b0 = aDrawEnv[1].b0 = RECT_COLOUR_B(rgb555);
+        /* Plain colour. The PC version ignores it: its background is always black */
         uBackgroundRgb = rgb555;
         bStaticNoise = 0;
     }
@@ -116,12 +94,14 @@ void GFX_DrawBackground(uint rgb555)
 }
 
 /* 0x43F290
-   Shows one buffer and draws into the other. PutDispEnv puts the picture into the window */
+   Shows the finished picture. The palettes that were made for it are forgotten */
 void GFX_FlipBuffers(void)
 {
-    iDisplayBuffer ^= 1;
-    PutDispEnv(&aDispEnv[iDisplayBuffer]);
-    PutDrawEnv(&aDrawEnv[iDisplayBuffer]);
+    iShadedClutB = -1;
+    iShadedClutG = -1;
+    iShadedClutR = -1;
+    iShadedClutId = -1;
+    GFX_BlitToWindow();
 }
 
 /* 0x43F2D0

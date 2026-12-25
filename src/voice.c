@@ -26,12 +26,6 @@ void SND_VoiceAddCandidate(int fileNo, int vsit)
     }
 }
 
-/* 0x41F8B0
-   Empty; called after a clip starts */
-void SND_VoiceOnPlay(void)
-{
-}
-
 /* 0x41F8C0
    Makes all clips of a voice situation candidates */
 void SND_VoiceAddSituation(int vsit)
@@ -130,7 +124,6 @@ int SND_VoicePlay(int vsit)
     nVoiceCooldown = 0;
     bVoicePlaying = 90; /* only tested for 0 */
     iVoiceBuffer = buffer;
-    SND_VoiceOnPlay();
     return 1;
 }
 

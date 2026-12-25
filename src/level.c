@@ -5,7 +5,6 @@
 void M1_DrawBackground(void)
 {
     if (bGameDrawingDisabled != 0) {
-        GFX_SetNoBackground();
         return;
     }
     if (bBackgroundStatic == 1) {
@@ -53,7 +52,6 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     camX = 0;
     camY = 0;
     pLevData = lev;
-    bUnusedBossState4 = 0;
     pHudObject = NULL;
     uBackgroundColor = 0;
     SCRIPT_ForgetGraphics();
@@ -199,7 +197,7 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
         iLevelMusic = 0;
     }
     if (bPlayingDemo != 0) {
-        StartInputPlayback(0, pDemoPlaybackBuffer, NULL);
+        StartInputPlayback(pDemoPlaybackBuffer, DEMO_FILE_SIZE);
     }
     /* M1_PlayLevel ends the level when either of these no longer matches */
     iLevelStartGameMode = iGameMode;
@@ -407,8 +405,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
     /* Background for the next frame */
     M1_DrawBackground();
     /* Demo ends on real input or when the recording runs out */
-    if (bPlayingLoadScene == 0 && bPlayingDemo != 0 &&
-        (ReadControllerNoPlayback(0) != 0 || pControllers->ctl_recording.ir_active == 0)) {
+    if (bPlayingLoadScene == 0 && bPlayingDemo != 0 && (WIN_PollKeyboardAndJoystick() != 0 || !IsInputPlaying())) {
         iCurrentLevel = LV_TITLE;
         eExitTransition = ET_FADE;
     }
@@ -443,7 +440,7 @@ void M1_ExitLevel(M1Level *lev)
         /* A demo always ends at the title */
         if (bPlayingDemo != 0) {
             bPlayingDemo = 0;
-            FinishInputPlayback(0);
+            FinishInputPlayback();
             MNU_RestorePadMap();
             iCurrentLevel = LV_TITLE;
             eExitTransition = ET_FADE;

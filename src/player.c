@@ -860,7 +860,6 @@ void PlayerInit(GXObject *obj, int bRemoved)
     bScriptNoCrawl = 0;
     /* Reset pause, hurt, power-up and voice state */
     bGameDrawingDisabled = 0;
-    bPausePressed = 0;
     bRestoreStoredPowerUp = 0;
     bPlayerOnFaceWall = 0;
     nHurtFreezeTimer = 0;
@@ -1100,7 +1099,6 @@ void M1_CheckPauseAndDrawPlayer(void)
         abPadHeld.stop == 0 && (auPlayerStateFlags[pPlayer->gob_state] & (PSF_DRAW_ON_TOP | PSF_NOT_DRAWN_HERE)) == 0 &&
         bPauseAllowed != 0) {
         /* Pause: freeze the scene; M1_PauseScreen takes over in the level loop */
-        bPausePressed = 1;
         abPadPressed.pause = 0;
         bGameDrawingDisabled = 2 - (uint)(aiPlayerStateYOffset[pPlayer->gob_state] == 0);
         iFreezeTime++;

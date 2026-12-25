@@ -26,7 +26,6 @@ void MorphinaInit(Morphina *obj, int bRemoved)
             bSkullsRise = 0;
             bSkullsTilt = 0;
             bSkullsOrbit = 0;
-            iMorphinaUnused = 0;
             bSkullsFall = 0;
             bSkullsShoot = 0;
             bSkullsWaitForAim = 0;

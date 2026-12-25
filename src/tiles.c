@@ -220,7 +220,6 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     bool movingLeft;
 
     iWallProbePoints = 0;
-    bWallFirstProbeMissed = 0;
     bTileHitInFront = 0;
     iWallHitY = -1;
     if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
@@ -249,7 +248,6 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
         }
         /* For the crawl code: the wall starts below the first probe */
         if (iWallProbePoints == 1 && iWallHitPoints == 0) {
-            bWallFirstProbeMissed = 1;
         }
         if (y == yLast) {
             break;

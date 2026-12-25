@@ -1315,44 +1315,25 @@ typedef enum E_MAPDIR {
 /* uRemotePieces: one bit for each of the 5 pieces */
 #define ALL_REMOTE_PIECES 0x1f
 
-/* Buttons of the PlayStation pad: WIN_PollKeyboardAndJoystick */
-typedef enum E_PSPAD {
-    PSP_L2 = 0x1,
-    PSP_R2 = 0x2,
-    PSP_L1 = 0x4,
-    PSP_R1 = 0x8,
-    PSP_TRIANGLE = 0x10,
-    PSP_CIRCLE = 0x20,
-    PSP_CROSS = 0x40,
-    PSP_SQUARE = 0x80,
-    PSP_SELECT = 0x100,
-    PSP_START = 0x800,
-    PSP_UP = 0x1000,
-    PSP_RIGHT = 0x2000,
-    PSP_DOWN = 0x4000,
-    PSP_LEFT = 0x8000
-} E_PSPAD;
-
-/* Buttons of the 3DO pad: GXINP_GetControlPad. The last three are not from the 3DO */
-#define PAD3DO_DOWN 0x80000000u
-#define PAD3DO_UP 0x40000000
-#define PAD3DO_RIGHT 0x20000000
-#define PAD3DO_LEFT 0x10000000
-#define PAD3DO_A 0x8000000
-#define PAD3DO_B 0x4000000
-#define PAD3DO_C 0x2000000
-#define PAD3DO_START 0x1000000
-#define PAD3DO_X 0x800000
-#define PAD3DO_RIGHT_SHIFT 0x400000
-#define PAD3DO_LEFT_SHIFT 0x200000
-#define PAD3DO_TRIANGLE 0x100000
-#define PAD3DO_R2 0x80000
-#define PAD3DO_L2 0x40000
-#define PAD_BITS_END 0xffffffffu /* last entry of auPadBits */
-
-/* Directions in ctl_bits */
-typedef enum E_PADDIR { PADDIR_LEFT = 1, PADDIR_RIGHT = 2, PADDIR_UP = 4, PADDIR_DOWN = 8 } E_PADDIR;
-#define PADDIR_MASK 0xf
+/* Buttons of a tick: the pad of the 3DO, with the directions moved to the lowest bits. The demo files have them in this order.
+   The last three are not from the 3DO */
+typedef enum E_PADBIT {
+    PADBIT_LEFT = 0x1,
+    PADBIT_RIGHT = 0x2,
+    PADBIT_UP = 0x4,
+    PADBIT_DOWN = 0x8,
+    PADBIT_DIRECTIONS = 0xf,
+    PADBIT_A = 0x8000000,     /* tongue */
+    PADBIT_B = 0x4000000,     /* jump */
+    PADBIT_C = 0x2000000,     /* tail */
+    PADBIT_START = 0x1000000, /* pause */
+    PADBIT_X = 0x800000,      /* stop */
+    PADBIT_RIGHT_SHIFT = 0x400000,
+    PADBIT_LEFT_SHIFT = 0x200000, /* run */
+    PADBIT_TRIANGLE = 0x100000,
+    PADBIT_R2 = 0x80000,
+    PADBIT_L2 = 0x40000
+} E_PADBIT;
 
 /* Kinds of SharedDataObj */
 typedef enum E_SHAREDDATA { SDK_BREAKABLE = 1, SDK_SPLASH = 2, SDK_SAND = 3, SDK_MESSAGE_BOX = 4 } E_SHAREDDATA;

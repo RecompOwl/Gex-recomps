@@ -266,7 +266,6 @@ void RezBossInit(RezBoss *obj, int bRemove)
     bSkipLevelFadeIn = 1;
     iZoomMin = FIXED(1);
     iZoomMax = FIXED(2);
-    iRezUnused = 6;
     if (bFading == 0) {
         PAL_StartFade(1, FADE_TO_BLACK);
     }

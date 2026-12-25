@@ -188,13 +188,6 @@ void SYS_Wait(void)
     }
 }
 
-/* 0x402FA0
-   Number of vertical blanks (timer ticks) since the start */
-uint WIN_GetVblankCount(void)
-{
-    return bTrace != 0 ? TRACE_GetVblankCount() : SDL_GetTicks() / TIMER_TICK_MS;
-}
-
 /* For loops that show a picture in each round without WIN_FrameLimiter: 60 rounds per second. The original does not wait there and
    runs as fast as the computer can draw */
 void WIN_WaitVblank(void)

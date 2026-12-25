@@ -1622,7 +1622,6 @@ void PlayerFaceTurn(GXPlayer *player)
 void InitPlayerFaceTurn(GXPlayer *player)
 {
     PlayerBeginState(player);
-    iFaceTurnStart = player->gob_angle;
     player->gob_state = PS_FaceTurn;
     player->gob_work0 = 0;
     if (abPadHeld.left == 0 && abPadHeld.right == 0 && abPadHeld.up == 0 && abPadHeld.down == 0) {

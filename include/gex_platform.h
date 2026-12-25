@@ -64,7 +64,6 @@ enum E_TEXTNUMBER {
 /* system.c: start, events, time, pause, end */
 void SYS_PumpEvents(void);
 void SYS_Wait(void);
-uint WIN_GetVblankCount(void);
 void WIN_WaitVblank(void);
 int WIN_FrameLimiter(void);
 void WIN_PauseGame(void);
@@ -106,7 +105,7 @@ void KEY_Pressed(int key, int scancode);
 void PAD_ButtonPressed(int button);
 bool PAD_BindPressed(int binding);
 char *PAD_GetBindingName(int binding);
-int WIN_PollKeyboardAndJoystick(int nPad);
+uint WIN_PollKeyboardAndJoystick(void);
 
 /* audio.c */
 void AUD_Open(void);

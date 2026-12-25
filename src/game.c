@@ -81,7 +81,6 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
     GFX_Init();
     iLevelSelectMenu = 0;
     iMsgBoxStyle = 0;
-    GXINP_InitPads();
     if (bSkipIntro) {
         iAppState = APP_GAME;
     }
@@ -132,6 +131,6 @@ void GAME_WaitWhilePaused(void)
     while (iPaused == PAUSE_ACTIVE && bQuitGame == 0) {
         SYS_Wait();
         /* Forget the keys */
-        WIN_PollKeyboardAndJoystick(0);
+        WIN_PollKeyboardAndJoystick();
     }
 }

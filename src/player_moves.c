@@ -517,7 +517,6 @@ void PlayerRezPortal(GXPlayer *player)
         /* The portal follows the size table, Gex gets a little smaller */
         iPortalXScale = scale;
         iPortalYScale = scale;
-        iPortalOffsetX += player->gob_work4;
         iPortalOffsetY += player->gob_work5;
         return;
     }
@@ -566,11 +565,7 @@ void InitPlayerRezPortal(GXPlayer *player)
     player->gob_state = PS_RezPortal;
     player->gob_currentFrameGroup = GXA_LONG_FALL;
     player->gob_work5 = 0;
-    iPortalScreenX = iDoorPosX - iCameraX;
-    iPortalOffsetX = 0;
-    iPortalScreenY = iDoorPosY - iCameraY;
     iPortalOffsetY = 0;
-    iPortalUnused = 0;
     bPortalEffect = 1;
     /* To black, or to light blue when he only goes to another level of this world */
     if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) != 0 || iExitType == EXIT_LEVEL_FINISHED) {
@@ -596,7 +591,6 @@ void PlayerRezInFromPortal(GXPlayer *player)
     iPortalXScale = aRezInPortalScale[player->gob_work0];
     iPortalYScale = iPortalXScale;
     player->gob_work0--;
-    iPortalOffsetX += player->gob_work4;
     iPortalOffsetY += player->gob_work5;
     /* Next frame every 3 ticks */
     player->gob_work1 += FIXED_THIRD;
@@ -620,14 +614,10 @@ void InitPlayerRezInFromPortal(GXPlayer *player)
         /* work0 = position in aRezInPortalScale, goes down by 2 a frame (7 frames); work1 = animation clock,
            work4/5 = movement of the portal */
         player->gob_work0 = 13;
-        iPortalOffsetX = 0;
         iPortalOffsetY = 0;
         player->gob_work4 = 0;
         player->gob_work5 = iPortalOffsetY / -13;
-        iPortalScreenX = iStartDoorX - iCameraX;
         bPortalEffect = 1;
-        iPortalScreenY = iStartDoorY - iCameraY;
-        iPortalUnused = 0;
         bSkipLevelFadeIn = 1;
         GOB_MakeSound((GXObject *)player, SFX_REZ_IN, SFX_FULL_VOLUME, 96);
         PlayerRezInFromPortal(player);

@@ -294,7 +294,6 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
     int sine;
     int cosine;
 
-    nCldFunkyAngleChecks++;
     CLD_GetWorldPos(obj, &objX, &objY);
     CLD_GetWorldPos(other, &otherX, &otherY);
     dx = FIXED8(objX - otherX);
@@ -319,7 +318,6 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
     if (CLD_CheckRotatedRects(&pts, &otherPts) == 0) {
         return 0;
     }
-    nCldBoxOverlaps++;
     /* Every hit area against every hit area */
     area = pts.ap_frame->gxfrm_hitAreas;
     if (area != NULL && otherPts.ap_frame->gxfrm_hitAreas != NULL) {
@@ -369,7 +367,6 @@ static int CLD_CheckFrames(GXObject *obj, GXObject *other)
         otherFi->fi_bottom < fi->fi_top) {
         return 0;
     }
-    nCldBoxOverlaps++;
     /* Hit areas: the first pair that touches counts */
     if (fi->fi_frame->gxfrm_hitAreas != NULL && otherFi->fi_frame->gxfrm_hitAreas != NULL) {
         for (area = fi->fi_frame->gxfrm_hitAreas; area->gxha_left != HIT_AREA_END; area++) {
@@ -399,7 +396,6 @@ static int CLD_CheckFrames(GXObject *obj, GXObject *other)
    3DO retail (LaunchMe) address: 0x21114 */
 int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other)
 {
-    nCldAngleChecks++;
     return CLD_CheckFrames(obj, other);
 }
 
@@ -420,7 +416,6 @@ int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
     if (GEX_ANGLE_ROUND_90(obj->gob_angle) != 0 || GEX_ANGLE_ROUND_90(other->gob_angle) != 0) {
         return CLD_CheckCollisionAngle(obj, other);
     }
-    nCldNormalChecks++;
     return CLD_CheckFrames(obj, other);
 }
 
@@ -429,7 +424,6 @@ static void CLD_FreeNode(CollideObject *clo)
 {
     LST_DetachNode(&clo->clo_node);
     LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
-    nCollideObjs--;
 }
 
 /* 0x41E5C0
@@ -445,11 +439,6 @@ void CLD_ProcessCollisions(void)
     GXObject *obj;
     int cldType;
 
-    CLD_ResetCollides();
-    nCldNormalChecks = 0;
-    nCldBoxOverlaps = 0;
-    nCldAngleChecks = 0;
-    nCldFunkyAngleChecks = 0;
     /* Added since the last frame: into the list of their class */
     while ((clo = (CollideObject *)LST_PopNode(&lstPendingClo)) != NULL) {
         obj = clo->clo_pgobThis;
@@ -458,8 +447,7 @@ void CLD_ProcessCollisions(void)
             continue;
         }
         if ((obj->gob_flags & OB_REMOVED) != 0) {
-            DEBUG_Printf("Error: Object on MOVE list of Typ %d with collide is marked for removal!!!\n",
-                                  obj->gob_type);
+            DEBUG_Printf("Error: Object on MOVE list of Typ %d with collide is marked for removal!!!\n", obj->gob_type);
         }
         /* BUG: classes 12 to 15 are behind the table. Objects with garbage flags in level 42 crash the game here */
         LST_AddNode(&alstCloByClass[CLD_TYPE(clo->clo_pgobThis->gob_flags)], &clo->clo_node);
@@ -482,25 +470,6 @@ void CLD_ProcessCollisions(void)
             DEBUG_Printf("Error: Processing collisions on free list #%d\n", cldType);
         }
     }
-    CLD_CallAllCollisions();
-}
-
-/* 0x41E700
-   Empty on PC
-   [OFFICIAL_ALPHA] name verified against alpha 0x189b0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x189B0
-   3DO retail (LaunchMe) address: 0x1E51C */
-void CLD_ResetCollides(void)
-{
-}
-
-/* 0x41E710
-   Empty on PC (CLD_CollideWithRest calls the functions at once)
-   [OFFICIAL_ALPHA] name verified against alpha 0x189e0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x189E0
-   3DO retail (LaunchMe) address: 0x1E54C */
-void CLD_CallAllCollisions(void)
-{
 }
 
 /* 0x41E720
@@ -581,7 +550,6 @@ void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairF
             DEBUG_Printf("%s", szErrOutOfCollisionObjects);
             return;
         }
-        nCollideObjs++;
         clo->clo_pgobThis = obj;
         obj->gob_ClidPriority = cldPrio;
         obj->gob_pCheckClidFunc = checkFunc;
@@ -666,7 +634,6 @@ void CLD_RemoveAllCldObjsFromList(ListType *list)
 
     while ((node = LST_PopNode(list)) != NULL) {
         LST_AddNode(&lstInactiveCollisionObjs, node);
-        nCollideObjs--;
     }
 }
 

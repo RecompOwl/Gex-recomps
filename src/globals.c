@@ -62,7 +62,6 @@ MusicTrack aMusicTracks[39] = {
     {202},
     {112, 306985}
 }; /* 0x451530 */
-char szEmpty[4]; /* 0x451778 */
 uint uNextFrameTime; /* 0x4517E8 */
 ushort aPausedImage[3726] = {
     0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x7c1f, 0x1460, 0x1460, 0x1460,
@@ -595,7 +594,6 @@ CDIO_Directory *pWorldDirectory = &worldDirectory; /* 0x455B78 */
 CDIO_Directory *pLevelDirectory = &levelDirectory; /* 0x455B7C */
 M1Level *pLevelBuffer = &mainLevel; /* 0x455B80 */
 M1Level *pLevel = &loadSceneLevel; /* 0x455B84 */
-int bUnusedBossState4; /* 0x455B88 */
 int iAutoscrollSpeedX; /* 0x455B8C */
 int iAutoscrollSpeedY; /* 0x455B90 */
 int iCamMaxXSpeed = GEX_POS(16); /* 0x455B94 */
@@ -612,10 +610,6 @@ int aCamWindowYMovingDown[2] = {GEX_POS(100), GEX_POS(180)}; /* 0x455BDC */
 int bPortalEffect; /* 0x455BE4 */
 int iPortalXScale = FIXED(1); /* 0x455BE8 */
 int iPortalYScale = FIXED(1); /* 0x455BEC */
-int iPortalUnused; /* 0x455BF0 */
-int iPortalScreenX = GEX_POS(160); /* 0x455BF4 */
-int iPortalScreenY = GEX_POS(120); /* 0x455BF8 */
-int iPortalOffsetX; /* 0x455BFC */
 int iPortalOffsetY; /* 0x455C00 */
 int iMsgBoxStyle; /* 0x455C04 */
 int bSfxEnabled = 1; /* 0x455C08 */
@@ -1314,19 +1308,6 @@ byte abPadDirection[16] = {
     DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_NONE, DIR_UP, DIR_UP_LEFT, DIR_UP_RIGHT, DIR_UP, DIR_DOWN, DIR_DOWN_LEFT,
     DIR_DOWN_RIGHT, DIR_DOWN, DIR_NONE, DIR_NONE, DIR_NONE, DIR_NONE
 }; /* 0x457C38 */
-ReadBitsFunc *apfnReadBits[6] = {
-    ReadBitsFromDigital,
-    ReadBitsFromAnalog,
-    ReadBitsFromMouse,
-    ReadBitsFromKeyboard,
-    ReadBitsFromUnknown,
-    ReadBitsFromAI
-}; /* 0x457C48 */
-int aiDigitalAxis[3] = {-127, 0, 127}; /* 0x457C60 */
-uint auPadBits[16] = {
-    PADDIR_LEFT, PADDIR_RIGHT, PADDIR_UP, PADDIR_DOWN, PAD3DO_A, PAD3DO_B, PAD3DO_C, PAD3DO_X, PAD3DO_LEFT_SHIFT,
-    PAD3DO_RIGHT_SHIFT, PAD3DO_START, PAD3DO_X, PAD3DO_TRIANGLE, PAD3DO_L2, PAD3DO_R2, PAD_BITS_END
-}; /* 0x457C88 */
 int iCamYState; /* 0x457E80 */
 int iCamXSpeedIndex; /* 0x457E84 */
 int iCamPlayerDyIndex; /* 0x457E88 */
@@ -3204,7 +3185,6 @@ int bSkullTiltGrows; /* 0x46002C */
 int iSkullTilt; /* 0x460030 */
 int nWheelFrameTicks; /* 0x460034 */
 P_TAG *pDrawnCelList; /* 0x460038 */
-char bFrameBuilt; /* 0x46003C */
 short u16StaticVramX = 320; /* 0x460040 */
 short u16StaticVramY; /* 0x460042 */
 uint aPixcBrightness[32] = {
@@ -3273,23 +3253,13 @@ int bSceneUninitialized; /* 0x4626F4 */
 int nObjIntroListsCnt; /* 0x4626FC */
 int bGXDataLoading; /* 0x462700 */
 LevelPart *pGXDataPart; /* 0x462704 */
-int iTallyUnusedAnim; /* 0x462C60 */
-int iTallyUnusedXVel; /* 0x462C64 */
 int nOptionsVoiceTimer; /* 0x462C68 */
 int iOptionsLastVoice; /* 0x462C6C */
 char bMusicTestUsed; /* 0x462C70 */
-int iTallyUnused9; /* 0x462C74 */
 int iTitleBlink; /* 0x462C78 */
 int iPasswordCursor; /* 0x462C7C */
 uint uWrongPasswordUntil; /* 0x462C80 */
 int nTitleIdleTicks; /* 0x462C84 */
-int bIdle; /* 0x462C88 */
-int bIdleCallbackOnce; /* 0x462C8C */
-VoidFunc *pfnOnIdle; /* 0x462C90 */
-uint nIdleLimit; /* 0x462C94 */
-uint uLastInputTime; /* 0x462C98 */
-AiInputFunc *pfnAiInput; /* 0x462C9C */
-VoidFunc *pfnOnIdleEnd; /* 0x462CA0 */
 int aCamXSpeedHistory[32]; /* 0x462CB0 */
 E_CAMMODE iCamMode = CAM_GROUND; /* 0x462D30 */
 PlayerState iCamPlayerState = PS_Stand; /* 0x462D34 */
@@ -3357,12 +3327,8 @@ int iPawTrailDrawX; /* 0x463674 */
 int iPawTrailDrawY; /* 0x463678 */
 int iPawTrailAngle; /* 0x46367C */
 ListType lstPendingClo; /* 0x463680 */
-int nCldBoxOverlaps; /* 0x46368C */
-int nCldAngleChecks; /* 0x463690 */
 ListType alstCloByClass[12]; /* 0x463698 */
 ListType lstInactiveCollisionObjs; /* 0x463728 */
-int nCldNormalChecks; /* 0x463734 */
-int nCldFunkyAngleChecks; /* 0x463738 */
 M1TileAnims aTileAnims[64]; /* 0x463740 */
 int iLevelLoadStep; /* 0x463844 */
 E_LEVEL iLoadingLevel = LV_GRAVE1; /* 0x4638A4 */
@@ -3378,8 +3344,6 @@ int aiVoiceCandidateFile[32]; /* 0x4638D8 */
 int aiVoiceCandidateSituation[32]; /* 0x463958 */
 int bVoicePlaying; /* 0x4639D8 */
 int iVoiceSituation; /* 0x4639DC */
-Controller aControllers[2]; /* 0x4639E0 */
-Controller *pControllersUnused; /* 0x463A28 */
 int bIdleAnimsLoading; /* 0x463A2C */
 int iIdleAnimsPart; /* 0x463A34 */
 LevelPart *pIdleAnimsPart; /* 0x463A38 */
@@ -3387,7 +3351,6 @@ ParallaxSlot aParallaxSlots[8]; /* 0x463A40 */
 int iLevelSelectRow; /* 0x463AA0 */
 int iBreathSpread; /* 0x463AA4 */
 int iFaceTurnTarget; /* 0x463AA8 */
-int iFaceTurnStart; /* 0x463AAC */
 uint uConveyorTimer; /* 0x463AB0 */
 uint uInWaterTimer; /* 0x463AB4 */
 int iWallHitXVel; /* 0x463AB8 */
@@ -3433,7 +3396,6 @@ byte *pRezNextPhase; /* 0x463E10 */
 int aiZoomCentreYHistory[16]; /* 0x463E18 */
 int aiZoomCentreXHistory[16]; /* 0x463E58 */
 GXAniScript oRezEventContext; /* 0x463E98 */
-int iRezUnused; /* 0x463EB8 */
 int iRezBeamX1; /* 0x463F00 */
 int iRezBeamX0; /* 0x463F04 */
 int iRezBeamY1; /* 0x463F08 */
@@ -3485,7 +3447,6 @@ int iSunSnakeStartY; /* 0x4646FC */
 int bSunSnakeHit; /* 0x464700 */
 SunSnake *pSunSnakeHead; /* 0x464704 */
 int nRedPulsesOnScreen; /* 0x464788 */
-int nFlamesOnScreen; /* 0x46478C */
 int iLightningNext; /* 0x464790 */
 GXObject *pRedPulseController; /* 0x464794 */
 int nLightningTicks; /* 0x464798 */
@@ -3518,7 +3479,6 @@ Morphina *pMorphina; /* 0x464E14 */
 int bWheelSpins; /* 0x464E18 */
 int iSkullOffsetY; /* 0x464E1C */
 int bSkullsWaitForAim; /* 0x464E20 */
-int iMorphinaUnused; /* 0x464E24 */
 DrawCacheSlot lstClut16Slots; /* 0x464E28 */
 VramUpload *pVramUploadQueue; /* 0x464E48 */
 DrawCacheSlot aClut256Slots[64]; /* 0x464E58 */
@@ -3529,10 +3489,7 @@ P_TAG aCelListA[2]; /* 0x467178 */
 P_TAG aCelListB[2]; /* 0x467180 */
 DrawCacheSlot aImageCacheSlots[660]; /* 0x467188 */
 DrawCacheSlot lstClut256Slots; /* 0x46A518 */
-char bNoBackground; /* 0x46A530 */
 ushort *pStaticNoisePlut; /* 0x46A534 */
-DISPENV aDispEnv[2]; /* 0x46A560 */
-DRAWENV aDrawEnv[2]; /* 0x46A588 */
 int iFadeB; /* 0x46A640 */
 int iFadeG; /* 0x46A644 */
 int iFadeR; /* 0x46A648 */
@@ -3604,7 +3561,6 @@ int iWallHitPoints; /* 0x4A01E0 */
 int bTileHitInFront; /* 0x4A01E4 */
 int iWallHitY; /* 0x4A01E8 */
 int iWallProbePoints; /* 0x4A01EC */
-int bWallFirstProbeMissed; /* 0x4A01F0 */
 char szPasswordEntry[12]; /* 0x4A0200 */
 int bShowGuideBoxes; /* 0x4A0210 */
 int bJumpPowerUp; /* 0x4A0214 */
@@ -3639,11 +3595,9 @@ int bSpinPlatforms; /* 0x4A02A8 */
 uint uPadState; /* 0x4A02C8 */
 uint uJumpHeld; /* 0x4A02CC */
 int aiVoiceBufferSituation[2]; /* 0x4A02D0 */
-char *pszLoadStatus; /* 0x4A02D8 */
 int iBossTallyVariant; /* 0x4A02DC */
 int iLevelVoiceSituation; /* 0x4A02E0 */
 M1Tile aLevelTiles[700]; /* 0x4A02F0 */
-int nCollideObjs; /* 0x4A23C0 */
 int iScore; /* 0x4A23C4 */
 int iBumperChain; /* 0x4A23C8 */
 BumperFlash *apBumperFlash[4]; /* 0x4A23D0 */
@@ -3668,11 +3622,7 @@ int bBlockSwitch3; /* 0x4A27C8 */
 int bBlockSwitch2; /* 0x4A27CC */
 int nBlockSwitch3Flips; /* 0x4A27D0 */
 int bIntroduceAllImmediate; /* 0x4A27D4 */
-uint uPadBitsSeen; /* 0x4A27D8 */
-Controller *pControllers; /* 0x4A27DC */
-uint uPadBits; /* 0x4A27E0 */
 int iScriptGlobal87; /* 0x4A27E4 */
-int bPausePressed; /* 0x4A27E8 */
 int nPowerUpAnimFreeze; /* 0x4A27EC */
 GXObject *pTouchedSolid; /* 0x4A27F0 */
 int bGodMode; /* 0x4A27F4 */
@@ -3721,7 +3671,6 @@ int bSavedSfxEnabled; /* 0x4A291C */
 int bSavedMusicEnabled; /* 0x4A2920 */
 int iPreservedPlayerY; /* 0x4A2928 */
 int iPreservedPlayerX; /* 0x4A292C */
-int iCamWindowYUnused; /* 0x4A2930 */
 RM_Map *pObjectMap; /* 0x4A2934 */
 int iCamPlayerYOffset; /* 0x4A2938 */
 int iParallaxX; /* 0x4A293C */
@@ -3802,7 +3751,6 @@ uchar u8FadeR; /* 0x4A2AFA */
 uint uFadeRgb; /* 0x4A2AFC */
 int bFading; /* 0x4A2B00 */
 int iStaticPalette; /* 0x4A2B04 */
-int iDisplayBuffer; /* 0x4A2B08 */
 P_TAG *pBgCelTailA; /* 0x4A2B0C */
 P_TAG *pBgCelTailB; /* 0x4A2B10 */
 P_TAG *pCelListTailB; /* 0x4A2B14 */
@@ -3810,7 +3758,6 @@ P_TAG *pCelListTailA; /* 0x4A2B18 */
 VramUpload **pVramUploadTail; /* 0x4A2B1C */
 ushort u16LastTPage; /* 0x4A2B20 */
 uchar aColorModTable[1024]; /* 0x4A2B50 */
-bool bGfxOpen; /* 0x4A2F50 */
 int iDrawU; /* 0x4A2F58 */
 int iDrawV; /* 0x4A2F5C */
 int iDrawX; /* 0x4A2F60 */
@@ -3821,10 +3768,8 @@ int iShadedClutB; /* 0x4A2F74 */
 ushort *pTexPage; /* 0x4A2F78 */
 int iShadedClutG; /* 0x4A2F7C */
 int iShadedClutR; /* 0x4A2F80 */
-uint uUnusedGpuValue; /* 0x4A2F84 */
 int nDrawH; /* 0x4A2F88 */
 int nDrawW; /* 0x4A2F8C */
 uchar iTexDepth; /* 0x4A2F90 */
 ushort aShadedClut[512]; /* 0x4A2FA0 */
-byte uUnusedBlendMode; /* 0x4A33A0 */
 ushort *pVram; /* 0x4A33AC */

@@ -53,7 +53,6 @@ void GFX_RenderFrame(int bDraw)
         }
         bCelListBuffer ^= 1;
     }
-    bFrameBuilt = 1;
     bFramePresented = 0;
     GFX_StartCelLists();
     u16LastTPage = 0;

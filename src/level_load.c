@@ -20,7 +20,6 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
         lev->lvl_part = PART_Load(dir, mapFileNo);
         iLevelLoadStep = LLS_MAP;
     }
-    pszLoadStatus = szEmpty;
     iLoadingLevel = iCurrentLevel;
     DEBUG_Printf("Load Map\n");
 }
@@ -43,11 +42,9 @@ int M1_LevelLoadStep(M1Level *lev)
         break;
     case LLS_SOUNDS:
         /* The original reads the part LVFILE_SOUNDS here and throws it away: the sounds are in SFX/GEX.SFX */
-        pszLoadStatus = "waiting for sound to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for sound to load");
         break;
     case LLS_TILES:
-        pszLoadStatus = "waiting for tiles to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for tiles to load");
         /* The parts 1 to 3 are missing in some levels */
         part = PART_Load(lev->lvl_dir, LVFILE_TILES);
@@ -56,7 +53,6 @@ int M1_LevelLoadStep(M1Level *lev)
         }
         break;
     case LLS_OBJECTS:
-        pszLoadStatus = "waiting for preloaded to load";
         part = PART_Load(lev->lvl_dir, LVFILE_OBJECTS);
         if (part != NULL) {
             GOB_LoadTextures(part);
@@ -64,7 +60,6 @@ int M1_LevelLoadStep(M1Level *lev)
         lev->lvl_part = PART_Load(lev->lvl_dir, LVFILE_MAP);
         break;
     case LLS_MAP:
-        pszLoadStatus = "waiting for level to load";
         if (lev->lvl_part == NULL) {
             ERR_Fatal("Level %d has no map", iLoadingLevel);
         }
@@ -97,7 +92,6 @@ int M1_LevelLoadStep(M1Level *lev)
         }
         break;
     case LLS_MUSIC:
-        pszLoadStatus = "waiting for music to load";
         if (iLevelMusic != 0 && SND_MusicReady() == 0) {
             return 0;
         }
@@ -129,7 +123,6 @@ int M1_LevelLoadStep(M1Level *lev)
         break;
     case LLS_SPEECH:
         /* The speech or the demo */
-        pszLoadStatus = "waiting for speech to load";
         bReady = 1;
         if (bPlayingDemo == 0 && iLevelVoiceSituation != 0) {
             SND_VoiceUpdate();
@@ -144,7 +137,6 @@ int M1_LevelLoadStep(M1Level *lev)
         }
         break;
     case LLS_GEX:
-        pszLoadStatus = "waiting for gx to load";
         if (GOB_ResolveLoadObject() == 0) {
             return 0;
         }
@@ -167,14 +159,12 @@ int M1_LevelLoadStep(M1Level *lev)
         }
         break;
     case LLS_IDLE_ANIMS:
-        pszLoadStatus = "waiting for GX idle to load";
         DEBUG_Printf(szFmtLoadStatus, "waiting for GX idle to load");
         if (GOB_PollIdleAnimsLoad() == 0) {
             return 0;
         }
         break;
     case LLS_FINISHED:
-        pszLoadStatus = "finished loading!";
         DEBUG_Printf(szFmtLoadStatus, "finished loading!");
         aLevelInfo[LV_TALLY].flags &= ~LVF_BOSS;
         return 1;

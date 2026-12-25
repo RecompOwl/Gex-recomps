@@ -149,30 +149,11 @@ void GOB_MoveY(GXObject *obj);
 void GOB_ExecInitFunc(GXObject *obj, int isRemoving);
 
 /* controller.c */
-void InitControllers(int count, Controller *controllers);
-uint ReadBitsFromDigital(int nPad);
-uint ReadBitsFromAnalog(int nPad);
-uint ReadBitsFromMouse(int nPad);
-uint ReadBitsFromKeyboard(int nPad);
-uint ReadBitsFromUnknown(int nPad);
-uint ReadBitsFromAI(int nPad);
-uint ReadControllerNoPlayback(int nPad);
-void CheckIdle(int bPressed);
-uint ReadController(int nPad);
-uint GetRecordedBits(InputRecording *rec);
-void PlayRecording(InputRecording *rec);
-uint FilterInputForJustOn(int nPad, uint bits);
-int ReadAxisFromDigital(int nPad, int axis);
-int ReadAxisFromAnalog(void);
-int ReadAxisFromMouse(void);
-int ReadAxisFromKeyboard(void);
-int ReadAxisFromUnknown(void);
-int ReadAxisFromAI(int nPad, int axis);
-void RemapInputBits(uint bits, byte *map, byte *out);
-void StartInputPlayback(int nPad, byte *data, PlaybackFunc **opcodeFuncs);
-void FinishInputPlayback(int nPad);
-int GXINP_GetControlPad(int nPad, int bWait, uint *pBits);
+void StartInputPlayback(const byte *data, uint size);
+void FinishInputPlayback(void);
+bool IsInputPlaying(void);
 void PAD_LoadDemo(int fileNo);
+void GXINP_ReadPads(void);
 
 /* object_intro.c */
 void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker);
@@ -495,8 +476,6 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other);
 int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other);
 int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other);
 void CLD_ProcessCollisions(void);
-void CLD_ResetCollides(void);
-void CLD_CallAllCollisions(void);
 void CLD_CollideWithRest(int cldType, CollideObject *clo);
 void CLD_RemoveObjectCollision(GXObject *obj);
 void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairFunc *checkFunc);
@@ -519,7 +498,6 @@ void M1_ProcessTileAnims(M1Level *lev);
 /* voice.c */
 void SND_VoiceClearPool(void);
 void SND_VoiceAddCandidate(int fileNo, int vsit);
-void SND_VoiceOnPlay(void);
 void SND_VoiceAddSituation(int vsit);
 void SND_VoicePreloadRandom(void);
 int SND_VoicePollLoad(void);
@@ -530,14 +508,6 @@ void SND_VoiceSetSituation(int vsit);
 int SND_VoiceSituationReady(void);
 void SND_VoiceClearSituation(void);
 void VoiceControlInit(VoiceControl *obj, int bRemoved);
-
-/* pad.c */
-void GXINP_InitPads(void);
-void GXINP_ReadPads(void);
-void GOB_StartLoadIdleAnims(int part);
-int GOB_PollIdleAnimsLoad(void);
-void GOB_FreeIdleAnims(void);
-void GOB_LoadIdleAnims(int part);
 
 /* parallax.c */
 void PAR_InitObject(ParallaxObject *obj, int phase);
@@ -1155,7 +1125,6 @@ void GFX_InitStaticNoise(void);
 void GFX_Init(void);
 void GFX_OpenGraphics(void);
 void GFX_CloseGraphics(void);
-void GFX_SetNoBackground(void);
 void GFX_DrawBackground(uint rgb555);
 void GFX_FlipBuffers(void);
 void GFX_PresentFrame(int bFlip);
@@ -1218,21 +1187,11 @@ char *TXT_FormatString(char *dest, char *src, va_list args);
 char *TXT_NumberToString(uint value, char *buffer, uint base);
 
 /* gpu.c */
-int ResetGraph(void);
-int ClearImage(RectT *rect, uchar r, uchar g, uchar b);
+void ResetGraph(void);
 void DrawPrim(P_TAG *prim);
 void GFX_DrawCelList(P_TAG *list);
-int DrawSync(int mode);
-ushort GetClut(int x, int y);
-ushort GetTPage(int tp, int abr, int x, int y);
 void GFX_CopyBlockToVram(RectT *rect, const void *srcPixels);
-DISPENV *PutDispEnv(DISPENV *env);
-DRAWENV *PutDrawEnv(DRAWENV *env);
-void SetDefDispEnv(DISPENV *env, short x, short y, short w, short h);
-DRAWENV *SetDefDrawEnv(DRAWENV *env, short x, short y, short w, short h);
-void GFX_SetGfxOpen(bool open);
 void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage);
-int SetGraphDebug(void);
 void GPU_DrawSprt_4bpp(SPRT *prim);
 void GPU_DrawSprt_8bpp(SPRT *prim);
 void GPU_DrawSprt_16bpp(SPRT *prim);
@@ -1264,8 +1223,13 @@ void PART_Free(LevelPart *part);
 
 /* trace.c */
 void TRACE_Start(int seed, int nTicks, const char *fileName);
-uint TRACE_GetVblankCount(void);
 void TRACE_Sound(int snd, int pan, int volume);
 void TRACE_Tick(void);
+
+/* idle_anims.c */
+void GOB_StartLoadIdleAnims(int part);
+int GOB_PollIdleAnimsLoad(void);
+void GOB_FreeIdleAnims(void);
+void GOB_LoadIdleAnims(int part);
 
 #endif

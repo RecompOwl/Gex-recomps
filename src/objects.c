@@ -257,7 +257,6 @@ void FlameInit(GXObject *obj, int bRemoved)
     }
     if (pFirstFlame == obj) {
         pFirstFlame = NULL;
-        nFlamesOnScreen = 0;
     }
 }
 

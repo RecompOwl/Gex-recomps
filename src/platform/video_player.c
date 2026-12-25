@@ -192,7 +192,7 @@ static bool AVI_IsSkipped(bool *pbReleased)
 {
     bool bButton;
 
-    bButton = WIN_PollKeyboardAndJoystick(0) != 0 || iLastKey == KEY_ENTER || iLastKey == KEY_ESCAPE;
+    bButton = WIN_PollKeyboardAndJoystick() != 0 || iLastKey == KEY_ENTER || iLastKey == KEY_ESCAPE;
     if (!bButton) {
         *pbReleased = true;
     }

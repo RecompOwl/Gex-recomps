@@ -3,7 +3,7 @@
 /* 0x444C90
    PS1 SDK function, done in software on PC: clears the 1024x512 VRAM, resets the shaded-CLUT cache and builds
    aColorModTable */
-int ResetGraph(void)
+void ResetGraph(void)
 {
     int brightness;
     int colour;
@@ -20,27 +20,6 @@ int ResetGraph(void)
             aColorModTable[brightness * 32 + colour] = min(colour * brightness / 16, 31);
         }
     }
-    return 1;
-}
-
-/* 0x444D10
-   PS1 SDK function, done in software on PC: fills a VRAM rectangle with an RGB colour (BGR555) */
-int ClearImage(RectT *rect, uchar r, uchar g, uchar b)
-{
-    ushort color;
-    ushort *row;
-    int x;
-    int y;
-
-    color = MAKE_RGB555(r >> 3, g >> 3, b >> 3);
-    row = pVram + rect->y * VRAM_WIDTH + rect->x;
-    for (y = 0; y < rect->height; y++) {
-        for (x = 0; x < rect->width; x++) {
-            row[x] = color;
-        }
-        row += VRAM_WIDTH;
-    }
-    return 1;
 }
 
 /* Texture page and depth for the following primitives. tpage: see TPAGE */
@@ -121,7 +100,6 @@ void DrawPrim(P_TAG *prim)
     case PRIM_DR_MODE:
         mode = ((DR_MODE *)prim)->mode;
         GPU_SelectTexturePage(mode);
-        uUnusedBlendMode = (mode & (TPAGE_ADD | TPAGE_LOWER_HALF)) == 0 ? 0 : 48;
     }
 }
 
@@ -134,27 +112,6 @@ void GFX_DrawCelList(P_TAG *list)
     for (list = list->next; list != NULL; list = list->next) {
         DrawPrim(list);
     }
-}
-
-/* 0x445170
-   PS1 SDK function: empty on PC, drawing is always finished */
-int DrawSync(int mode)
-{
-    return 0;
-}
-
-/* 0x445180
-   PS1 SDK function, done in software on PC: CLUT id of a palette at VRAM (x, y) */
-ushort GetClut(int x, int y)
-{
-    return CLUT_ID(x, y);
-}
-
-/* 0x4451A0
-   PS1 SDK function, done in software on PC: texture page id: depth tp (E_TEXDEPTH), blend abr, VRAM x/y */
-ushort GetTPage(int tp, int abr, int x, int y)
-{
-    return TPAGE(x, y, tp & 3) | ((abr & 3) << 5);
 }
 
 /* 0x4451E0
@@ -173,78 +130,12 @@ void GFX_CopyBlockToVram(RectT *rect, const void *srcPixels)
     }
 }
 
-/* 0x445240
-   PS1 SDK function, done in software on PC: resets the shaded-CLUT cache and presents the frame
-   (GFX_BlitToWindow) */
-DISPENV *PutDispEnv(DISPENV *env)
-{
-    uUnusedGpuValue = 0;
-    iShadedClutB = -1;
-    iShadedClutG = -1;
-    iShadedClutR = -1;
-    iShadedClutId = -1;
-    GFX_BlitToWindow();
-    return env;
-}
-
-/* 0x445270
-   PS1 SDK function, done in software on PC: stub on PC (drawing always goes to VRAM (0,0), clipped by
-   clipRect) */
-DRAWENV *PutDrawEnv(DRAWENV *env)
-{
-    return env;
-}
-
-/* 0x445280
-   PS1 SDK function, done in software on PC: display area (x, y, w, h), screen 256x240 */
-void SetDefDispEnv(DISPENV *env, short x, short y, short w, short h)
-{
-    memset(env, 0, sizeof(*env));
-    env->disp.x = x & (VRAM_WIDTH - 1);
-    env->disp.y = y & (VRAM_HEIGHT - 1);
-    env->disp.width = w;
-    env->disp.height = h;
-    env->screen.width = 256;
-    env->screen.height = 240;
-}
-
-/* 0x4452D0
-   PS1 SDK function, done in software on PC: clip rect, offset, tpage, dtd = dfe = 1 */
-DRAWENV *SetDefDrawEnv(DRAWENV *env, short x, short y, short w, short h)
-{
-    memset(env, 0, sizeof(*env));
-    env->clip.x = x & (VRAM_WIDTH - 1);
-    env->clip.y = y & (VRAM_HEIGHT - 1);
-    env->clip.width = w;
-    env->clip.height = h;
-    env->ofs[0] = x & (VRAM_WIDTH - 1);
-    env->ofs[1] = y & (VRAM_HEIGHT - 1);
-    env->tpage = GetTPage(TEX_4BIT, 0, 640, 0);
-    env->dtd = 1;
-    env->dfe = 1;
-    return env;
-}
-
-/* 0x445340
-   Sets bGfxOpen */
-void GFX_SetGfxOpen(bool open)
-{
-    bGfxOpen = open;
-}
-
 /* 0x445350
    PS1 SDK function, done in software on PC: builds a DR_MODE primitive */
 void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage)
 {
     p->tag.code = PRIM_DR_MODE;
     p->mode = (dfe << 10) + (dtd << 9) + (tpage & 0x1ff);
-}
-
-/* 0x445380
-   PS1 SDK function, done in software on PC: stub, returns 1 */
-int SetGraphDebug(void)
-{
-    return 1;
 }
 
 /* Loads position, size, texture corner and palette of a sprite and cuts off what is outside clipRect; 0 = nothing
@@ -356,7 +247,8 @@ void GPU_DrawSprt_16bpp(SPRT *prim)
 
     bSprtTint = 0;
     /* Tints only when all three differ from the normal brightness */
-    if (prim->tag.r0 != PRIM_COLOUR_NORMAL && prim->tag.g0 != PRIM_COLOUR_NORMAL && prim->tag.b0 != PRIM_COLOUR_NORMAL) {
+    if (prim->tag.r0 != PRIM_COLOUR_NORMAL && prim->tag.g0 != PRIM_COLOUR_NORMAL &&
+        prim->tag.b0 != PRIM_COLOUR_NORMAL) {
         iSprtTintR = (prim->tag.r0 >> 3) * 32;
         iSprtTintG = (prim->tag.g0 >> 3) * 32;
         iSprtTintB = (prim->tag.b0 >> 3) * 32;

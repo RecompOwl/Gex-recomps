@@ -66,7 +66,6 @@ int BOSS_RunStateScript(GXObject *boss, int state)
     GXAniScript *script;
 
     if (state == 4) {
-        bUnusedBossState4 = 1;
     }
     script = &boss->gob_scripts[0];
     if (iBossLastState != state) {

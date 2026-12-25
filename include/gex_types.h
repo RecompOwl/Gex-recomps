@@ -51,12 +51,8 @@ typedef struct ClipRect ClipRect;
 typedef struct FrameInfo FrameInfo;
 typedef struct CollideInfo CollideInfo;
 typedef struct CollideObject CollideObject;
-typedef struct InputRecording InputRecording;
-typedef struct Controller Controller;
 typedef struct CrawlProbe CrawlProbe;
 typedef struct RectT RectT;
-typedef struct DISPENV DISPENV;
-typedef struct DRAWENV DRAWENV;
 typedef struct DR_MODE DR_MODE;
 typedef struct DrawCacheSlot DrawCacheSlot;
 typedef struct DrawTexInfo DrawTexInfo;
@@ -120,7 +116,6 @@ typedef struct TubeMove TubeMove;
 typedef struct VramUpload VramUpload;
 typedef struct XYPair XYPair;
 
-typedef void AiInputFunc(int nPad, int bAxis, int axis, uint *pBits, int *pValue, int unused6, int unused7);
 
 /* Start of every primitive, a primitive is one thing to draw. They are linked in a list, code tells what it is (E_PRIM) */
 struct P_TAG {
@@ -272,23 +267,8 @@ struct CollideObject {
 };
 
 /* Own command of a recording; returns the position after its data */
-typedef byte *PlaybackFunc(byte *data);
 
-struct InputRecording {
-    int ir_active;
-    PlaybackFunc **ir_opcodeFuncs;
-    byte *ir_pos;
-    int ir_ticks;
-    uint ir_bits;
-    uint ir_axis;
-};
 
-struct Controller {
-    int ctl_type;
-    uint ctl_bits;
-    uint ctl_lastBits;
-    InputRecording ctl_recording;
-};
 
 struct CrawlProbe {
     int x;
@@ -303,30 +283,7 @@ struct RectT {
     short height;
 };
 
-/* PSY-Q DISPENV (20 bytes): display area in VRAM. PC: PutDispEnv presents it */
-struct DISPENV {
-    RectT disp;
-    RectT screen;
-    uchar isinter;
-    uchar isrgb24;
-    uchar pad0;
-    uchar pad1;
-};
 
-/* PSY-Q DRAWENV (0x5c bytes). PC: PutDrawEnv is a stub; clipping uses the globals at 0x450008 */
-struct DRAWENV {
-    RectT clip;
-    short ofs[2];
-    RectT tw;
-    ushort tpage;
-    uchar dtd;
-    uchar dfe;
-    uchar isbg;  /* clear on PutDrawEnv (not done on PC) */
-    uchar r0;  /* background colour from GFX_DrawBackground */
-    uchar g0;
-    uchar b0;
-    uint dr_env[16];
-};
 
 /* Texture page for the following primitives */
 struct DR_MODE {
@@ -1359,9 +1316,7 @@ struct RM_Screen {
     RM_SRow rms_Rows[SCREEN_TILES];
 };
 
-typedef int ReadAxisFunc(int nPad, int axis);
 
-typedef uint ReadBitsFunc(int nPad);
 
 /* PSY-Q SPRT, code 0x64 (|2 semi-transparent): textured rectangle, 5 words */
 struct SPRT {

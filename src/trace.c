@@ -36,9 +36,9 @@ static uint TRACE_Random(uint range)
 /* The input: each entry is a number of ticks with some buttons */
 static void TRACE_MakeInput(void)
 {
-    static const uint auMove[5] = {0, PADDIR_LEFT, PADDIR_RIGHT, PADDIR_RIGHT, PADDIR_LEFT};
-    static const uint auLook[5] = {0, 0, 0, PADDIR_UP, PADDIR_DOWN};
-    static const uint auButton[6] = {0, 0, PAD3DO_A, PAD3DO_B, PAD3DO_C, PAD3DO_A | PAD3DO_LEFT_SHIFT};
+    static const uint auMove[5] = {0, PADBIT_LEFT, PADBIT_RIGHT, PADBIT_RIGHT, PADBIT_LEFT};
+    static const uint auLook[5] = {0, 0, 0, PADBIT_UP, PADBIT_DOWN};
+    static const uint auButton[6] = {0, 0, PADBIT_A, PADBIT_B, PADBIT_C, PADBIT_A | PADBIT_LEFT_SHIFT};
     byte *out = abTraceInput;
     uint bits;
     int i;
@@ -79,11 +79,6 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     bMusicEnabled = 1;
 }
 
-uint TRACE_GetVblankCount(void)
-{
-    return (uint)iTraceTick * 2;
-}
-
 void TRACE_Sound(int snd, int pan, int volume)
 {
     uTraceSoundHash = TRACE_Hash(TRACE_Hash(TRACE_Hash(uTraceSoundHash, snd), pan), volume);
@@ -122,9 +117,9 @@ static void TRACE_DumpObject(int layer, const GXObject *obj)
             (int)obj->gob_type, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex, (uint)obj->gob_flags,
             (int)obj->gob_state, (uint)obj->gob_xpos, (uint)obj->gob_ypos, (uint)obj->gob_xVel, (uint)obj->gob_yVel,
             (uint)obj->gob_xAccl, (uint)obj->gob_yAccl, obj->gob_flashTime);
-    fprintf(pTraceFile, " pixc %x ang %x sc %x %x fl2 %08x plat %d prio %d\n", (uint)obj->gob_pixc, (uint)obj->gob_angle,
-            (uint)obj->gob_xScale, (uint)obj->gob_yScale, (uint)obj->gob_flags2, (int)obj->gob_platHitType,
-            (int)obj->gob_ClidPriority);
+    fprintf(pTraceFile, " pixc %x ang %x sc %x %x fl2 %08x plat %d prio %d\n", (uint)obj->gob_pixc,
+            (uint)obj->gob_angle, (uint)obj->gob_xScale, (uint)obj->gob_yScale, (uint)obj->gob_flags2,
+            (int)obj->gob_platHitType, (int)obj->gob_ClidPriority);
 }
 
 static void TRACE_DumpPicture(void)
@@ -202,8 +197,8 @@ void TRACE_Tick(void)
     if (iTraceTick == iDumpTick) {
         TRACE_DumpPicture();
     }
-    fprintf(pTraceFile, "%d %d %d %08x %d %08x %08x %08x", iTraceTick, (int)iCurrentLevel, (int)uTimer, uRandomSeed, nObjects,
-            objects, TRACE_HashPicture(), uTraceSoundHash);
+    fprintf(pTraceFile, "%d %d %d %08x %d %08x %08x %08x", iTraceTick, (int)iCurrentLevel, (int)uTimer, uRandomSeed,
+            nObjects, objects, TRACE_HashPicture(), uTraceSoundHash);
     if (pPlayer != NULL) {
         fprintf(pTraceFile, " %08x %08x %d %d.%d", pPlayer->gob_xpos, pPlayer->gob_ypos, (int)pPlayer->gob_state,
                 pPlayer->gob_currentFrameGroup, pPlayer->gob_currentFrameIndex);
@@ -212,7 +207,7 @@ void TRACE_Tick(void)
     fflush(pTraceFile);
     iTraceTick++;
     if (iTraceTick == INPUT_START_TICK) {
-        StartInputPlayback(0, abTraceInput, NULL);
+        StartInputPlayback(abTraceInput, sizeof(abTraceInput));
     }
     if (iTraceTick >= nTraceTicks) {
         fclose(pTraceFile);

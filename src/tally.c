@@ -23,9 +23,6 @@ void TallyInit(Tally *obj, int bRemoved)
     obj->gob_currentFrameIndex = -1;
     obj->tal_remoteFrame = 0;
     GOB_SetObjectDisplayPriority((GXObject *)obj, LAYER_PLAYER);
-    iTallyUnusedXVel = 0;
-    iTallyUnusedAnim = 37;
-    iTallyUnused9 = 9;
     obj->tal_unused4 = 0;
     iTallyStepSpeed = FIXED(0.1);
     GOB_AddObject(OBT_PLAYER, GEX_POS(100), iTallyGexY, pPlayerObjectLoadData);
@@ -103,10 +100,7 @@ void TallyDoit(Tally *obj)
             obj->tal_step = TLS_GEX_REACTS;
             obj->gob_xpos = GEX_POS(100);
             obj->gob_ypos = iTallyGexY;
-            iTallyUnusedAnim = 38;
             obj->tal_unused4 = 0;
-            iTallyUnused9 = 9;
-            iTallyUnusedXVel = GEX_POS(4);
             break;
         }
         /* 2000, doubled up to 8000, which then goes to the text below */

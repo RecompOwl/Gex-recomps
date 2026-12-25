@@ -442,7 +442,6 @@ void CAM_SetupForPlayerState(GXPlayer *player)
         CAM_SetWindow(aCamWindowXRightDefault, GEX_POS(88), GEX_POS(96));
         CAM_SetWindow(aCamWindowYDefault, iCamYState == 1 ? GEX_POS(180) : GEX_POS(120), GEX_POS(180));
         CAM_SetWindow(aCamWindowY, aCamWindowYDefault[0], aCamWindowYDefault[1]);
-        iCamWindowYUnused = GEX_POS(180);
         break;
     case CAM_AIR:
         iCamYState = 0;
@@ -454,7 +453,6 @@ void CAM_SetupForPlayerState(GXPlayer *player)
         CAM_SetWindow(aCamWindowXRightDefault, GEX_POS(88), GEX_POS(96));
         CAM_SetWindow(aCamWindowYDefault, GEX_POS(120), GEX_POS(180));
         CAM_SetWindow(aCamWindowY, GEX_POS(120), GEX_POS(180));
-        iCamWindowYUnused = GEX_POS(180);
         break;
     case CAM_SIDE_CRAWL:
         iCamYState = 0;
@@ -468,7 +466,6 @@ void CAM_SetupForPlayerState(GXPlayer *player)
             iCamSideOrient = orient;
         }
         CAM_SetSideCrawlWindow(auCamSideWindowFlags[iCamSideOrient]);
-        iCamWindowYUnused = 0;
         break;
     case CAM_FACE_CRAWL:
         iCamYState = 0;
@@ -479,11 +476,9 @@ void CAM_SetupForPlayerState(GXPlayer *player)
         CAM_SetWindow(aCamWindowYDefault, GEX_POS(150), GEX_POS(170));
         CAM_SetWindow(aCamWindowX, GEX_POS(150), GEX_POS(170));
         CAM_SetWindow(aCamWindowY, GEX_POS(150), GEX_POS(170));
-        iCamWindowYUnused = 0;
         break;
     case CAM_TUBE:
         iCamYState = 0;
-        iCamWindowYUnused = 0;
     }
     if (bCamResetMovingWindows != 0) {
         CAM_SetWindow(aCamWindowXMovingLeft, aCamWindowXLeftDefault[0], aCamWindowXLeftDefault[1]);

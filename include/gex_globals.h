@@ -9,7 +9,6 @@ extern int anSfxSize[281]; /* 0x451048 */
 extern int nSoundE7Skipped; /* 0x4514AC */
 extern int nSound7ASkipped; /* 0x4514B0 */
 extern MusicTrack aMusicTracks[39]; /* 0x451530 */
-extern char szEmpty[4]; /* 0x451778 */
 extern uint uNextFrameTime; /* 0x4517E8 */
 extern ushort aPausedImage[3726]; /* 0x4517F0 */
 extern ushort aBannerImage[3360]; /* 0x453510 */
@@ -23,7 +22,6 @@ extern CDIO_Directory *pWorldDirectory; /* 0x455B78 */
 extern CDIO_Directory *pLevelDirectory; /* 0x455B7C */
 extern M1Level *pLevelBuffer; /* 0x455B80 */
 extern M1Level *pLevel; /* 0x455B84 */
-extern int bUnusedBossState4; /* 0x455B88: Set when a boss runs state 4, never read */
 extern int iAutoscrollSpeedX; /* 0x455B8C: Moves the camera sideways by itself; 0 = off, 0x7fffffff = camera stands still in x */
 extern int iAutoscrollSpeedY; /* 0x455B90: Moves the camera up or down by itself; 0 = off, 0x7fffffff = camera stands still in y */
 extern int iCamMaxXSpeed; /* 0x455B94 */
@@ -40,10 +38,6 @@ extern int aCamWindowYMovingDown[2]; /* 0x455BDC */
 extern int bPortalEffect; /* 0x455BE4 */
 extern int iPortalXScale; /* 0x455BE8 */
 extern int iPortalYScale; /* 0x455BEC */
-extern int iPortalUnused; /* 0x455BF0 */
-extern int iPortalScreenX; /* 0x455BF4 */
-extern int iPortalScreenY; /* 0x455BF8 */
-extern int iPortalOffsetX; /* 0x455BFC */
 extern int iPortalOffsetY; /* 0x455C00 */
 extern int iMsgBoxStyle; /* 0x455C04 */
 extern int bSfxEnabled; /* 0x455C08 */
@@ -115,9 +109,6 @@ extern PlayerFunc *apfnPlayerStateDoit[90]; /* 0x4574E0 */
 extern char *apszPlayerState[90]; /* 0x457648 */
 extern LevelInfo aLevelInfo[144]; /* 0x4577B0 */
 extern byte abPadDirection[16]; /* 0x457C38 */
-extern ReadBitsFunc *apfnReadBits[6]; /* 0x457C48: By controller type */
-extern int aiDigitalAxis[3]; /* 0x457C60: -127, 0, 127; read from the middle */
-extern uint auPadBits[16]; /* 0x457C88: Bit of each button in the order of abPadMap, -1 = end */
 extern int iCamYState; /* 0x457E80 */
 extern int iCamXSpeedIndex; /* 0x457E84 */
 extern int iCamPlayerDyIndex; /* 0x457E88 */
@@ -497,7 +488,6 @@ extern int bSkullTiltGrows; /* 0x46002C */
 extern int iSkullTilt; /* 0x460030 */
 extern int nWheelFrameTicks; /* 0x460034 */
 extern P_TAG *pDrawnCelList; /* 0x460038 */
-extern char bFrameBuilt; /* 0x46003C */
 extern short u16StaticVramX; /* 0x460040 */
 extern short u16StaticVramY; /* 0x460042 */
 extern uint aPixcBrightness[32]; /* 0x460048 */
@@ -532,23 +522,13 @@ extern int bSceneUninitialized; /* 0x4626F4 */
 extern int nObjIntroListsCnt; /* 0x4626FC */
 extern int bGXDataLoading; /* 0x462700 */
 extern LevelPart *pGXDataPart; /* 0x462704 */
-extern int iTallyUnusedAnim; /* 0x462C60: Written, never read */
-extern int iTallyUnusedXVel; /* 0x462C64: Written, never read */
 extern int nOptionsVoiceTimer; /* 0x462C68 */
 extern int iOptionsLastVoice; /* 0x462C6C */
 extern char bMusicTestUsed; /* 0x462C70 */
-extern int iTallyUnused9; /* 0x462C74: Written, never read */
 extern int iTitleBlink; /* 0x462C78 */
 extern int iPasswordCursor; /* 0x462C7C */
 extern uint uWrongPasswordUntil; /* 0x462C80 */
 extern int nTitleIdleTicks; /* 0x462C84 */
-extern int bIdle; /* 0x462C88: Never set from outside, so the idle check never starts in the PC version */
-extern int bIdleCallbackOnce; /* 0x462C8C */
-extern VoidFunc *pfnOnIdle; /* 0x462C90: Never set: 3DO leftover */
-extern uint nIdleLimit; /* 0x462C94 */
-extern uint uLastInputTime; /* 0x462C98 */
-extern AiInputFunc *pfnAiInput; /* 0x462C9C: Never set: input from a computer player, 3DO leftover */
-extern VoidFunc *pfnOnIdleEnd; /* 0x462CA0: Never set: 3DO leftover */
 extern int aCamXSpeedHistory[32]; /* 0x462CB0 */
 extern E_CAMMODE iCamMode; /* 0x462D30 */
 extern PlayerState iCamPlayerState; /* 0x462D34 */
@@ -616,12 +596,8 @@ extern int iPawTrailDrawX; /* 0x463674: Old name: iPauseTrailDrawX */
 extern int iPawTrailDrawY; /* 0x463678: Old name: iPauseTrailDrawY */
 extern int iPawTrailAngle; /* 0x46367C: Old name: iPauseTrailAngle */
 extern ListType lstPendingClo; /* 0x463680 */
-extern int nCldBoxOverlaps; /* 0x46368C */
-extern int nCldAngleChecks; /* 0x463690 */
 extern ListType alstCloByClass[12]; /* 0x463698 */
 extern ListType lstInactiveCollisionObjs; /* 0x463728 */
-extern int nCldNormalChecks; /* 0x463734 */
-extern int nCldFunkyAngleChecks; /* 0x463738 */
 extern M1TileAnims aTileAnims[64]; /* 0x463740 */
 extern int iLevelLoadStep; /* 0x463844 */
 extern E_LEVEL iLoadingLevel; /* 0x4638A4 */
@@ -637,8 +613,6 @@ extern int aiVoiceCandidateFile[32]; /* 0x4638D8 */
 extern int aiVoiceCandidateSituation[32]; /* 0x463958 */
 extern int bVoicePlaying; /* 0x4639D8 */
 extern int iVoiceSituation; /* 0x4639DC */
-extern Controller aControllers[2]; /* 0x4639E0 */
-extern Controller *pControllersUnused; /* 0x463A28: Written, never read */
 extern int bIdleAnimsLoading; /* 0x463A2C */
 extern int iIdleAnimsPart; /* 0x463A34 */
 extern LevelPart *pIdleAnimsPart; /* 0x463A38 */
@@ -646,7 +620,6 @@ extern ParallaxSlot aParallaxSlots[8]; /* 0x463A40 */
 extern int iLevelSelectRow; /* 0x463AA0 */
 extern int iBreathSpread; /* 0x463AA4 */
 extern int iFaceTurnTarget; /* 0x463AA8 */
-extern int iFaceTurnStart; /* 0x463AAC */
 extern uint uConveyorTimer; /* 0x463AB0 */
 extern uint uInWaterTimer; /* 0x463AB4 */
 extern int iWallHitXVel; /* 0x463AB8 */
@@ -692,7 +665,6 @@ extern byte *pRezNextPhase; /* 0x463E10 */
 extern int aiZoomCentreYHistory[16]; /* 0x463E18 */
 extern int aiZoomCentreXHistory[16]; /* 0x463E58 */
 extern GXAniScript oRezEventContext; /* 0x463E98 */
-extern int iRezUnused; /* 0x463EB8 */
 extern int iRezBeamX1; /* 0x463F00 */
 extern int iRezBeamX0; /* 0x463F04 */
 extern int iRezBeamY1; /* 0x463F08 */
@@ -744,7 +716,6 @@ extern int iSunSnakeStartY; /* 0x4646FC */
 extern int bSunSnakeHit; /* 0x464700 */
 extern SunSnake *pSunSnakeHead; /* 0x464704 */
 extern int nRedPulsesOnScreen; /* 0x464788 */
-extern int nFlamesOnScreen; /* 0x46478C */
 extern int iLightningNext; /* 0x464790 */
 extern GXObject *pRedPulseController; /* 0x464794 */
 extern int nLightningTicks; /* 0x464798 */
@@ -777,7 +748,6 @@ extern Morphina *pMorphina; /* 0x464E14 */
 extern int bWheelSpins; /* 0x464E18 */
 extern int iSkullOffsetY; /* 0x464E1C */
 extern int bSkullsWaitForAim; /* 0x464E20 */
-extern int iMorphinaUnused; /* 0x464E24 */
 extern DrawCacheSlot lstClut16Slots; /* 0x464E28 */
 extern VramUpload *pVramUploadQueue; /* 0x464E48 */
 extern DrawCacheSlot aClut256Slots[64]; /* 0x464E58 */
@@ -788,10 +758,7 @@ extern P_TAG aCelListA[2]; /* 0x467178 */
 extern P_TAG aCelListB[2]; /* 0x467180 */
 extern DrawCacheSlot aImageCacheSlots[660]; /* 0x467188 */
 extern DrawCacheSlot lstClut256Slots; /* 0x46A518 */
-extern char bNoBackground; /* 0x46A530 */
 extern ushort *pStaticNoisePlut; /* 0x46A534 */
-extern DISPENV aDispEnv[2]; /* 0x46A560 */
-extern DRAWENV aDrawEnv[2]; /* 0x46A588 */
 extern int iFadeB; /* 0x46A640 */
 extern int iFadeG; /* 0x46A644 */
 extern int iFadeR; /* 0x46A648 */
@@ -863,7 +830,6 @@ extern int iWallHitPoints; /* 0x4A01E0 */
 extern int bTileHitInFront; /* 0x4A01E4 */
 extern int iWallHitY; /* 0x4A01E8 */
 extern int iWallProbePoints; /* 0x4A01EC */
-extern int bWallFirstProbeMissed; /* 0x4A01F0 */
 extern char szPasswordEntry[12]; /* 0x4A0200 */
 extern int bShowGuideBoxes; /* 0x4A0210 */
 extern int bJumpPowerUp; /* 0x4A0214 */
@@ -898,11 +864,9 @@ extern int bSpinPlatforms; /* 0x4A02A8 */
 extern uint uPadState; /* 0x4A02C8: All pad bits of this tick (before remapping): 1 left?, see RemapInputBits. Script global 11 */
 extern uint uJumpHeld; /* 0x4A02CC: Jump button held. Script global 56: the springs use it for the higher jump */
 extern int aiVoiceBufferSituation[2]; /* 0x4A02D0 */
-extern char *pszLoadStatus; /* 0x4A02D8 */
 extern int iBossTallyVariant; /* 0x4A02DC */
 extern int iLevelVoiceSituation; /* 0x4A02E0 */
 extern M1Tile aLevelTiles[700]; /* 0x4A02F0 */
-extern int nCollideObjs; /* 0x4A23C0 */
 extern int iScore; /* 0x4A23C4 */
 extern int iBumperChain; /* 0x4A23C8 */
 extern BumperFlash *apBumperFlash[4]; /* 0x4A23D0 */
@@ -927,11 +891,7 @@ extern int bBlockSwitch3; /* 0x4A27C8 */
 extern int bBlockSwitch2; /* 0x4A27CC */
 extern int nBlockSwitch3Flips; /* 0x4A27D0 */
 extern int bIntroduceAllImmediate; /* 0x4A27D4 */
-extern uint uPadBitsSeen; /* 0x4A27D8 */
-extern Controller *pControllers; /* 0x4A27DC */
-extern uint uPadBits; /* 0x4A27E0 */
 extern int iScriptGlobal87; /* 0x4A27E4: script global 87; no code reads it */
-extern int bPausePressed; /* 0x4A27E8 */
 extern int nPowerUpAnimFreeze; /* 0x4A27EC */
 extern GXObject *pTouchedSolid; /* 0x4A27F0 */
 extern int bGodMode; /* 0x4A27F4 */
@@ -980,7 +940,6 @@ extern int bSavedSfxEnabled; /* 0x4A291C */
 extern int bSavedMusicEnabled; /* 0x4A2920 */
 extern int iPreservedPlayerY; /* 0x4A2928 */
 extern int iPreservedPlayerX; /* 0x4A292C */
-extern int iCamWindowYUnused; /* 0x4A2930: Written, never read */
 extern RM_Map *pObjectMap; /* 0x4A2934 */
 extern int iCamPlayerYOffset; /* 0x4A2938 */
 extern int iParallaxX; /* 0x4A293C */
@@ -1061,7 +1020,6 @@ extern uchar u8FadeR; /* 0x4A2AFA */
 extern uint uFadeRgb; /* 0x4A2AFC */
 extern int bFading; /* 0x4A2B00 */
 extern int iStaticPalette; /* 0x4A2B04: palette of the TV static background: 0, 1 or 2 (script global 62) */
-extern int iDisplayBuffer; /* 0x4A2B08 */
 extern P_TAG *pBgCelTailA; /* 0x4A2B0C */
 extern P_TAG *pBgCelTailB; /* 0x4A2B10 */
 extern P_TAG *pCelListTailB; /* 0x4A2B14 */
@@ -1069,7 +1027,6 @@ extern P_TAG *pCelListTailA; /* 0x4A2B18 */
 extern VramUpload **pVramUploadTail; /* 0x4A2B1C */
 extern ushort u16LastTPage; /* 0x4A2B20 */
 extern uchar aColorModTable[1024]; /* 0x4A2B50 */
-extern bool bGfxOpen; /* 0x4A2F50 */
 extern int iDrawU; /* 0x4A2F58 */
 extern int iDrawV; /* 0x4A2F5C */
 extern int iDrawX; /* 0x4A2F60 */
@@ -1080,12 +1037,10 @@ extern int iShadedClutB; /* 0x4A2F74 */
 extern ushort *pTexPage; /* 0x4A2F78 */
 extern int iShadedClutG; /* 0x4A2F7C */
 extern int iShadedClutR; /* 0x4A2F80 */
-extern uint uUnusedGpuValue; /* 0x4A2F84: Only ever set to 0 */
 extern int nDrawH; /* 0x4A2F88 */
 extern int nDrawW; /* 0x4A2F8C */
 extern uchar iTexDepth; /* 0x4A2F90 */
 extern ushort aShadedClut[512]; /* 0x4A2FA0 */
-extern byte uUnusedBlendMode; /* 0x4A33A0: Set from DR_MODE, never read */
 extern ushort *pVram; /* 0x4A33AC */
 
 

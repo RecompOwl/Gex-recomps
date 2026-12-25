@@ -5,9 +5,8 @@
 
 #define STICK_DEAD_ZONE 12000
 
-/* The tongue button of the gamepad also counts as "select", the X (stop) button of the 3DO pad */
-static const int aBindingPadBits[NUM_BINDINGS] = {PSP_UP,    PSP_DOWN,   PSP_LEFT,   PSP_RIGHT,
-                                                  PSP_CROSS, PSP_CIRCLE, PSP_SQUARE, PSP_L1};
+static const uint auBindingBits[NUM_BINDINGS] = {PADBIT_UP, PADBIT_DOWN, PADBIT_LEFT, PADBIT_RIGHT,
+                                                 PADBIT_B,  PADBIT_C,    PADBIT_A,    PADBIT_LEFT_SHIFT};
 
 static SDL_GameController *pGamepad;
 static int iQueuedKey;
@@ -92,8 +91,8 @@ bool PAD_BindPressed(int binding)
         PAD_Bind(oSettings.set_aPadButtons, binding, iNewButton);
         return true;
     }
-    if (iNewScancode == SDL_SCANCODE_UNKNOWN || iNewScancode == SDL_SCANCODE_RETURN || iNewScancode == SDL_SCANCODE_ESCAPE ||
-        (iNewScancode >= SDL_SCANCODE_F1 && iNewScancode <= SDL_SCANCODE_F12)) {
+    if (iNewScancode == SDL_SCANCODE_UNKNOWN || iNewScancode == SDL_SCANCODE_RETURN ||
+        iNewScancode == SDL_SCANCODE_ESCAPE || (iNewScancode >= SDL_SCANCODE_F1 && iNewScancode <= SDL_SCANCODE_F12)) {
         return false;
     }
     for (i = 0; i < FIRST_PAD_BINDING; i++) {
@@ -143,9 +142,9 @@ char *PAD_GetBindingName(int binding)
     return aszNames[binding];
 }
 
-static int PAD_Read(void)
+static uint PAD_Read(void)
 {
-    int bits;
+    uint bits;
     int x;
     int y;
     int i;
@@ -153,36 +152,37 @@ static int PAD_Read(void)
     bits = 0;
     for (i = FIRST_PAD_BINDING; i < NUM_BINDINGS; i++) {
         if (SDL_GameControllerGetButton(pGamepad, (SDL_GameControllerButton)oSettings.set_aPadButtons[i])) {
-            bits |= aBindingPadBits[i];
+            bits |= auBindingBits[i];
         }
     }
-    if ((bits & PSP_SQUARE) != 0) {
-        bits |= PSP_SELECT;
+    if ((bits & PADBIT_A) != 0) {
+        /* The tongue button of the gamepad is also the stop button */
+        bits |= PADBIT_X;
     }
     x = SDL_GameControllerGetAxis(pGamepad, SDL_CONTROLLER_AXIS_LEFTX);
     y = SDL_GameControllerGetAxis(pGamepad, SDL_CONTROLLER_AXIS_LEFTY);
     if (y < -STICK_DEAD_ZONE || SDL_GameControllerGetButton(pGamepad, SDL_CONTROLLER_BUTTON_DPAD_UP)) {
-        bits |= PSP_UP;
+        bits |= PADBIT_UP;
     }
     if (y > STICK_DEAD_ZONE || SDL_GameControllerGetButton(pGamepad, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) {
-        bits |= PSP_DOWN;
+        bits |= PADBIT_DOWN;
     }
     if (x < -STICK_DEAD_ZONE || SDL_GameControllerGetButton(pGamepad, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) {
-        bits |= PSP_LEFT;
+        bits |= PADBIT_LEFT;
     }
     if (x > STICK_DEAD_ZONE || SDL_GameControllerGetButton(pGamepad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) {
-        bits |= PSP_RIGHT;
+        bits |= PADBIT_RIGHT;
     }
     return bits;
 }
 
 /* 0x404BA0
-   Pad bits (PSP_*) of keyboard and gamepad. Also sets iLastKey (typed letter or arrow key).
+   Buttons (E_PADBIT) of keyboard and gamepad. Also sets iLastKey (typed letter or arrow key).
    The original adds the bits of both, so that up on keyboard and joystick together is right; here they are combined */
-int WIN_PollKeyboardAndJoystick(int nPad)
+uint WIN_PollKeyboardAndJoystick(void)
 {
     const Uint8 *keys;
-    int bits;
+    uint bits;
     int i;
 
     if (bTrace != 0) {
@@ -205,7 +205,7 @@ int WIN_PollKeyboardAndJoystick(int nPad)
         keys = SDL_GetKeyboardState(NULL);
         for (i = 0; i < NUM_BINDINGS; i++) {
             if (keys[oSettings.set_aKeys[i]]) {
-                bits |= aBindingPadBits[i];
+                bits |= auBindingBits[i];
             }
         }
     }

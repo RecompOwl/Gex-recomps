@@ -159,7 +159,7 @@ static void DRAW_InitClutSlots(DrawCacheSlot *slot, int x0, int x1, int nColours
             slot->dcs_x = x;
             slot->dcs_y = y;
             slot->dcs_owner = NULL;
-            slot->dcs_tpage = GetClut(x, y);
+            slot->dcs_tpage = CLUT_ID(x, y);
             slot++;
         }
     }
