@@ -19,7 +19,7 @@ int SCRIPT_NumberOfObject(GXObject *obj)
 
 GXObject *SCRIPT_ObjectWithNumber(int number)
 {
-    return number < 1 || number > MAX_OBJECTS ? NULL : &paGXObjects[number - 1];
+    return number < 1 || number > MAX_OBJECTS + NUM_RESERVED_OBJECTS ? NULL : &paGXObjects[number - 1];
 }
 
 int SCRIPT_NumberOfGraphics(GXLoadObject *loadData)

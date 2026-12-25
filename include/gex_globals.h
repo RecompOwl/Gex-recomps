@@ -884,6 +884,7 @@ extern char abReachedCheckpoints[144]; /* 0x4A2710 */
 extern GXObject *paGXObjects; /* 0x4A27A0 */
 extern int nActiveObjects; /* 0x4A27A4 */
 extern ListType lstVacantGXObjects; /* 0x4A27B0 */
+extern ListType lstReservedGXObjects; /* NUM_RESERVED_OBJECTS more. Not in the original */
 extern int bBlockSwitch1; /* 0x4A27BC */
 extern int nBlockSwitch1Flips; /* 0x4A27C0 */
 extern int nBlockSwitch2Flips; /* 0x4A27C4 */

@@ -469,6 +469,10 @@ void RezBossDoit(RezBoss *rez)
     E_REZCMD cmd;
     int i;
 
+    if (pRezSequence == NULL) {
+        /* The turret of the arena brings the plan. The original crashes without it */
+        return;
+    }
     nRezTicks++;
     if (nRezTicks % (2 * TICKS_PER_SECOND) == 0) {
         SND_VoiceAddSituation(VS_REZ_FIGHT);

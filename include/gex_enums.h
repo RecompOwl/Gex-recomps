@@ -1711,6 +1711,7 @@ enum E_GEXFILE {
 
 /* Limits */
 #define MAX_OBJECTS 100
+#define NUM_RESERVED_OBJECTS 50 /* only for GOB_AddObject. Not in the original */
 #define REMOVE_DIST_NEVER GEX_POS(12288) /* gob_removeDist: so far away that the object stays */
 #define NUM_BREAKABLE_KINDS 4
 #define MAX_LIVES 99

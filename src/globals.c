@@ -3615,6 +3615,7 @@ char abReachedCheckpoints[144]; /* 0x4A2710 */
 GXObject *paGXObjects; /* 0x4A27A0 */
 int nActiveObjects; /* 0x4A27A4 */
 ListType lstVacantGXObjects; /* 0x4A27B0 */
+ListType lstReservedGXObjects;
 int bBlockSwitch1; /* 0x4A27BC */
 int nBlockSwitch1Flips; /* 0x4A27C0 */
 int nBlockSwitch2Flips; /* 0x4A27C4 */

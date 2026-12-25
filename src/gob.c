@@ -1,5 +1,27 @@
 #include "gex.h"
 
+/* Puts an object back where it came from: free objects or reserve */
+static void GOB_AddToFreeList(GXObject *obj)
+{
+    LST_AddNode(obj - paGXObjects < MAX_OBJECTS ? &lstVacantGXObjects : &lstReservedGXObjects, &obj->gob_node);
+}
+
+/* A free object for the game code. When particles have taken all of them, the parts of bosses, bombs and so on still get
+   one from the reserve: many of these functions cannot do without. The original crashes then */
+static GXObject *GOB_TakeFreeObject(E_OBJTYPE type)
+{
+    GXObject *obj;
+
+    if ((uint)type >= COUNT_OF(aObjectTypeTable)) {
+        return NULL;
+    }
+    obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
+    if (obj == NULL && type != OBT_PARTICLE && type != OBT_SCORE_POPUP && type != OBT_BUMPER_FLASH) {
+        obj = (GXObject *)LST_PopNode(&lstReservedGXObjects);
+    }
+    return obj;
+}
+
 /* 0x4194C0
    Makes the list of free objects and the empty lists of active objects
    [OFFICIAL_ALPHA] name verified against alpha 0x1394c
@@ -9,9 +31,10 @@ void GOB_InitObjects(void)
     int i;
 
     LST_Init(&lstVacantGXObjects);
-    paGXObjects = RIMP_Malloc(MAX_OBJECTS * sizeof(GXObject));
-    for (i = 0; i < MAX_OBJECTS; i++) {
-        LST_AddNode(&lstVacantGXObjects, &paGXObjects[i].gob_node);
+    LST_Init(&lstReservedGXObjects);
+    paGXObjects = RIMP_Malloc((MAX_OBJECTS + NUM_RESERVED_OBJECTS) * sizeof(GXObject));
+    for (i = 0; i < MAX_OBJECTS + NUM_RESERVED_OBJECTS; i++) {
+        GOB_AddToFreeList(&paGXObjects[i]);
     }
     for (i = 0; i < NUM_LAYERS; i++) {
         LST_Init(&alstActiveObjs[i]);
@@ -214,7 +237,7 @@ GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
 {
     GXObject *obj;
 
-    obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
+    obj = GOB_TakeFreeObject(type);
     if (obj != NULL) {
         GOB_SetupObject(obj, type, x, y, objLoadData, GOB_GetTypeFlags(type));
         GOB_ExecInitFunc(obj, 0);
@@ -230,7 +253,7 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
 {
     GXObject *obj;
 
-    obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
+    obj = GOB_TakeFreeObject(type);
     if (obj != NULL) {
         GOB_SetupObject(obj, type, x, y, GOB_GetTableGraphics(id), GOB_GetTypeFlags(type));
         GOB_SetTableValues(obj, id);
@@ -262,6 +285,9 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     int loadId;
     int list;
 
+    if (OIN_TYPE(intro->oin_IndexByYNType) >= COUNT_OF(aObjectTypeTable)) {
+        return;
+    }
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
     if (obj == NULL) {
         return;
@@ -272,7 +298,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
         DEBUG_Printf("Error: Object type %d has too high a priority %d\n",
                               OIN_TYPE(intro->oin_IndexByYNType), layer);
         /* Give the object back. BUG: it was not counted yet, so nActiveObjects is wrong now */
-        LST_AddNode(&lstVacantGXObjects, &obj->gob_node);
+        GOB_AddToFreeList(obj);
         nActiveObjects--;
         return;
     }
@@ -348,7 +374,7 @@ void GOB_RemoveAllObjects(void)
             if ((obj->gob_flags & OB_REMOVED) == 0) {
                 GOB_RemoveMapObject(obj);
             }
-            LST_AddNode(&lstVacantGXObjects, &obj->gob_node);
+            GOB_AddToFreeList(obj);
             nActiveObjects--;
         }
     }
@@ -374,7 +400,7 @@ void GOB_FreeAllRemovedObjects(void)
             next = (GXObject *)obj->gob_node.nd_next;
             if ((obj->gob_flags & OB_REMOVED) != 0) {
                 LST_DetachNode(&obj->gob_node);
-                LST_AddNode(&lstVacantGXObjects, &obj->gob_node);
+                GOB_AddToFreeList(obj);
                 nActiveObjects--;
             }
         }

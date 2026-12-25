@@ -297,6 +297,10 @@ void CyanSkullDoit(CyanSkull *obj)
     int bOrbit;
     int i;
 
+    if (pMorphina == NULL) {
+        /* They circle around her. The original crashes without her */
+        return;
+    }
     if (bSkullsRise != 0) {
         SkullsRise();
     }
@@ -343,6 +347,9 @@ void CyanSkullDraw(CyanSkull *obj)
     int scale;
     uint savedPixc;
 
+    if (pMorphina == NULL) {
+        return;
+    }
     angle = obj->skl_angle;
     /* A larger circle when the wheel is fast */
     radius = iSkullRadius + abs(iWheelSpin << 3);
