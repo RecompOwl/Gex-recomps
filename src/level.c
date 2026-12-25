@@ -503,11 +503,20 @@ void M1_ExitLevel(M1Level *lev)
 }
 
 /* 0x40A8C0
-   Opens the level directory (LEV/GEXnnn.LEV) and the shared world directory of iCurrentLevel */
+   Opens the level directory (LEV/GEXnnn.LEV) and the shared world directory of iCurrentLevel. Some levels of the list were
+   never made, their files are empty (32 to 34, 43, 44, 48, 61, 141 to 143). The original crashes, here the title comes instead */
 void M1_OpenLevelDirectories(void)
 {
+    uint size;
+
     if (bLevelDirOpen == 0) {
         CDIO_OpenDirectory(pLevelDirectory, (uint)aLevelInfo[iCurrentLevel].levelDir);
+        if (CDIO_GetPart(pLevelDirectory, LVFILE_MAP, &size) == NULL || size < SECTOR_SIZE) {
+            DEBUG_Printf("Level %d has no map\n", iCurrentLevel);
+            iCurrentLevel = LV_TITLE;
+            iDoorIdx = -1;
+            CDIO_OpenDirectory(pLevelDirectory, (uint)aLevelInfo[LV_TITLE].levelDir);
+        }
         bLevelDirOpen = 1;
     }
     if (bWorldDirOpen == 0 && aLevelInfo[iCurrentLevel].worldDir != 0) {
@@ -539,8 +548,8 @@ void M1_BeginLoadingLevel(void)
         GFX_DrawBackground(1);
         PAR_ClearParallaxs();
         bLevelLoaded = 0;
-        iLoadedLevel = iCurrentLevel;
         M1_OpenLevelDirectories();
+        iLoadedLevel = iCurrentLevel;
         DEBUG_Printf("Load Level #%d\n", iCurrentLevel);
         M1_LoadLevel(pLevelDirectory, pLevelBuffer, LVFILE_MAP);
     }
@@ -629,9 +638,9 @@ void GAME_ModeLoadScene(void)
     int result;
 
     M1_EndOfLevel();
+    M1_OpenLevelDirectories();
     if (bLoadScenesEnabled != 0 && (aLevelInfo[iCurrentLevel].flags & LVF_LOAD_SCENE) != 0) {
         DRAW_CacheClear(0);
-        M1_OpenLevelDirectories();
         bPlayingLoadScene = 1;
         bLoadMapOnly = 1;
         M1_LoadLevel(pLevelDirectory, pLevel, LVFILE_LOAD_SCENE);
