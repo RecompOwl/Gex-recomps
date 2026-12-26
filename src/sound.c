@@ -211,6 +211,55 @@ void SND_Init(void)
     bMusicEnabled = oSettings.set_bMusic;
 }
 
+/* Music on or off in the middle of a level */
+static void SND_SwitchMusic(bool bOn)
+{
+    if (!bOn) {
+        SND_StopMusic();
+        bMusicEnabled = 0;
+        return;
+    }
+    bMusicEnabled = 1;
+    if (iMusicPlaying == 0) {
+        return;
+    }
+    SND_SetMusicTrack(iMusicPlaying);
+    if (iLevelRespawnMusic != 0) {
+        SND_SetMusicTrack(iLevelRespawnMusic);
+        SND_ResumeMusic();
+    }
+    else {
+        SND_StartLevelMusic();
+    }
+}
+
+/* The options window changed the settings */
+void SND_ApplySettings(void)
+{
+    bSfxEnabled = oSettings.set_bSfx;
+    /* A demo has no speech; this value comes back after it */
+    bSavedVoiceEnabled = oSettings.set_bVoice;
+    if (bPlayingDemo == 0) {
+        bVoiceEnabled = oSettings.set_bVoice;
+    }
+    if (oSettings.set_bMusic != bMusicEnabled) {
+        SND_SwitchMusic(oSettings.set_bMusic != 0);
+    }
+    SND_SetMusicVolume(iMusicVolume);
+    if (iPlayingLevel == LV_GLUE3) {
+        /* The options screen of the game shows them too */
+        MNU_FindItem(OPTI_SFX)->mi_value = bSfxEnabled;
+        MNU_FindItem(OPTI_VOICE)->mi_value = bVoiceEnabled;
+        MNU_FindItem(OPTI_MUSIC)->mi_value = bMusicEnabled;
+    }
+}
+
+/* So that the volume of the effects can be heard */
+void SND_PlayTestSound(void)
+{
+    SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
+}
+
 /* 0x675C0
    Stops all sounds and closes the sound device */
 void SND_Shutdown(void)

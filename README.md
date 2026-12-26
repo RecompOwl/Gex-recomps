@@ -13,13 +13,14 @@ No game files are included. You need an image of your own 3DO disc to play.
 
 ## Building
 
-You need CMake 3.16 or newer and a C11 compiler (MSVC, GCC or Clang). If SDL2 is not installed, CMake downloads and builds it
-automatically.
+You need CMake 3.16 or newer and a compiler for C11 and C++11 (MSVC, GCC or Clang). If SDL2 or wxWidgets is not installed,
+CMake downloads and builds it automatically. wxWidgets is only used for the options window; `-DGEX_WX=OFF` builds the game
+without it.
 
 ### Linux (Debian, Ubuntu)
 
 ```
-sudo apt install build-essential cmake libsdl2-dev
+sudo apt install build-essential cmake libsdl2-dev libwxgtk3.2-dev
 cmake -B build
 cmake --build build
 ```
@@ -65,12 +66,14 @@ The game remembers the path. It also finds a file named `gex.iso` or `gex.bin` n
 | B | R | Hold it to enter cheat codes |
 | Enter, F3 or Pause | P | Start, pause |
 | Backspace | X | Back, in some menus |
+| F1 | | Options |
 | F4 or Alt+Enter | | Toggle fullscreen |
 | F5 / F6 | | Small / large window |
 | Esc | | Quit |
 
-Gamepads are supported. Keys, buttons, volumes and window size can be changed in `gex3do.ini`, which the game creates in
-your user folder (`%APPDATA%\GexDecomp` on Windows, `~/.local/share/GexDecomp` on Linux). Saved games are there too.
+Gamepads are supported. Keys, buttons, volumes, window size and integer scaling can be changed in the options (F1, on Windows
+also in the menu bar). They are saved in `gex3do.ini` in your user folder (`%APPDATA%\GexDecomp` on Windows,
+`~/.local/share/GexDecomp` on Linux), next to the saved games. If the game does not find your disc image, it asks for it.
 
 The developers' debug functions are still in the game. Most of them need a second gamepad; without one, hold Tab to use the
 keyboard as the second pad. [`src/developer.c`](src/developer.c) lists them.

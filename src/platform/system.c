@@ -27,13 +27,62 @@ void WIN_RequestClose(void)
     WIN_ResumeGame();
 }
 
-/* F4 or Alt+Enter fullscreen, F5 window 320 x 240, F6 window 640 x 480, Esc quit */
+/* A window of the program is open: the game waits, then goes on as before */
+static void SYS_ShowWindow(int command)
+{
+    bool bWasPaused;
+
+    bWasPaused = WIN_IsPaused();
+    WIN_PauseGame();
+    if (command == CMD_ABOUT) {
+        VID_ShowAbout();
+    }
+    else {
+        VID_ShowOptions(command - CMD_OPTIONS);
+        SYS_SaveSettings();
+    }
+    /* The other window took the keys away from the game for a moment; this is no reason for a pause */
+    SDL_PumpEvents();
+    SDL_FlushEvent(SDL_WINDOWEVENT);
+    SDL_FlushEvent(SDL_KEYDOWN);
+    bInputActive = 1;
+    VID_Repaint();
+    if (!bWasPaused) {
+        WIN_ResumeGame();
+    }
+}
+
+/* The menu bar, and the keys for the same commands */
+void SYS_RunCommand(int command)
+{
+    switch (command) {
+    case CMD_NONE:
+        break;
+    case CMD_PAUSE:
+        PAD_PressStart();
+        break;
+    case CMD_EXIT:
+        WIN_RequestClose();
+        break;
+    case CMD_FULLSCREEN:
+        VID_SetFullscreen(oSettings.set_bFullscreen == 0);
+        break;
+    default:
+        SYS_ShowWindow(command);
+        break;
+    }
+}
+
+/* F1 options, F4 or Alt+Enter fullscreen, F5 window 320 x 240, F6 window 640 x 480, Esc quit */
 static void SYS_KeyDown(const SDL_KeyboardEvent *event)
 {
     if (event->repeat != 0) {
         return;
     }
     switch (event->keysym.sym) {
+    case SDLK_F1:
+        SYS_RunCommand(CMD_OPTIONS);
+        break;
     case SDLK_F4:
         VID_SetFullscreen(oSettings.set_bFullscreen == 0);
         break;
@@ -104,6 +153,7 @@ void SYS_PumpEvents(void)
     while (SDL_PollEvent(&event)) {
         SYS_HandleEvent(&event);
     }
+    SYS_RunCommand(UI_TakeCommand());
 }
 
 /* For loops that wait for something: events, then a short sleep */
@@ -164,6 +214,11 @@ void WIN_WaitVblanks(uint count)
     WIN_WaitUntilVblank(WIN_GetVblanks() + count);
 }
 
+bool WIN_IsPaused(void)
+{
+    return iPaused != 0;
+}
+
 /* Pauses game and sound: the window is in the background, or a question is open */
 void WIN_PauseGame(void)
 {
@@ -219,6 +274,7 @@ void GAME_Exit(void)
         SYS_SaveSettings();
         SND_Shutdown();
         PAD_Close();
+        UI_Close();
         VID_Close();
         SDL_Quit();
     }
@@ -248,6 +304,7 @@ static bool SYS_FindGameInFolder(const char *folder)
 /* Looks for the game: the path from the command line or the settings, the current folder, that of the program */
 static void SYS_FindGame(const char *path)
 {
+    char chosen[GAME_PATH_SIZE];
     char *programFolder;
     bool bFound;
 
@@ -264,6 +321,19 @@ static void SYS_FindGame(const char *path)
     programFolder = SDL_GetBasePath();
     bFound = programFolder != NULL && SYS_FindGameInFolder(programFolder);
     SDL_free(programFolder);
+    /* Not there: ask for it until it is right */
+    while (!bFound && bTrace == 0) {
+        if (!UI_ChooseGame(chosen, sizeof(chosen))) {
+            break;
+        }
+        bFound = SYS_FindGameInFolder(chosen);
+        if (bFound) {
+            snprintf(oSettings.set_game, sizeof(oSettings.set_game), "%s", chosen);
+        }
+        else {
+            VID_ShowError("This is not the 3DO version of Gex");
+        }
+    }
     if (!bFound) {
         ERR_Fatal(
             "The disc of Gex for the 3DO is missing. Start this program with an image of the disc: gex \"Gex.iso\"");

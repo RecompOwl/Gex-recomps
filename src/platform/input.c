@@ -12,6 +12,7 @@ static const uint auBindingBits[NUM_BINDINGS] = {
 };
 
 static SDL_GameController *apGamepads[NUM_PADS];
+static bool bStartFromMenu;
 
 /* Takes the first gamepads that are there */
 void PAD_Open(void)
@@ -74,6 +75,61 @@ void PAD_DeviceRemoved(int instance)
     }
 }
 
+/* Gives the new key or button to an action. The action that had it gets the old one of this action */
+static void PAD_Bind(int *aBindings, int first, int binding, int key)
+{
+    int i;
+
+    for (i = first; i < NUM_BINDINGS; i++) {
+        if (aBindings[i] == key) {
+            aBindings[i] = aBindings[binding];
+        }
+    }
+    aBindings[binding] = key;
+}
+
+/* Keys that do something else already: the function keys, Esc and Tab */
+bool PAD_CanBindKey(int scancode)
+{
+    return scancode != SDL_SCANCODE_UNKNOWN && scancode != SDL_SCANCODE_ESCAPE && scancode != SDL_SCANCODE_TAB &&
+           !(scancode >= SDL_SCANCODE_F1 && scancode <= SDL_SCANCODE_F12);
+}
+
+void PAD_BindKey(int binding, int scancode)
+{
+    PAD_Bind(oSettings.set_aKeys, 0, binding, scancode);
+}
+
+void PAD_BindButton(int binding, int button)
+{
+    PAD_Bind(oSettings.set_aPadButtons, FIRST_PAD_BINDING, binding, button);
+}
+
+/* A button that is held now, -1 = none. Not the directions, they are fixed */
+int PAD_GetHeldButton(void)
+{
+    int pad;
+    int button;
+
+    SDL_GameControllerUpdate();
+    for (pad = 0; pad < NUM_PADS; pad++) {
+        for (button = 0; button < SDL_CONTROLLER_BUTTON_MAX; button++) {
+            if (apGamepads[pad] != NULL && button != SDL_CONTROLLER_BUTTON_GUIDE &&
+                !(button >= SDL_CONTROLLER_BUTTON_DPAD_UP && button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) &&
+                SDL_GameControllerGetButton(apGamepads[pad], (SDL_GameControllerButton)button)) {
+                return button;
+            }
+        }
+    }
+    return SDL_CONTROLLER_BUTTON_INVALID;
+}
+
+/* "Pause" of the menu bar: Start is pressed for one tick */
+void PAD_PressStart(void)
+{
+    bStartFromMenu = true;
+}
+
 static uint PAD_Read(SDL_GameController *pGamepad)
 {
     uint bits;
@@ -82,7 +138,7 @@ static uint PAD_Read(SDL_GameController *pGamepad)
     int i;
 
     bits = 0;
-    if (pGamepad == NULL) {
+    if (pGamepad == NULL || oSettings.set_bGamepad == 0) {
         return 0;
     }
     for (i = FIRST_PAD_BINDING; i < NUM_BINDINGS; i++) {
@@ -164,6 +220,10 @@ uint WIN_PollKeyboardAndJoystick(void)
         return 0;
     }
     bits = PAD_Read(apGamepads[0]);
+    if (bStartFromMenu) {
+        bStartFromMenu = false;
+        bits |= PADBIT_START;
+    }
     if (!WIN_IsKeyboardSecondPad()) {
         bits |= WIN_PollKeyboard();
     }

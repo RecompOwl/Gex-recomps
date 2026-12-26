@@ -30,14 +30,53 @@ static bool VID_SetPictureSize(int width, int height)
     return puPicture != NULL && pTexture != NULL;
 }
 
+/* Colours as 0xAARRGGBB */
+const uint *VID_GetIcon(int *pSize)
+{
+    *pSize = PROGRAM_ICON_SIZE;
+    return auProgramIcon;
+}
+
+static void VID_ShowIcon(void)
+{
+    SDL_Surface *surface;
+    const uint *pixels;
+    int size;
+
+    pixels = VID_GetIcon(&size);
+#ifdef _WIN32
+    /* SDL takes the icon of the program file by itself, in all its sizes */
+    if (pixels == auProgramIcon) {
+        return;
+    }
+#endif
+    surface = SDL_CreateRGBSurfaceWithFormatFrom((void *)pixels, size, size, 32, size * (int)sizeof(*pixels),
+                                                 SDL_PIXELFORMAT_ARGB8888);
+    if (surface != NULL) {
+        SDL_SetWindowIcon(pWindow, surface);
+        SDL_FreeSurface(surface);
+    }
+}
+
 void VID_Open(void)
 {
+    int width;
+    int height;
+    int newWidth;
+    int newHeight;
+
+    width = oSettings.set_windowWidth;
+    height = oSettings.set_windowHeight;
+    /* The options window is in front of the full screen */
+    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, oSettings.set_bSmooth != 0 ? "linear" : "nearest");
     pWindow = SDL_CreateWindow("Gex", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, oSettings.set_windowWidth,
                                oSettings.set_windowHeight, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (pWindow == NULL) {
         ERR_Fatal("No window: %s", SDL_GetError());
     }
+    VID_ShowIcon();
+    UI_AttachMenu(pWindow);
     pRenderer = SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_PRESENTVSYNC);
     if (pRenderer == NULL) {
         pRenderer = SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_SOFTWARE);
@@ -45,7 +84,17 @@ void VID_Open(void)
     if (pRenderer == NULL) {
         ERR_Fatal("Nothing can be drawn in the window: %s", SDL_GetError());
     }
-    VID_SetFullscreen(oSettings.set_bFullscreen != 0);
+    if (oSettings.set_bFullscreen != 0) {
+        VID_SetFullscreen(true);
+    }
+    else {
+        /* The menu bar takes some room from the picture */
+        UI_ShowMenu(true);
+        SDL_GetWindowSize(pWindow, &newWidth, &newHeight);
+        if (newWidth != width || newHeight != height) {
+            SDL_SetWindowSize(pWindow, width, height);
+        }
+    }
 }
 
 void VID_Close(void)
@@ -70,8 +119,15 @@ void VID_SetFullscreen(bool bFullscreen)
     if (pWindow == NULL) {
         return;
     }
+    if (!bFullscreen) {
+        /* First the menu bar, so that SDL counts it in the size of the window */
+        UI_ShowMenu(true);
+    }
     if (SDL_SetWindowFullscreen(pWindow, bFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) != 0) {
         return;
+    }
+    if (bFullscreen) {
+        UI_ShowMenu(false);
     }
     SDL_ShowCursor(bFullscreen ? SDL_DISABLE : SDL_ENABLE);
     oSettings.set_bFullscreen = bFullscreen;
@@ -97,6 +153,16 @@ void VID_RememberWindow(void)
     }
 }
 
+/* Integer scaling needs a window that is at least as large as the picture */
+static bool VID_FitsWhole(void)
+{
+    int width;
+    int height;
+
+    return SDL_GetRendererOutputSize(pRenderer, &width, &height) == 0 && width >= nTextureWidth &&
+           height >= nTextureHeight;
+}
+
 /* Shows the last picture again */
 void VID_Repaint(void)
 {
@@ -104,6 +170,7 @@ void VID_Repaint(void)
         return;
     }
     /* Keeps the proportions, with black bars at the sides */
+    SDL_RenderSetIntegerScale(pRenderer, oSettings.set_bIntegerScale != 0 && VID_FitsWhole() ? SDL_TRUE : SDL_FALSE);
     SDL_RenderSetLogicalSize(pRenderer, nTextureWidth, nTextureHeight);
     SDL_SetRenderDrawColor(pRenderer, 0, 0, 0, 255);
     SDL_RenderClear(pRenderer);
@@ -124,6 +191,31 @@ void VID_ShowTrueColour(const uint *pixels, int width, int height)
     }
     SDL_UpdateTexture(pTexture, NULL, puPicture, width * (int)sizeof(*puPicture));
     VID_Repaint();
+}
+
+/* The options changed how the picture is scaled */
+void VID_ApplySettings(void)
+{
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, oSettings.set_bSmooth != 0 ? "linear" : "nearest");
+    if (pTexture != NULL) {
+        SDL_SetTextureScaleMode(pTexture, oSettings.set_bSmooth != 0 ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+    }
+    VID_Repaint();
+}
+
+void VID_ShowOptions(int page)
+{
+    SDL_ShowCursor(SDL_ENABLE);
+    UI_ShowOptions(pWindow, page);
+    SDL_ShowCursor(oSettings.set_bFullscreen != 0 ? SDL_DISABLE : SDL_ENABLE);
+    SDL_RaiseWindow(pWindow);
+}
+
+void VID_ShowAbout(void)
+{
+    SDL_ShowCursor(SDL_ENABLE);
+    UI_ShowAbout(pWindow);
+    SDL_ShowCursor(oSettings.set_bFullscreen != 0 ? SDL_DISABLE : SDL_ENABLE);
 }
 
 /* Box with OK and Cancel; true = OK. Also when it cannot be shown */

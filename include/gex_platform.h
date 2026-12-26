@@ -4,6 +4,10 @@
 
 #include "gex_base.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* The buttons of the 3DO pad. The directions of a gamepad are fixed */
 enum E_BINDING {
     BIND_UP,
@@ -48,12 +52,14 @@ enum E_CHANNEL {
 /* system.c: start, events, time, pause, end */
 void SYS_PumpEvents(void);
 void SYS_Wait(void);
+void SYS_RunCommand(int command);
 uint WIN_GetVblanks(void);
 uint SYS_GetMicroseconds(void);
 void WIN_WaitVblanks(uint count);
 void WIN_WaitUntilVblank(uint vblank);
 void WIN_PauseGame(void);
 void WIN_ResumeGame(void);
+bool WIN_IsPaused(void);
 void WIN_RequestClose(void);
 NORETURN void ERR_Fatal(const char *format, ...) PRINTF_LIKE(1, 2);
 NORETURN void GAME_Exit(void);
@@ -75,6 +81,8 @@ byte *SYS_LoadFile(const char *name, uint *pSize);
 /* settings.c */
 void SYS_LoadSettings(void);
 void SYS_SaveSettings(void);
+void SYS_ResetSettings(int page);
+char *SYS_GetGamePath(void);
 bool SYS_GetUserPath(const char *name, char *path, size_t size);
 FILE *SYS_OpenUserFile(const char *name, const char *mode);
 void SYS_UserFilesChanged(void);
@@ -91,6 +99,10 @@ void VID_RememberWindow(void);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
 void VID_SavePicture(const uint *pixels, int width, int height);
+void VID_ApplySettings(void);
+void VID_ShowOptions(int page);
+void VID_ShowAbout(void);
+const uint *VID_GetIcon(int *pSize);
 bool VID_AskUser(const char *question);
 void VID_ShowError(const char *text);
 
@@ -101,6 +113,37 @@ void PAD_DeviceAdded(int device);
 void PAD_DeviceRemoved(int instance);
 uint WIN_PollKeyboardAndJoystick(void);
 uint WIN_PollSecondPad(void);
+
+bool PAD_CanBindKey(int scancode);
+void PAD_BindKey(int binding, int scancode);
+void PAD_BindButton(int binding, int button);
+int PAD_GetHeldButton(void);
+void PAD_PressStart(void);
+
+/* options_window.cpp: the window with the options, the menu bar on Windows. options_none.c without wxWidgets */
+enum E_OPTIONSPAGE { PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLLER, PAGE_KEYBOARD, PAGE_GAME, NUM_OPTIONS_PAGES };
+/* Lines of the menu bar */
+enum E_COMMAND {
+    CMD_NONE,
+    CMD_NEW_GAME,
+    CMD_PAUSE,
+    CMD_EXIT,
+    CMD_FULLSCREEN,
+    CMD_ABOUT,
+    CMD_OPTIONS, /* + E_OPTIONSPAGE */
+    NUM_COMMANDS = CMD_OPTIONS + NUM_OPTIONS_PAGES
+};
+void UI_AttachMenu(void *pSdlWindow);
+void UI_ShowMenu(bool bShow);
+int UI_TakeCommand(void);
+void UI_ShowOptions(void *pSdlWindow, int page);
+void UI_ShowAbout(void *pSdlWindow);
+bool UI_ChooseGame(char *path, size_t size);
+void UI_Close(void);
+
+/* icon_data.c */
+#define PROGRAM_ICON_SIZE 64
+extern const uint auProgramIcon[PROGRAM_ICON_SIZE * PROGRAM_ICON_SIZE];
 
 /* audio.c */
 void AUD_Open(void);
@@ -120,12 +163,14 @@ void VID_PlayVideo(const char *name);
 extern int bTrace;
 
 /* Settings (settings.c) */
+#define GAME_PATH_SIZE 1024
 typedef struct Settings {
-    char set_game[1024]; /* image of the disc or folder with its files, empty = look for it */
+    char set_game[GAME_PATH_SIZE]; /* image of the disc or folder with its files, empty = look for it */
     int set_bFullscreen;
     int set_windowWidth;
     int set_windowHeight;
     int set_bSmooth; /* scale the picture with soft edges */
+    int set_bIntegerScale; /* only whole multiples of the picture size */
     int set_bPauseInBackground;
     int set_bVideos;
     int set_bSfx;
@@ -134,10 +179,25 @@ typedef struct Settings {
     int set_nSfxVolume; /* percent */
     int set_nVoiceVolume;
     int set_nMusicVolume;
+    int set_bGamepad;
     int set_aKeys[NUM_BINDINGS]; /* SDL_Scancode */
     int set_aPadButtons[NUM_BINDINGS]; /* SDL_GameControllerButton */
 } Settings;
 
 extern Settings oSettings;
+extern const char *const apszBindingLabels[NUM_BINDINGS];
+
+/* The disc: a file. The PC version: the folder with the installed game */
+#define GAME_IS_FOLDER 0
+#define HAS_NEW_GAME_COMMAND 0
+#define WINDOW_HEIGHT SCREEN_HEIGHT
+
+
+void SND_ApplySettings(void);
+void SND_PlayTestSound(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
