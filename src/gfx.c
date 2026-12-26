@@ -30,8 +30,9 @@ void GFX_CloseBackgroundCelList(void)
 }
 
 /* 0x43DB70
-   Uploads the waiting textures, closes the cel lists of this frame, draws cel list B of it (moved half a step;
-   list A is built but never drawn) and starts the next frame */
+   Uploads the waiting textures, closes the cel lists of this frame, draws cel list A of it and starts the next frame.
+   The original draws list B and never list A: there everything is half a step behind its real place, so Gex seems to
+   react later */
 void GFX_RenderFrame(int bDraw)
 {
     VramUpload *upload;
@@ -45,9 +46,9 @@ void GFX_RenderFrame(int bDraw)
     pVramUploadTail = &pVramUploadQueue;
     pCelListTailA->next = NULL;
     pCelListTailB->next = NULL;
-    /* Only after GFX_PresentFrame: draw cel list B, swap buffers */
+    /* Only after GFX_PresentFrame: draw cel list A, swap buffers */
     if (bFramePresented != 0) {
-        pDrawnCelList = &aCelListB[bCelListBuffer];
+        pDrawnCelList = &aCelListA[bCelListBuffer];
         if (bDraw != 0) {
             GFX_DrawCelList(pDrawnCelList);
         }
