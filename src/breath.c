@@ -896,7 +896,7 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
 }
 
 /* 0x2865C
-   Empty on PC; called when breath type 369 hits something */
+   Empty; called when breath type 369 hits something */
 void Breath369OnHit(void)
 {
 }

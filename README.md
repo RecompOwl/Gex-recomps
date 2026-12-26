@@ -1,13 +1,14 @@
 # Gex decompilation
 
-A decompilation of the Windows 95 version of Gex (GOG release), and a cross-platform port based on SDL2. It runs on Windows,
-Linux and in web browsers.
+A decompilation of the 3DO version of Gex, made into a cross-platform port based on SDL2. It runs on Windows, Linux and in
+web browsers.
 
-No game files are included. You need your own copy of the game to play.
+No game files are included. You need an image of your own 3DO disc to play.
 
 | Branch | Content |
 |---|---|
-| `main`, `sdl` | cross-platform port based on SDL2, with crash fixes |
+| `3DO` | cross-platform port of the 3DO version |
+| `main`, `sdl` | cross-platform port of the Windows 95 version (GOG release) |
 | `pure` | reference decompilation of the original Windows executable, including its bugs |
 
 ## Building
@@ -42,31 +43,37 @@ cmake --build build-web
 python -m http.server -d build-web 8000
 ```
 
-Open `http://localhost:8000/gex.html` and select your Gex folder. The game files are only read by your browser and are not
-uploaded anywhere.
+Open `http://localhost:8000/gex.html` and select the image of your disc. Your browser only reads it, nothing is uploaded.
 
 ## Running
 
-Copy the program into your Gex folder and start it, or tell it where the game is with `--folder`:
+Start the program with the image of the disc (`.iso` or `.bin`) or a folder with its unpacked files:
 
 ```
-gex [--folder <path to Gex>] [--skip-videos] [--level <number>] [--debug]
+gex <image or folder> [--skip-videos] [--level <number>] [--debug]
 ```
 
-| Key | Action |
-|---|---|
-| Arrow keys | Move |
-| X | Jump |
-| Z | Tail whip |
-| C | Tongue |
-| V | Run |
-| F2 | New game |
-| F3 or Pause | Pause |
-| F4 or Alt+Enter | Toggle fullscreen |
-| F5 / F6 | Small / large window |
-| Esc | Back or quit |
+The game remembers the path. It also finds a file named `gex.iso` or `gex.bin` next to the program.
 
-Gamepads are supported. Controls, sound and video settings can be changed in the options menu on the title screen.
+| Key | 3DO button | Action |
+|---|---|---|
+| Arrow keys | Control pad | Move |
+| X | C | Jump |
+| Z | B | Tail whip |
+| C | A | Tongue |
+| V | L | Run |
+| B | R | Hold it to enter cheat codes |
+| Enter | P | Start, pause |
+| Backspace | X | Back, in some menus |
+| F4 or Alt+Enter | | Toggle fullscreen |
+| F5 / F6 | | Small / large window |
+| Esc | | Quit |
+
+Gamepads are supported. Keys, buttons, volumes and window size can be changed in `gex3do.ini`, which the game creates in
+your user folder (`%APPDATA%\GexDecomp` on Windows, `~/.local/share/GexDecomp` on Linux). Saved games are there too.
+
+The developers' debug functions are still in the game. Most of them need a second gamepad; without one, hold Tab to use the
+keyboard as the second pad. [`src/developer.c`](src/developer.c) lists them.
 
 ## Differences from the original
 
@@ -74,25 +81,21 @@ The gameplay is meant to be identical, so minor bugs of the original are kept an
 changes are:
 
 - Fixed crashes, memory corruption and infinite loops.
-- Levels 23 to 26, 38, 40 and 45, which crash the original, can now be loaded.
-- Enemies in 16 unused levels work again.
-- Screen transitions and fades run at a fixed speed instead of depending on the CPU.
-- The unused options screen has been restored.
-- Videos can be skipped with any key or button.
+- Levels that are not on the disc lead back to the title screen instead of crashing the game.
+- There are no loading times.
 
 ## Tests
 
 The test script plays every level with generated input and compares the results with stored checksums:
 
 ```
-python tests/play_levels.py build/gex "C:/GOG Games/Gex"
+python tests/play_levels.py build/gex "Gex.iso"
 ```
 
 ## Source code
 
-Functions and variables from the original game have their address in `GEX.exe` in a comment, which makes them easy to find in a
-disassembler. Names marked `[OFFICIAL_ALPHA]` or `[OFFICIAL_RETAIL]` come from the 3DO versions of the game. All other names
-were chosen during reverse engineering.
+Functions and variables from the original game have their address in `LaunchMe`, the program on the 3DO disc, in a comment.
+The names come partly from debug messages of the 3DO versions; the others were chosen during reverse engineering.
 
 ## Credits
 

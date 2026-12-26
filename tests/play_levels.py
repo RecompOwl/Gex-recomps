@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Plays all levels with generated input, without window and sound, and compares every tick with an earlier version.
 
-    python tests/play_levels.py build/gex "C:/GOG Games/Gex"
+    python tests/play_levels.py build/gex "Gex.iso"
 
 checks the recordings against tests/checksums.txt. All systems, compilers and processors have the same checksums. After a
 change that is meant to change the game, look at the differences to the program from before the change
 
-    python tests/play_levels.py build/gex "C:/GOG Games/Gex" --against old/gex
+    python tests/play_levels.py build/gex "Gex.iso" --against old/gex
 
 and then write the new checksums with --update.
 
@@ -25,7 +25,7 @@ NUM_LEVELS = 144
 CHECKSUMS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "checksums.txt")
 
 
-def record(program, folder, level, seed, ticks, timeout):
+def record(program, disc, level, seed, ticks, timeout):
     """Returns the lines of the recording and the error, if there was one"""
     handle, name = tempfile.mkstemp(suffix=".txt")
     os.close(handle)
@@ -33,7 +33,7 @@ def record(program, folder, level, seed, ticks, timeout):
                        GEX_TRACE="%d,%d,%d,%s" % (level, seed, ticks, name.replace("\\", "/")))
     environment.setdefault("ASAN_OPTIONS", "detect_leaks=0")
     try:
-        result = subprocess.run([program], cwd=folder, env=environment, timeout=timeout, stdout=subprocess.DEVNULL,
+        result = subprocess.run([program, disc], env=environment, timeout=timeout, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE)
         message = result.stderr.decode(errors="replace")
         error = None
@@ -80,7 +80,7 @@ def first_difference(old, new):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("program")
-    parser.add_argument("folder", help="folder of Gex")
+    parser.add_argument("disc", help="image of the 3DO disc, or a folder with its files")
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2], help="each gives another input (default: 1 2)")
     parser.add_argument("--levels", type=int, nargs="+", default=range(NUM_LEVELS))
     parser.add_argument("--ticks", type=int, default=600, help="default: 600 = 20 seconds of play")
@@ -91,12 +91,13 @@ def main():
     parser.add_argument("--only-errors", action="store_true", help="compare nothing, look for crashes only")
     options = parser.parse_args()
     program = os.path.abspath(options.program)
+    disc = os.path.abspath(options.disc)
     other = os.path.abspath(options.against) if options.against else None
 
     def play(run):
         seed, level = run
-        new = record(program, options.folder, level, seed, options.ticks, options.timeout)
-        old = record(other, options.folder, level, seed, options.ticks, options.timeout) if other else None
+        new = record(program, disc, level, seed, options.ticks, options.timeout)
+        old = record(other, disc, level, seed, options.ticks, options.timeout) if other else None
         return run, new, old
 
     if options.update or other or options.only_errors:

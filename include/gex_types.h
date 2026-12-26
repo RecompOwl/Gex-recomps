@@ -990,8 +990,8 @@ struct LevelInfo {
     E_LVF flags;
     uchar levelDir;
     uchar worldDir;
-    uchar music;  /* PC: only plays (once) if respawnMusic is 0, otherwise just compared */
-    uchar respawnMusic;  /* PC: the track that plays, looped */
+    uchar music;  /* plays once at the start of the level */
+    uchar respawnMusic;  /* plays after it again and again. 0 = the first one is repeated */
     uchar voiceSituation;
     uchar idleAnims;
 };
@@ -1257,12 +1257,12 @@ typedef int TileHitFunc(GXObject *obj, M1Block *block);
 struct TileData {
     E_TILE til_flags;  /* E_TILE */
     int til_data;  /* bumper size / slope number */
-    TileHitFunc *til_ptr;  /* never called on PC */
+    TileHitFunc *til_ptr;  /* never called */
     TileHitFunc *til_leftFunc;  /* left edge of the object is in the tile */
     TileHitFunc *til_rightFunc;  /* right edge */
     TileHitFunc *til_upFunc;  /* top edge */
     TileHitFunc *til_downFunc;  /* bottom edge */
-    TileHitFunc *til_groundFunc;  /* never called on PC */
+    TileHitFunc *til_groundFunc;  /* never called */
 };
 
 struct TubeMove {

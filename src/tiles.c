@@ -383,7 +383,7 @@ int TILE_PushUp(GXObject *obj, M1Block *block)
 }
 
 /* 0x16B60
-   Til_groundFunc of solid tiles; never called on PC */
+   Til_groundFunc of solid tiles; never called */
 int TILE_SolidGround(GXObject *obj, M1Block *block)
 {
     return 0;
@@ -472,7 +472,7 @@ int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
 }
 
 /* 0x17090
-   Til_groundFunc of walls for Gex; never called on PC */
+   Til_groundFunc of walls for Gex; never called */
 int TILE_PlayerSolidGround(GXObject *obj, M1Block *block)
 {
     if (obj == (GXObject *)pPlayer) {
@@ -578,7 +578,7 @@ int TILE_DeadlyDown(GXObject *obj, M1Block *block)
 }
 
 /* 0x17580
-   Til_groundFunc; never called on PC */
+   Til_groundFunc; never called */
 int TILE_DeadlyGround(GXObject *obj, M1Block *block)
 {
     TILE_Deadly(obj, block);
@@ -639,7 +639,7 @@ int TILE_HurtDown(GXObject *obj, M1Block *block)
 }
 
 /* 0x17738
-   Til_groundFunc; never called on PC */
+   Til_groundFunc; never called */
 int TILE_HurtGround(GXObject *obj, M1Block *block)
 {
     TILE_Hurt(obj, block);
