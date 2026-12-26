@@ -124,6 +124,41 @@ int PAD_GetHeldButton(void)
     return SDL_CONTROLLER_BUTTON_INVALID;
 }
 
+/* What is written on the buttons of the controllers. SDL names all of them like those of the Xbox */
+typedef struct ButtonName {
+    int bna_button; /* SDL_GameControllerButton */
+    const char *bna_xbox;
+    const char *bna_playStation;
+} ButtonName;
+
+static const ButtonName aButtonNames[] = {
+    {SDL_CONTROLLER_BUTTON_A, "A", "Cross"},
+    {SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
+    {SDL_CONTROLLER_BUTTON_X, "X", "Square"},
+    {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1"},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "Left stick", "L3"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "Right stick", "R3"},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},
+    {SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
+};
+
+/* The name of a button on the controller of the Xbox or the PlayStation. Other buttons have the name that SDL gives them */
+const char *PAD_GetButtonName(int button, bool bPlayStation)
+{
+    const char *name;
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonNames); i++) {
+        if (aButtonNames[i].bna_button == button) {
+            return bPlayStation ? aButtonNames[i].bna_playStation : aButtonNames[i].bna_xbox;
+        }
+    }
+    name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
+    return name != NULL ? name : "?";
+}
+
 /* "Pause" of the menu bar: Start is pressed for one tick */
 void PAD_PressStart(void)
 {

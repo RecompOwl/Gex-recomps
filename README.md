@@ -56,22 +56,22 @@ gex <image or folder> [--skip-videos] [--level <number>] [--debug]
 
 The game remembers the path. It also finds a file named `gex.iso` or `gex.bin` next to the program.
 
-| Key | 3DO button | Action |
-|---|---|---|
-| Arrow keys | Control pad | Move |
-| X | C | Jump |
-| Z | B | Tail whip |
-| C | A | Tongue |
-| V | L | Run |
-| B | R | Hold it to enter cheat codes |
-| Enter, F3 or Pause | P | Start, pause |
-| Backspace | X | Back, in some menus |
-| F1 | | Options |
-| F4 or Alt+Enter | | Toggle fullscreen |
-| F5 / F6 | | Small / large window |
-| Esc | | Quit |
+| Key | 3DO | Xbox | PlayStation | Action |
+|---|---|---|---|---|
+| Arrow keys | Control pad | D-pad or left stick | D-pad or left stick | Move |
+| X | C | A | Cross | Jump |
+| Z | B | X | Square | Tail whip |
+| C | A | B | Circle | Tongue |
+| V | L | LB | L1 | Run |
+| B | R | RB | R1 | Hold it to enter cheat codes |
+| Enter, F3 or Pause | P | Start | Options | Start, pause |
+| Backspace | X | Back | Share | Back, in some menus |
+| F1 | | | | Options |
+| F4 or Alt+Enter | | | | Toggle fullscreen |
+| F5 / F6 | | | | Small / large window |
+| Esc | | | | Quit |
 
-Gamepads are supported. Keys, buttons, volumes, window size and integer scaling can be changed in the options (F1, on Windows
+Keys, buttons, volumes, window size and integer scaling can be changed in the options (F1, on Windows
 also in the menu bar). They are saved in `gex3do.ini` in your user folder (`%APPDATA%\GexDecomp` on Windows,
 `~/.local/share/GexDecomp` on Linux), next to the saved games. If the game does not find your disc image, it asks for it.
 
