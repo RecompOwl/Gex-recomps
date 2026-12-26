@@ -14,7 +14,6 @@ Settings oSettings = {
     .set_bFullscreen = 0,
     .set_windowWidth = SCREEN_WIDTH * 3,
     .set_windowHeight = PICTURE_HEIGHT * 3,
-    .set_bSmooth = 0,
     .set_bIntegerScale = 0,
     .set_bPauseInBackground = 1,
     .set_bVideos = 1,
@@ -47,7 +46,6 @@ static const NumberSetting aNumberSettings[] = {
     {"fullscreen", &oSettings.set_bFullscreen, 0, 1},
     {"window_width", &oSettings.set_windowWidth, SCREEN_WIDTH / 2, 16384},
     {"window_height", &oSettings.set_windowHeight, PICTURE_HEIGHT / 2, 16384},
-    {"smooth_scaling", &oSettings.set_bSmooth, 0, 1},
     {"integer_scaling", &oSettings.set_bIntegerScale, 0, 1},
     {"gamepad", &oSettings.set_bGamepad, 0, 1},
     {"pause_in_background", &oSettings.set_bPauseInBackground, 0, 1},
@@ -94,7 +92,6 @@ void SYS_ResetSettings(int page)
 {
     switch (page) {
     case PAGE_DISPLAY:
-        oSettings.set_bSmooth = oDefaultSettings.set_bSmooth;
         oSettings.set_bIntegerScale = oDefaultSettings.set_bIntegerScale;
         break;
     case PAGE_SOUND:

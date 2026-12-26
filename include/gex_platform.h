@@ -102,7 +102,6 @@ void VID_RememberWindow(void);
 void VID_Show(const ushort *pixels, int width, int height, int lineLength);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
-void VID_ApplySettings(void);
 void VID_ShowOptions(int page);
 void VID_ShowAbout(void);
 void VID_SetIcon(const uint *pixels, int size);
@@ -135,6 +134,7 @@ enum E_COMMAND {
     CMD_PAUSE,
     CMD_EXIT,
     CMD_FULLSCREEN,
+    CMD_INTEGER_SCALE,
     CMD_ABOUT,
     CMD_OPTIONS, /* + E_OPTIONSPAGE */
     NUM_COMMANDS = CMD_OPTIONS + NUM_OPTIONS_PAGES
@@ -184,7 +184,6 @@ typedef struct Settings {
     int set_bFullscreen;
     int set_windowWidth;
     int set_windowHeight;
-    int set_bSmooth; /* scale the picture with soft edges */
     int set_bIntegerScale; /* only whole multiples of the picture size */
     int set_bPauseInBackground;
     int set_bVideos;

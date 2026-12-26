@@ -83,7 +83,7 @@ void VID_Open(void)
     height = oSettings.set_windowHeight;
     /* The options window is in front of the full screen */
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, oSettings.set_bSmooth != 0 ? "linear" : "nearest");
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
     pWindow = SDL_CreateWindow("Gex", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, oSettings.set_windowWidth,
                                oSettings.set_windowHeight, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (pWindow == NULL) {
@@ -228,16 +228,6 @@ void VID_ShowTrueColour(const uint *pixels, int width, int height)
         puPicture[i] = 0xff000000u | pixels[i];
     }
     SDL_UpdateTexture(pTexture, NULL, puPicture, width * (int)sizeof(*puPicture));
-    VID_Repaint();
-}
-
-/* The options changed how the picture is scaled */
-void VID_ApplySettings(void)
-{
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, oSettings.set_bSmooth != 0 ? "linear" : "nearest");
-    if (pTexture != NULL) {
-        SDL_SetTextureScaleMode(pTexture, oSettings.set_bSmooth != 0 ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
-    }
     VID_Repaint();
 }
 
