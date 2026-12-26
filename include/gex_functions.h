@@ -47,6 +47,7 @@ void OBI_SetIntroDistance(int distance);
 void M1_ResetCameraAndPlayerState(M1Level *lev);
 void M1_HandleCheatCodes(void);
 int M1_PlayLevel(M1Level *levDataPtr);
+void M1_RotateAndScalePicture(int centreX, int centreY, int angle, int xScale, int yScale);
 void M1_ExitLevel(M1Level *lev);
 void M1_OpenLevelDirectories(void);
 void M1_CloseLevelDirectories(void);
@@ -1115,10 +1116,26 @@ void *PART_AllocShared(LevelPart *part, E_PARTSTRUCT kind, uint pos, size_t size
 LevelPart *PART_Load(CDIO_Directory *dir, int partNo);
 void PART_Free(LevelPart *part);
 
+/* developer.c */
+void DEV_Enable(void);
+void DEV_EnableScreenshots(void);
+bool DEV_FlyPlayer(GXPlayer *player);
+void DEV_UpdatePlayer(GXPlayer *player);
+void DEV_GivePowerUp(void);
+void DEV_SetCameraSpeed(void);
+void DEV_RotatePicture(void);
+void DEV_StartTick(void);
+void DEV_StartCels(void);
+void DEV_EndCels(void);
+void DEV_DrawTexts(void);
+void DEV_DrawOverlays(void);
+void DEBUG_SaveScreenshot(void);
+
 /* trace.c */
 void TRACE_Start(int seed, int nTicks, const char *fileName);
 void TRACE_Sound(int snd, int pan, int volume);
 void TRACE_StartLevel(void);
+uint TRACE_GetPad(int pad);
 void TRACE_Tick(void);
 
 /* idle_anims.c */
@@ -1157,6 +1174,7 @@ void GFX_SetScreenColours(const uint *colours, bool bBoth);
 void GFX_UpdateWindow(void);
 void GFX_ShowScreen(int screen);
 void GFX_PresentFrame(void);
+void GFX_PutPixel(int x, int y, ushort rgb555);
 void CEL_DrawCels(void);
 void GFX_InitStaticNoise(void);
 void GFX_DrawBackground(uint rgb555);

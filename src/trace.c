@@ -18,6 +18,7 @@ static bool bInputWaits; /* not started yet */
 static byte abTraceInput[NUM_INPUTS * 6 + 1];
 static FILE *pTraceFile;
 static FILE *pFilmFile;
+static uint auHeldButtons[NUM_PADS]; /* GEX_PADS */
 
 static uint TRACE_Hash(uint hash, uint value)
 {
@@ -60,10 +61,33 @@ static void TRACE_MakeInput(void)
     *out = 3;
 }
 
+/* GEX_PADS = buttons of pad 1,buttons of pad 2 (hexadecimal): they are held all the time, with the functions of the
+   developers. GEX_DEBUG_LEVEL = first debug level */
+static void TRACE_StartDeveloperTest(const char *buttons)
+{
+    const char *level;
+
+    if (sscanf(buttons, "%x,%x", &auHeldButtons[0], &auHeldButtons[1]) != NUM_PADS) {
+        ERR_Fatal("GEX_PADS: buttons of pad 1,buttons of pad 2");
+    }
+    bInputWaits = false;
+    DEV_Enable();
+    level = getenv("GEX_DEBUG_LEVEL");
+    if (level != NULL) {
+        iDebugLevel = atoi(level);
+    }
+}
+
+uint TRACE_GetPad(int pad)
+{
+    return uTimer + 1 >= INPUT_WAIT_TICKS ? auHeldButtons[pad] : 0;
+}
+
 void TRACE_Start(int seed, int nTicks, const char *fileName)
 {
     const char *dumpTick;
     const char *filmName;
+    const char *pads;
 
     bTrace = 1;
     uTraceInputSeed = (uint)seed;
@@ -84,6 +108,10 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     filmName = getenv("GEX_FILM");
     pFilmFile = filmName != NULL ? fopen(filmName, "wb") : NULL;
     TRACE_MakeInput();
+    pads = getenv("GEX_PADS");
+    if (pads != NULL) {
+        TRACE_StartDeveloperTest(pads);
+    }
     bSfxEnabled = 1;
     /* Speech runs in real time, a test does not */
     bVoiceEnabled = 0;

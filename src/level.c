@@ -203,16 +203,22 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     M1_DrawBackground();
 }
 
-/* Turns and shrinks the finished picture around a point: Gex goes through a TV */
-static void M1_ApplyPortalEffect(void)
+/* Turns and scales all cels of this tick around a point of the screen */
+void M1_RotateAndScalePicture(int centreX, int centreY, int angle, int xScale, int yScale)
 {
     int sine;
     int cosine;
 
-    sine = UTL_Sin(iPortalAngle);
-    cosine = UTL_Cos(iPortalAngle);
-    UTL_RotateCelList(iPortalScreenX, iPortalScreenY, UTL_FixMul(iPortalXScale, cosine), UTL_FixMul(iPortalXScale, sine),
-                      UTL_FixMul(iPortalYScale, cosine), UTL_FixMul(iPortalYScale, -sine));
+    sine = UTL_Sin(angle);
+    cosine = UTL_Cos(angle);
+    UTL_RotateCelList(centreX, centreY, UTL_FixMul(xScale, cosine), UTL_FixMul(xScale, sine), UTL_FixMul(yScale, cosine),
+                      UTL_FixMul(yScale, -sine));
+}
+
+/* Gex goes through a TV */
+static void M1_ApplyPortalEffect(void)
+{
+    M1_RotateAndScalePicture(iPortalScreenX, iPortalScreenY, iPortalAngle, iPortalXScale, iPortalYScale);
     UTL_MoveCelList(iPortalOffsetX, iPortalOffsetY);
 }
 
@@ -278,6 +284,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
     int i;
 
     startVblank = WIN_GetVblanks();
+    DEV_StartTick();
     pLevData = levDataPtr;
     GXINP_ReadPads();
     if (bPlayingLoadScene == 0) {
@@ -313,6 +320,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
         M1_DrawObjectsAndTiles();
     }
     CAM_ApplyBufferedPosition();
+    DEV_RotatePicture();
     if (bPortalEffect != 0) {
         M1_ApplyPortalEffect();
     }
@@ -323,16 +331,21 @@ int M1_PlayLevel(M1Level *levDataPtr)
     if (iFreezeTime != 0 && bWorldMapMode == 0 && bGameDrawingDisabled != 0) {
         M1_PauseScreen((GXObject *)pPlayer);
     }
+    DEV_DrawTexts();
     pCelsForPause = pNextCel;
     if (bPauseAllowed == 0) {
         /* The picture stays as it is */
         pNextCel = aCels;
     }
     else {
+        DEV_StartCels();
         CEL_DrawCels();
+        DEV_EndCels();
     }
+    DEV_DrawOverlays();
     PAL_UpdateFade();
     GFX_PresentFrame();
+    DEBUG_SaveScreenshot();
     TRACE_Tick();
     GAME_WaitWhilePaused();
     if (iFreezeTime == 0) {

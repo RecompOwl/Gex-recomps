@@ -239,14 +239,14 @@ void PlatformDoit(Platform *plat)
 }
 
 /* 0x434670
-   Draws a platform. The spinning and scaling below is an unused effect (bSpinPlatforms) */
+   Draws a platform. All of them spin and change their size while the tongue button of pad 2 is held */
 void PlatformDraw(Platform *obj)
 {
     iPlatformSpinAngle += FIXED(1);
     if (iPlatformSpinAngle >= GEX_ANGLE(360)) {
         iPlatformSpinAngle -= GEX_ANGLE(360);
     }
-    if ((char)bSpinPlatforms == 0) {
+    if (abPad2Held.tongue == 0) {
         obj->gob_yScale = FIXED(1);
         obj->gob_xScale = FIXED(1);
         obj->gob_angle = 0;

@@ -70,19 +70,25 @@ static const NumberSetting aNumberSettings[] = {
 static const char *const apszBindingNames[NUM_BINDINGS] = {"up", "down", "left", "right", "a", "b",
                                                            "c",  "x",    "p",    "l",     "r"};
 
-/* Opens a file in the folder of the user for this program */
-FILE *SYS_OpenUserFile(const char *name, const char *mode)
+/* Path of a file in the folder of the user for this program */
+bool SYS_GetUserPath(const char *name, char *path, size_t size)
 {
-    char path[1100];
     char *folder;
 
     folder = SDL_GetPrefPath("", "GexDecomp");
     if (folder == NULL) {
-        return NULL;
+        return false;
     }
-    snprintf(path, sizeof(path), "%s%s", folder, name);
+    snprintf(path, size, "%s%s", folder, name);
     SDL_free(folder);
-    return fopen(path, mode);
+    return true;
+}
+
+FILE *SYS_OpenUserFile(const char *name, const char *mode)
+{
+    char path[1100];
+
+    return SYS_GetUserPath(name, path, sizeof(path)) ? fopen(path, mode) : NULL;
 }
 
 /* Call it after a file in the folder of the user has been written */

@@ -103,20 +103,14 @@ static void M1_RunPauseCode(void)
         break;
     case PCO_DEVELOPER:
         /* The functions of the developers, most of them on a second pad */
-        bDebugMessages = 1;
-        bPad2Rotates = 1;
-        bPad2ScalesGex = 1;
-        bSkewWithStart = 1;
-        bExitWithStartStop = 1;
-        bPad2GivesPowerUps = 1;
-        bPad2FreezesScroll = 1;
+        DEV_Enable();
         break;
     case PCO_KEEP_SCALE:
         /* Gex keeps his size in the next level */
         bResetPlayerScale = 0;
         break;
     case PCO_SCREENSHOTS:
-        bScreenshotsEnabled = 1;
+        DEV_EnableScreenshots();
         break;
     default:
         return;

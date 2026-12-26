@@ -751,8 +751,9 @@ extern int iBreathColour; /* 0x4A0268 */
 extern int iLevelSelectMenu; /* 0x4A026C */
 extern PadButtons abPadHeld; /* 0x4A0280 */
 extern PadButtons abPadPressed; /* 0x4A028F */
+extern PadButtons abPad2Held; /* second pad, for the functions of the developers */
+extern PadButtons abPad2Pressed;
 extern int iPadDirection; /* 0x4A02A0 */
-extern int bSpinPlatforms; /* 0x4A02A8 */
 extern uint uPadState; /* 0x4A02C8: All pad bits of this tick (before remapping): 1 left?, see RemapInputBits. Script global 11 */
 extern uint uJumpHeld; /* 0x4A02CC: Jump button held. Script global 56: the springs use it for the higher jump */
 extern int iVoiceBufferSituation; /* 0x4A02D0 */
@@ -929,15 +930,6 @@ extern CDIO_Directory *pRootDirectory;
 extern int iSaveSlot; /* 0x7C6E0: slot of the running game, -1 = none */
 extern int bSavingDisabled; /* 0x7C6E4 */
 extern int anSaveSlotRemotes[3]; /* 0x7C4E4: remotes on each tape */
-extern int bDebugMessages; /* 0x72A64 */
-extern int bSkewWithStart; /* 0x72A60 */
-extern int bPad2Rotates; /* 0x72A68: second pad: functions of the developers */
-extern int bPad2Delays; /* 0x72A6C */
-extern int bPad2ScalesGex; /* 0x72A70 */
-extern int bPad2FreezesScroll; /* 0x72A74 */
-extern int bPad2GivesPowerUps; /* 0x72A78 */
-extern int bExitWithStartStop; /* 0x72A7C */
-extern int bScreenshotsEnabled; /* 0x7A684 */
 extern int bPausePressed; /* 0x78328 */
 extern int iPlayerDrawXOffset; /* 0x781E0 */
 extern int aiSplashFiles[2]; /* 0x72C14: pictures at the start */

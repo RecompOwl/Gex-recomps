@@ -423,6 +423,7 @@ void CAM_SetupForPlayerState(GXPlayer *player)
     iCamPlayerYOffset = aiPlayerStateYOffset[state];
     iCamPlayerState = state;
     pCamPlayerPlatform = player->gob_platform;
+    DEV_SetCameraSpeed();
     iCamMode = PSF_CAM_MODE(auPlayerStateFlags[state]);
     /* Windows per camera mode */
     switch (iCamMode) {

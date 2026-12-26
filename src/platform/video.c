@@ -162,3 +162,35 @@ void VID_ShowError(const char *text)
     fprintf(stderr, "%s\n", text);
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Gex", text, pWindow);
 }
+
+/* Saves a picture as screenNN.bmp with the next free number */
+void VID_SavePicture(const uint *pixels, int width, int height)
+{
+    static int nPictures;
+    SDL_Surface *surface;
+    char name[32];
+    char path[1100];
+    FILE *file;
+
+    if (bTrace != 0) {
+        return;
+    }
+    do {
+        nPictures++;
+        snprintf(name, sizeof(name), "screen%02d.bmp", nPictures);
+        if (!SYS_GetUserPath(name, path, sizeof(path))) {
+            return;
+        }
+        file = fopen(path, "rb");
+        if (file != NULL) {
+            fclose(file);
+        }
+    } while (file != NULL);
+    surface = SDL_CreateRGBSurfaceWithFormatFrom((void *)pixels, width, height, 32, width * (int)sizeof(*pixels),
+                                                 SDL_PIXELFORMAT_RGB888);
+    if (surface != NULL) {
+        SDL_SaveBMP(surface, path);
+        SDL_FreeSurface(surface);
+        SYS_UserFilesChanged();
+    }
+}

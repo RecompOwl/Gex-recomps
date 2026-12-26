@@ -273,13 +273,11 @@ static void CEL_DrawSpan(const CelDrawing *drawing, int y, int left, int right, 
     }
 }
 
-/* The next whole number from a 16.16 number on */
-static int CEL_RoundUp(int64_t value)
-{
-    return (int)((value + 0xffff) >> 16);
-}
+/* The point in a pixel that decides whether it is drawn: its last one at the lower right. So the edges are cut off to whole
+   numbers, as in cels that are not rotated */
+#define LAST_POINT(pixel) (FIXED(pixel) + FIXED(1) - 1)
 
-/* Fills a quadrangle. The pixel (x, y) belongs to it when that point is inside, so neighbours leave no gaps */
+/* Fills a quadrangle. The pixel belongs to it when that point is inside, so neighbours leave no gaps */
 static void CEL_DrawQuad(const CelDrawing *drawing, const CelCorner *corners, uint colour, uint multipliers)
 {
     const CelCorner *from;
@@ -295,8 +293,8 @@ static void CEL_DrawQuad(const CelDrawing *drawing, const CelCorner *corners, ui
 
     top = min(min(corners[0].y, corners[1].y), min(corners[2].y, corners[3].y));
     bottom = max(max(corners[0].y, corners[1].y), max(corners[2].y, corners[3].y));
-    top = max(CEL_RoundUp(top), 0);
-    bottom = min(CEL_RoundUp(bottom), SCREEN_HEIGHT);
+    top = max(top >> 16, 0);
+    bottom = min(bottom >> 16, SCREEN_HEIGHT);
     for (y = top; y < bottom; y++) {
         bFound = false;
         left = 0;
@@ -308,16 +306,16 @@ static void CEL_DrawQuad(const CelDrawing *drawing, const CelCorner *corners, ui
                 from = to;
                 to = &corners[i];
             }
-            if (FIXED(y) < from->y || FIXED(y) >= to->y) {
+            if (LAST_POINT(y) < from->y || LAST_POINT(y) >= to->y) {
                 continue;
             }
-            edgeX = from->x + (int64_t)(FIXED(y) - from->y) * (to->x - from->x) / (to->y - from->y);
+            edgeX = from->x + (int64_t)(LAST_POINT(y) - from->y) * (to->x - from->x) / (to->y - from->y);
             left = bFound ? min(left, edgeX) : edgeX;
             right = bFound ? max(right, edgeX) : edgeX;
             bFound = true;
         }
         if (bFound) {
-            CEL_DrawSpan(drawing, y, CEL_RoundUp(left), CEL_RoundUp(right), colour, multipliers);
+            CEL_DrawSpan(drawing, y, (int)(left >> 16), (int)(right >> 16), colour, multipliers);
         }
     }
 }

@@ -3412,8 +3412,9 @@ int iBreathColour; /* 0x4A0268 */
 int iLevelSelectMenu; /* 0x4A026C */
 PadButtons abPadHeld; /* 0x4A0280 */
 PadButtons abPadPressed; /* 0x4A028F */
+PadButtons abPad2Held; /* second pad, for the functions of the developers */
+PadButtons abPad2Pressed;
 int iPadDirection; /* 0x4A02A0 */
-int bSpinPlatforms; /* 0x4A02A8 */
 uint uPadState; /* 0x4A02C8 */
 uint uJumpHeld; /* 0x4A02CC */
 int iVoiceBufferSituation; /* 0x4A02D0 */
@@ -3600,15 +3601,6 @@ CDIO_Directory *pRootDirectory = &rootDirectory;
 int iSaveSlot = -1; /* 0x7C6E0: slot of the running game, -1 = none */
 int bSavingDisabled; /* 0x7C6E4 */
 int anSaveSlotRemotes[3]; /* 0x7C4E4: remotes on each tape */
-int bDebugMessages; /* 0x72A64 */
-int bSkewWithStart; /* 0x72A60 */
-int bPad2Rotates; /* 0x72A68: second pad: functions of the developers */
-int bPad2Delays; /* 0x72A6C */
-int bPad2ScalesGex; /* 0x72A70 */
-int bPad2FreezesScroll; /* 0x72A74 */
-int bPad2GivesPowerUps; /* 0x72A78 */
-int bExitWithStartStop; /* 0x72A7C */
-int bScreenshotsEnabled; /* 0x7A684 */
 int aiSplashFiles[2] = {241, -1}; /* 0x72C14: pictures at the start */
 int iPassTitleShift; /* 0x7C23C: Gex flies higher and higher over the title */
 int anLevelSelectRows[2] = {COUNT_OF(aLevelSelectMain), COUNT_OF(aLevelSelectPlanetX)}; /* 0x735B0 */

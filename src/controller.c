@@ -1,5 +1,5 @@
 /* The buttons of the game, from the pad or from the recording of a demo. src/platform/input.c reads keyboard and gamepad.
-   The original also has functions for a second pad, for mouse, keyboard and analog pads of the 3DO (they only print that they
+   The second pad has no recording. The original also has functions for mouse, keyboard and analog pads of the 3DO (they only print that they
    are not supported), for a computer player and for idle players (never used) */
 #include "gex.h"
 
@@ -16,7 +16,7 @@ typedef struct InputRecording {
 } InputRecording;
 
 static InputRecording oRecording;
-static uint uLastBits;
+static uint auLastBits[NUM_PADS];
 
 /* Button of each entry of abPadMap and PadButtons (E_PADINDEX) */
 static const uint auPadBits[NUM_PAD_BUTTONS] = {
@@ -67,12 +67,12 @@ static uint ReadController(void)
    [OFFICIAL_ALPHA] name verified against alpha 0x8554 (also a retail tracer name)
    3DO alpha (gex_alpha) address: 0x08554
    3DO retail (LaunchMe) address: 0x09B84 */
-static uint FilterInputForJustOn(uint bits)
+static uint FilterInputForJustOn(int pad, uint bits)
 {
     uint newBits;
 
-    newBits = bits & ~uLastBits;
-    uLastBits = bits;
+    newBits = bits & ~auLastBits[pad];
+    auLastBits[pad] = bits;
     return newBits;
 }
 
@@ -138,9 +138,14 @@ void PAD_LoadDemo(int fileNo)
    3DO retail (LaunchMe) address: 0x08930 */
 void GXINP_ReadPads(void)
 {
+    uint uSecondPadState;
+
     uPadState = ReadController();
     RemapInputBits(uPadState, abPadMap, (byte *)&abPadHeld);
     iPadDirection = abPadDirection[uPadState & PADBIT_DIRECTIONS];
-    RemapInputBits(FilterInputForJustOn(uPadState), abPadMap, (byte *)&abPadPressed);
+    RemapInputBits(FilterInputForJustOn(0, uPadState), abPadMap, (byte *)&abPadPressed);
+    uSecondPadState = WIN_PollSecondPad();
+    RemapInputBits(uSecondPadState, abPadMap, (byte *)&abPad2Held);
+    RemapInputBits(FilterInputForJustOn(1, uSecondPadState), abPadMap, (byte *)&abPad2Pressed);
     uJumpHeld = (byte)abPadHeld.jump;
 }

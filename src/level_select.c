@@ -8,6 +8,11 @@
 /* Left and right move by that many rows */
 #define FAST_STEP 7
 
+/* Pad 2 moves the bar over the selected row and changes its size (pixels) */
+static int iBarTop;
+static int iBarExtraWidth;
+static int iBarExtraHeight;
+
 /* Any button starts, stop exits, up/down/left/right move. 1 = done */
 static int LevelSelectHandlePad(LevelSelectEntry *entries, int nLevels)
 {
@@ -44,6 +49,18 @@ static int LevelSelectHandlePad(LevelSelectEntry *entries, int nLevels)
             iLevelSelectRow -= nLevels;
         }
     }
+    else if (abPad2Held.up != 0) {
+        iBarTop--;
+    }
+    else if (abPad2Held.down != 0) {
+        iBarExtraHeight++;
+    }
+    else if (abPad2Held.left != 0) {
+        iBarExtraWidth--;
+    }
+    else if (abPad2Held.right != 0) {
+        iBarExtraWidth++;
+    }
     return 0;
 }
 
@@ -63,6 +80,9 @@ void GAME_ModeLevelSelect(void)
     entries = apLevelSelectLists[iLevelSelectMenu];
     /* Without the row that ends the list */
     nLevels = anLevelSelectRows[iLevelSelectMenu] - 1;
+    iBarTop = 0;
+    iBarExtraWidth = 0;
+    iBarExtraHeight = 0;
     iCameraX = 0;
     iCameraY = 0;
     iCameraXFloored = 0;
@@ -94,8 +114,8 @@ void GAME_ModeLevelSelect(void)
         if (iLevelSelectRow >= nLevels) {
             iLevelSelectRow -= nLevels;
         }
-        DrawRect(LIST_X, LIST_Y + VISIBLE_ROWS / 2 * ROW_HEIGHT - GEX_POS(1), GEX_POS(96), ROW_HEIGHT + GEX_POS(1),
-                 MAKE_RECT_COLOUR(31, 24, 0), PIXC_NORMAL);
+        DrawRect(LIST_X, LIST_Y + VISIBLE_ROWS / 2 * ROW_HEIGHT + GEX_POS(iBarTop - 1), GEX_POS(96 + iBarExtraWidth),
+                 ROW_HEIGHT + GEX_POS(1 + iBarExtraHeight), MAKE_RECT_COLOUR(31, 24, 0), PIXC_NORMAL);
         for (i = 0; i < VISIBLE_ROWS; i++) {
             TXT_DrawPrintFP(LIST_X, LIST_Y + i * ROW_HEIGHT, "%3d:%s", row, entries[row].lse_name);
             row++;

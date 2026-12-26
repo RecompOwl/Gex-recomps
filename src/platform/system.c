@@ -131,6 +131,20 @@ uint WIN_GetVblanks(void)
     return (uint)((now - uStart) * VBLANKS_PER_SECOND / SDL_GetPerformanceFrequency());
 }
 
+/* For the times on the screen of the developers. A test always sees 0 */
+uint SYS_GetMicroseconds(void)
+{
+    Uint64 now;
+    Uint64 frequency;
+
+    if (bTrace != 0) {
+        return 0;
+    }
+    now = SDL_GetPerformanceCounter();
+    frequency = SDL_GetPerformanceFrequency();
+    return (uint)(now / frequency * 1000000 + now % frequency * 1000000 / frequency);
+}
+
 void WIN_WaitUntilVblank(uint vblank)
 {
     if (bTrace != 0) {

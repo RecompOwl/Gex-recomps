@@ -1381,6 +1381,8 @@ typedef enum E_PADINDEX {
     PADI_STOP_2,
     NUM_PAD_BUTTONS
 } E_PADINDEX;
+/* The second one is only for the functions of the developers */
+#define NUM_PADS 2
 
 /* Texts of a menu: gob_currentFrameIndex tells whether the colours of the text change */
 #define MENU_SELECTED 0

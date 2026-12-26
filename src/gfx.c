@@ -82,6 +82,14 @@ void GFX_PresentFrame(void)
     iBackScreen ^= 1;
 }
 
+/* Sets a pixel of the back screen, outside of it nothing happens */
+void GFX_PutPixel(int x, int y, ushort rgb555)
+{
+    if (x >= 0 && x < SCREEN_WIDTH && y >= 0 && y < SCREEN_HEIGHT) {
+        aauScreens[iBackScreen][y * SCREEN_WIDTH + x] = rgb555;
+    }
+}
+
 /* 0x6D5E0
    Draws all cels of the list into the back screen and starts a new list
    [OFFICIAL_RETAIL] retail tracer name */

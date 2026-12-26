@@ -41,6 +41,7 @@ enum E_CHANNEL { CHN_MUSIC, CHN_VOICE, CHN_VIDEO_LEFT, CHN_VIDEO_RIGHT, CHN_SFX,
 void SYS_PumpEvents(void);
 void SYS_Wait(void);
 uint WIN_GetVblanks(void);
+uint SYS_GetMicroseconds(void);
 void WIN_WaitVblanks(uint count);
 void WIN_WaitUntilVblank(uint vblank);
 void WIN_PauseGame(void);
@@ -65,6 +66,7 @@ byte *SYS_LoadFile(const char *name, uint *pSize);
 /* settings.c */
 void SYS_LoadSettings(void);
 void SYS_SaveSettings(void);
+bool SYS_GetUserPath(const char *name, char *path, size_t size);
 FILE *SYS_OpenUserFile(const char *name, const char *mode);
 void SYS_UserFilesChanged(void);
 
@@ -79,6 +81,7 @@ void VID_SetWindowSize(int width, int height);
 void VID_RememberWindow(void);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
+void VID_SavePicture(const uint *pixels, int width, int height);
 bool VID_AskUser(const char *question);
 void VID_ShowError(const char *text);
 
@@ -88,6 +91,7 @@ void PAD_Close(void);
 void PAD_DeviceAdded(int device);
 void PAD_DeviceRemoved(int instance);
 uint WIN_PollKeyboardAndJoystick(void);
+uint WIN_PollSecondPad(void);
 
 /* audio.c */
 void AUD_Open(void);

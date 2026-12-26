@@ -1,4 +1,4 @@
-/* Keyboard and gamepad */
+/* Keyboard and gamepads */
 #include "gex.h"
 
 #include <SDL.h>
@@ -12,42 +12,70 @@ static const uint auBindingBits[NUM_BINDINGS] = {
     [BIND_L] = PADBIT_LEFT_SHIFT, [BIND_R] = PADBIT_RIGHT_SHIFT,
 };
 
-static SDL_GameController *pGamepad;
+static SDL_GameController *apGamepads[NUM_PADS];
 
-/* Takes the first gamepad that is there */
+/* Takes the first gamepads that are there */
 void PAD_Open(void)
 {
     int i;
 
-    for (i = 0; i < SDL_NumJoysticks() && pGamepad == NULL; i++) {
+    for (i = 0; i < SDL_NumJoysticks(); i++) {
         PAD_DeviceAdded(i);
     }
 }
 
 void PAD_Close(void)
 {
-    if (pGamepad != NULL) {
-        SDL_GameControllerClose(pGamepad);
-        pGamepad = NULL;
+    int pad;
+
+    for (pad = 0; pad < NUM_PADS; pad++) {
+        if (apGamepads[pad] != NULL) {
+            SDL_GameControllerClose(apGamepads[pad]);
+            apGamepads[pad] = NULL;
+        }
     }
+}
+
+/* Which pad has this number of SDL. -1 = none */
+static int PAD_Find(SDL_JoystickID instance)
+{
+    int pad;
+
+    for (pad = 0; pad < NUM_PADS; pad++) {
+        if (apGamepads[pad] != NULL &&
+            SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(apGamepads[pad])) == instance) {
+            return pad;
+        }
+    }
+    return -1;
 }
 
 void PAD_DeviceAdded(int device)
 {
-    if (pGamepad == NULL && SDL_IsGameController(device)) {
-        pGamepad = SDL_GameControllerOpen(device);
+    int pad;
+
+    /* SDL also reports the gamepads that PAD_Open has taken already */
+    if (!SDL_IsGameController(device) || PAD_Find(SDL_JoystickGetDeviceInstanceID(device)) >= 0) {
+        return;
+    }
+    for (pad = 0; pad < NUM_PADS; pad++) {
+        if (apGamepads[pad] == NULL) {
+            apGamepads[pad] = SDL_GameControllerOpen(device);
+            return;
+        }
     }
 }
 
 void PAD_DeviceRemoved(int instance)
 {
-    if (pGamepad != NULL && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pGamepad)) == instance) {
+    if (PAD_Find(instance) >= 0) {
+        /* The other one becomes the first pad */
         PAD_Close();
         PAD_Open();
     }
 }
 
-static uint PAD_Read(void)
+static uint PAD_Read(SDL_GameController *pGamepad)
 {
     uint bits;
     int x;
@@ -55,6 +83,9 @@ static uint PAD_Read(void)
     int i;
 
     bits = 0;
+    if (pGamepad == NULL) {
+        return 0;
+    }
     for (i = FIRST_PAD_BINDING; i < NUM_BINDINGS; i++) {
         if (SDL_GameControllerGetButton(pGamepad, (SDL_GameControllerButton)oSettings.set_aPadButtons[i])) {
             bits |= auBindingBits[i];
@@ -77,20 +108,12 @@ static uint PAD_Read(void)
     return bits;
 }
 
-/* Buttons (E_PADBIT) of keyboard and gamepad together */
-uint WIN_PollKeyboardAndJoystick(void)
+static uint WIN_PollKeyboard(void)
 {
     const Uint8 *keys;
     uint bits;
     int i;
 
-    if (bTrace != 0) {
-        return 0;
-    }
-    SYS_PumpEvents();
-    if (bInputActive == 0) {
-        return 0;
-    }
     bits = 0;
     keys = SDL_GetKeyboardState(NULL);
     /* Alt+Enter is not a button */
@@ -101,8 +124,48 @@ uint WIN_PollKeyboardAndJoystick(void)
             }
         }
     }
-    if (pGamepad != NULL) {
-        bits |= PAD_Read();
+    return bits;
+}
+
+/* While Tab is held the keyboard is the second pad */
+static bool WIN_IsKeyboardSecondPad(void)
+{
+    return SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB] != 0;
+}
+
+/* Buttons (E_PADBIT) of keyboard and gamepad together */
+uint WIN_PollKeyboardAndJoystick(void)
+{
+    uint bits;
+
+    if (bTrace != 0) {
+        return TRACE_GetPad(0);
+    }
+    SYS_PumpEvents();
+    if (bInputActive == 0) {
+        return 0;
+    }
+    bits = PAD_Read(apGamepads[0]);
+    if (!WIN_IsKeyboardSecondPad()) {
+        bits |= WIN_PollKeyboard();
+    }
+    return bits;
+}
+
+/* The second gamepad */
+uint WIN_PollSecondPad(void)
+{
+    uint bits;
+
+    if (bTrace != 0) {
+        return TRACE_GetPad(1);
+    }
+    if (bInputActive == 0) {
+        return 0;
+    }
+    bits = PAD_Read(apGamepads[1]);
+    if (WIN_IsKeyboardSecondPad()) {
+        bits |= WIN_PollKeyboard();
     }
     return bits;
 }

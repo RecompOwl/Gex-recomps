@@ -21,54 +21,11 @@ void M1_ReturnToMap(void)
     iGameMode = GM_PLAY_LEVEL;
 }
 
-/* 0x415C10
-   Player state machine: clears per-frame guards, starts level exits (iScriptExit*), tube suction, then
-   begin[gob_newState] or doit[gob_state]; autoscroll kills, water voice, puffs, map bounds
-   [OFFICIAL_ALPHA] name verified against alpha 0x304f8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x304F8
-   3DO retail (LaunchMe) address: 0x3DD30 */
-void PlayerDoit2(GXPlayer *player)
+/* The part of a tick that is left out while the developers let him fly */
+static void PlayerRunState(GXPlayer *player)
 {
-    int scriptExitType;
     int onScreen;
-    int mapHeight;
 
-    scriptExitType = iScriptExitType;
-    bDrawFaceShadow = 0;
-    bStandInputDone = 0;
-    bWalkGroundChecked = 0;
-    bLookupInputDone = 0;
-    bPushInputDone = 0;
-    /* Not exiting yet: take a scripted exit */
-    if (iDoorIdx <= 0 && iExitDestLevel < LV_GRAVE1) {
-        if (iScriptExitDoor > 0) {
-            iDoorIdx = iScriptExitDoor;
-            iExitDestLevel = iCurrentLevel;
-        }
-        if (iScriptExitLevel > LV_NONE) {
-            iExitDestLevel = iScriptExitLevel;
-        }
-        iScriptExitType = EXIT_NONE;
-        iExitRequest = scriptExitType;
-    }
-    /* Exit: rez out through the portal (or back to the map) */
-    if (iExitRequest > EXIT_NONE) {
-        switch (iExitRequest) {
-        case EXIT_PORTAL:
-        case EXIT_PORTAL_2:
-        case EXIT_PORTAL_3:
-            player->gob_newState = PS_RezPortal;
-            break;
-        case EXIT_TO_MAP_AT_ONCE:
-            M1_ReturnToMap();
-            break;
-        case EXIT_LEVEL_FINISHED:
-            iExitDestLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
-            player->gob_newState = PS_RezPortal;
-        }
-        iExitType = iExitRequest;
-        iExitRequest = EXIT_NONE;
-    }
     /* Sucked into a tube */
     if (bSuctionNear != 0 && bSuctionPull != 0 && (auPlayerStateFlags[player->gob_state] & PSF_NO_SUCTION) == 0) {
         player->gob_newState = PS_ShrinkToTube;
@@ -109,6 +66,59 @@ void PlayerDoit2(GXPlayer *player)
                           player->gob_flags & OB_LAYER_MASK);
         }
         iPlayerPuffTimer--;
+    }
+}
+
+/* 0x415C10
+   Player state machine: clears per-frame guards, starts level exits (iScriptExit*), tube suction, then
+   begin[gob_newState] or doit[gob_state]; autoscroll kills, water voice, puffs, map bounds
+   [OFFICIAL_ALPHA] name verified against alpha 0x304f8 (also a retail tracer name)
+   3DO alpha (gex_alpha) address: 0x304F8
+   3DO retail (LaunchMe) address: 0x3DD30 */
+void PlayerDoit2(GXPlayer *player)
+{
+    int scriptExitType;
+    int mapHeight;
+
+    scriptExitType = iScriptExitType;
+    bDrawFaceShadow = 0;
+    bStandInputDone = 0;
+    bWalkGroundChecked = 0;
+    bLookupInputDone = 0;
+    bPushInputDone = 0;
+    /* Not exiting yet: take a scripted exit */
+    if (iDoorIdx <= 0 && iExitDestLevel < LV_GRAVE1) {
+        if (iScriptExitDoor > 0) {
+            iDoorIdx = iScriptExitDoor;
+            iExitDestLevel = iCurrentLevel;
+        }
+        if (iScriptExitLevel > LV_NONE) {
+            iExitDestLevel = iScriptExitLevel;
+        }
+        iScriptExitType = EXIT_NONE;
+        iExitRequest = scriptExitType;
+    }
+    /* Exit: rez out through the portal (or back to the map) */
+    if (iExitRequest > EXIT_NONE) {
+        switch (iExitRequest) {
+        case EXIT_PORTAL:
+        case EXIT_PORTAL_2:
+        case EXIT_PORTAL_3:
+            player->gob_newState = PS_RezPortal;
+            break;
+        case EXIT_TO_MAP_AT_ONCE:
+            M1_ReturnToMap();
+            break;
+        case EXIT_LEVEL_FINISHED:
+            iExitDestLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
+            player->gob_newState = PS_RezPortal;
+        }
+        iExitType = iExitRequest;
+        iExitRequest = EXIT_NONE;
+    }
+    DEV_UpdatePlayer(player);
+    if (!DEV_FlyPlayer(player)) {
+        PlayerRunState(player);
     }
     if (player->gob_xpos < 0 || pLevData->lvl_map->rmp_width <= player->gob_xpos) {
         player->gob_xpos = pLevData->lvl_map->rmp_width - 1;
@@ -577,6 +587,7 @@ void PlayerDisplay(GXObject *playerObj)
             playerObj->gob_ypos = origY;
             playerObj->gob_pixc = origPixc;
         }
+        DEV_GivePowerUp();
         if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
             iSwirlFrame++;
             if (iSwirlFrame > 2) {
