@@ -229,7 +229,6 @@ class OptionsDialog : public wxDialog {
     std::vector<Check> checks;
     std::vector<Volume> volumes;
     wxChoice *sizeChoice;
-    wxChoice *scaleChoice;
     wxStaticText *gamepadName;
     wxButton *aBindButtons[2][NUM_BINDINGS]; /* gamepad, keyboard */
     int iListenPage; /* the page that waits for a key or a button, -1 = none */
@@ -295,7 +294,7 @@ wxPanel *OptionsDialog::AddPage(const wxString &title, wxSizer **pContent, int p
         StopListening();
         SYS_ResetSettings(page);
         ShowSettings();
-        VID_ApplySettings();
+        VID_Repaint();
         SND_ApplySettings();
     });
     sizer->Add(content, 1, wxEXPAND | wxALL, FromDIP(BORDER));
@@ -314,7 +313,7 @@ wxCheckBox *OptionsDialog::AddCheckBox(wxPanel *panel, wxSizer *sizer, const wxS
     box = new wxCheckBox(panel, wxID_ANY, label);
     box->Bind(wxEVT_CHECKBOX, [value](wxCommandEvent &event) {
         *value = event.IsChecked();
-        VID_ApplySettings();
+        VID_Repaint();
         SND_ApplySettings();
     });
     sizer->Add(box, 0, wxALL, FromDIP(BORDER / 2));
@@ -346,18 +345,9 @@ void OptionsDialog::MakeDisplayPage()
     }
     sizeChoice->SetSelection(SIZE_KEEP);
     grid->Add(sizeChoice, 1, wxEXPAND);
-    grid->Add(new wxStaticText(panel, wxID_ANY, "Picture size:"), 0, wxALIGN_CENTRE_VERTICAL);
-    scaleChoice = new wxChoice(panel, wxID_ANY);
-    scaleChoice->Append("As large as possible");
-    scaleChoice->Append("Integer scaling (2x, 3x, 4x...)");
-    scaleChoice->SetToolTip("With integer scaling all pixels have the same size. The rest of the window stays black");
-    scaleChoice->Bind(wxEVT_CHOICE, [](wxCommandEvent &event) {
-        oSettings.set_bIntegerScale = event.GetSelection();
-        VID_ApplySettings();
-    });
-    grid->Add(scaleChoice, 1, wxEXPAND);
     content->Add(grid, 0, wxEXPAND | wxALL, FromDIP(BORDER / 2));
-    AddCheckBox(panel, content, "S&mooth picture (soft edges)", &oSettings.set_bSmooth);
+    AddCheckBox(panel, content, "&Integer scaling (2x, 3x, 4x...)", &oSettings.set_bIntegerScale)
+        ->SetToolTip("All pixels have the same size. The rest of the window stays black");
 }
 
 void OptionsDialog::MakeSoundPage()
@@ -471,7 +461,6 @@ void OptionsDialog::MakeGamePage()
 /* oSettings -> what the window shows */
 void OptionsDialog::ShowSettings()
 {
-    scaleChoice->SetSelection(oSettings.set_bIntegerScale);
     for (const Check &check : checks) {
         check.box->SetValue(*check.value != 0);
     }
@@ -587,7 +576,7 @@ void OptionsDialog::OnClose(wxCommandEvent &event)
     timer.Stop();
     if (event.GetId() != wxID_OK) {
         oSettings = oOldSettings;
-        VID_ApplySettings();
+        VID_Repaint();
         SND_ApplySettings();
     }
     AUD_Pause(true);
@@ -677,6 +666,7 @@ static LRESULT CALLBACK UI_MenuProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
     case WM_ENTERMENULOOP:
         /* The game stands still while the menu is open */
         AUD_Pause(true);
+        pMenuBar->Check(CMD_INTEGER_SCALE, oSettings.set_bIntegerScale != 0);
         break;
     case WM_EXITMENULOOP:
         AUD_Pause(WIN_IsPaused());
@@ -707,6 +697,7 @@ static wxMenuBar *UI_MakeMenuBar()
     options->Append(CMD_OPTIONS + PAGE_GAME, "&Game...");
     options->AppendSeparator();
     options->Append(CMD_FULLSCREEN, "&Full screen\tF4");
+    options->AppendCheckItem(CMD_INTEGER_SCALE, "&Integer scaling");
     help = new wxMenu;
     help->Append(CMD_ABOUT, "&About Gex...");
     bar = new wxMenuBar;

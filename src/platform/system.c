@@ -67,6 +67,10 @@ void SYS_RunCommand(int command)
     case CMD_FULLSCREEN:
         VID_SetFullscreen(oSettings.set_bFullscreen == 0);
         break;
+    case CMD_INTEGER_SCALE:
+        oSettings.set_bIntegerScale = oSettings.set_bIntegerScale == 0;
+        VID_Repaint();
+        break;
     default:
         SYS_ShowWindow(command);
         break;
