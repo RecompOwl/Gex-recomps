@@ -88,6 +88,7 @@ changes are:
 - Enemies in 16 unused levels work again.
 - Screen transitions and fades run at a fixed speed instead of depending on the CPU.
 - The unused options screen has been restored.
+- Full screen has no black bars at the top and bottom; the original leaves 8 lines empty there.
 - Videos can be skipped with any key or button.
 
 ## Tests
