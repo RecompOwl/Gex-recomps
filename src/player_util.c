@@ -1256,106 +1256,111 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
     }
 }
 
+/* Spits the object in his mouth out and gives it its functions back */
+static void PlayerSpitObject(GXPlayer *player)
+{
+    GXObject *obj;
+    int spotX;
+    int spotY;
+
+    obj = pMouthObject;
+    if (obj == NULL || GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) == 0) {
+        return;
+    }
+    obj->gob_xpos = player->gob_xpos + spotX;
+    obj->gob_ypos = player->gob_ypos + spotY;
+    PlayerAimProjectile(player, obj);
+    obj->gob_doitFunc = obj->frz_doitFunc;
+    obj->gob_drawFunc = obj->frz_drawFunc;
+    obj->gob_clidFunc = obj->frz_clidFunc;
+    obj->gob_flags = obj->frz_flags;
+    CLD_AddObjectCollision(obj, obj->gob_ClidPriority, CLD_TYPE(obj->gob_flags), obj->gob_pCheckClidFunc);
+    obj->gob_flags2 |= OB2_EVENT_SPIT;
+    pMouthObject = NULL;
+    GOB_MakeSound((GXObject *)player, SFX_BREATH, SFX_FULL_VOLUME, 96);
+}
+
+/* A part of the speed for a new angle: speed * newPart / oldPart, where the parts are the sines (for y) or cosines (for x)
+   of both angles. When the old part is 0 the whole speed is in the other direction */
+static int PlayerTurnSpeed(int speed, int otherSpeed, int oldPart, int newPart)
+{
+    if (oldPart == 0) {
+        return UTL_FixMul(newPart, otherSpeed);
+    }
+    if (oldPart == FIXED(1)) {
+        return UTL_FixMul(newPart, speed);
+    }
+    if (oldPart == FIXED(-1)) {
+        return UTL_FixMul(newPart, -speed);
+    }
+    return (UTL_FixMul(newPart, speed) << 8) / FIXED8(oldPart);
+}
+
+/* The 3 shots of the electric breath fly in different directions */
+static void PlayerSpreadShot(GXObject *shot)
+{
+    int oldAngle;
+    int newAngle;
+    int oldSin;
+    int oldCos;
+    int xVel;
+    int yVel;
+
+    iBreathSpread++;
+    if (iBreathSpread > 2) {
+        iBreathSpread = 0;
+    }
+    oldAngle = shot->gob_angle;
+    newAngle = GEX_ANGLE_WRAP(oldAngle - aBreathSpread[iBreathSpread]);
+    oldSin = UTL_Sin(GEX_ANGLE_STEP(oldAngle));
+    oldCos = UTL_Cos(GEX_ANGLE_STEP(oldAngle));
+    yVel = PlayerTurnSpeed(shot->gob_yVel, shot->gob_xVel, oldSin, UTL_Sin(GEX_ANGLE_STEP(newAngle)));
+    xVel = PlayerTurnSpeed(shot->gob_xVel, shot->gob_yVel, oldCos, UTL_Cos(GEX_ANGLE_STEP(newAngle)));
+    shot->gob_angle = newAngle;
+    shot->gob_xVel = oldSin == FIXED(-1) ? -xVel : xVel;
+    shot->gob_yVel = oldCos == FIXED(-1) ? -yVel : yVel;
+}
+
+/* Shoots what the breath power-up gives, from his mouth */
+static void PlayerBreathe(GXPlayer *player, int spotX, int spotY)
+{
+    GXObject *shot;
+    int nShots;
+
+    for (nShots = iBreathElement == BE_ELECTRIC ? 3 : 1; nShots != 0; nShots--) {
+        shot = GOB_AddObject(aBreathObjectType[iBreathElement], player->gob_xpos + spotX, player->gob_ypos + spotY,
+                             pPlayerObjectLoadData);
+        if (shot == NULL) {
+            continue;
+        }
+        GOB_MakeSound((GXObject *)player, aBreathSound[iBreathElement], SFX_FULL_VOLUME, 96);
+        PlayerAimProjectile(player, shot);
+        if (iBreathElement == BE_ELECTRIC) {
+            PlayerSpreadShot(shot);
+        }
+        if (iBreathElement == BE_FOURTH) {
+            /* The fourth breath works only once */
+            bBreathReady = 0;
+            iBreathPowerUp = PU_NONE;
+        }
+    }
+}
+
 /* 0x2DFA4
    Breath button: fires the current breath (3 shots for element 1; element 3 is single use) or spits
    pMouthObject; once per state (gob_work2) */
 void PlayerBreatheOrSpit(GXPlayer *player)
 {
-    GXObject *proj;
     int spotX;
     int spotY;
-    int nShots;
-    int oldAngle;
-    int newAngle;
-    int sinOld;
-    int cosOld;
-    int sinNew;
-    int cosNew;
-    int newXVel;
-    int newYVel;
 
     if (bMouthFull != 0) {
-        /* Mouth full: spit the object, give it its functions back */
-        if (pMouthObject != NULL && GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) != 0) {
-            pMouthObject->gob_xpos = player->gob_xpos + spotX;
-            pMouthObject->gob_ypos = player->gob_ypos + spotY;
-            PlayerAimProjectile(player, pMouthObject);
-            pMouthObject->gob_doitFunc = pMouthObject->frz_doitFunc;
-            pMouthObject->gob_drawFunc = pMouthObject->frz_drawFunc;
-            pMouthObject->gob_clidFunc = pMouthObject->frz_clidFunc;
-            pMouthObject->gob_flags = pMouthObject->frz_flags;
-            CLD_AddObjectCollision(pMouthObject, pMouthObject->gob_ClidPriority, CLD_TYPE(pMouthObject->gob_flags),
-                                   pMouthObject->gob_pCheckClidFunc);
-            pMouthObject->gob_flags2 |= OB2_EVENT_SPIT;
-            pMouthObject = NULL;
-            GOB_MakeSound((GXObject *)player, SFX_BREATH, SFX_FULL_VOLUME, 96);
-        }
+        PlayerSpitObject(player);
     }
     else if (bInBonusLev == 0 && bBreathReady != 0 &&
              GOB_GetHotSpot((GXObject *)player, HS_MOUTH, 0, &spotX, &spotY) != 0) {
         if (player->gob_work2 == 0) {
-            /* Electric breath: 3 shots */
-            for (nShots = iBreathElement == BE_ELECTRIC ? 3 : 1; nShots != 0; nShots--) {
-                proj = GOB_AddObject(aBreathObjectType[iBreathElement], player->gob_xpos + spotX,
-                                     player->gob_ypos + spotY, pPlayerObjectLoadData);
-                if (proj == NULL) {
-                    continue;
-                }
-                GOB_MakeSound((GXObject *)player, aBreathSound[iBreathElement], SFX_FULL_VOLUME, 96);
-                PlayerAimProjectile(player, proj);
-                if (iBreathElement == BE_ELECTRIC) {
-                    /* Each of them in another direction */
-                    iBreathSpread++;
-                    if (iBreathSpread > 2) {
-                        iBreathSpread = 0;
-                    }
-                    oldAngle = proj->gob_angle;
-                    newAngle = GEX_ANGLE_WRAP(oldAngle - aBreathSpread[iBreathSpread]);
-                    proj->gob_angle = newAngle;
-                    /* Turn the speed by the change of angle: yVel * sin(new) / sin(old), xVel * cos(new) / cos(old) */
-                    sinOld = UTL_Sin(GEX_ANGLE_STEP(oldAngle));
-                    sinNew = UTL_Sin(GEX_ANGLE_STEP(newAngle));
-                    cosOld = UTL_Cos(GEX_ANGLE_STEP(oldAngle));
-                    cosNew = UTL_Cos(GEX_ANGLE_STEP(newAngle));
-                    if (sinOld == 0) {
-                        newYVel = UTL_FixMul(sinNew, proj->gob_xVel);
-                    }
-                    else if (sinOld == FIXED(1)) {
-                        newYVel = UTL_FixMul(sinNew, proj->gob_yVel);
-                    }
-                    else if (sinOld == FIXED(-1)) {
-                        newYVel = UTL_FixMul(sinNew, -proj->gob_yVel);
-                    }
-                    else {
-                        newYVel = (UTL_FixMul(sinNew, proj->gob_yVel) << 8) / FIXED8(sinOld);
-                    }
-                    if (cosOld == 0) {
-                        newXVel = UTL_FixMul(cosNew, proj->gob_yVel);
-                    }
-                    else if (cosOld == FIXED(1)) {
-                        newXVel = UTL_FixMul(cosNew, proj->gob_xVel);
-                    }
-                    else if (cosOld == FIXED(-1)) {
-                        newXVel = UTL_FixMul(cosNew, -proj->gob_xVel);
-                    }
-                    else {
-                        newXVel = (UTL_FixMul(cosNew, proj->gob_xVel) << 8) / FIXED8(cosOld);
-                    }
-                    if (sinOld == FIXED(-1)) {
-                        newXVel = -newXVel;
-                    }
-                    if (cosOld == FIXED(-1)) {
-                        newYVel = -newYVel;
-                    }
-                    proj->gob_xVel = newXVel;
-                    proj->gob_yVel = newYVel;
-                }
-                if (iBreathElement == BE_FOURTH) {
-                    /* The fourth breath works only once */
-                    bBreathReady = 0;
-                    iBreathPowerUp = PU_NONE;
-                }
-            }
+            PlayerBreathe(player, spotX, spotY);
         }
         player->gob_work2++;
     }

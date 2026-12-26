@@ -756,6 +756,54 @@ void InitPlayerShrinkToTube(GXPlayer *player)
     PlayerShrinkToTube(player);
 }
 
+/* Does a tube lead away from here in this direction? */
+static bool PlayerTubeGoesOn(GXPlayer *player, int dir)
+{
+    int x;
+    int y;
+
+    x = player->gob_xpos;
+    y = player->gob_ypos;
+    switch (dir) {
+    case TUBE_LEFT:
+        x -= TILE_SIZE;
+        break;
+    case TUBE_RIGHT:
+        x += TILE_SIZE;
+        break;
+    case TUBE_UP:
+        y -= TILE_SIZE;
+        break;
+    default:
+        y += TILE_SIZE;
+        break;
+    }
+    return M1_GetAttributeAt(pLevData, x, y) == TA_TUBE_LEFT + dir;
+}
+
+/* At a junction the pad decides, but not back to where he came from. junctionDir: without a tube on that side */
+static int PlayerChooseTube(GXPlayer *player, int oldDir, int junctionDir)
+{
+    int wanted;
+
+    if (abPadHeld.left != 0 && oldDir != TUBE_RIGHT) {
+        wanted = TUBE_LEFT;
+    }
+    else if (abPadHeld.right != 0 && oldDir != TUBE_LEFT) {
+        wanted = TUBE_RIGHT;
+    }
+    else if (abPadHeld.up != 0 && oldDir != TUBE_DOWN) {
+        wanted = TUBE_UP;
+    }
+    else if (abPadHeld.down != 0 && oldDir != TUBE_UP) {
+        wanted = TUBE_DOWN;
+    }
+    else {
+        return junctionDir;
+    }
+    return PlayerTubeGoesOn(player, wanted) ? wanted : junctionDir;
+}
+
 /* 0x3D788
    GoThruTube: follows tube tiles (TA_TUBE_LEFT... direction, TA_TUBE_JUNCTION_LEFT... junction chosen with the
    pad, TA_TUBE_PLAIN straight on, TA_TUBE_WALL_LEFT... direction); leaving the tube -> Falling; camera kept centred */
@@ -766,9 +814,9 @@ void PlayerGoThruTube(GXPlayer *player)
     int attr;
     uint xInTile;
     uint yInTile;
-    bool leaving;
+    bool bLeaves;
 
-    /* Camera window shrunk to the screen centre */
+    /* Gex stays in the middle of the screen */
     aCamWindowX[0] = GEX_POS(SCREEN_WIDTH / 2 - 1);
     aCamWindowX[1] = GEX_POS(SCREEN_WIDTH / 2 + 1);
     aCamWindowXMovingRight[0] = GEX_POS(SCREEN_WIDTH / 2 - 1);
@@ -778,10 +826,11 @@ void PlayerGoThruTube(GXPlayer *player)
     aCamWindowY[0] = GEX_POS(SCREEN_HEIGHT / 2 - 1);
     aCamWindowY[1] = GEX_POS(SCREEN_HEIGHT / 2 + 1);
     SND_VoicePlay(VS_SUCTION_TUBE);
-    leaving = false;
+    bLeaves = false;
     oldDir = player->gob_work1;
     dir = oldDir;
     if (player->gob_work0 == 0) {
+        /* First tick: still at the entrance */
         player->gob_work0 = 1;
     }
     else {
@@ -797,44 +846,24 @@ void PlayerGoThruTube(GXPlayer *player)
         case TA_TUBE_JUNCTION_RIGHT:
         case TA_TUBE_JUNCTION_UP:
         case TA_TUBE_JUNCTION_DOWN:
-            /* The held direction, when a tube goes on there and it is not where he came from */
-            dir = attr - TA_TUBE_JUNCTION_LEFT;
-            if (abPadHeld.left != 0 && oldDir != TUBE_RIGHT) {
-                if (M1_GetAttributeAt(pLevData, player->gob_xpos - TILE_SIZE, player->gob_ypos) == TA_TUBE_LEFT) {
-                    dir = TUBE_LEFT;
-                }
-            }
-            else if (abPadHeld.right != 0 && oldDir != TUBE_LEFT) {
-                if (M1_GetAttributeAt(pLevData, player->gob_xpos + TILE_SIZE, player->gob_ypos) == TA_TUBE_RIGHT) {
-                    dir = TUBE_RIGHT;
-                }
-            }
-            else if (abPadHeld.up != 0 && oldDir != TUBE_DOWN) {
-                if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos - TILE_SIZE) == TA_TUBE_UP) {
-                    dir = TUBE_UP;
-                }
-            }
-            else if (abPadHeld.down != 0 && oldDir != TUBE_UP) {
-                if (M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos + TILE_SIZE) == TA_TUBE_DOWN) {
-                    dir = TUBE_DOWN;
-                }
-            }
-            break;
-        case TA_TUBE_PLAIN:
-            break;
-        default:
-            GOB_MakeSound((GXObject *)player, SFX_TUBE_TURN, SFX_FULL_VOLUME, 96);
-            leaving = true;
-            player->gob_xVel = aTubeMove[dir].xVel;
-            player->gob_yVel = aTubeMove[dir].yVel;
-            player->gob_xAccl = 0;
-            player->gob_newState = PS_Falling;
+            dir = PlayerChooseTube(player, oldDir, attr - TA_TUBE_JUNCTION_LEFT);
             break;
         case TA_TUBE_WALL_LEFT:
         case TA_TUBE_WALL_RIGHT:
         case TA_TUBE_WALL_UP:
         case TA_TUBE_WALL_DOWN:
             dir = attr - TA_TUBE_WALL_LEFT;
+            break;
+        case TA_TUBE_PLAIN:
+            break;
+        default:
+            GOB_MakeSound((GXObject *)player, SFX_TUBE_TURN, SFX_FULL_VOLUME, 96);
+            bLeaves = true;
+            player->gob_xVel = aTubeMove[dir].xVel;
+            player->gob_yVel = aTubeMove[dir].yVel;
+            player->gob_xAccl = 0;
+            player->gob_newState = PS_Falling;
+            break;
         }
     }
     if (uTimer % 8 == 0) {
@@ -852,7 +881,7 @@ void PlayerGoThruTube(GXPlayer *player)
     player->gob_ypos += aTubeMove[dir].yVel;
     player->gob_xScale = aTubeMove[dir].xScale;
     player->gob_yScale = aTubeMove[dir].yScale;
-    player->gob_angle = aTubeMove[dir].angle;
+    player->gob_angle = bLeaves ? 0 : aTubeMove[dir].angle;
     if (dir == oldDir) {
         player->gob_currentFrameIndex++;
     }
@@ -860,9 +889,6 @@ void PlayerGoThruTube(GXPlayer *player)
         player->gob_currentFrameIndex = -1;
     }
     player->gob_work1 = dir;
-    if (leaving) {
-        player->gob_angle = 0;
-    }
 }
 
 /* 0x3DB74

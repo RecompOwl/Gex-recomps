@@ -126,86 +126,123 @@ void PlayerDoit2(GXPlayer *player)
     }
 }
 
+/* After the pause the breath that was chosen there starts, after a hit the last stored one comes back */
+static void PlayerStartWaitingPowerUp(void)
+{
+    if (bRestoreStoredPowerUp != 0) {
+        bRestoreStoredPowerUp = 0;
+        if (aiStoredPowerUp[0] > PU_NONE) {
+            iActivatingPowerUp = aiStoredPowerUp[0];
+            aiStoredPowerUp[0] = aiStoredPowerUp[1];
+            aiStoredPowerUp[1] = aiStoredPowerUp[2];
+            aiStoredPowerUp[2] = PU_NONE;
+            bPowerUpAnimPending = 1;
+            PlayerStartPowerUpAnim();
+        }
+    }
+    else if (bPausePressed != 0 && bGameDrawingDisabled == 0) {
+        bPausePressed = 0;
+        if (iPowerUp != iBreathPowerUp) {
+            bPowerUpAnimPending = 1;
+            iActivatingPowerUp = iPowerUp;
+            iBreathPowerUp = PU_NONE;
+            PlayerStartPowerUpAnim();
+        }
+        iPowerUp = PU_NONE;
+    }
+}
+
+/* Every 100 ticks he may say something */
+static void PlayerSpeakNowAndThen(void)
+{
+    int random;
+
+    if (nRandomVoiceTimer >= 0) {
+        nRandomVoiceTimer--;
+        return;
+    }
+    nRandomVoiceTimer = 100;
+    random = UTL_ReallyRandom(COUNT_OF(aiRandomVoiceSituation));
+    SND_VoiceAddSituation(aiRandomVoiceSituation[random]);
+}
+
+/* Runs his state. With the speed power-up a second time, but the buttons were pressed only once */
+static void PlayerRunStates(GXObject *obj)
+{
+    PlayerDoit2((GXPlayer *)obj);
+    if (bSpeedPowerUp == 0 || (auPlayerStateFlags[obj->gob_state] & PSF_SPEED_TWICE) == 0) {
+        return;
+    }
+    if (GOB_GetFrameNoFallback(obj) == NULL) {
+        obj->gob_currentFrameIndex = 0;
+    }
+    abPadPressed.left = 0;
+    abPadPressed.right = 0;
+    abPadPressed.up = 0;
+    abPadPressed.down = 0;
+    abPadPressed.jump = 0;
+    abPadPressed.tail = 0;
+    abPadPressed.tongue = 0;
+    abPadPressed.run = 0;
+    PlayerDoit2((GXPlayer *)obj);
+}
+
+static void PlayerPlaceHitbox(GXObject *obj, GXObject *hitbox, int spot)
+{
+    int spotX;
+    int spotY;
+
+    if (GOB_GetHotSpot(obj, HS_ATTACK, spot, &spotX, &spotY) != 0) {
+        if (hitbox->gob_pclo == NULL) {
+            CLD_SetObjectCollisionType(hitbox, CLD_TYPE(OB_CLD_PLAYER));
+        }
+        hitbox->gob_xpos = obj->gob_xpos + spotX;
+        hitbox->gob_ypos = obj->gob_ypos + spotY;
+    }
+}
+
+/* Two invisible objects on the hot spots 0 and 1 of the picture hit others in his place */
+static void PlayerUpdateHitboxes(GXObject *obj, GXObject *hitbox0, GXObject *hitbox1, bool bActive)
+{
+    if (bActive) {
+        PlayerPlaceHitbox(obj, hitbox0, 0);
+        PlayerPlaceHitbox(obj, hitbox1, 1);
+    }
+    else if (hitbox0->gob_pclo != NULL) {
+        CLD_SetObjectCollisionType(hitbox0, CLD_TYPE_OFF);
+        if (hitbox1->gob_pclo != NULL) {
+            CLD_SetObjectCollisionType(hitbox1, CLD_TYPE_OFF);
+        }
+    }
+}
+
 /* 0x3E390
    Once a tick: activates a waiting power-up, runs the state functions (PlayerDoit2, twice with the speed
    power-up), then puts the attack hitboxes on the hot spots of the current picture */
 void PlayerDoit(GXObject *obj)
 {
-    int random;
-    int spotX;
-    int spotY;
+    uint stateFlags;
 
     GOB_SaveOldState(obj);
     bAltHitboxActive = 0;
     bPlayerLanded = 0;
     /* Frozen: only hitboxes and camera */
     if (iFreezeTime == 0 && nHurtFreezeTimer == 0) {
-        if ((iCurrentLevel == LV_TALLY || iHealthPoints > 0) && bThrowOutBonusLev == 0) {
-            if (bRestoreStoredPowerUp == 0) {
-                if (bPausePressed != 0 && bGameDrawingDisabled == 0) {
-                    /* The pause is over: a breath chosen there starts now */
-                    bPausePressed = 0;
-                    if (iPowerUp != iBreathPowerUp) {
-                        bPowerUpAnimPending = 1;
-                        iActivatingPowerUp = iPowerUp;
-                        iBreathPowerUp = PU_NONE;
-                        PlayerStartPowerUpAnim();
-                    }
-                    iPowerUp = PU_NONE;
-                }
-            }
-            else {
-                /* After a hit: the last stored breath comes back */
-                bRestoreStoredPowerUp = 0;
-                if (aiStoredPowerUp[0] > PU_NONE) {
-                    iActivatingPowerUp = aiStoredPowerUp[0];
-                    aiStoredPowerUp[0] = aiStoredPowerUp[1];
-                    aiStoredPowerUp[1] = aiStoredPowerUp[2];
-                    aiStoredPowerUp[2] = PU_NONE;
-                    bPowerUpAnimPending = 1;
-                    PlayerStartPowerUpAnim();
-                }
-            }
+        if ((iHealthPoints <= 0 && iCurrentLevel != LV_TALLY) || bThrowOutBonusLev != 0) {
+            M1_ReturnToMap();
+        }
+        else {
+            PlayerStartWaitingPowerUp();
             if (bLaunchRequest != 0 && bLaunched == 0 && obj->gob_yVel >= 0) {
                 /* Launched by a spring or cannon */
                 bLaunched = 1;
-                if (obj->gob_state < PS_TailBounce || obj->gob_state > PS_BounceRise) {
-                    obj->gob_newState = PS_Launch;
-                }
-                else {
-                    obj->gob_newState = PS_LaunchTailBounce;
-                }
+                obj->gob_newState = obj->gob_state >= PS_TailBounce && obj->gob_state <= PS_BounceRise
+                                        ? PS_LaunchTailBounce
+                                        : PS_Launch;
             }
-            if (nRandomVoiceTimer < 0) {
-                /* Every 100 ticks a chance for a random remark */
-                nRandomVoiceTimer = 100;
-                random = UTL_ReallyRandom(7);
-                SND_VoiceAddSituation(aiRandomVoiceSituation[random]);
-            }
-            else {
-                nRandomVoiceTimer--;
-            }
-            /* Speed power-up: the state function runs a second time, without new button presses */
-            PlayerDoit2((GXPlayer *)obj);
-            if (bSpeedPowerUp != 0 && (auPlayerStateFlags[obj->gob_state] & PSF_SPEED_TWICE) != 0) {
-                if (GOB_GetFrameNoFallback(obj) == NULL) {
-                    obj->gob_currentFrameIndex = 0;
-                }
-                abPadPressed.left = 0;
-                abPadPressed.right = 0;
-                abPadPressed.up = 0;
-                abPadPressed.down = 0;
-                abPadPressed.jump = 0;
-                abPadPressed.tail = 0;
-                abPadPressed.tongue = 0;
-                abPadPressed.run = 0;
-                PlayerDoit2((GXPlayer *)obj);
-            }
+            PlayerSpeakNowAndThen();
+            PlayerRunStates(obj);
             bLaunchRequest = 0;
-        }
-        else {
-            /* No health left, or thrown out of a bonus level */
-            M1_ReturnToMap();
         }
         iLastPlayerState = obj->gob_state;
     }
@@ -216,57 +253,10 @@ void PlayerDoit(GXObject *obj)
     bSuction = 0;
     bSuctionNear = 0;
     iBounceRequest = 0;
-    bPlayerOnFaceWall = (auPlayerStateFlags[obj->gob_state] & PSF_CAM_MASK) == PSF_CAM_FACE;
-    if (bAltHitboxActive == 0) {
-        if (pAltHitbox0->gob_pclo != NULL) {
-            CLD_SetObjectCollisionType(pAltHitbox0, CLD_TYPE_OFF);
-            if (pAltHitbox1->gob_pclo != NULL) {
-                CLD_SetObjectCollisionType(pAltHitbox1, CLD_TYPE_OFF);
-            }
-        }
-    }
-    else {
-        /* Hitboxes on the hot spots 0 and 1 of the picture */
-        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
-            if (pAltHitbox0->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAltHitbox0, CLD_TYPE(OB_CLD_PLAYER));
-            }
-            pAltHitbox0->gob_xpos = obj->gob_xpos + spotX;
-            pAltHitbox0->gob_ypos = obj->gob_ypos + spotY;
-        }
-        if (GOB_GetHotSpot(obj, HS_ATTACK, 1, &spotX, &spotY) != 0) {
-            if (pAltHitbox1->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAltHitbox1, CLD_TYPE(OB_CLD_PLAYER));
-            }
-            pAltHitbox1->gob_xpos = obj->gob_xpos + spotX;
-            pAltHitbox1->gob_ypos = obj->gob_ypos + spotY;
-        }
-    }
-    if ((auPlayerStateFlags[obj->gob_state] & PSF_ATTACK_BOXES) == 0) {
-        if (pAttackHitbox0->gob_pclo != NULL) {
-            CLD_SetObjectCollisionType(pAttackHitbox0, CLD_TYPE_OFF);
-            if (pAttackHitbox1->gob_pclo != NULL) {
-                CLD_SetObjectCollisionType(pAttackHitbox1, CLD_TYPE_OFF);
-            }
-        }
-    }
-    else {
-        /* States that hit (PSF_ATTACK_BOXES): same for the attack hitboxes */
-        if (GOB_GetHotSpot(obj, HS_ATTACK, 0, &spotX, &spotY) != 0) {
-            if (pAttackHitbox0->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAttackHitbox0, CLD_TYPE(OB_CLD_PLAYER));
-            }
-            pAttackHitbox0->gob_xpos = obj->gob_xpos + spotX;
-            pAttackHitbox0->gob_ypos = obj->gob_ypos + spotY;
-        }
-        if (GOB_GetHotSpot(obj, HS_ATTACK, 1, &spotX, &spotY) != 0) {
-            if (pAttackHitbox1->gob_pclo == NULL) {
-                CLD_SetObjectCollisionType(pAttackHitbox1, CLD_TYPE(OB_CLD_PLAYER));
-            }
-            pAttackHitbox1->gob_xpos = obj->gob_xpos + spotX;
-            pAttackHitbox1->gob_ypos = obj->gob_ypos + spotY;
-        }
-    }
+    stateFlags = auPlayerStateFlags[obj->gob_state];
+    bPlayerOnFaceWall = (stateFlags & PSF_CAM_MASK) == PSF_CAM_FACE;
+    PlayerUpdateHitboxes(obj, pAltHitbox0, pAltHitbox1, bAltHitboxActive != 0);
+    PlayerUpdateHitboxes(obj, pAttackHitbox0, pAttackHitbox1, (stateFlags & PSF_ATTACK_BOXES) != 0);
     CAM_SetupForPlayerState((GXPlayer *)obj);
     GOB_ResetPlatformHit((GXObject *)obj);
 }
@@ -946,6 +936,49 @@ void AltHitboxClid(GXObject *obj, CollideInfo *clid)
 {
 }
 
+/* The tail hits an object while Gex bounces down on it. True = he bounces off again */
+static bool PlayerBouncesOffObject(GXPlayer *player, GXObject *obj, CollideInfo *clid)
+{
+    GXObFrame *frame;
+    GXObFrame *oldFrame;
+    uint area;
+    int top;
+    int oldTop;
+
+    area = HIT_AREA_TYPE(obj->gob_phaClid);
+    if (area == HA_VULNERABLE_NO_BOUNCE || area == HA_ATTACK_NO_BOUNCE || area == HA_BODY_NO_BOUNCE) {
+        return false;
+    }
+    frame = GOB_GetFrame(obj);
+    oldFrame = GOB_GetOldFrame(obj);
+    if (frame == NULL || oldFrame == NULL) {
+        return false;
+    }
+    switch (obj->gob_flags & OB_CLDTYPE_MASK) {
+    case OB_CLD_PLATFORM:
+        /* Only if the platform came down through his upper edge in this tick */
+        top = clid->cld_g.fi_top;
+        return ((frame->gxfrm_left | oldFrame->gxfrm_left) & FRM_HAS_CONTOUR) == 0 && top <= obj->gob_ypos &&
+               obj->gob_yold < top;
+    case OB_CLD_OBJECT_PLAT:
+    case OB_CLD_OBJECT:
+        /* Script objects: always */
+        return (frame->gxfrm_left & FRM_HAS_CONTOUR) == 0;
+    default:
+        /* Others: only if Gex came down through their upper edge in this tick */
+        if ((obj->gob_flags & OB_FLIPY) == 0) {
+            top = frame->gxfrm_top;
+            oldTop = oldFrame->gxfrm_top;
+        }
+        else {
+            top = -frame->gxfrm_bottom;
+            oldTop = -oldFrame->gxfrm_bottom;
+        }
+        return obj->gob_ypos + GEX_POS_PIXEL(top) * obj->gob_yScale <= player->gob_ypos &&
+               player->gob_yold < obj->gob_yold + GEX_POS_PIXEL(oldTop) * obj->gob_yScale;
+    }
+}
+
 /* 0x408AC
    Player collision handler (object type 1): the mouth hitbox (type 3) catches edible objects (OB_EDIBLE); in
    BounceFall the body landing on top of a solid object bounces off it (TailBounce) */
@@ -953,90 +986,30 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
 {
     GXObject *obj;
     uint ownArea;
-    uint otherArea;
-    E_OB type;
-    GXObFrame *frame;
-    GXObFrame *oldFrame;
-    int top;
-    int oldTop;
 
     /* cld_small = 0: only the frame boxes overlap, no hit areas touch */
-    if (clid->cld_small != 0) {
-        /* obj = the object Gex collided with. Which of Gex's hit areas was touched? */
-        obj = player->gob_pgobClidWith;
-        ownArea = HIT_AREA_TYPE(player->gob_phaClid);
-        if (ownArea == HA_MOUTH) {
-            /* Mouth: catch the object if the mouth is empty and Gex can eat it (OB_EDIBLE) */
-            if (pEatenObject == NULL && (obj->gob_flags & OB_EDIBLE) != 0) {
-                pEatenObject = obj;
-                GOB_PutObjectInfrontOfObject(obj, (GXObject *)player);
-                /* Hold it at the tongue tip */
-                PlayerHoldEatenObject(player);
-            }
+    if (clid->cld_small == 0) {
+        return;
+    }
+    obj = player->gob_pgobClidWith;
+    ownArea = HIT_AREA_TYPE(player->gob_phaClid);
+    if (ownArea == HA_MOUTH) {
+        /* Catches the object if the mouth is empty and Gex can eat it. Then it hangs on the tip of the tongue */
+        if (pEatenObject == NULL && (obj->gob_flags & OB_EDIBLE) != 0) {
+            pEatenObject = obj;
+            GOB_PutObjectInfrontOfObject(obj, (GXObject *)player);
+            PlayerHoldEatenObject(player);
         }
-        else if (ownArea == HA_ATTACK && player->gob_state == PS_BounceFall) {
-            /* The tail: only matters in BounceFall */
-            otherArea = HIT_AREA_TYPE(obj->gob_phaClid);
-            if (otherArea != HA_VULNERABLE_NO_BOUNCE && otherArea != HA_ATTACK_NO_BOUNCE &&
-                otherArea != HA_BODY_NO_BOUNCE) {
-                type = obj->gob_flags & OB_CLDTYPE_MASK;
-                frame = GOB_GetFrame(obj);
-                oldFrame = GOB_GetOldFrame(obj);
-                if (oldFrame != NULL && frame != NULL) {
-                    if (type == OB_CLD_PLATFORM || type == OB_CLD_OBJECT_PLAT || type == OB_CLD_OBJECT) {
-                        if ((frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
-                            if (type == OB_CLD_PLATFORM) {
-                                /* Platform: bounce only if the object came down through Gex's top edge this
-                                   frame */
-                                top = clid->cld_g.fi_top;
-                                if (oldFrame == NULL) {
-                                    /* Never reached: oldFrame was checked above */
-                                    oldTop = top - GEX_POS(16);
-                                }
-                                else {
-                                    oldTop = top;
-                                    if ((oldFrame->gxfrm_left & FRM_HAS_CONTOUR) != 0) {
-                                        return;
-                                    }
-                                }
-                                if (top <= obj->gob_ypos && obj->gob_yold < oldTop) {
-                                    bBouncedOffObject = 1;
-                                    player->gob_newState = PS_TailBounce;
-                                    EFECT_AddWhackBetween((GXObject *)player, clid);
-                                    /* Rest the object on Gex's top edge */
-                                    obj->gob_platHitType = PHT_ON_TOP;
-                                    obj->gob_topEdge = top;
-                                    obj->gob_ypos = top;
-                                }
-                            }
-                            else {
-                                /* Script objects: always bounce */
-                                EFECT_AddWhackBetween((GXObject *)player, clid);
-                                bBouncedOffObject = 1;
-                                player->gob_newState = PS_TailBounce;
-                            }
-                        }
-                    }
-                    else {
-                        /* Others: top edge of the object, now and last frame (flipped: -bottom) */
-                        if ((obj->gob_flags & OB_FLIPY) == 0) {
-                            top = frame->gxfrm_top;
-                            oldTop = oldFrame->gxfrm_top;
-                        }
-                        else {
-                            top = -frame->gxfrm_bottom;
-                            oldTop = -oldFrame->gxfrm_bottom;
-                        }
-                        /* Bounce only if Gex came down through that top edge this frame */
-                        if (obj->gob_ypos + GEX_POS_PIXEL(top) * obj->gob_yScale <= player->gob_ypos &&
-                            player->gob_yold < obj->gob_yold + GEX_POS_PIXEL(oldTop) * obj->gob_yScale) {
-                            bBouncedOffObject = 1;
-                            player->gob_newState = PS_TailBounce;
-                            EFECT_AddWhackBetween((GXObject *)player, clid);
-                        }
-                    }
-                }
-            }
+    }
+    else if (ownArea == HA_ATTACK && player->gob_state == PS_BounceFall && PlayerBouncesOffObject(player, obj, clid)) {
+        bBouncedOffObject = 1;
+        player->gob_newState = PS_TailBounce;
+        EFECT_AddWhackBetween((GXObject *)player, clid);
+        if ((obj->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLATFORM) {
+            /* The platform stays on his upper edge */
+            obj->gob_platHitType = PHT_ON_TOP;
+            obj->gob_topEdge = clid->cld_g.fi_top;
+            obj->gob_ypos = clid->cld_g.fi_top;
         }
     }
 }

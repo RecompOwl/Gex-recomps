@@ -29,90 +29,110 @@ void TallyInit(Tally *obj, int bRemoved)
     pPlayer->gob_flags |= OB_FLIPX;
 }
 
+/* Next step: the power-ups. firstCount: start of tal_count there */
+static void TallyFinishHealth(Tally *obj, int firstCount)
+{
+    obj->tal_step = TLS_POWERUPS;
+    obj->tal_points = 0;
+    obj->tal_count = firstCount;
+}
+
+/* One health point: 250 points, then doubled for each one left. After a boss 25000 once */
+static void TallyCountHealth(Tally *obj, bool bBoss)
+{
+    if (obj->tal_count == 0) {
+        TallyFinishHealth(obj, COUNT_OF(aiStoredPowerUp) - 1);
+        return;
+    }
+    if (bBoss) {
+        obj->tal_points = 25000;
+    }
+    else {
+        obj->tal_points = obj->tal_points == 0 ? 250 : obj->tal_points * 2;
+    }
+    GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+    SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
+    obj->gob_xpos += GEX_POS(14);
+    TallyPrintNumber(TALLY_TEXT_HEALTH, obj->tal_points);
+    if (bBoss) {
+        TallyFinishHealth(obj, 0);
+    }
+    else {
+        iHealthPoints--;
+        obj->tal_count--;
+    }
+}
+
+/* After a boss: one life for each health point left */
+static void TallyCountLives(Tally *obj)
+{
+    if (obj->tal_count == iHealthPoints) {
+        obj->tal_step = TLS_GEX_REACTS;
+        return;
+    }
+    nLives++;
+    obj->tal_count++;
+    SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
+    TallyPrintNumber(TALLY_TEXT_LIVES, obj->tal_count);
+}
+
+/* Points for the stored power-ups (all together, only once), then for each extra paw: 2000, doubled up to 8000, which then
+   goes to the text below */
+static void TallyCountPowerUps(Tally *obj)
+{
+    int line;
+    bool bHasBonus;
+
+    bHasBonus = false;
+    for (; obj->tal_count >= 0; obj->tal_count--) {
+        if (aiStoredPowerUp[obj->tal_count] > PU_NONE) {
+            bHasBonus = true;
+        }
+    }
+    if (!bHasBonus && nPawContainers > 3) {
+        nPawContainers--;
+        bHasBonus = true;
+    }
+    if (!bHasBonus) {
+        obj->tal_step = TLS_GEX_REACTS;
+        obj->gob_xpos = GEX_POS(100);
+        obj->gob_ypos = iTallyGexY;
+        obj->tal_unused4 = 0;
+        return;
+    }
+    line = TALLY_TEXT_LIVES;
+    if (obj->tal_points < 8000) {
+        line = TALLY_TEXT_POWERUPS;
+        obj->tal_points = obj->tal_points == 0 ? 2000 : obj->tal_points * 2;
+    }
+    GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+    SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
+    TallyPrintNumber(line, obj->tal_points);
+    obj->gob_xpos -= GEX_POS(14);
+}
+
 /* 0x5B37C
    Type 256 doit: the tally after a level, one step every 12 ticks */
 void TallyDoit(Tally *obj)
 {
     bool bBoss;
-    bool bHasBonus;
-    int line;
 
-    bBoss = (aLevelInfo[iPrevLevel].flags & LVF_BOSS) != 0;
     if (FIXED_INT(obj->tal_delay) == 0) {
         obj->tal_delay += iTallyStepSpeed;
         return;
     }
+    bBoss = (aLevelInfo[iPrevLevel].flags & LVF_BOSS) != 0;
     switch (obj->tal_step) {
     case TLS_HEALTH:
-        if (obj->tal_count == 0) {
-            obj->tal_step = TLS_POWERUPS;
-            obj->tal_points = 0;
-            obj->tal_count = 2;
-            break;
-        }
-        if (bBoss) {
-            /* Boss level: 25000 once */
-            obj->tal_points = 25000;
-        }
-        else {
-            /* Health points: 250, then doubled for each one left */
-            obj->tal_points = obj->tal_points == 0 ? 250 : obj->tal_points * 2;
-        }
-        GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
-        SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
-        obj->gob_xpos += GEX_POS(14);
-        TallyPrintNumber(TALLY_TEXT_HEALTH, obj->tal_points);
-        if (bBoss) {
-            obj->tal_step = TLS_POWERUPS;
-            obj->tal_points = 0;
-            obj->tal_count = 0;
-        }
-        else {
-            iHealthPoints--;
-            obj->tal_count--;
-        }
+        TallyCountHealth(obj, bBoss);
         break;
     case TLS_POWERUPS:
         if (bBoss) {
-            /* Boss level: one life for each health point left */
-            if (obj->tal_count == iHealthPoints) {
-                obj->tal_step = TLS_GEX_REACTS;
-                break;
-            }
-            nLives++;
-            obj->tal_count++;
-            SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
-            TallyPrintNumber(TALLY_TEXT_LIVES, obj->tal_count);
-            break;
+            TallyCountLives(obj);
         }
-        /* Stored power-ups (all together, only once), then the extra paws one by one */
-        bHasBonus = false;
-        for (; obj->tal_count >= 0; obj->tal_count--) {
-            if (aiStoredPowerUp[obj->tal_count] > PU_NONE) {
-                bHasBonus = true;
-            }
+        else {
+            TallyCountPowerUps(obj);
         }
-        if (!bHasBonus && nPawContainers > 3) {
-            nPawContainers--;
-            bHasBonus = true;
-        }
-        if (!bHasBonus) {
-            obj->tal_step = TLS_GEX_REACTS;
-            obj->gob_xpos = GEX_POS(100);
-            obj->gob_ypos = iTallyGexY;
-            obj->tal_unused4 = 0;
-            break;
-        }
-        /* 2000, doubled up to 8000, which then goes to the text below */
-        line = TALLY_TEXT_LIVES;
-        if (obj->tal_points < 8000) {
-            line = TALLY_TEXT_POWERUPS;
-            obj->tal_points = obj->tal_points == 0 ? 2000 : obj->tal_points * 2;
-        }
-        GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
-        SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
-        TallyPrintNumber(line, obj->tal_points);
-        obj->gob_xpos -= GEX_POS(14);
         break;
     case TLS_GEX_REACTS:
         pPlayer->gob_newState = PS_OldMan;
@@ -130,6 +150,7 @@ void TallyDoit(Tally *obj)
             iGameMode = GM_PLAY_LEVEL;
             eExitTransition = ET_FADE;
         }
+        break;
     }
     obj->tal_delay = 0;
 }

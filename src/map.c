@@ -1441,8 +1441,9 @@ void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId)
         case 2:
             pathId = tv->mtv_pathUp;
             break;
-        case 3:
+        default:
             pathId = tv->mtv_pathDown;
+            break;
         }
         if (pathId > 0) {
             found = (MapNode *)GOB_FindByTypeAndId(OBT_MAP_NODE, pathId);

@@ -17,7 +17,7 @@ static const CrawlCorner aCrawlCorners[16] = {
 /* Another object is in the way: Gex climbs onto it */
 static bool PlayerCrawlOntoObject(GXPlayer *player, const Direction *head)
 {
-    E_PLATSIDE side;
+    int side;
 
     if (head->y > 0) {
         return false;
