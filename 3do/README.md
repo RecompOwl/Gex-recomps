@@ -1,15 +1,11 @@
-# Gex decompilation
+# Gex, 3DO version
 
 A decompilation of the 3DO version of Gex, made into a cross-platform port based on SDL2. It runs on Windows, Linux and in
 web browsers.
 
 No game files are included. You need an image of your own 3DO disc to play.
 
-| Branch | Content |
-|---|---|
-| `3DO` | cross-platform port of the 3DO version |
-| `main`, `sdl` | cross-platform port of the Windows 95 version (GOG release) |
-| `pure` | reference decompilation of the original Windows executable, including its bugs |
+The port of the Windows 95 version (GOG release) is in [`pc`](../pc).
 
 ## Building
 

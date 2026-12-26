@@ -1,10 +1,10 @@
-# Gex decompilation
+# Gex, reference decompilation
 
 C source of the Windows 95 version of Gex (the exe of the GOG release), as a reference for modders.
 It comes from the Ghidra project of the GexTrainer mod and builds into a program that runs with the
 original data files.
 
-The `pure` branch holds only what is in the original exe: no fixes, no features. Bugs of the game are
+This directory holds only what is in the original exe: no fixes, no features. Bugs of the game are
 kept and marked with a comment.
 
 ## Building

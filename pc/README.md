@@ -1,14 +1,12 @@
-# Gex Recompilations
+# Gex, PC version
 
 A decompilation of the Windows 95 version of Gex (GOG release), and a cross-platform port based on SDL2. It runs on Windows,
 Linux and in web browsers.
 
 No game files are included. You need your own copy of the game to play.
 
-| Branch | Content |
-|---|---|
-| `main`, `sdl` | cross-platform port based on SDL2, with crash fixes |
-| `pure` | reference decompilation of the original Windows executable, including its bugs |
+The 3DO version is in [`3do`](../3do), the reference decompilation of the original executable, including its bugs, in
+[`pure`](../pure).
 
 ## Building
 
