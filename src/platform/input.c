@@ -137,25 +137,35 @@ bool PAD_BindPressed(int binding)
     return true;
 }
 
+/* Colours of the buttons on the controllers, 0xRRGGBB */
+#define XBOX_GREEN 0x30d030
+#define XBOX_RED 0xf83020
+#define XBOX_BLUE 0x2880ff
+#define XBOX_YELLOW 0xffd010
+/* The other buttons have white or grey signs */
+#define BUTTON_GREY 0xd0d0d8
+
 /* What is written on the buttons of the controllers. SDL names all of them like those of the Xbox */
 typedef struct ButtonName {
     int bna_button; /* SDL_GameControllerButton */
     const char *bna_xbox;
+    uint bna_xboxColour;
     const char *bna_playStation;
     const char *bna_playStationInGame; /* The font of the game has the four shapes instead of % ^ $ # */
+    uint bna_playStationColour; /* The shapes in the font have the right colours already */
 } ButtonName;
 
 static const ButtonName aButtonNames[] = {
-    {SDL_CONTROLLER_BUTTON_A, "A", "Cross", "%"},
-    {SDL_CONTROLLER_BUTTON_B, "B", "Circle", "^"},
-    {SDL_CONTROLLER_BUTTON_X, "X", "Square", "$"},
-    {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle", "#"},
-    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1", "L1"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1", "R1"},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", "L3", "L3"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", "R3", "R3"},
-    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share", "Share"},
-    {SDL_CONTROLLER_BUTTON_START, "Start", "Options", "Options"},
+    {SDL_CONTROLLER_BUTTON_A, "A", XBOX_GREEN, "Cross", "%", TEXT_COLOUR_NORMAL},
+    {SDL_CONTROLLER_BUTTON_B, "B", XBOX_RED, "Circle", "^", TEXT_COLOUR_NORMAL},
+    {SDL_CONTROLLER_BUTTON_X, "X", XBOX_BLUE, "Square", "$", TEXT_COLOUR_NORMAL},
+    {SDL_CONTROLLER_BUTTON_Y, "Y", XBOX_YELLOW, "Triangle", "#", TEXT_COLOUR_NORMAL},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", BUTTON_GREY, "L1", "L1", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", BUTTON_GREY, "R1", "R1", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", BUTTON_GREY, "L3", "L3", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", BUTTON_GREY, "R3", "R3", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", BUTTON_GREY, "Share", "Share", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_START, "Start", BUTTON_GREY, "Options", "Options", BUTTON_GREY},
 };
 
 static const ButtonName *PAD_FindButtonName(int button)
@@ -232,6 +242,21 @@ char *PAD_GetBindingName(int binding)
     /* SDL writes its names of buttons with small letters */
     aszNames[binding][0] = (char)toupper((byte)aszNames[binding][0]);
     return aszNames[binding];
+}
+
+/* The colour of this name: that of the button, keys have the one of the font */
+uint PAD_GetBindingColour(int binding)
+{
+    const ButtonName *entry;
+
+    if (!bGamepadUsed) {
+        return TEXT_COLOUR_NORMAL;
+    }
+    entry = PAD_FindButtonName(oSettings.set_aPadButtons[binding]);
+    if (entry == NULL) {
+        return BUTTON_GREY;
+    }
+    return oSettings.set_eButtonLayout == LAYOUT_PLAYSTATION ? entry->bna_playStationColour : entry->bna_xboxColour;
 }
 
 static uint PAD_Read(void)

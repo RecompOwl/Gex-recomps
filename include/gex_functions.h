@@ -81,7 +81,7 @@ void SaveScreenItemInit(GXObject *obj, int bRemoved);
 void SaveScreenItemDoit(GXObject *obj);
 void SaveScreenItemDraw(GXObject *obj);
 void MNU_AdvanceTextColor(int amount);
-void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text, MenuItem *obj);
+void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text, MenuItem *obj, uint colour);
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
 MenuItem *MNU_FindItem(int id);
 void SaveScreenPanelInit(GXObject *obj, int bRemoved);
@@ -94,6 +94,7 @@ void MNU_DrawTextObject(MenuItem *obj);
 
 /* options.c */
 void OptionsScreenInit(OptionsScreen *obj, int bRemoved);
+uint OptionsGetButtonColour(const MenuItem *item);
 void OptionsScreenDoit(OptionsScreen *obj);
 void OptionsSelectItem(OptionsScreen *obj, int id);
 void OptionsPickGexAnim(OptionsScreen *obj);

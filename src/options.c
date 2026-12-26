@@ -120,6 +120,15 @@ static int OptionsGetBinding(int id)
     }
 }
 
+/* The colour of the name of the button */
+uint OptionsGetButtonColour(const MenuItem *item)
+{
+    int binding;
+
+    binding = OptionsGetBinding(item->mi_id);
+    return binding >= 0 ? PAD_GetBindingColour(binding) : TEXT_COLOUR_NORMAL;
+}
+
 /* Shows the key or the button of the gamepad behind each action */
 static void OptionsShowButtons(void)
 {
@@ -322,5 +331,6 @@ void OptionsScreenDraw(OptionsScreen *obj)
     if (FIXED_INT(anim->frame) > anim->lastFrame) {
         anim->frame = 0;
     }
-    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, FONT_LARGE, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL);
+    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, FONT_LARGE, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL,
+                             TEXT_COLOUR_NORMAL);
 }

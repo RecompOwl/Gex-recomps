@@ -1023,7 +1023,7 @@ byte *SCRIPT_PutLinkField(byte *script, GXObject *obj)
 byte *SCRIPT_PrintWithFont(byte *script, GXObject *obj)
 {
     TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, *script, 0, OBT_SCENERY, -1,
-                             obj->mb_text != NULL ? obj->mb_text : "", (MenuItem *)obj);
+                             obj->mb_text != NULL ? obj->mb_text : "", (MenuItem *)obj, TEXT_COLOUR_NORMAL);
     return script + 2;
 }
 
@@ -1085,7 +1085,7 @@ byte *SCRIPT_PrintNumWithFont(byte *script, GXObject *obj)
     text[1] = tens != 0 || text[0] != ' ' ? tens + '0' : ' ';
     text[2] = iScriptFuncValue % 10 + '0';
     text[3] = '\0';
-    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, script[0], 0, OBT_SCENERY, -1, text, (MenuItem *)obj);
+    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, script[0], 0, OBT_SCENERY, -1, text, (MenuItem *)obj, TEXT_COLOUR_NORMAL);
     return script + 1;
 }
 

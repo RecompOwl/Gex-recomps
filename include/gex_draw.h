@@ -61,6 +61,8 @@
 #define PLUT_IS_16 0
 #define PLUT_IS_256 1
 #define PLUT_KIND(plut) ((byte)(plut)[-PLUT_HEADER])
+/* TXT_DrawObjectFontString: the letters keep their own colours. Else 0xRRGGBB */
+#define TEXT_COLOUR_NORMAL 0
 /* End of a list of colours */
 #define COLOUR_LIST_END 0xffff
 

@@ -118,6 +118,7 @@ void KEY_Pressed(int key, int scancode);
 void PAD_ButtonPressed(int button);
 bool PAD_BindPressed(int binding);
 char *PAD_GetBindingName(int binding);
+uint PAD_GetBindingColour(int binding);
 uint WIN_PollKeyboardAndJoystick(void);
 
 bool PAD_CanBindKey(int scancode);
