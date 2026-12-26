@@ -62,12 +62,16 @@ static const NumberSetting aNumberSettings[] = {
 static const char *const apszBindingNames[NUM_BINDINGS] = {"up",   "down", "left", "right",
                                                            "jump", "whip", "lash", "run"};
 
+/* A test does not touch the settings of the user */
 static FILE *SYS_OpenSettings(const char *mode)
 {
     char path[1100];
     char *folder;
     FILE *file;
 
+    if (bTrace != 0) {
+        return NULL;
+    }
     folder = SDL_GetPrefPath("", "GexDecomp");
     if (folder == NULL) {
         return NULL;
