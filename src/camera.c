@@ -139,13 +139,12 @@ void AutoscrollTriggerDoit(AutoscrollTrigger *obj)
 
 /* 0x28EC0
    Takes back the shake: camera = position without shake */
-int CAM_ApplyBufferedPosition(void)
+void CAM_ApplyBufferedPosition(void)
 {
     iCameraX = iBufferedCameraX;
     iCameraY = iBufferedCameraY;
     iCameraShakeX = 0;
     iCameraShakeY = 0;
-    return 0;
 }
 
 /* Writes value into a history of nEntries (a power of 2) values and keeps their sum */

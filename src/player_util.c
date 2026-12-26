@@ -898,16 +898,48 @@ void PlayerFollowClimbObject(GXPlayer *player)
     }
 }
 
-/* 0x2D19C
-   Climbable object collision (side 0 left, 1 right, 2 bottom): with the matching direction held Gex sticks to
-   it -> PlatAirToSideCrawl */
-void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side)
+/* Holds on to the left or right side of the object */
+static void PlayerGrabObjectSide(GXObject *plat, CollideInfo *clid, bool bLeftSide)
+{
+    pClimbObject = plat;
+    PlayerFollowClimbObject(pPlayer);
+    if (bLeftSide) {
+        pPlayer->gob_flags |= OB_FLIPX;
+        pPlayer->gob_xpos = clid->cld_g.fi_left;
+    }
+    else {
+        pPlayer->gob_flags &= ~OB_FLIPX;
+        pPlayer->gob_xpos = clid->cld_g.fi_right;
+    }
+    InitPlayerPlatAirToSideCrawl(pPlayer);
+}
+
+/* Holds on to the bottom, at least 24 pixels from both ends if there is room */
+static void PlayerGrabObjectBottom(GXObject *plat, CollideInfo *clid)
 {
     int tooFarLeft;
-    int x;
     int tooFarRight;
-    char held;
 
+    pClimbObject = plat;
+    PlayerFollowClimbObject(pPlayer);
+    pPlayer->gob_angle = (pPlayer->gob_flags & OB_FLIPX) == 0 ? GEX_ANGLE(90) : GEX_ANGLE(270);
+    pPlayer->gob_ypos = clid->cld_g.fi_bottom;
+    tooFarLeft = clid->cld_g.fi_left + GEX_POS(24) - pPlayer->gob_xpos;
+    tooFarRight = pPlayer->gob_xpos - (clid->cld_g.fi_right - GEX_POS(24));
+    if (tooFarLeft > 0 && tooFarRight <= 0) {
+        pPlayer->gob_xpos += tooFarLeft + GEX_POS(1);
+    }
+    else if (tooFarRight > 0 && tooFarLeft <= 0) {
+        pPlayer->gob_xpos -= tooFarRight + GEX_POS(1);
+    }
+    InitPlayerPlatAirToSideCrawl(pPlayer);
+}
+
+/* 0x2D19C
+   Climbable object collision (side: PLS_LEFT, PLS_RIGHT or PLS_BOTTOM): with the matching direction held Gex sticks to
+   it -> PlatAirToSideCrawl */
+void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, E_PLATSIDE side)
+{
     if ((auPlayerStateFlags[pPlayer->gob_state] & PSF_CAN_GRAB_CLIMB) == 0 || bScriptNoCrawl != 0) {
         return;
     }
@@ -922,53 +954,26 @@ void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side)
     case PS_PlatSideOutside90TransBackward:
         return;
     }
-    if (side != 2) {
-        held = abPadHeld.left;
-        if (side == 1) {
-            held = abPadHeld.right;
+    /* He must press towards the object */
+    switch (side) {
+    case PLS_LEFT:
+        if (abPadHeld.right != 0) {
+            PlayerGrabObjectSide(plat, clid, true);
         }
-        if (held == 0) {
-            return;
+        break;
+    case PLS_RIGHT:
+        if (abPadHeld.left != 0) {
+            PlayerGrabObjectSide(plat, clid, false);
         }
-        pClimbObject = plat;
-        PlayerFollowClimbObject(pPlayer);
-        if (side != 1) {
-            pPlayer->gob_flags &= ~OB_FLIPX;
-            x = clid->cld_g.fi_right;
+        break;
+    case PLS_BOTTOM:
+        if (abPadHeld.up != 0) {
+            PlayerGrabObjectBottom(plat, clid);
         }
-        else {
-            pPlayer->gob_flags |= OB_FLIPX;
-            x = clid->cld_g.fi_left;
-        }
-        pPlayer->gob_xpos = x;
-        InitPlayerPlatAirToSideCrawl(pPlayer);
-        return;
+        break;
+    default:
+        break;
     }
-    if (abPadHeld.up == 0) {
-        return;
-    }
-    pClimbObject = plat;
-    PlayerFollowClimbObject(pPlayer);
-    pPlayer->gob_angle = (pPlayer->gob_flags & OB_FLIPX) == 0 ? GEX_ANGLE(90) : GEX_ANGLE(270);
-    pPlayer->gob_ypos = clid->cld_g.fi_bottom;
-    x = pPlayer->gob_xpos;
-    tooFarLeft = clid->cld_g.fi_left - x + GEX_POS(24);
-    tooFarRight = x - clid->cld_g.fi_right + GEX_POS(24);
-    if (tooFarLeft > 0) {
-        if (tooFarRight > 0) {
-            InitPlayerPlatAirToSideCrawl(pPlayer);
-            return;
-        }
-        if (tooFarLeft > 0) {
-            pPlayer->gob_xpos = tooFarLeft + x + GEX_POS(1);
-            InitPlayerPlatAirToSideCrawl(pPlayer);
-            return;
-        }
-    }
-    if (tooFarRight > 0) {
-        pPlayer->gob_xpos = x - tooFarRight - GEX_POS(1);
-    }
-    InitPlayerPlatAirToSideCrawl(pPlayer);
 }
 
 /* 0x2D428

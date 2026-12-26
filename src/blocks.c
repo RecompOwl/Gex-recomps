@@ -29,12 +29,31 @@ void M1_SwapToAlternateBlock(int x, int y)
     }
 }
 
+/* A piece of a broken tile flies away. n = which of the 3x3 tiles */
+static void M1_ThrowTilePiece(int x, int y, int kind, int n)
+{
+    Particle *piece;
+
+    piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, apBreakableLoadData[kind]);
+    if (piece != NULL) {
+        piece->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
+        piece->gob_maxxVel = SPEED_NO_LIMIT;
+        piece->gob_xVel = aiBreakPieceXVel[n];
+        piece->gob_xAccl = 0;
+        piece->gob_maxyVel = SPEED_NO_LIMIT;
+        piece->gob_yVel = aiBreakPieceYVel[n];
+        piece->gob_yAccl = iBreakPieceYAccl;
+        piece->prt_ticksPerFrame = iBreakPieceWork0;
+        piece->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+        GOB_SetObjectDisplayPriority((GXObject *)piece, LAYER_PLAYER);
+    }
+}
+
 /* 0x61954
    Breaks the 3x3 block at (x,y); 0 = nothing breakable there */
 int M1_BreakTilesAt(int x, int y)
 {
     M1Block *block;
-    Particle *piece;
     int surface;
     int corner;
     int left;
@@ -42,7 +61,6 @@ int M1_BreakTilesAt(int x, int y)
     int kind;
     int row;
     int col;
-    int i;
 
     block = GOB_GetBlockAddress(pLevData, x, y);
     /* Above the contour: missed */
@@ -52,7 +70,6 @@ int M1_BreakTilesAt(int x, int y)
             return 0;
         }
     }
-
     if ((aTileAttributes[block->blk_attributeID].til_flags & TIL_BREAKABLE) == 0) {
         return 0;
     }
@@ -79,28 +96,13 @@ int M1_BreakTilesAt(int x, int y)
         return 1;
     }
     SND_PlaySound2D(SFX_BLOCK_BREAKS, 128);
-    i = 0;
     for (row = 0; row < 3; row++) {
         y = top + row * TILE_SIZE;
         for (col = 0; col < 3; col++) {
             x = left + col * TILE_SIZE;
             /* Every tile becomes its alternate block and throws a piece */
             M1_SwapToAlternateBlock(x, y);
-            piece = (Particle *)GOB_AddObject(OBT_PARTICLE, x + TILE_SIZE / 2, y + TILE_SIZE / 2,
-                                              apBreakableLoadData[kind]);
-            if (piece != NULL) {
-                piece->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                piece->gob_maxxVel = SPEED_NO_LIMIT;
-                piece->gob_xVel = aiBreakPieceXVel[i];
-                piece->gob_xAccl = 0;
-                piece->gob_maxyVel = SPEED_NO_LIMIT;
-                piece->gob_yVel = aiBreakPieceYVel[i];
-                piece->gob_yAccl = iBreakPieceYAccl;
-                piece->prt_ticksPerFrame = iBreakPieceWork0;
-                piece->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                GOB_SetObjectDisplayPriority((GXObject *)piece, LAYER_PLAYER);
-            }
-            i++;
+            M1_ThrowTilePiece(x + TILE_SIZE / 2, y + TILE_SIZE / 2, kind, row * 3 + col);
         }
     }
     return 1;

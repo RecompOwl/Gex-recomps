@@ -33,14 +33,14 @@ static void TILES_CallHitFunc(GXObject *obj, TileHitFunc *pfnHit)
 
 /* 0x15984
    Autoscroll: keeps the object inside the screen, crushing Gex between the edge and a wall */
-int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
+void TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
 
     /* The left and right edges are walls */
     if (iAutoscrollSpeedX != 0) {
         if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
-            return 0;
+            return;
         }
         if (fi.fi_right - iCameraX >= SCROLL_WALL_RIGHT) {
             bTileHitInFront = 1;
@@ -57,19 +57,18 @@ int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
             TILE_CheckCrushed(obj, obj->gob_leftEdge);
         }
     }
-    return 0;
 }
 
 /* 0x15B10
    Autoscroll: keeps the object inside the screen, crushing Gex between the edge and a floor */
-int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
+void TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
 
     /* The upper and lower edges are walls */
     if (iAutoscrollSpeedY != 0) {
         if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
-            return 0;
+            return;
         }
         if (fi.fi_bottom - iCameraY >= GEX_POS(SCREEN_HEIGHT)) {
             /* BUG (tested): should subtract, this pushes the object further down */
@@ -86,7 +85,6 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
             TILE_CheckCrushed(obj, obj->gob_topEdge);
         }
     }
-    return 0;
 }
 
 /* 0x15C68
@@ -198,7 +196,7 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
 
 /* 0x15FC0
    Pushes obj out of tiles in x: calls the handler of each tile it touches, then pfnHit */
-int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
+void TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
     M1Block *block;
@@ -210,7 +208,7 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     bTileHitInFront = 0;
     iWallHitY = -1;
     if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
-        return 0;
+        return;
     }
     movingLeft = obj->gob_xpos - obj->gob_xold < 0;
     /* Points one tile apart from the top to the bottom */
@@ -261,12 +259,11 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     CLD_ComputeAngleEdges(obj, &fi);
     obj->gob_checkXpos = movingLeft ? fi.fi_left : fi.fi_right;
     TILES_CheckHorizForcedScroll(obj, pfnHit);
-    return 0;
 }
 
 /* 0x16450
    Pushes obj out of tiles in y: calls the handler of each tile it touches, then pfnHit */
-int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
+void TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
     M1Block *block;
@@ -277,7 +274,7 @@ int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 
     iWallProbePoints = 0;
     if (CLD_ComputeAngleEdges(obj, &fi) == 0) {
-        return 0;
+        return;
     }
     movingUp = obj->gob_ypos - obj->gob_yold < 0;
     /* Points one tile apart from left to right */
@@ -308,7 +305,6 @@ int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     CLD_ComputeAngleEdges(obj, &fi);
     obj->gob_checkYpos = movingUp ? fi.fi_top : fi.fi_bottom;
     TILES_CheckVertForcedScroll(obj, pfnHit);
-    return 0;
 }
 
 /* Whether the tested point of the object is in the solid part of the tile. surfaceY: the surface inside a tile with a

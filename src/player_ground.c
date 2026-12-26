@@ -61,16 +61,20 @@ int PlayerContourDistAt(M1Level *lev, GXPlayer *player, int x, int y)
     return dist;
 }
 
-/* Stands on a tile or platform where he slides down? */
-static bool PlayerStandsOnSlope(GXPlayer *player)
+/* The slope of the tile or platform under him (TIL_SLOPE_* or TIL_SLIDE_*), 0 = flat */
+static E_TILE PlayerGetSlope(GXPlayer *player)
 {
-    E_TILE tile;
+    E_PLAT platFlags;
 
-    if (player->gob_platform != NULL) {
-        return (((Platform *)player->gob_platform)->plt_flags & PLAT_SLOPE_MASK) != 0;
+    if (player->gob_platform == NULL) {
+        return M1_GetAttributeFlagsAt(player->gob_xpos, player->gob_ypos) &
+               (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_SLIDE_UP_L | TIL_SLIDE_UP_R);
     }
-    tile = M1_GetAttributeFlagsAt(player->gob_xpos, player->gob_ypos);
-    return (tile & (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_SLIDE_UP_R | TIL_SLIDE_UP_L)) != 0;
+    platFlags = ((Platform *)player->gob_platform)->plt_flags;
+    if ((platFlags & PLAT_SLOPE_UP_L) != 0) {
+        return TIL_SLOPE_UP_L;
+    }
+    return (platFlags & PLAT_SLOPE_UP_R) != 0 ? TIL_SLOPE_UP_R : 0;
 }
 
 /* No ground 6 pixels in front of him: he balances on the edge and says so */
@@ -118,7 +122,7 @@ static bool PlayerLeaveStand(GXPlayer *player)
     else if (PlayerFollowGround(pLevData, player) == 0) {
         InitPlayerFall(player);
     }
-    else if (PlayerStandsOnSlope(player)) {
+    else if (PlayerGetSlope(player) != 0) {
         InitPlayerSlide45(player);
     }
     else if (abPadHeld.up != 0) {
@@ -212,8 +216,6 @@ void InitPlayerStand(GXPlayer *player)
 void PlayerSlide45(GXPlayer *player)
 {
     E_TILE slope;
-    int value;
-    E_PLAT platFlags;
 
     if (abPadPressed.jump != 0) {
         InitPlayerSlide45Jump(player);
@@ -227,55 +229,39 @@ void PlayerSlide45(GXPlayer *player)
         InitPlayerTailSlash(player);
         return;
     }
-    if (abPadPressed.tongue == 0) {
-        if (player->gob_work1 != 0) {
-            player->gob_work1--;
-        }
-        if (player->gob_platform == NULL) {
-            value = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos);
-            slope = aTileAttributes[value].til_flags;
-        }
-        else {
-            platFlags = ((Platform *)player->gob_platform)->plt_flags;
-            slope = 0;
-            if ((platFlags & PLAT_SLOPE_UP_L) != 0) {
-                slope = TIL_SLOPE_UP_L;
-            }
-            else if ((platFlags & PLAT_SLOPE_UP_R) != 0) {
-                slope = TIL_SLOPE_UP_R;
-            }
-        }
+    if (abPadPressed.tongue != 0) {
+        InitPlayerTongueLash(player);
+        return;
+    }
+    if (player->gob_work1 != 0) {
+        player->gob_work1--;
+    }
+    slope = PlayerGetSlope(player);
+    if (slope == 0) {
         /* Off the slope: skid to a stop */
-        if ((slope & (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_SLIDE_UP_R | TIL_SLIDE_UP_L)) == 0) {
-            InitPlayerRunSkid(player);
-            return;
-        }
-        if ((slope & (TIL_SLOPE_UP_R | TIL_SLIDE_UP_R)) == 0) {
-            if ((slope & (TIL_SLOPE_UP_L | TIL_SLIDE_UP_L)) != 0) {
-                player->gob_flags |= OB_FLIPX;
-                if (player->gob_work1 == 0) {
-                    player->gob_xAccl = GEX_POS(1);
-                }
-            }
-        }
-        else {
-            player->gob_flags &= ~OB_FLIPX;
-            if (player->gob_work1 == 0) {
-                player->gob_xAccl = GEX_POS(-1);
-            }
-        }
-        player->gob_work0++;
-        if (player->gob_work0 == 2) {
-            player->gob_work0 = 0;
-            player->gob_currentFrameIndex++;
-        }
-        PlayerMoveX(player);
-        if (PlayerFollowGround(pLevData, player) == 0) {
-            InitPlayerFall(player);
+        InitPlayerRunSkid(player);
+        return;
+    }
+    if ((slope & (TIL_SLOPE_UP_R | TIL_SLIDE_UP_R)) != 0) {
+        player->gob_flags &= ~OB_FLIPX;
+        if (player->gob_work1 == 0) {
+            player->gob_xAccl = GEX_POS(-1);
         }
     }
     else {
-        InitPlayerTongueLash(player);
+        player->gob_flags |= OB_FLIPX;
+        if (player->gob_work1 == 0) {
+            player->gob_xAccl = GEX_POS(1);
+        }
+    }
+    player->gob_work0++;
+    if (player->gob_work0 == 2) {
+        player->gob_work0 = 0;
+        player->gob_currentFrameIndex++;
+    }
+    PlayerMoveX(player);
+    if (PlayerFollowGround(pLevData, player) == 0) {
+        InitPlayerFall(player);
     }
 }
 
@@ -1080,14 +1066,42 @@ void InitPlayerJumpTongueLash(GXPlayer *player)
     PlayerJumpTongueLash(player);
 }
 
+/* The tip of the tongue is in a solid tile */
+static bool PlayerIsTongueBlocked(GXPlayer *player)
+{
+    FrameInfo fi;
+
+    return CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0 &&
+           (M1_IsInsideSolidAt(player->gob_xpos - GEX_POS(12), fi.fi_top) != 0 ||
+            M1_IsInsideSolidAt(player->gob_xpos + GEX_POS(12), fi.fi_top) != 0);
+}
+
+/* The tongue is back: he swallows what he caught, or falls */
+static void PlayerEndJumpTongueLashUp(GXPlayer *player)
+{
+    PlayerClearMouthFull();
+    if (pEatenObject == NULL) {
+        InitPlayerFall(player);
+    }
+    else {
+        InitPlayerJumpSwallow(player);
+    }
+}
+
+/* What he has caught counts at once */
+static void PlayerSwallowInAir(void)
+{
+    if (pEatenObject != NULL) {
+        PlayerSwallowEatenObject();
+        PlayerStartPowerUpAnim();
+    }
+}
+
 /* 0x32E04
    JumpTongueLashUp: upward air tongue: stops when the tip hits a solid ceiling; frames 2-10, then
    JumpSwallow or Fall */
 void PlayerJumpTongueLashUp(GXPlayer *player)
 {
-    FrameInfo fi;
-    bool bStop;
-
     if ((abPadPressed.jump != 0 && PlayerInWater(player) != 0) ||
         (abPadPressed.tail != 0 && abPadPressed.tongue == 0)) {
         PlayerClearMouthFull();
@@ -1103,56 +1117,39 @@ void PlayerJumpTongueLashUp(GXPlayer *player)
         return;
     }
     PlayerEaseUpright(player);
-    /* Tongue tip inside a solid tile: stop */
-    bStop = CLD_ComputeAngleEdges((GXObject *)player, &fi) != 0 &&
-            (M1_IsInsideSolidAt(player->gob_xpos - GEX_POS(12), fi.fi_top) != 0 ||
-             M1_IsInsideSolidAt(player->gob_xpos + GEX_POS(12), fi.fi_top) != 0);
-    if (!bStop && PlayerTryGrabFaceWall(player) == 0 && PlayerCheckAirTail(player) == 0 &&
-        PlayerCheckBounceDive(player) == 0) {
-        player->gob_work0++;
-        if (player->gob_work0 > 1) {
-            player->gob_work0 = 0;
-            if (player->gob_currentFrameIndex == 10) {
-                bStop = true;
-            }
-            else {
-                player->gob_currentFrameIndex++;
-                GOB_KeepOutOfTiles((GXObject *)player);
-                PlayerBreatheOrSpit(player);
-            }
-        }
-        if (!bStop) {
-            PlayerAirSteer(player, GEX_POS(1));
-            PlayerMoveX(player);
-            iWallHitPoints = 0;
-            PlayerCheckWalls(pLevData, player);
-            PlayerMoveY(player);
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
-            PlayerCheckSplash(player);
-            if (PlayerCheckBounceRequest(player) != 0) {
-                if (pEatenObject != NULL) {
-                    PlayerSwallowEatenObject();
-                    PlayerStartPowerUpAnim();
-                }
-            }
-            else if (PlayerCheckLanding(player) != 0) {
-                if (pEatenObject != NULL) {
-                    PlayerSwallowEatenObject();
-                    PlayerStartPowerUpAnim();
-                }
-                InitPlayerStopFall(player);
-            }
-        }
-    }
-    if (bStop) {
-        PlayerClearMouthFull();
-        if (pEatenObject == NULL) {
-            InitPlayerFall(player);
-        }
-        else {
-            InitPlayerJumpSwallow(player);
-        }
+    if (PlayerIsTongueBlocked(player)) {
+        PlayerEndJumpTongueLashUp(player);
         return;
+    }
+    if (PlayerTryGrabFaceWall(player) != 0 || PlayerCheckAirTail(player) != 0 || PlayerCheckBounceDive(player) != 0) {
+        PlayerHoldEatenObject(player);
+        return;
+    }
+    /* Next picture every 2 ticks */
+    player->gob_work0++;
+    if (player->gob_work0 > 1) {
+        player->gob_work0 = 0;
+        if (player->gob_currentFrameIndex == 10) {
+            PlayerEndJumpTongueLashUp(player);
+            return;
+        }
+        player->gob_currentFrameIndex++;
+        GOB_KeepOutOfTiles((GXObject *)player);
+        PlayerBreatheOrSpit(player);
+    }
+    PlayerAirSteer(player, GEX_POS(1));
+    PlayerMoveX(player);
+    iWallHitPoints = 0;
+    PlayerCheckWalls(pLevData, player);
+    PlayerMoveY(player);
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, PlayerHitFloorOrCeiling);
+    PlayerCheckSplash(player);
+    if (PlayerCheckBounceRequest(player) != 0) {
+        PlayerSwallowInAir();
+    }
+    else if (PlayerCheckLanding(player) != 0) {
+        PlayerSwallowInAir();
+        InitPlayerStopFall(player);
     }
     PlayerHoldEatenObject(player);
 }
@@ -2049,77 +2046,63 @@ void InitPlayerRunTurn(GXPlayer *player)
    right facing. A bad gob_work1 hangs with 'Error: PlayerTurn()...' */
 void PlayerTurn(GXPlayer *player)
 {
-    int value;
-    int frame;
+    int step;
 
-    if (abPadPressed.jump != 0) {
+    if (abPadPressed.jump != 0 || abPadHeld.down != 0 || abPadPressed.tail != 0 || abPadPressed.tongue != 0) {
+        /* Something else in the middle of the turn: he faces the new side at once */
         if (player->gob_work1 > 2) {
             player->gob_flags ^= OB_FLIPX;
         }
-        InitPlayerStandJumpStart(player);
+        if (abPadPressed.jump != 0) {
+            InitPlayerStandJumpStart(player);
+        }
+        else if (abPadHeld.down != 0) {
+            InitPlayerDucking(player);
+        }
+        else if (abPadPressed.tail != 0) {
+            InitPlayerTailSlash(player);
+        }
+        else {
+            InitPlayerTongueLash(player);
+        }
         return;
     }
-    if (abPadHeld.down != 0) {
-        if (player->gob_work1 > 2) {
-            player->gob_flags ^= OB_FLIPX;
-        }
-        InitPlayerDucking(player);
-        return;
-    }
-    if (abPadPressed.tail != 0) {
-        if (player->gob_work1 > 2) {
-            player->gob_flags ^= OB_FLIPX;
-        }
-        InitPlayerTailSlash(player);
-        return;
-    }
-    if (abPadPressed.tongue == 0) {
-        /* One turn frame per whole step of gob_work0 (one tick) */
-        player->gob_work0 += FIXED(1);
-        if (player->gob_work0 > FIXED(1)) {
-            player->gob_work0 -= FIXED(1);
-            frame = player->gob_work1 - 1;
-            player->gob_work1 = frame;
-            if (frame == 0) {
-                InitPlayerStand(player);
-                return;
-            }
-            /* Halfway through: face the other way */
-            if (frame == 3) {
-                player->gob_flags ^= OB_FLIPX;
-            }
-            if (frame < 0 || frame > 6) {
-                while (bTurnErrorContinue == 0) {
-                    DEBUG_Printf("Error: PlayerTurn()...gob->gob_work1 = %d\n", player->gob_work1);
-                }
-            }
-            else {
-                player->gob_currentFrameIndex = aTurnFrames[frame];
-            }
-        }
-        PlayerMoveX(player);
-        PlayerCheckWalls(pLevData, player);
-        value = PlayerFollowGround(pLevData, player);
-        frame = player->gob_work1;
-        if (value == 0) {
-            if (frame > 3) {
-                player->gob_flags ^= OB_FLIPX;
-            }
-            InitPlayerFall(player);
+    /* gob_work1 counts the pictures that are left, one for each whole step of gob_work0 */
+    player->gob_work0 += FIXED(1);
+    if (player->gob_work0 > FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
+        player->gob_work1--;
+        step = player->gob_work1;
+        if (step == 0) {
+            InitPlayerStand(player);
             return;
         }
-        if (frame < 5 && (abPadHeld.left != 0 || abPadHeld.right != 0)) {
-            if (frame > 3) {
-                player->gob_flags ^= OB_FLIPX;
-            }
-            InitPlayerStand(player);
-        }
-    }
-    else {
-        if (player->gob_work1 > 2) {
+        /* Halfway through: face the other way */
+        if (step == 3) {
             player->gob_flags ^= OB_FLIPX;
         }
-        InitPlayerTongueLash(player);
+        if (step < 0 || step > 6) {
+            while (bTurnErrorContinue == 0) {
+                DEBUG_Printf("Error: PlayerTurn()...gob->gob_work1 = %d\n", player->gob_work1);
+            }
+        }
+        else {
+            player->gob_currentFrameIndex = aTurnFrames[step];
+        }
+    }
+    PlayerMoveX(player);
+    PlayerCheckWalls(pLevData, player);
+    if (PlayerFollowGround(pLevData, player) == 0) {
+        if (player->gob_work1 > 3) {
+            player->gob_flags ^= OB_FLIPX;
+        }
+        InitPlayerFall(player);
+    }
+    else if (player->gob_work1 < 5 && (abPadHeld.left != 0 || abPadHeld.right != 0)) {
+        if (player->gob_work1 > 3) {
+            player->gob_flags ^= OB_FLIPX;
+        }
+        InitPlayerStand(player);
     }
 }
 

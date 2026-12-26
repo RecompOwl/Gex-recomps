@@ -208,43 +208,34 @@ static void MsgBoxDrawText(MsgBox *obj, int boxX, int boxY)
     }
 }
 
-/* 0x5BE10
-   Object type 352 draw: box grows from the screen centre, shows the text or the picture, waits for any button,
-   shrinks and removes itself; may freeze the scene */
-void MsgBoxDraw(MsgBox *obj)
+/* Open: until a button is pressed, or as long as somebody touches it */
+static void MsgBoxCheckClose(MsgBox *obj)
 {
-    GXObject picture;
+    bool bClose;
+
+    if ((obj->mb_flags & MBF_WAIT_FOR_KEY) != 0) {
+        bClose =
+            abPadPressed.tongue != 0 || abPadPressed.tail != 0 || abPadPressed.jump != 0 || abPadPressed.pause != 0;
+    }
+    else {
+        bClose = (obj->mb_state & MBS_TOUCHED) == 0;
+    }
+    if (bClose) {
+        MsgBoxClose(obj);
+    }
+}
+
+/* Opens and closes: the size of the box in this tick. false = nothing to draw */
+static bool MsgBoxUpdateSize(MsgBox *obj)
+{
     int fullWidth;
     int fullHeight;
-    int boxX;
-    int boxY;
 
     fullWidth = GEX_POS(PACKED_X(obj->mb_fullSize));
     fullHeight = GEX_POS(PACKED_Y(obj->mb_fullSize));
-    if ((obj->mb_state & MBS_MASK) == MBS_OPEN) {
-        if ((obj->mb_flags & MBF_WAIT_FOR_KEY) == 0) {
-            /* Open as long as somebody touches it */
-            if ((obj->mb_state & MBS_TOUCHED) == 0) {
-                MsgBoxClose(obj);
-            }
-        }
-        else if (abPadPressed.tongue != 0 || abPadPressed.tail != 0 || abPadPressed.jump != 0 ||
-                 abPadPressed.pause != 0) {
-            MsgBoxClose(obj);
-        }
-    }
-    obj->mb_state &= ~(MBS_UNUSED_BITS | MBS_TOUCHED);
-    if (obj->gob_objectLoadData != NULL) {
-        obj->mb_animPhase += obj->mb_animSpeed;
-        if (obj->mb_animPhase >= FIXED(1)) {
-            obj->mb_animPhase -= FIXED(1);
-            obj->gob_currentFrameIndex++;
-        }
-        GOB_DisplayObject((GXObject *)obj);
-    }
     switch (obj->mb_state & MBS_MASK) {
     case MBS_CLOSED:
-        return;
+        return false;
     case MBS_NEW:
         if ((obj->mb_flags & MBF_FREEZE_SCENE) != 0) {
             iFreezeTime++;
@@ -270,7 +261,7 @@ void MsgBoxDraw(MsgBox *obj)
             if ((obj->mb_flags & MBF_REMOVE_WHEN_CLOSED) != 0) {
                 GOB_RemoveObject((GXObject *)obj);
             }
-            return;
+            return false;
         }
         break;
     case MBS_JUST_CLOSED:
@@ -279,6 +270,44 @@ void MsgBoxDraw(MsgBox *obj)
         if (obj->mb_closeDelay <= 0) {
             MsgBoxSetState(obj, MBS_CLOSED);
         }
+        return false;
+    }
+    return true;
+}
+
+/* The picture on the open box */
+static void MsgBoxDrawPicture(MsgBox *obj)
+{
+    GXObject picture;
+
+    memset(&picture, 0, sizeof(picture));
+    picture.gob_xpos = iCameraX + SCREEN_MIDDLE_X;
+    picture.gob_ypos = iCameraY + SCREEN_MIDDLE_Y;
+    picture.gob_objectLoadData = obj->mb_picture;
+    GOB_DisplayObject(&picture);
+}
+
+/* 0x5BE10
+   Object type 352 draw: box grows from the screen centre, shows the text or the picture, waits for any button,
+   shrinks and removes itself; may freeze the scene */
+void MsgBoxDraw(MsgBox *obj)
+{
+    int boxX;
+    int boxY;
+
+    if ((obj->mb_state & MBS_MASK) == MBS_OPEN) {
+        MsgBoxCheckClose(obj);
+    }
+    obj->mb_state &= ~(MBS_UNUSED_BITS | MBS_TOUCHED);
+    if (obj->gob_objectLoadData != NULL) {
+        obj->mb_animPhase += obj->mb_animSpeed;
+        if (obj->mb_animPhase >= FIXED(1)) {
+            obj->mb_animPhase -= FIXED(1);
+            obj->gob_currentFrameIndex++;
+        }
+        GOB_DisplayObject((GXObject *)obj);
+    }
+    if (!MsgBoxUpdateSize(obj)) {
         return;
     }
     boxX = (GEX_POS(SCREEN_WIDTH) - obj->mb_width) >> 1;
@@ -288,12 +317,9 @@ void MsgBoxDraw(MsgBox *obj)
         return;
     }
     if (iMsgBoxStyle == MSGBOX_STYLE_PICTURE && obj->mb_picture != NULL) {
-        memset(&picture, 0, sizeof(picture));
-        picture.gob_xpos = iCameraX + SCREEN_MIDDLE_X;
-        picture.gob_ypos = iCameraY + SCREEN_MIDDLE_Y;
-        picture.gob_objectLoadData = obj->mb_picture;
-        GOB_DisplayObject(&picture);
-        return;
+        MsgBoxDrawPicture(obj);
     }
-    MsgBoxDrawText(obj, boxX, boxY);
+    else {
+        MsgBoxDrawText(obj, boxX, boxY);
+    }
 }

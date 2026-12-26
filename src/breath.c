@@ -169,18 +169,43 @@ void FireBreathDraw(Breath *obj)
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
+/* An ember flies up from somewhere near its middle */
+static void BurningObjAddEmber(BurningObj *obj)
+{
+    Particle *ember;
+    int x;
+    int y;
+
+    y = obj->gob_ypos + obj->brn_centreY + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 15);
+    x = obj->gob_xpos + obj->brn_centreX + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 15);
+    ember = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
+    if (ember == NULL) {
+        return;
+    }
+    ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
+    ember->gob_maxxVel = SPEED_NO_LIMIT;
+    ember->gob_xVel = (UTL_ReallyRandom32() & 15) * GEX_POS(0.5) - GEX_POS(3.5);
+    ember->gob_maxyVel = SPEED_NO_LIMIT;
+    ember->gob_yVel = -UTL_ReallyRandom(GEX_POS(4));
+    ember->gob_yAccl = GEX_POS(0.25);
+    ember->gob_currentFrameGroup = GXA_BURN_PUFF;
+    ember->prt_ticksPerFrame = 6;
+    ember->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+    if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
+        ember->gob_flags2 |= OB2_SCALED_DRAW;
+    }
+    GOB_PutObjectInfrontOfObject((GXObject *)ember, (GXObject *)obj);
+}
+
 /* 0x26EC4
    Burning object: shrinks, throws embers and replaces its palette from a colour table until it is gone */
 int BurningObjUpdate(BurningObj *obj, int paletteSet)
 {
     GXObFrame *frame;
     GXObImage *image;
-    Particle *ember;
     ushort *plut;
     ushort *ramp;
     int nBurned;
-    int x;
-    int y;
     int i;
 
     frame = GOB_GetFrame((GXObject *)obj);
@@ -194,24 +219,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         obj->brn_nColours++;
     }
     if (paletteSet == 0 && (UTL_ReallyRandom32() & 7) == 0) {
-        y = obj->gob_ypos + obj->brn_centreY + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 15);
-        x = obj->gob_xpos + obj->brn_centreX + GEX_POS(7) - GEX_POS(UTL_ReallyRandom32() & 15);
-        ember = (Particle *)GOB_AddObject(OBT_PARTICLE, x, y, pPlayerObjectLoadData);
-        if (ember != NULL) {
-            ember->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-            ember->gob_maxxVel = SPEED_NO_LIMIT;
-            ember->gob_xVel = (UTL_ReallyRandom32() & 15) * GEX_POS(0.5) - GEX_POS(3.5);
-            ember->gob_maxyVel = SPEED_NO_LIMIT;
-            ember->gob_yVel = -UTL_ReallyRandom(GEX_POS(4));
-            ember->gob_yAccl = GEX_POS(0.25);
-            ember->gob_currentFrameGroup = GXA_BURN_PUFF;
-            ember->prt_ticksPerFrame = 6;
-            ember->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-            if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-                ember->gob_flags2 |= OB2_SCALED_DRAW;
-            }
-            GOB_PutObjectInfrontOfObject((GXObject *)ember, (GXObject *)obj);
-        }
+        BurningObjAddEmber(obj);
     }
     if (frame->gxfrm_images != NULL && frame->gxfrm_images[0] != NULL) {
         image = frame->gxfrm_images[0];
@@ -810,58 +818,48 @@ void FreezeWholeObject(GXObject *obj)
     FreezeObjectTree((FrozenObj *)obj);
 }
 
-/* 0x283C8
-   Ice breath hits something: with OB_BREATH_KILLS the target freezes and the breath object becomes the ice
-   block */
-void IceBreathClid(IceBlock *obj, CollideInfo *clid)
+/* The victim stands still, and the breath becomes the block of ice around it */
+static void IceBreathFreeze(IceBlock *obj, GXObject *victim)
+{
+    FrameInfo fi;
+
+    SND_VoicePlay(VS_FROZE_SOMEBODY);
+    GOB_MakeSoundDefault(victim, SFX_FREEZE);
+    FreezeWholeObject(victim);
+    /* In the middle of the victim */
+    obj->gob_xpos = victim->gob_xpos;
+    obj->gob_ypos = victim->gob_ypos - GEX_POS(45);
+    if (CLD_ComputeAngleEdges(victim, &fi) != 0) {
+        obj->gob_xpos = fi.fi_left + (fi.fi_right - fi.fi_left + 1) / 2;
+        obj->gob_ypos = fi.fi_top + (fi.fi_bottom - fi.fi_top + 1) / 2;
+    }
+    obj->gob_doitFunc = (ObjectFunc *)IceBlockDoit;
+    obj->gob_drawFunc = (ObjectFunc *)IceBlockDraw;
+    obj->gob_clidFunc = (ObjectClidFunc *)IceBlockClid;
+    obj->gob_currentFrameGroup = GXA_ICE_BLOCK;
+    obj->gob_currentFrameIndex = 0;
+    obj->gob_xScale = FIXED(1);
+    obj->gob_yScale = FIXED(1);
+    obj->gob_angle = 0;
+    obj->gob_plut = NULL;
+    obj->gob_pixc = PIXC_ICE;
+    obj->ibl_bCrackSound = 1;
+    obj->ibl_pFrozen = victim;
+    obj->ibl_ticksLeft = 4 * TICKS_PER_SECOND;
+    /* Draw the block in front of the victim and its parts */
+    while (victim->gob_child != NULL) {
+        victim = victim->gob_child;
+    }
+    GOB_PutObjectInfrontOfObject((GXObject *)obj, victim);
+    /* From now on Gex can stand on it */
+    CLD_SetObjectCollisionType((GXObject *)obj, CLD_TYPE(OB_CLD_PLATFORM));
+}
+
+static void IceBreathAddSplinters(IceBlock *obj)
 {
     Particle *splinter;
-    GXObject *victim;
-    FrameInfo fi;
-    int areaType;
-    bool bFrozen;
     int i;
 
-    if (clid->cld_small == 0 || CLD_CheckAboveContour((GXObject *)obj, clid) != 0) {
-        return;
-    }
-    bFrozen = false;
-    areaType = HIT_AREA_TYPE(obj->gob_phaClidWith);
-    victim = obj->gob_pgobClidWith;
-    if ((areaType == HA_BODY || areaType == HA_VULNERABLE) && (victim->gob_flags & OB_BREATH_KILLS) != 0) {
-        bFrozen = true;
-        SND_VoicePlay(VS_FROZE_SOMEBODY);
-        GOB_MakeSoundDefault(victim, SFX_FREEZE);
-        FreezeWholeObject(victim);
-        /* The breath object becomes the ice block, in the middle of the target */
-        obj->gob_xpos = victim->gob_xpos;
-        obj->gob_ypos = victim->gob_ypos - GEX_POS(45);
-        if (CLD_ComputeAngleEdges(victim, &fi) != 0) {
-            obj->gob_xpos = fi.fi_left + (fi.fi_right - fi.fi_left + 1) / 2;
-            obj->gob_ypos = fi.fi_top + (fi.fi_bottom - fi.fi_top + 1) / 2;
-        }
-        obj->gob_doitFunc = (ObjectFunc *)IceBlockDoit;
-        obj->gob_drawFunc = (ObjectFunc *)IceBlockDraw;
-        obj->gob_clidFunc = (ObjectClidFunc *)IceBlockClid;
-        obj->gob_currentFrameGroup = GXA_ICE_BLOCK;
-        obj->gob_currentFrameIndex = 0;
-        obj->gob_xScale = FIXED(1);
-        obj->gob_yScale = FIXED(1);
-        obj->gob_angle = 0;
-        obj->gob_plut = NULL;
-        obj->gob_pixc = PIXC_ICE;
-        obj->ibl_bCrackSound = 1;
-        obj->ibl_pFrozen = victim;
-        obj->ibl_ticksLeft = 4 * TICKS_PER_SECOND;
-        /* Draw the block in front of the target and its children */
-        while (victim->gob_child != NULL) {
-            victim = victim->gob_child;
-        }
-        GOB_PutObjectInfrontOfObject((GXObject *)obj, victim);
-        /* From now on Gex can stand on it */
-        CLD_SetObjectCollisionType((GXObject *)obj, CLD_TYPE(OB_CLD_PLATFORM));
-    }
-    /* Splinters fly away */
     for (i = 0; i < 8; i++) {
         splinter = (Particle *)GOB_AddObject(OBT_PARTICLE, obj->gob_xpos + aIcePieces[i].x,
                                              obj->gob_ypos + aIcePieces[i].y, pPlayerObjectLoadData);
@@ -877,7 +875,28 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
             GOB_PutObjectInfrontOfObject((GXObject *)splinter, (GXObject *)obj);
         }
     }
-    if (!bFrozen) {
+}
+
+/* 0x283C8
+   Ice breath hits something: with OB_BREATH_KILLS the target freezes and the breath object becomes the ice
+   block */
+void IceBreathClid(IceBlock *obj, CollideInfo *clid)
+{
+    GXObject *victim;
+    uint area;
+    bool bFreezes;
+
+    if (clid->cld_small == 0 || CLD_CheckAboveContour((GXObject *)obj, clid) != 0) {
+        return;
+    }
+    area = HIT_AREA_TYPE(obj->gob_phaClidWith);
+    victim = obj->gob_pgobClidWith;
+    bFreezes = (area == HA_BODY || area == HA_VULNERABLE) && (victim->gob_flags & OB_BREATH_KILLS) != 0;
+    if (bFreezes) {
+        IceBreathFreeze(obj, victim);
+    }
+    IceBreathAddSplinters(obj);
+    if (!bFreezes) {
         GOB_RemoveObject((GXObject *)obj);
     }
 }

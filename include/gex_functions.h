@@ -17,7 +17,7 @@ void SND_Shutdown(void);
 
 /* music.c */
 void SND_FreeMusic(void);
-int SND_SetMusicTrack(int track);
+void SND_SetMusicTrack(int track);
 int SND_MusicFinished(void);
 int SND_IsMusicQueued(void);
 #define MUSIC_FULL_VOLUME 256
@@ -159,7 +159,7 @@ void CamStopInit(CamStop *obj, int bRemoved);
 void CAM_ApplyStop(CamStop *obj, int unused, int snap);
 void CamStopDoit(GXObject *obj);
 void AutoscrollTriggerDoit(AutoscrollTrigger *obj);
-int CAM_ApplyBufferedPosition(void);
+void CAM_ApplyBufferedPosition(void);
 void CAM_FollowPlayer(void);
 void CAM_Clamp(void);
 void CAM_SetSideCrawlWindow(uint flags);
@@ -557,7 +557,7 @@ int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block);
 int PlayerTryGrabWall(GXPlayer *player);
 int PlayerFlagWallAhead(GXPlayer *player, M1Block *block);
 void PlayerFollowClimbObject(GXPlayer *player);
-void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side);
+void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, E_PLATSIDE side);
 void PlayerTouchSolidTop(void);
 void PlayerRecordCrushSide(GXPlayer *player);
 int PlayerCheckStillOnWall(GXPlayer *player);
@@ -754,12 +754,12 @@ void LST_Init(ListType *list);
 
 /* tiles.c */
 void TILE_KillPlayer(int unused, GXObject *obj);
-int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
-int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
+void TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
+void TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
 M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y);
 int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset);
-int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
-int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
+void TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
+void TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
 int TILE_PushRight(GXObject *obj, M1Block *block);
 int TILE_PushLeft(GXObject *obj, M1Block *block);
 int TILE_PushDown(GXObject *obj, M1Block *block);

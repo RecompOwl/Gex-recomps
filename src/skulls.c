@@ -220,40 +220,43 @@ static void SkullsShoot(void)
     }
 }
 
+/* Drawing order of the 6 skulls, counted from the one that passes a side: 3 in front of the wheel, 3 behind Morphina */
+typedef struct SkullOrder {
+    byte sko_front[3];
+    byte sko_behind[3];
+} SkullOrder;
+
+static const SkullOrder oSkullsForwardAtZero = {{1, 2, 0}, {4, 3, 5}};
+static const SkullOrder oSkullsBackAtZero = {{2, 1, 3}, {5, 4, 0}};
+static const SkullOrder oSkullsForwardAtHalf = {{4, 3, 5}, {1, 2, 0}};
+static const SkullOrder oSkullsBackAtHalf = {{5, 4, 0}, {2, 1, 3}};
+
 /* Skull i passes one of the 2 sides, or turns back there: new drawing order for all */
 static void SkullsSort(int i, int oldAngle, int angle)
 {
+    const SkullOrder *order;
+    int n;
+
     if (oldAngle > 200 && angle < 50) {
-        PutSkullInFront(i + 1);
-        PutSkullInFront(i + 2);
-        PutSkullInFront(i);
-        PutSkullBehind(i + 4);
-        PutSkullBehind(i + 3);
-        PutSkullBehind(i + 5);
+        order = &oSkullsForwardAtZero;
     }
     else if (oldAngle < 50 && angle > 200) {
-        PutSkullInFront(i + 2);
-        PutSkullInFront(i + 1);
-        PutSkullInFront(i + 3);
-        PutSkullBehind(i + 5);
-        PutSkullBehind(i + 4);
-        PutSkullBehind(i);
+        order = &oSkullsBackAtZero;
     }
     else if (oldAngle < DEGREES(180) && angle >= DEGREES(180)) {
-        PutSkullInFront(i + 4);
-        PutSkullInFront(i + 3);
-        PutSkullInFront(i + 5);
-        PutSkullBehind(i + 1);
-        PutSkullBehind(i + 2);
-        PutSkullBehind(i);
+        order = &oSkullsForwardAtHalf;
     }
     else if (oldAngle >= DEGREES(180) && angle < DEGREES(180)) {
-        PutSkullInFront(i + 5);
-        PutSkullInFront(i + 4);
-        PutSkullInFront(i);
-        PutSkullBehind(i + 2);
-        PutSkullBehind(i + 1);
-        PutSkullBehind(i + 3);
+        order = &oSkullsBackAtHalf;
+    }
+    else {
+        return;
+    }
+    for (n = 0; n < 3; n++) {
+        PutSkullInFront(i + order->sko_front[n]);
+    }
+    for (n = 0; n < 3; n++) {
+        PutSkullBehind(i + order->sko_behind[n]);
     }
 }
 

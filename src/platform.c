@@ -82,6 +82,50 @@ void PlatformPathSkip(Platform *plat, int nPoints)
     plat->plt_pos = pos;
 }
 
+/* Moves always, or only while Gex stands, hangs or clings on it */
+static bool PlatformMayMove(Platform *plat)
+{
+    bool bRidden;
+
+    if ((plat->plt_flags & PLAT_MOVE_WHEN_RIDDEN) == 0) {
+        return true;
+    }
+    bRidden = pPlayer != NULL && (pPlayer->gob_platform == (GXObject *)plat || pClimbObject == (GXObject *)plat ||
+                                  pSolidContact1 == (GXObject *)plat || pSolidContact0 == (GXObject *)plat);
+    if (!bRidden && (plat->plt_flags & PLAT_STARTED) == 0) {
+        return false;
+    }
+    if ((plat->plt_flags & PLAT_KEEP_MOVING) != 0) {
+        plat->plt_flags |= PLAT_STARTED;
+    }
+    return true;
+}
+
+static void PlatformLimitSpeed(Platform *plat)
+{
+    if (plat->plt_maxSpeed != 0 && plat->plt_speed > plat->plt_maxSpeed) {
+        plat->plt_speed = plat->plt_maxSpeed;
+    }
+}
+
+/* Swing: gains speed downwards and loses it upwards. true = it turns round because the speed is used up */
+static bool PlatformSwing(Platform *plat, int dy)
+{
+    if (dy > 0) {
+        plat->plt_speed += plat->plt_accl;
+    }
+    if (dy < 0) {
+        plat->plt_speed -= plat->plt_accl;
+    }
+    PlatformLimitSpeed(plat);
+    if (plat->plt_speed > 0) {
+        return false;
+    }
+    plat->plt_speed = -plat->plt_speed;
+    plat->plt_flags ^= PLAT_BACKWARDS;
+    return true;
+}
+
 /* 0x415EC
    Moves a platform along its path (ObjPath: list of small steps). plt_speed = steps per tick in 16.16 */
 void PlatformPathMove(Platform *plat)
@@ -91,30 +135,14 @@ void PlatformPathMove(Platform *plat)
     int nPoints;
     int dx;
     int dy;
-    bool bRidden;
 
-    if (plat->plt_path == NULL) {
+    if (plat->plt_path == NULL || !PlatformMayMove(plat)) {
         return;
-    }
-    /* Moves always, or only while Gex stands, hangs or clings on it */
-    if ((plat->plt_flags & PLAT_MOVE_WHEN_RIDDEN) != 0) {
-        bRidden = pPlayer != NULL && (pPlayer->gob_platform == (GXObject *)plat || pClimbObject == (GXObject *)plat ||
-                                      pSolidContact1 == (GXObject *)plat || pSolidContact0 == (GXObject *)plat);
-        if ((plat->plt_flags & PLAT_STARTED) == 0 && !bRidden) {
-            return;
-        }
-        if ((plat->plt_flags & PLAT_KEEP_MOVING) != 0) {
-            plat->plt_flags |= PLAT_STARTED;
-        }
     }
     if ((plat->plt_flags & PLAT_SWING) == 0) {
         plat->plt_speed += plat->plt_accl;
-        if (plat->plt_maxSpeed != 0 && plat->plt_speed > plat->plt_maxSpeed) {
-            plat->plt_speed = plat->plt_maxSpeed;
-        }
-        if (plat->plt_speed < 0) {
-            plat->plt_speed = 0;
-        }
+        PlatformLimitSpeed(plat);
+        plat->plt_speed = max(plat->plt_speed, 0);
     }
     /* Whole path points for this tick; plt_fraction keeps the rest */
     plat->plt_fraction += plat->plt_speed;
@@ -146,23 +174,10 @@ void PlatformPathMove(Platform *plat)
         dy = PATH_STEP(PlatformPathDirection(plat) * dy);
         /* Leftover of the original: gob_yAccl gets the x step */
         plat->gob_yAccl = dx * 512;
-        if ((plat->plt_flags & PLAT_SWING) != 0) {
-            /* Swing: gains speed downwards, loses it upwards, turns at 0 */
-            if (dy > 0) {
-                plat->plt_speed += plat->plt_accl;
-            }
-            if (dy < 0) {
-                plat->plt_speed -= plat->plt_accl;
-            }
-            if (plat->plt_maxSpeed != 0 && plat->plt_speed > plat->plt_maxSpeed) {
-                plat->plt_speed = plat->plt_maxSpeed;
-            }
-            if (plat->plt_speed <= 0) {
-                plat->plt_speed = -plat->plt_speed;
-                plat->plt_flags ^= PLAT_BACKWARDS;
-                nPoints++;
-                pos += PlatformPathDirection(plat);
-            }
+        if ((plat->plt_flags & PLAT_SWING) != 0 && PlatformSwing(plat, dy)) {
+            /* The turn costs no point */
+            nPoints++;
+            pos += PlatformPathDirection(plat);
         }
         plat->gob_xpos += dx;
         plat->gob_ypos += dy;
@@ -463,7 +478,7 @@ static bool PlatformHitSide(Platform *plat, GXObject *obj, CollideInfo *info, E_
     }
     if (isPlayer) {
         if (inside && (plat->plt_flags & PLAT_CLIMB) != 0) {
-            PlayerGrabClimbObject((GXObject *)plat, info, side == PLS_LEFT);
+            PlayerGrabClimbObject((GXObject *)plat, info, side);
         }
         iTouchedSolidSide = side;
         pTouchedSolid = (GXObject *)plat;
@@ -489,7 +504,7 @@ static void PlatformHitBottom(Platform *plat, GXObject *obj, CollideInfo *info)
     if (isPlayer) {
         obj->gob_yVel = 0;
         if ((plat->plt_flags & PLAT_CLIMB) != 0) {
-            PlayerGrabClimbObject((GXObject *)plat, info, 2);
+            PlayerGrabClimbObject((GXObject *)plat, info, PLS_BOTTOM);
         }
         iTouchedSolidSide = PLS_BOTTOM;
         pTouchedSolid = (GXObject *)plat;

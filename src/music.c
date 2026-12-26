@@ -24,13 +24,13 @@ void SND_FreeMusic(void)
 
 /* 0x676C4
    Puts a file behind the one that plays or waits */
-int SND_SetMusicTrack(int track)
+void SND_SetMusicTrack(int track)
 {
     SoundData *sound;
     uint size;
 
     if (bMusicEnabled == 0 || bTrace != 0 || nMusicFiles == NUM_MUSIC_FILES) {
-        return 1;
+        return;
     }
     apMusicFiles[nMusicFiles] = CDIO_LoadPart(pRootDirectory, track, &size);
     if (apMusicFiles[nMusicFiles] != NULL) {
@@ -42,7 +42,6 @@ int SND_SetMusicTrack(int track)
         sound->snd_loopEnd = -1;
         nMusicFiles++;
     }
-    return 1;
 }
 
 /* 0x66FC8

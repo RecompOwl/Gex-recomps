@@ -54,91 +54,104 @@ void PAR_DrawObject(ParallaxObject *obj)
     }
 }
 
+/* Scrolls a strip up or down by dy pixels of the camera. The set repeats after par_height */
+static void PAR_ScrollStripY(Parallax *par, ParaStrip *strip, int dy)
+{
+    int step;
+
+    step = strip->prs_ySpeed * dy + strip->prs_yVel;
+    strip->prs_yPos -= step;
+    strip->prs_yPos2 -= step;
+    while (strip->prs_yPos < 0) {
+        strip->prs_yPos += par->par_height;
+        strip->prs_yPos2 += par->par_height;
+    }
+    while (strip->prs_yPos >= par->par_height) {
+        strip->prs_yPos -= par->par_height;
+        strip->prs_yPos2 -= par->par_height;
+    }
+}
+
+/* Scrolls a strip sideways. prs_firstImageNdx = object at the left edge, prs_xOffset = how far it is outside */
+static void PAR_ScrollStripX(ParaStrip *strip, int camX)
+{
+    int dx;
+
+    dx = GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold);
+    strip->prs_xold = camX;
+    strip->prs_xOffset += strip->prs_xSpeed * dx + strip->prs_xVel;
+    while (strip->prs_xOffset < 0) {
+        strip->prs_firstImageNdx =
+            strip->prs_firstImageNdx == 0 ? strip->prs_lastImageNdx : strip->prs_firstImageNdx - 1;
+        strip->prs_xOffset += strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
+    }
+    while (strip->prs_xOffset >= strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist) {
+        strip->prs_xOffset -= strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
+        strip->prs_firstImageNdx =
+            strip->prs_firstImageNdx == strip->prs_lastImageNdx ? 0 : strip->prs_firstImageNdx + 1;
+    }
+}
+
+/* Draws the objects of a strip again and again up to the right edge of the screen */
+static void PAR_DrawStrip(ParaStrip *strip, int y)
+{
+    ParaObject *obj;
+    bool bFirstRound;
+    int x;
+    int i;
+
+    i = strip->prs_firstImageNdx;
+    bFirstRound = true;
+    for (x = -strip->prs_xOffset; x < GEX_POS(SCREEN_WIDTH); x += obj->gdo_dist) {
+        obj = strip->prs_objects[i];
+        if (bFirstRound) {
+            /* Animate every object once */
+            obj->gdo_animTimer += obj->gdo_animSpeed;
+            if (obj->gdo_animTimer > FIXED(1)) {
+                obj->gdo_animTimer -= FIXED(1);
+                obj->gdo_currentFrameNdx++;
+            }
+        }
+        PAR_DrawParaObject(obj, x + obj->gdo_xoffset, y + obj->gdo_yoffset);
+        i++;
+        if (i > strip->prs_lastImageNdx) {
+            i = 0;
+        }
+        if (i == strip->prs_firstImageNdx) {
+            bFirstRound = false;
+        }
+    }
+}
+
+/* Is a part of the strip in the window on the set that starts at windowY? */
+static bool PAR_IsStripVisible(ParaStrip *strip, int windowY)
+{
+    return strip->prs_yPos2 >= windowY && strip->prs_yPos <= windowY + GEX_POS(SCREEN_HEIGHT);
+}
+
 /* 0x15024
    Draws every strip of a parallax set: scrolls each strip by its speed against the camera movement, wraps it
    vertically, and draws its objects from left to right */
 void PAR_DrawParallax(Parallax *par, int camX, int camY)
 {
     ParaStrip *strip;
-    ParaObject *obj;
     int windowY;
-    int drawY;
-    int oldCamY;
-    int step;
-    int x;
+    int dy;
     int i;
-    int s;
-    bool bVisible;
-    bool bFirstRound;
 
-    oldCamY = par->par_oldYPos;
+    dy = GEX_POS_PIXEL(camY) - GEX_POS_PIXEL(par->par_oldYPos);
     par->par_oldYPos = camY;
     windowY = par->par_yPos % par->par_height;
-    drawY = windowY;
-    for (s = 0; (strip = par->par_strips[s]) != NULL; s++) {
-        /* Scroll in y, wrapped by the height of the set */
-        step = strip->prs_ySpeed * (GEX_POS_PIXEL(camY) - GEX_POS_PIXEL(oldCamY)) + strip->prs_yVel;
-        strip->prs_yPos -= step;
-        strip->prs_yPos2 -= step;
-        while (strip->prs_yPos < 0) {
-            strip->prs_yPos += par->par_height;
-            strip->prs_yPos2 += par->par_height;
+    for (i = 0; (strip = par->par_strips[i]) != NULL; i++) {
+        PAR_ScrollStripY(par, strip, dy);
+        /* In the window, or in the next round of the set? */
+        if (PAR_IsStripVisible(strip, windowY)) {
+            PAR_ScrollStripX(strip, camX);
+            PAR_DrawStrip(strip, strip->prs_yPos + windowY);
         }
-        while (strip->prs_yPos >= par->par_height) {
-            strip->prs_yPos -= par->par_height;
-            strip->prs_yPos2 -= par->par_height;
-        }
-        /* Strip visible in the window, or in the one above it? */
-        bVisible = true;
-        if (strip->prs_yPos2 >= windowY && strip->prs_yPos <= windowY + GEX_POS(SCREEN_HEIGHT)) {
-            drawY = windowY;
-        }
-        else if (strip->prs_yPos2 >= windowY + par->par_height &&
-                 strip->prs_yPos <= windowY + par->par_height + GEX_POS(SCREEN_HEIGHT)) {
-            drawY = windowY - par->par_height;
-        }
-        else {
-            /* drawY keeps the value of the strip before */
-            bVisible = false;
-        }
-        if (!bVisible) {
-            continue;
-        }
-        /* Scroll in x: prs_firstImageNdx = object at the left edge, prs_xOffset = how far it is outside */
-        step = strip->prs_xSpeed * (GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold)) + strip->prs_xVel;
-        strip->prs_xold = camX;
-        strip->prs_xOffset += step;
-        while (strip->prs_xOffset < 0) {
-            strip->prs_firstImageNdx =
-                strip->prs_firstImageNdx == 0 ? strip->prs_lastImageNdx : strip->prs_firstImageNdx - 1;
-            strip->prs_xOffset += strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
-        }
-        while (strip->prs_xOffset >= strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist) {
-            strip->prs_xOffset -= strip->prs_objects[strip->prs_firstImageNdx]->gdo_dist;
-            strip->prs_firstImageNdx =
-                strip->prs_firstImageNdx == strip->prs_lastImageNdx ? 0 : strip->prs_firstImageNdx + 1;
-        }
-        /* Draw objects across the strip until the right screen edge */
-        i = strip->prs_firstImageNdx;
-        bFirstRound = true;
-        for (x = -strip->prs_xOffset; x < GEX_POS(SCREEN_WIDTH); x += obj->gdo_dist) {
-            obj = strip->prs_objects[i];
-            if (bFirstRound) {
-                /* Animate every object once */
-                obj->gdo_animTimer += obj->gdo_animSpeed;
-                if (obj->gdo_animTimer > FIXED(1)) {
-                    obj->gdo_animTimer -= FIXED(1);
-                    obj->gdo_currentFrameNdx++;
-                }
-            }
-            PAR_DrawParaObject(obj, x + obj->gdo_xoffset, strip->prs_yPos + drawY + obj->gdo_yoffset);
-            i++;
-            if (i > strip->prs_lastImageNdx) {
-                i = 0;
-            }
-            if (i == strip->prs_firstImageNdx) {
-                bFirstRound = false;
-            }
+        else if (PAR_IsStripVisible(strip, windowY + par->par_height)) {
+            PAR_ScrollStripX(strip, camX);
+            PAR_DrawStrip(strip, strip->prs_yPos + windowY - par->par_height);
         }
     }
 }
@@ -164,17 +177,44 @@ static ParaObject *PAR_ConvertObject(LevelPart *part, uint pos)
     return object;
 }
 
+static ParaStrip *PAR_ConvertStrip(LevelPart *part, uint pos)
+{
+    ParaStrip *strip;
+    int nObjects;
+    int i;
+
+    strip = PART_Alloc(part, sizeof(*strip));
+    strip->prs_flags = PART_GetU32(part, pos);
+    strip->prs_xOffset = PART_GetU32(part, pos + 4);
+    strip->prs_yPos = PART_GetU32(part, pos + 8);
+    strip->prs_yPos2 = PART_GetU32(part, pos + 12);
+    strip->prs_xSpeed = PART_GetU32(part, pos + 16);
+    strip->prs_ySpeed = PART_GetU32(part, pos + 20);
+    strip->prs_xVel = PART_GetU32(part, pos + 24);
+    strip->prs_yVel = PART_GetU32(part, pos + 28);
+    strip->prs_xold = PART_GetU32(part, pos + 32);
+    strip->prs_yold = PART_GetU32(part, pos + 36);
+    strip->prs_firstImageNdx = PART_GetU32(part, pos + 40);
+    strip->prs_lastImageNdx = PART_GetU32(part, pos + 44);
+    nObjects = PART_CountPointers(part, pos + 48);
+    if (strip->prs_firstImageNdx < 0 || strip->prs_firstImageNdx >= nObjects || strip->prs_lastImageNdx < 0 ||
+        strip->prs_lastImageNdx >= nObjects) {
+        ERR_Fatal("Part %d of a level file has a damaged background", part->lpt_number);
+    }
+    strip->prs_objects = PART_Alloc(part, nObjects * sizeof(ParaObject *));
+    for (i = 0; i < nObjects; i++) {
+        strip->prs_objects[i] = PAR_ConvertObject(part, PART_Follow(part, pos + 48 + i * 4));
+    }
+    return strip;
+}
+
 /* 0x153EC
    Resolves one parallax: strips, their objects and the graphics */
 static Parallax *PAR_ResolveParallax(LevelPart *part, uint pos)
 {
     Parallax *par;
-    ParaStrip *strip;
-    uint stripPos;
     int nStrips;
-    int nObjects;
     int i;
-    int n;
 
     par = PART_Alloc(part, sizeof(*par));
     par->par_flags = PART_GetU32(part, pos);
@@ -183,34 +223,10 @@ static Parallax *PAR_ResolveParallax(LevelPart *part, uint pos)
     par->par_oldYPos = PART_GetU32(part, pos + 12);
     par->par_yPos = PART_GetU32(part, pos + 16);
     par->par_ySpeed = PART_GetU32(part, pos + 20);
-    /* The strips, then the objects of each strip */
     nStrips = PART_CountPointers(part, pos + 24);
     par->par_strips = PART_Alloc(part, (nStrips + 1) * sizeof(ParaStrip *));
     for (i = 0; i < nStrips; i++) {
-        stripPos = PART_Follow(part, pos + 24 + i * 4);
-        strip = PART_Alloc(part, sizeof(*strip));
-        strip->prs_flags = PART_GetU32(part, stripPos);
-        strip->prs_xOffset = PART_GetU32(part, stripPos + 4);
-        strip->prs_yPos = PART_GetU32(part, stripPos + 8);
-        strip->prs_yPos2 = PART_GetU32(part, stripPos + 12);
-        strip->prs_xSpeed = PART_GetU32(part, stripPos + 16);
-        strip->prs_ySpeed = PART_GetU32(part, stripPos + 20);
-        strip->prs_xVel = PART_GetU32(part, stripPos + 24);
-        strip->prs_yVel = PART_GetU32(part, stripPos + 28);
-        strip->prs_xold = PART_GetU32(part, stripPos + 32);
-        strip->prs_yold = PART_GetU32(part, stripPos + 36);
-        strip->prs_firstImageNdx = PART_GetU32(part, stripPos + 40);
-        strip->prs_lastImageNdx = PART_GetU32(part, stripPos + 44);
-        nObjects = PART_CountPointers(part, stripPos + 48);
-        if (strip->prs_firstImageNdx < 0 || strip->prs_firstImageNdx >= nObjects || strip->prs_lastImageNdx < 0 ||
-            strip->prs_lastImageNdx >= nObjects) {
-            ERR_Fatal("Part %d of a level file has a damaged background", part->lpt_number);
-        }
-        strip->prs_objects = PART_Alloc(part, nObjects * sizeof(ParaObject *));
-        for (n = 0; n < nObjects; n++) {
-            strip->prs_objects[n] = PAR_ConvertObject(part, PART_Follow(part, stripPos + 48 + n * 4));
-        }
-        par->par_strips[i] = strip;
+        par->par_strips[i] = PAR_ConvertStrip(part, PART_Follow(part, pos + 24 + i * 4));
     }
     return par;
 }

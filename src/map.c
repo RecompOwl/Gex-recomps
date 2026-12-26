@@ -232,76 +232,93 @@ static void MapTvPictureChooseBurst(MapTvPicture *obj)
     obj->mtp_burstTime = FIXED(UTL_ReallyRandom32() & 95);
 }
 
+/* No new remote: waits for P to open the bar */
+static void RemoteBarWait(RemoteBar *bar)
+{
+    if (abPadPressed.pause != 0) {
+        bRemoteBarBusy = 1;
+        bar->rba_targetY = BAR_OPEN_Y;
+        bar->gob_state = RB_OPENS;
+        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
+        return;
+    }
+    RemoteBarSlide(bar);
+    bRemoteBarBusy = 0;
+    if (bar->rba_nRemotes != 0 && bar->rba_y == BAR_HIDDEN_Y && bGuideTurnOnTvShown == 0) {
+        bGuideTurnOnTvShown = 1;
+        MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideTurnOnTV, 1);
+    }
+    if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(LV_REZ1) != 0) {
+        abLevelProgress[LV_MAP_REZ] |= LVP_OPEN;
+    }
+}
+
+/* The video tape flies to the TV with the recorder, then the game is saved */
+static void RemoteBarTakeTape(RemoteBar *bar)
+{
+    MapTv *tv;
+
+    bar->rba_targetY = BAR_HIDDEN_Y;
+    bar->gob_state = RB_SAVES;
+    SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
+    tv = M1_FindMarkedTv();
+    if (tv == NULL) {
+        bar->rba_pieceXStep = 0;
+        bar->rba_pieceYStep = GEX_POS(2);
+    }
+    else {
+        bar->rba_pieceXStep = GEX_POS_STEP(GEX_POS(160), tv->gob_xpos, BAR_FLY_TICKS);
+        bar->rba_pieceYStep = GEX_POS_STEP(GEX_POS(120), tv->gob_ypos, BAR_FLY_TICKS);
+    }
+    bar->rba_pieceX = GEX_POS(160);
+    bar->rba_pieceY = GEX_POS(120);
+    bar->rba_pieceScale = FIXED(1);
+    bar->rba_pieceTicks = BAR_FLY_TICKS + 30;
+}
+
+/* The remote of a level: it is marked in the bar and flies from Gex into its slot */
+static void RemoteBarTakeRemote(RemoteBar *bar, uint remote)
+{
+    GXObject *player;
+
+    player = M1_FindObjectByType(OBT_MAP_PLAYER);
+    if (player == NULL) {
+        DEBUG_Printf("ERROR: Couldn't find GX on map\n");
+    }
+    bar->rba_flyLevel = REMOTE_LEVEL(remote);
+    abBarRemote[bar->rba_flyLevel] = REMOTE_COLOUR(remote) + 1;
+    abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[REMOTE_KIND(remote)];
+    bar->rba_targetY = BAR_OPEN_Y;
+    bar->rba_nRemotes = M1_CountBarRemotes();
+    bRemoteBarBusy = 1;
+    bar->gob_state = RB_OPENS_FOR_NEW;
+    if (bar->rba_y != bar->rba_targetY) {
+        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
+    }
+    bar->rba_selected = RemoteBarSlotOf(bar, bar->rba_flyLevel);
+    bar->rba_flyX = player != NULL ? player->gob_xpos : GEX_POS(160);
+    bar->rba_flyY = player != NULL ? player->gob_ypos : GEX_POS(80);
+    bar->rba_slotX = RemoteBarSlotX(bar, bar->rba_flyLevel);
+    bar->rba_flyScale = FIXED(0.25);
+    bar->rba_flyTicks = BAR_FLY_TICKS;
+    bar->rba_flyXStep = GEX_POS_STEP(bar->rba_flyX, bar->rba_slotX, BAR_FLY_TICKS);
+    bar->rba_flyYStep = GEX_POS_STEP(bar->rba_flyY, BAR_OPEN_Y + GEX_POS(30), BAR_FLY_TICKS);
+}
+
 /* State 0: the bar is closed */
 static void RemoteBarIdle(RemoteBar *bar)
 {
-    GXObject *player;
-    MapTv *tv;
     uint remote;
 
     remote = PlayerTakeHeldRemote();
     if (remote == RK_NONE) {
-        /* No new remote: wait for P to open the bar */
-        if (abPadPressed.pause != 0) {
-            bRemoteBarBusy = 1;
-            bar->rba_targetY = BAR_OPEN_Y;
-            bar->gob_state = RB_OPENS;
-            SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-            return;
-        }
-        RemoteBarSlide(bar);
-        bRemoteBarBusy = 0;
-        if (bar->rba_nRemotes != 0 && bar->rba_y == BAR_HIDDEN_Y && bGuideTurnOnTvShown == 0) {
-            bGuideTurnOnTvShown = 1;
-            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideTurnOnTV, 1);
-        }
-        if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(LV_REZ1) != 0) {
-            abLevelProgress[LV_MAP_REZ] |= LVP_OPEN;
-        }
+        RemoteBarWait(bar);
     }
     else if (remote == RK_VIDEO_TAPE) {
-        /* The video tape flies to the TV with the recorder, then the game is saved */
-        bar->rba_targetY = BAR_HIDDEN_Y;
-        bar->gob_state = RB_SAVES;
-        SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-        tv = M1_FindMarkedTv();
-        if (tv == NULL) {
-            bar->rba_pieceXStep = 0;
-            bar->rba_pieceYStep = GEX_POS(2);
-        }
-        else {
-            bar->rba_pieceXStep = GEX_POS_STEP(GEX_POS(160), tv->gob_xpos, BAR_FLY_TICKS);
-            bar->rba_pieceYStep = GEX_POS_STEP(GEX_POS(120), tv->gob_ypos, BAR_FLY_TICKS);
-        }
-        bar->rba_pieceX = GEX_POS(160);
-        bar->rba_pieceY = GEX_POS(120);
-        bar->rba_pieceScale = FIXED(1);
-        bar->rba_pieceTicks = BAR_FLY_TICKS + 30;
+        RemoteBarTakeTape(bar);
     }
     else {
-        /* Remote of a level: mark it in the bar, then fly it from Gex into its slot */
-        player = M1_FindObjectByType(OBT_MAP_PLAYER);
-        if (player == NULL) {
-            DEBUG_Printf("ERROR: Couldn't find GX on map\n");
-        }
-        bar->rba_flyLevel = REMOTE_LEVEL(remote);
-        abBarRemote[bar->rba_flyLevel] = REMOTE_COLOUR(remote) + 1;
-        abLevelProgress[bar->rba_flyLevel] |= abRemoteKindProgressBit[REMOTE_KIND(remote)];
-        bar->rba_targetY = BAR_OPEN_Y;
-        bar->rba_nRemotes = M1_CountBarRemotes();
-        bRemoteBarBusy = 1;
-        bar->gob_state = RB_OPENS_FOR_NEW;
-        if (bar->rba_y != bar->rba_targetY) {
-            SND_PlaySound2D(SFX_REMOTE_BAR, SFX_2D_FULL_VOLUME);
-        }
-        bar->rba_selected = RemoteBarSlotOf(bar, bar->rba_flyLevel);
-        bar->rba_flyX = player != NULL ? player->gob_xpos : GEX_POS(160);
-        bar->rba_flyY = player != NULL ? player->gob_ypos : GEX_POS(80);
-        bar->rba_slotX = RemoteBarSlotX(bar, bar->rba_flyLevel);
-        bar->rba_flyScale = FIXED(0.25);
-        bar->rba_flyTicks = BAR_FLY_TICKS;
-        bar->rba_flyXStep = GEX_POS_STEP(bar->rba_flyX, bar->rba_slotX, BAR_FLY_TICKS);
-        bar->rba_flyYStep = GEX_POS_STEP(bar->rba_flyY, BAR_OPEN_Y + GEX_POS(30), BAR_FLY_TICKS);
+        RemoteBarTakeRemote(bar, remote);
     }
 }
 
