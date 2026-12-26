@@ -6,6 +6,7 @@
 
 #define VIDEO_RATE 22050 /* samples per second, two channels */
 #define NUM_SIDES 2
+#define VIDEO_VOLUME (VOLUME_FULL / 2) /* like music and speech */
 /* The video ends so many frames before the end of its file, the original only reads the rest in advance */
 #define NUM_FRAMES_NOT_SHOWN 48
 #define MAX_FRAMES 10000 /* the longest video has 917 */
@@ -354,7 +355,7 @@ static void VID_StartSound(const Video *video, uint nSamples)
     sound.snd_loopStart = -1;
     for (side = 0; side < NUM_SIDES; side++) {
         sound.snd_wideSamples = video->vid_samples[side];
-        AUD_Play(CHN_VIDEO_LEFT + side, &sound, side == 0 ? VOLUME_FULL : 0, side == 0 ? 0 : VOLUME_FULL);
+        AUD_Play(CHN_VIDEO_LEFT + side, &sound, side == 0 ? VIDEO_VOLUME : 0, side == 0 ? 0 : VIDEO_VOLUME);
     }
 }
 

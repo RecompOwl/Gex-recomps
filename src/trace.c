@@ -37,6 +37,17 @@ static uint TRACE_Random(uint range)
     return (uTraceInputSeed >> 16) % range;
 }
 
+static byte *TRACE_AddButtons(byte *out, uint bits, int nTicks)
+{
+    *out++ = 1;
+    *out++ = (byte)nTicks;
+    *out++ = (byte)(bits >> 24);
+    *out++ = (byte)(bits >> 16);
+    *out++ = (byte)(bits >> 8);
+    *out++ = (byte)bits;
+    return out;
+}
+
 /* The input: each entry is a number of ticks with some buttons */
 static void TRACE_MakeInput(void)
 {
@@ -45,18 +56,15 @@ static void TRACE_MakeInput(void)
     static const uint auButton[6] = {0, 0, PADBIT_A, PADBIT_B, PADBIT_C, PADBIT_A | PADBIT_LEFT_SHIFT};
     byte *out = abTraceInput;
     uint bits;
+    int nTicks;
     int i;
 
     for (i = 0; i < NUM_INPUTS; i++) {
-        *out++ = 1;
-        *out++ = (byte)(3 + TRACE_Random(23));
+        nTicks = 3 + (int)TRACE_Random(23);
         bits = auMove[TRACE_Random(5)];
         bits |= auLook[TRACE_Random(5)];
         bits |= auButton[TRACE_Random(6)];
-        *out++ = (byte)(bits >> 24);
-        *out++ = (byte)(bits >> 16);
-        *out++ = (byte)(bits >> 8);
-        *out++ = (byte)bits;
+        out = TRACE_AddButtons(out, bits, nTicks);
     }
     *out = 3;
 }
@@ -78,6 +86,24 @@ static void TRACE_StartDeveloperTest(const char *buttons)
     }
 }
 
+/* GEX_BUTTONS = buttons:ticks,buttons:ticks,... instead of the generated input */
+static void TRACE_ReadButtons(const char *text)
+{
+    byte *out = abTraceInput;
+    uint bits;
+    int nTicks;
+    int length;
+
+    while (out < abTraceInput + sizeof(abTraceInput) - 1 && sscanf(text, "%x:%d%n", &bits, &nTicks, &length) == 2) {
+        out = TRACE_AddButtons(out, bits, nTicks);
+        text += length;
+        if (*text == ',') {
+            text++;
+        }
+    }
+    *out = 3;
+}
+
 uint TRACE_GetPad(int pad)
 {
     return uTimer + 1 >= INPUT_WAIT_TICKS ? auHeldButtons[pad] : 0;
@@ -87,6 +113,7 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
 {
     const char *dumpTick;
     const char *filmName;
+    const char *buttons;
     const char *pads;
 
     bTrace = 1;
@@ -108,6 +135,10 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     filmName = getenv("GEX_FILM");
     pFilmFile = filmName != NULL ? fopen(filmName, "wb") : NULL;
     TRACE_MakeInput();
+    buttons = getenv("GEX_BUTTONS");
+    if (buttons != NULL) {
+        TRACE_ReadButtons(buttons);
+    }
     pads = getenv("GEX_PADS");
     if (pads != NULL) {
         TRACE_StartDeveloperTest(pads);

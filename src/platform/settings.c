@@ -84,10 +84,14 @@ bool SYS_GetUserPath(const char *name, char *path, size_t size)
     return true;
 }
 
+/* A test does not touch the files of the user */
 FILE *SYS_OpenUserFile(const char *name, const char *mode)
 {
     char path[1100];
 
+    if (bTrace != 0) {
+        return NULL;
+    }
     return SYS_GetUserPath(name, path, sizeof(path)) ? fopen(path, mode) : NULL;
 }
 
