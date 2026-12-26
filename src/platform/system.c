@@ -71,6 +71,7 @@ static void SYS_ShowWindow(int command)
     SDL_PumpEvents();
     SDL_FlushEvent(SDL_WINDOWEVENT);
     SDL_FlushEvent(SDL_KEYDOWN);
+    SDL_FlushEvent(SDL_CONTROLLERBUTTONDOWN);
     bInputActive = 1;
     VID_Repaint();
     if (!bWasPaused) {
@@ -136,6 +137,7 @@ static int SYS_TranslateKey(SDL_Keycode key)
 static void SYS_KeyDown(const SDL_KeyboardEvent *event)
 {
     if (event->repeat == 0) {
+        PAD_SetGamepadUsed(false);
         switch (event->keysym.sym) {
         case SDLK_F1:
             SYS_RunCommand(CMD_OPTIONS);
@@ -198,7 +200,11 @@ static void SYS_HandleEvent(const SDL_Event *event)
     case SDL_CONTROLLERDEVICEREMOVED:
         PAD_DeviceRemoved(event->cdevice.which);
         break;
+    case SDL_CONTROLLERAXISMOTION:
+        PAD_AxisMoved(event->caxis.value);
+        break;
     case SDL_CONTROLLERBUTTONDOWN:
+        PAD_SetGamepadUsed(true);
         if (event->cbutton.button == SDL_CONTROLLER_BUTTON_START) {
             WIN_TogglePause();
         }

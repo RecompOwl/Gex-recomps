@@ -587,14 +587,26 @@ static void MNU_DrawHelpText(MenuItem *item, int x, int y, char *text)
     MNU_DrawTextObject(item);
 }
 
+/* The key, or the button of the gamepad that does the same */
+static void MNU_DrawHelpKey(MenuItem *item, int x, int y, char *key, int binding)
+{
+    if (!PAD_IsGamepadUsed()) {
+        MNU_DrawHelpText(item, x, y, key);
+    }
+    else if ((item->mi_flags & MIF_HIDDEN) == 0) {
+        TXT_DrawObjectFontString(GEX_POS(x), GEX_POS(y), FONT_SMALL, item->mi_id, OBT_MENU_FONT, -1,
+                                 PAD_GetBindingName(binding), NULL, PAD_GetBindingColour(binding));
+    }
+}
+
 /* 0x40EA90
    Key help under the password */
 void MNU_DrawPasswordHelp(MenuItem *obj)
 {
     MNU_DrawHelpText(obj, 30, 120, pszUpDown);
     MNU_DrawHelpText(obj, 130, 120, pszEnterPassword);
-    MNU_DrawHelpText(obj, 30, 145, pszEnter);
+    MNU_DrawHelpKey(obj, 30, 145, pszEnter, BIND_JUMP);
     MNU_DrawHelpText(obj, 130, 145, pszUsePassword);
-    MNU_DrawHelpText(obj, 30, 170, pszEsc);
+    MNU_DrawHelpKey(obj, 30, 170, pszEsc, BIND_WHIP);
     MNU_DrawHelpText(obj, 130, 170, pszCancel);
 }

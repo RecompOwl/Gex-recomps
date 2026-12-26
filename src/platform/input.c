@@ -15,6 +15,7 @@ static int iQueuedScancode;
 static int iNewScancode;
 static int iQueuedButton = SDL_CONTROLLER_BUTTON_INVALID;
 static int iNewButton = SDL_CONTROLLER_BUTTON_INVALID;
+/* The gamepad was used last, not the keyboard */
 static bool bGamepadUsed;
 
 /* Takes the first gamepad that is there */
@@ -47,7 +48,30 @@ void PAD_DeviceRemoved(int instance)
     if (pGamepad != NULL && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pGamepad)) == instance) {
         PAD_Close();
         PAD_Open();
+        if (pGamepad == NULL) {
+            bGamepadUsed = false;
+        }
     }
+}
+
+/* Something was pressed on the gamepad or on the keyboard */
+void PAD_SetGamepadUsed(bool bUsed)
+{
+    bGamepadUsed = bUsed;
+}
+
+/* A stick or trigger was moved. Near the middle it does not count: a stick that nobody touches is never quite still */
+void PAD_AxisMoved(int position)
+{
+    if (position < -STICK_DEAD_ZONE || position > STICK_DEAD_ZONE) {
+        bGamepadUsed = true;
+    }
+}
+
+/* Do the screens show the buttons of the gamepad? Otherwise the keys. It is the device that was used last */
+bool PAD_IsGamepadUsed(void)
+{
+    return bGamepadUsed && oSettings.set_bGamepad != 0;
 }
 
 /* A key was pressed, or repeats: E_KEY, a letter or a digit */
@@ -55,13 +79,11 @@ void KEY_Pressed(int key, int scancode)
 {
     iQueuedKey = key;
     iQueuedScancode = scancode;
-    bGamepadUsed = false;
 }
 
 void PAD_ButtonPressed(int button)
 {
     iQueuedButton = button;
-    bGamepadUsed = true;
 }
 
 /* Gives the new key or button to an action. The action that had it gets the old one of this action */
@@ -206,7 +228,34 @@ static const char *PAD_GetButtonNameInGame(int button)
     return PAD_GetButtonName(button);
 }
 
-/* Name of the key or button for the options screen, which has little room: "LShift" */
+/* Keys whose sign is not in the font of the game, or whose name is too long */
+static const struct {
+    SDL_Scancode key;
+    const char *name;
+} aKeyNames[] = {
+    {SDL_SCANCODE_MINUS, "Minus"},         {SDL_SCANCODE_EQUALS, "Equals"},
+    {SDL_SCANCODE_LEFTBRACKET, "LBrackt"}, {SDL_SCANCODE_RIGHTBRACKET, "RBrackt"},
+    {SDL_SCANCODE_BACKSLASH, "BkSlash"},   {SDL_SCANCODE_NONUSBACKSLASH, "BkSlash"},
+    {SDL_SCANCODE_NONUSHASH, "Hash"},      {SDL_SCANCODE_SEMICOLON, "Semicln"},
+    {SDL_SCANCODE_APOSTROPHE, "Quote"},    {SDL_SCANCODE_GRAVE, "Grave"},
+    {SDL_SCANCODE_COMMA, "Comma"},         {SDL_SCANCODE_PERIOD, "Period"},
+    {SDL_SCANCODE_SLASH, "Slash"},         {SDL_SCANCODE_BACKSPACE, "BkSpace"},
+};
+
+/* The name of a key for the screens of the game */
+static const char *PAD_GetKeyNameInGame(int scancode)
+{
+    int i;
+
+    for (i = 0; i < COUNT_OF(aKeyNames); i++) {
+        if ((int)aKeyNames[i].key == scancode) {
+            return aKeyNames[i].name;
+        }
+    }
+    return SDL_GetScancodeName((SDL_Scancode)scancode);
+}
+
+/* Name of the key or button for the screens of the game, which have little room: "LShift" */
 char *PAD_GetBindingName(int binding)
 {
     static char aszNames[NUM_BINDINGS][8];
@@ -214,11 +263,11 @@ char *PAD_GetBindingName(int binding)
     char *out;
     int i;
 
-    if (bGamepadUsed) {
+    if (PAD_IsGamepadUsed()) {
         name = PAD_GetButtonNameInGame(oSettings.set_aPadButtons[binding]);
     }
     else {
-        name = SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[binding]);
+        name = PAD_GetKeyNameInGame(oSettings.set_aKeys[binding]);
     }
     if (name == NULL || name[0] == '\0') {
         name = "?";
@@ -249,7 +298,7 @@ uint PAD_GetBindingColour(int binding)
 {
     const ButtonName *entry;
 
-    if (!bGamepadUsed) {
+    if (!PAD_IsGamepadUsed()) {
         return TEXT_COLOUR_NORMAL;
     }
     entry = PAD_FindButtonName(oSettings.set_aPadButtons[binding]);
