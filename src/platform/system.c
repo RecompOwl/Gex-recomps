@@ -13,6 +13,8 @@
 
 static bool bShowDebugText;
 static uint uTraceVblanks;
+/* Time of the first vblank, in units of SDL_GetPerformanceCounter */
+static Uint64 uClockStart;
 
 /* Esc or the button of the window: asks, then ends the program */
 void WIN_RequestClose(void)
@@ -180,17 +182,22 @@ void SYS_Wait(void)
 /* Number of the picture that the TV of a 3DO would show now */
 uint WIN_GetVblanks(void)
 {
-    static Uint64 uStart;
     Uint64 now;
 
     if (bTrace != 0) {
         return uTraceVblanks;
     }
     now = SDL_GetPerformanceCounter();
-    if (uStart == 0) {
-        uStart = now;
+    if (uClockStart == 0) {
+        uClockStart = now;
     }
-    return (uint)((now - uStart) * VBLANKS_PER_SECOND / SDL_GetPerformanceFrequency());
+    return (uint)((now - uClockStart) * VBLANKS_PER_SECOND / SDL_GetPerformanceFrequency());
+}
+
+/* All vblanks from now on come later by that many units of SDL_GetPerformanceCounter, or earlier if it is negative */
+void SYS_ShiftClock(int time)
+{
+    uClockStart += (Uint64)(Sint64)time;
 }
 
 /* For the times on the screen of the developers. A test always sees 0 */

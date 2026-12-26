@@ -57,6 +57,7 @@ uint WIN_GetVblanks(void);
 uint SYS_GetMicroseconds(void);
 void WIN_WaitVblanks(uint count);
 void WIN_WaitUntilVblank(uint vblank);
+void SYS_ShiftClock(int time);
 void WIN_PauseGame(void);
 void WIN_ResumeGame(void);
 bool WIN_IsPaused(void);
@@ -99,6 +100,8 @@ void VID_SetWindowSize(int width, int height);
 void VID_RememberWindow(void);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
+/* refresh.c */
+void VID_FollowScreen(void);
 void VID_SavePicture(const uint *pixels, int width, int height);
 void VID_ShowOptions(int page);
 void VID_ShowAbout(void);

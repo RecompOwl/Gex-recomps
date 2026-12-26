@@ -136,6 +136,8 @@ else()
 endif()
 
 if(WIN32)
+    # The refreshes of the screen
+    target_link_libraries(gex PRIVATE dwmapi)
     target_compile_definitions(gex PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
     target_link_libraries(gex PRIVATE m)

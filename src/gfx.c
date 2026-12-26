@@ -74,6 +74,7 @@ void GFX_ShowScreen(int screen)
 void GFX_PresentFrame(void)
 {
     GFX_ShowScreen(iBackScreen);
+    VID_FollowScreen();
     iBackScreen ^= 1;
 }
 

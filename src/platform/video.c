@@ -77,7 +77,14 @@ void VID_Open(void)
     }
     VID_ShowIcon();
     UI_AttachMenu(pWindow);
+#ifdef _WIN32
+    /* The game keeps its own time. If the graphics driver waits for the screen too, both waits disturb each other and
+       many pictures come too early or too late. Direct3D 11 shows whole pictures without waiting */
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");
+    pRenderer = SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_ACCELERATED);
+#else
     pRenderer = SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_PRESENTVSYNC);
+#endif
     if (pRenderer == NULL) {
         pRenderer = SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_SOFTWARE);
     }
