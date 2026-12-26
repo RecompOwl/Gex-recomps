@@ -835,10 +835,7 @@ void StartPlayerFall(GXPlayer *player)
     player->gob_maxyVel = GEX_POS(14);
     GOB_KeepOutOfTiles((GXObject *)player);
     abPadPressed.jump = 0;
-    /* The PC version moves him in this tick only in demos. In the game he and the camera stand still */
-    if (bPlayingDemo != 0 || oSettings.set_bSmoothFall != 0) {
-        PlayerFall(player);
-    }
+    PlayerFall(player);
 }
 
 /* 0x32654

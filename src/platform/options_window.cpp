@@ -203,7 +203,6 @@ class OptionsDialog : public wxDialog {
     void MakeBindingPage(int page);
     void AddControllerChoices(wxPanel *panel, wxSizer *sizer);
     void MakeGamePage();
-    void MakeExtraPage();
     wxCheckBox *AddCheckBox(wxPanel *panel, wxSizer *sizer, const wxString &label, int *value);
     void ShowSettings();
     bool ShowControllers();
@@ -267,7 +266,6 @@ OptionsDialog::OptionsDialog(void *pSdlWindow, int page)
     MakeBindingPage(PAGE_CONTROLLER);
     MakeBindingPage(PAGE_KEYBOARD);
     MakeGamePage();
-    MakeExtraPage();
     sizer->Add(book, 1, wxEXPAND | wxALL, FromDIP(BORDER));
     sizer->Add(CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(BORDER));
     SetSizerAndFit(sizer);
@@ -503,17 +501,6 @@ void OptionsDialog::MakeGamePage()
         snprintf(SYS_GetGamePath(), GAME_PATH_SIZE, "%s", (const char *)event.GetPath().utf8_str());
     });
     content->Add(picker, 0, wxEXPAND | wxALL, FromDIP(BORDER / 2));
-}
-
-/* Changes of the game itself. The defaults are as in the original */
-void OptionsDialog::MakeExtraPage()
-{
-    wxPanel *panel;
-    wxSizer *content;
-
-    panel = AddPage("Extra", &content, PAGE_EXTRA);
-    AddCheckBox(panel, content, "&Smooth falling, as in the 3DO version", &oSettings.set_bSmoothFall)
-        ->SetToolTip("In the PC version Gex and the camera stop for a moment when he starts to fall");
 }
 
 /* oSettings -> what the window shows */
@@ -789,7 +776,6 @@ static wxMenuBar *UI_MakeMenuBar()
     options->Append(CMD_OPTIONS + PAGE_CONTROLLER, "&Controller...");
     options->Append(CMD_OPTIONS + PAGE_KEYBOARD, "&Keyboard...");
     options->Append(CMD_OPTIONS + PAGE_GAME, "&Game...");
-    options->Append(CMD_OPTIONS + PAGE_EXTRA, "&Extra...");
     options->AppendSeparator();
     options->Append(CMD_FULLSCREEN, "&Full screen\tF4");
     options->AppendCheckItem(CMD_INTEGER_SCALE, "&Integer scaling");
