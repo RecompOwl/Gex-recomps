@@ -142,31 +142,43 @@ typedef struct ButtonName {
     int bna_button; /* SDL_GameControllerButton */
     const char *bna_xbox;
     const char *bna_playStation;
+    const char *bna_playStationInGame; /* The font of the game has the four shapes instead of % ^ $ # */
 } ButtonName;
 
 static const ButtonName aButtonNames[] = {
-    {SDL_CONTROLLER_BUTTON_A, "A", "Cross"},
-    {SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
-    {SDL_CONTROLLER_BUTTON_X, "X", "Square"},
-    {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
-    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1"},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "Left stick", "L3"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "Right stick", "R3"},
-    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},
-    {SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
+    {SDL_CONTROLLER_BUTTON_A, "A", "Cross", "%"},
+    {SDL_CONTROLLER_BUTTON_B, "B", "Circle", "^"},
+    {SDL_CONTROLLER_BUTTON_X, "X", "Square", "$"},
+    {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle", "#"},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1", "L1"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1", "R1"},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "Left stick", "L3", "L3"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "Right stick", "R3", "R3"},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share", "Share"},
+    {SDL_CONTROLLER_BUTTON_START, "Start", "Options", "Options"},
 };
 
-/* The name of a button on the controller of the Xbox or the PlayStation. Other buttons have the name that SDL gives them */
-const char *PAD_GetButtonName(int button, bool bPlayStation)
+static const ButtonName *PAD_FindButtonName(int button)
 {
-    const char *name;
     int i;
 
     for (i = 0; i < COUNT_OF(aButtonNames); i++) {
         if (aButtonNames[i].bna_button == button) {
-            return bPlayStation ? aButtonNames[i].bna_playStation : aButtonNames[i].bna_xbox;
+            return &aButtonNames[i];
         }
+    }
+    return NULL;
+}
+
+/* The name of a button on the controller of the Xbox or the PlayStation. Other buttons have the name that SDL gives them */
+const char *PAD_GetButtonName(int button, bool bPlayStation)
+{
+    const ButtonName *entry;
+    const char *name;
+
+    entry = PAD_FindButtonName(button);
+    if (entry != NULL) {
+        return bPlayStation ? entry->bna_playStation : entry->bna_xbox;
     }
     name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
     return name != NULL ? name : "?";
@@ -180,16 +192,28 @@ static bool PAD_IsPlayStation(void)
     return type == SDL_CONTROLLER_TYPE_PS3 || type == SDL_CONTROLLER_TYPE_PS4 || type == SDL_CONTROLLER_TYPE_PS5;
 }
 
+/* The name in the options screen of the game. PlayStation controllers have the shapes of the original screen */
+static const char *PAD_GetButtonNameInGame(int button)
+{
+    const ButtonName *entry;
+
+    entry = PAD_FindButtonName(button);
+    if (entry != NULL && PAD_IsPlayStation()) {
+        return entry->bna_playStationInGame;
+    }
+    return PAD_GetButtonName(button, false);
+}
+
 /* Name of the key or button for the options screen, which has little room: "LShift" */
 char *PAD_GetBindingName(int binding)
 {
-    static char aszNames[NUM_BINDINGS][sizeof("Triangle")];
+    static char aszNames[NUM_BINDINGS][8];
     const char *name;
     char *out;
     int i;
 
     if (bGamepadUsed) {
-        name = PAD_GetButtonName(oSettings.set_aPadButtons[binding], PAD_IsPlayStation());
+        name = PAD_GetButtonNameInGame(oSettings.set_aPadButtons[binding]);
     }
     else {
         name = SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[binding]);
