@@ -1294,6 +1294,9 @@ typedef enum E_TVPICTURE {
 #define MSO_NO_EFFECT 1
 #define MSO_DISAPPEARS 2
 
+/* iMapWarpState: Gex jumps from one TV of the map to another one */
+enum E_MAPWARP { MWS_NONE = 0, MWS_LEAVES = 1, MWS_ARRIVES = 2 };
+
 /* mpl_move: what Gex does on the map. Below MM_JUMP_END = ticks left of the jump into or out of a TV */
 typedef enum E_MAPMOVE { MM_JUMP_END = -2, MM_ARRIVES = -1, MM_STANDS = 0, MM_WALKS = 1 } E_MAPMOVE;
 
