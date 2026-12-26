@@ -75,7 +75,7 @@ static LevelPart *LevelSelectLoadBackground(GXObject *background)
     part = PART_Load(&dir, 1);
     CDIO_CloseDirectory(&dir);
     if (part != NULL) {
-        background->gob_objectLoadData = GOB_ResolveObjectData(part, PART_Follow(part, part->lpt_root));
+        background->gob_objectLoadData = GOB_ResolveObjectData(part, part->lpt_root);
     }
     return part;
 }
