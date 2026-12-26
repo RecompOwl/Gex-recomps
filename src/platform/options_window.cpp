@@ -412,7 +412,8 @@ void OptionsDialog::MakeBindingPage(int page)
     }
     content->Add(new wxStaticText(panel, wxID_ANY,
                                   bKeyboard ? "Click on a button, then press a key for the action. Esc cancels."
-                                            : "Click on a button, then press one of the controller. Esc cancels."),
+                                            : "Click on a button, then press one of the controller. Esc cancels.\n"
+                                              "The names are those of Xbox / PlayStation controllers."),
                  0, wxALL, FromDIP(BORDER / 2));
     grid = new wxFlexGridSizer(4, FromDIP(BORDER / 2), FromDIP(BORDER));
     grid->AddGrowableCol(1);
@@ -473,14 +474,16 @@ void OptionsDialog::ShowSettings()
 
 void OptionsDialog::ShowBindings()
 {
-    const char *name;
+    wxString xboxName;
+    wxString playStationName;
 
     for (int i = 0; i < NUM_BINDINGS; i++) {
         aBindButtons[1][i]->SetLabel(
             wxControl::EscapeMnemonics(wxString::FromUTF8(SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[i]))));
         if (i >= FIRST_PAD_BINDING) {
-            name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)oSettings.set_aPadButtons[i]);
-            aBindButtons[0][i]->SetLabel(name != NULL ? name : "?");
+            xboxName = PAD_GetButtonName(oSettings.set_aPadButtons[i], false);
+            playStationName = PAD_GetButtonName(oSettings.set_aPadButtons[i], true);
+            aBindButtons[0][i]->SetLabel(xboxName == playStationName ? xboxName : xboxName + " / " + playStationName);
         }
     }
 }

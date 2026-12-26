@@ -124,6 +124,7 @@ bool PAD_CanBindKey(int scancode);
 void PAD_BindKey(int binding, int scancode);
 void PAD_BindButton(int binding, int button);
 int PAD_GetHeldButton(void);
+const char *PAD_GetButtonName(int button, bool bPlayStation);
 
 /* options_window.cpp: the window with the options, the menu bar on Windows. options_none.c without wxWidgets */
 enum E_OPTIONSPAGE { PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLLER, PAGE_KEYBOARD, PAGE_GAME, NUM_OPTIONS_PAGES };

@@ -54,21 +54,21 @@ Copy the program into your Gex folder and start it, or tell it where the game is
 gex [--folder <path to Gex>] [--skip-videos] [--level <number>] [--debug]
 ```
 
-| Key | Action |
-|---|---|
-| Arrow keys | Move |
-| X | Jump |
-| Z | Tail whip |
-| C | Tongue |
-| V | Run |
-| F1 | Options |
-| F2 | New game |
-| F3 or Pause | Pause |
-| F4 or Alt+Enter | Toggle fullscreen |
-| F5 / F6 | Small / large window |
-| Esc | Back or quit |
+| Key | Xbox | PlayStation | Action |
+|---|---|---|---|
+| Arrow keys | D-pad or left stick | D-pad or left stick | Move |
+| X | A | Cross | Jump |
+| Z | X | Square | Tail whip |
+| C | B | Circle | Tongue |
+| V | RB | R1 | Run |
+| F1 | | | Options |
+| F2 | | | New game |
+| F3 or Pause | Start | Options | Pause |
+| F4 or Alt+Enter | | | Toggle fullscreen |
+| F5 / F6 | | | Small / large window |
+| Esc | | | Back or quit |
 
-Gamepads are supported. Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in
+Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in
 the menu bar). If the game does not find its files, it asks for their folder.
 
 ## Differences from the original

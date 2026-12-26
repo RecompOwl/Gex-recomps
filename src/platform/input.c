@@ -137,16 +137,59 @@ bool PAD_BindPressed(int binding)
     return true;
 }
 
+/* What is written on the buttons of the controllers. SDL names all of them like those of the Xbox */
+typedef struct ButtonName {
+    int bna_button; /* SDL_GameControllerButton */
+    const char *bna_xbox;
+    const char *bna_playStation;
+} ButtonName;
+
+static const ButtonName aButtonNames[] = {
+    {SDL_CONTROLLER_BUTTON_A, "A", "Cross"},
+    {SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
+    {SDL_CONTROLLER_BUTTON_X, "X", "Square"},
+    {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1"},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "Left stick", "L3"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "Right stick", "R3"},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},
+    {SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
+};
+
+/* The name of a button on the controller of the Xbox or the PlayStation. Other buttons have the name that SDL gives them */
+const char *PAD_GetButtonName(int button, bool bPlayStation)
+{
+    const char *name;
+    int i;
+
+    for (i = 0; i < COUNT_OF(aButtonNames); i++) {
+        if (aButtonNames[i].bna_button == button) {
+            return bPlayStation ? aButtonNames[i].bna_playStation : aButtonNames[i].bna_xbox;
+        }
+    }
+    name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
+    return name != NULL ? name : "?";
+}
+
+static bool PAD_IsPlayStation(void)
+{
+    SDL_GameControllerType type;
+
+    type = SDL_GameControllerGetType(pGamepad);
+    return type == SDL_CONTROLLER_TYPE_PS3 || type == SDL_CONTROLLER_TYPE_PS4 || type == SDL_CONTROLLER_TYPE_PS5;
+}
+
 /* Name of the key or button for the options screen, which has little room: "LShift" */
 char *PAD_GetBindingName(int binding)
 {
-    static char aszNames[NUM_BINDINGS][8];
+    static char aszNames[NUM_BINDINGS][sizeof("Triangle")];
     const char *name;
     char *out;
     int i;
 
     if (bGamepadUsed) {
-        name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)oSettings.set_aPadButtons[binding]);
+        name = PAD_GetButtonName(oSettings.set_aPadButtons[binding], PAD_IsPlayStation());
     }
     else {
         name = SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[binding]);
@@ -170,7 +213,7 @@ char *PAD_GetBindingName(int binding)
         }
     }
     aszNames[binding][i] = '\0';
-    /* The buttons of a gamepad have names with small letters */
+    /* SDL writes its names of buttons with small letters */
     aszNames[binding][0] = (char)toupper((byte)aszNames[binding][0]);
     return aszNames[binding];
 }
