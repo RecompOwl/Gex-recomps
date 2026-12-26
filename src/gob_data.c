@@ -115,8 +115,8 @@ ObjPath *PART_ConvertPath(LevelPart *part, uint pos)
     for (nPoints = 0; (signed char)*PART_GetBytes(part, pos + 4 + nPoints * 2, 1) != PATH_END; nPoints++) {
     }
     if (nPoints == 0) {
-        /* A path without points (level 25): one step to nowhere, the platform stays in its place. The original walks out of
-           the path */
+        /* A path without points (level 25): one step to nowhere, the platform stays in its place. The original walks
+           out of the path */
         points = PART_Alloc(part, 3 * sizeof(PathPoint));
         points[0].pp_dx = PATH_END;
         points[2].pp_dx = PATH_END;
@@ -256,8 +256,7 @@ static void GOB_ConvertScripts(LevelPart *part, GXLoadObject *data, uint pos)
     data->gxlob_nScripts = nScripts;
     data->gxlob_scripts = PART_Alloc(part, nScripts * sizeof(byte *));
     for (i = 0; i < nScripts; i++) {
-        data->gxlob_scripts[i] =
-            PART_GetBytes(part, pos + (PART_GetU32(part, pos + i * 4) & ~SCRIPT_PLACE_VALID), 1);
+        data->gxlob_scripts[i] = PART_GetBytes(part, pos + (PART_GetU32(part, pos + i * 4) & ~SCRIPT_PLACE_VALID), 1);
     }
 }
 

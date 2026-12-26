@@ -37,17 +37,10 @@ static void RezRestorePos(GXObject *obj, bool bHasParent, int x, int y)
 /* The object (unless picturePixc is 0) and over it the same shape filled with static */
 static void RezDrawLayers(GXObject *obj, uint picturePixc, uint staticPixc)
 {
-    int savedX;
-    int savedY;
-    int savedXScale;
-    int savedYScale;
+    UnzoomedPlace saved;
 
-    savedX = obj->gob_xpos;
-    savedY = obj->gob_ypos;
-    savedXScale = obj->gob_xScale;
-    savedYScale = obj->gob_yScale;
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-        ZOOM_ApplyToObjectShifted(obj);
+        ZOOM_BeginDraw(obj, &saved);
     }
     if (picturePixc != 0) {
         obj->gob_pixc = picturePixc;
@@ -58,10 +51,7 @@ static void RezDrawLayers(GXObject *obj, uint picturePixc, uint staticPixc)
     obj->gob_plut = auRezPlut;
     GOB_DisplayObjectScaleAndRotate(obj);
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-        obj->gob_xpos = savedX;
-        obj->gob_ypos = savedY;
-        obj->gob_xScale = savedXScale;
-        obj->gob_yScale = savedYScale;
+        ZOOM_EndDraw(obj, &saved);
     }
 }
 

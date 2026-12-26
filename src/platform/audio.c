@@ -10,7 +10,7 @@
 
 typedef struct Channel {
     SoundData chn_sound; /* without samples = silent */
-    SoundData chn_next;  /* follows without a gap */
+    SoundData chn_next; /* follows without a gap */
     uint chn_pos;
     uint chn_fraction; /* between two samples, 0-65535 */
     uint chn_step; /* samples of the source for one of the output, 16.16 */
@@ -171,8 +171,8 @@ void AUD_Close(void)
     memset(aChannels, 0, sizeof(aChannels));
 }
 
-/* Starts a sound; the one that this channel plays ends. The samples must stay in memory until AUD_Stop or the next sound of
-   the channel. false = no sound device */
+/* Starts a sound; the one that this channel plays ends. The samples must stay in memory until AUD_Stop or the next
+   sound of the channel. false = no sound device */
 bool AUD_Play(int channel, const SoundData *sound, int left, int right)
 {
     Channel *chn;

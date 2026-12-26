@@ -194,12 +194,9 @@ static void ScriptObjDisplay(GXObject *obj, ObjectFunc *displayFunc)
    Script object draw: parent offset, flashing, scaling */
 void ScriptObjDraw(GXObject *obj)
 {
+    UnzoomedPlace saved;
     int origX;
     int origY;
-    int drawX;
-    int drawY;
-    int origXScale;
-    int origYScale;
 
     if ((obj->gob_flags2 & OB2_SCRIPT_IN_DRAW) != 0) {
         GOB_SaveOldState(obj);
@@ -223,16 +220,9 @@ void ScriptObjDraw(GXObject *obj)
         ScriptObjDisplay(obj, GOB_DisplayObject);
     }
     else {
-        drawX = obj->gob_xpos;
-        drawY = obj->gob_ypos;
-        origXScale = obj->gob_xScale;
-        origYScale = obj->gob_yScale;
-        ZOOM_ApplyToObjectShifted(obj);
+        ZOOM_BeginDraw(obj, &saved);
         ScriptObjDisplay(obj, GOB_DisplayObjectScaleAndRotate);
-        obj->gob_xpos = drawX;
-        obj->gob_ypos = drawY;
-        obj->gob_xScale = origXScale;
-        obj->gob_yScale = origYScale;
+        ZOOM_EndDraw(obj, &saved);
     }
     obj->gob_xpos = origX;
     obj->gob_ypos = origY;

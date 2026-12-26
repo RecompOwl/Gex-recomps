@@ -1,5 +1,5 @@
-/* The screen with the saved games (level 67): three video recorders, one below the other, each with the buttons play, erase
-   and copy */
+/* The screen with the saved games (level 67): three video recorders, one below the other, each with the buttons
+   play, erase and copy */
 #include "gex.h"
 
 /* svi_blink: the item blinks, the rest is the time (16.16) */

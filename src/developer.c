@@ -1,5 +1,6 @@
-/* The functions of the developers. They are still in the game: a code on the pause screen switches them on, most of them are
-   on the second pad. Two more, a longer delay per tick and a cursor, need arguments that only the developers could give:
+/* The functions of the developers. They are still in the game: a code on the pause screen switches them on, most of
+   them are on the second pad. Two more, a longer delay per tick and a cursor, need arguments that only the developers
+   could give:
 
      pad 1  X + direction      Gex flies, pad 2 left and right change his speed
             X + P              Gex dies
@@ -235,7 +236,8 @@ void DEV_EndCels(void)
     uCelTime = SYS_GetMicroseconds() - uCelStart;
 }
 
-/* The next debug level with each press. After the last one: switches parallax and tiles off and on, one after the other */
+/* The next debug level with each press. After the last one: switches parallax and tiles off and on, one after the
+   other */
 static void DEV_ChangeDebugLevel(void)
 {
     if (bDebugMessages == 0 || abPad2Pressed.rightShift == 0) {
@@ -426,7 +428,8 @@ void DEV_DrawOverlays(void)
 }
 
 /* 0x440E8
-   Saves the picture that is on the screen. The original writes it into screenNN.img on the computer of the developers */
+   Saves the picture that is on the screen. The original writes it into screenNN.img on the computer of the
+   developers */
 void DEBUG_SaveScreenshot(void)
 {
     if (bScreenshotsEnabled != 0 && abPadPressed.rightShift != 0 && abPadPressed.run == 0) {

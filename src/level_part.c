@@ -1,9 +1,9 @@
 /* Parts of the level directories in the bigfile.
 
    The original reads a part into blocks of 8 KB and uses it in place: it turns the "block pointers" of the file into
-   addresses with 32 bits. Here a part stays as it is in the file, and normal C structures are made from it. So the size of
-   an address, the alignment and the byte order of the computer do not matter, and a damaged file cannot lead outside of the
-   part.
+   addresses with 32 bits. Here a part stays as it is in the file, and normal C structures are made from it. So the
+   size of an address, the alignment and the byte order of the computer do not matter, and a damaged file cannot lead
+   outside of the part.
 
    A block pointer is bit 31, the number of a block and an offset in it. In this module and in the loaders "pos" is a
    place in the part, counted from its start */

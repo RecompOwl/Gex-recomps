@@ -1,4 +1,5 @@
-/* Sound effects and voice: samples with 8 bits, signed. The effects belong to the level. src/platform/audio.c mixes them */
+/* Sound effects and voice: samples with 8 bits, signed. The effects belong to the level. src/platform/audio.c mixes
+   them */
 #include "gex.h"
 
 /* The game has numbers for sounds from 0 on, but the first 64 are in no file */
@@ -161,8 +162,8 @@ void SND_FreeSfx(void)
 }
 
 /* 0x68014
-   Plays a sound effect. left, right: 0-256. volume: 0-128. A sound with a loop goes on for half a second; to go on longer it
-   has to be started again and again with the same loopId */
+   Plays a sound effect. left, right: 0-256. volume: 0-128. A sound with a loop goes on for half a second; to go on
+   longer it has to be started again and again with the same loopId */
 void SND_PlaySound(int snd, int left, int right, int volume, int priority, int loopId)
 {
     const SoundData *sound;

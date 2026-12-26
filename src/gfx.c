@@ -8,7 +8,8 @@
 #define LOWER_PIXEL(word) ((ushort)((word) & 0xffff))
 
 static ushort aauScreens[2][SCREEN_HEIGHT * SCREEN_WIDTH];
-/* Each screen has its own table for the 32 levels of red, green and blue on the way to the TV: 0xRRGGBB, a fade changes it */
+/* Each screen has its own table for the 32 levels of red, green and blue on the way to the TV: 0xRRGGBB, a fade
+   changes it */
 static uint aauScreenColours[2][NUM_PAL_ENTRIES];
 /* One page of the video memory: the background that GFX_DrawBackground copies all over the screen */
 static uint auBackgroundPage[PAGE_WORDS];

@@ -72,7 +72,8 @@ void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved);
 void MnuZoomTransitionDoit(MnuZoom *obj);
 void MnuZoomTransitionDraw(MnuZoom *obj);
 void MNU_AdvanceTextColor(int amount);
-void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text, MenuItem *obj);
+void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text,
+                              MenuItem *obj);
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
 MenuItem *MNU_FindItem(int id);
 int MNU_TextCommand(int id, uint uCommands);
@@ -147,8 +148,11 @@ void GXINP_ReadPads(void);
 void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker);
 void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed);
 int OBI_CheckRemoveObject(GXObject *obj);
-void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
-ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
+void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen,
+                                      int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
+ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc,
+                                              int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro,
+                                              int dpixRemove);
 
 /* camera.c */
 void CamStopInit(CamStop *obj, int bRemoved);
@@ -456,8 +460,10 @@ void M1_PauseScreen(GXObject *player);
 void CLD_InitCollides(void);
 int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi);
 int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi);
-void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale, int yScale);
-void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRotated, int yRotated, int angle, AnglePoints *pts);
+void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale,
+                            int yScale);
+void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRotated, int yRotated, int angle,
+                                       AnglePoints *pts);
 int CLD_ComputeAnglePointsWithFrame(GXObject *obj, int xRotated, int yRotated, int angle, AnglePoints *pts);
 int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b);
 int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other);
@@ -807,6 +813,9 @@ int ZOOM_UnscaleX(int x, int invZoom);
 int ZOOM_UnscaleY(int y, int invZoom);
 void ZOOM_ApplyToObject(GXObject *obj);
 void ZOOM_ApplyToObjectShifted(GXObject *obj);
+void ZOOM_BeginDraw(GXObject *obj, UnzoomedPlace *saved);
+void ZOOM_EndDraw(GXObject *obj, UnzoomedPlace *saved);
+void ZOOM_DisplayObject(GXObject *obj);
 int BOSS_RunStateScript(GXObject *boss, int state);
 void ZOOM_CentreCameraX(int a, int b, int c, int order);
 void ZOOM_CentreCameraY(int a, int b, int c, int order);
@@ -1155,7 +1164,8 @@ GexCel *CEL_Add(int x, int y);
 void GOB_AddObjectCels(GXObject *obj);
 void GOB_DisplayObject(GXObject *obj);
 void GOB_DisplayObjectScaleAndRotate(GXObject *obj);
-void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3);
+void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3,
+                          int y3);
 void GOB_AddImageCel(GXObject *obj, int group, int index, int image, int x, int y, uint pixc);
 void PAR_DrawParaObject(ParaObject *obj, int x, int y);
 void RezzifyPLUT(ushort *plut);

@@ -138,9 +138,9 @@ static inline void GOB_ResetPlatformHit(GXObject *obj)
     obj->gob_platHitType = -1;
 }
 
-/* Where the image starts on the screen (16.16). The image can be mirrored in its frame, and the
-   object with all its images. The result has OB_FLIPX / OB_FLIPY when both together mirror the image: then *x / *y is its
-   right / lower edge */
+/* Where the image starts on the screen (16.16). The image can be mirrored in its frame, and the object with all its
+   images. The result has OB_FLIPX / OB_FLIPY when both together mirror the image: then *x / *y is its right / lower
+   edge */
 static inline E_OB GOB_GetImagePos(E_OB objFlags, GXObImage *img, int objX, int objY, int *x, int *y)
 {
     CD_IMAGE *info;

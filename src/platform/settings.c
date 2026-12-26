@@ -1,4 +1,5 @@
-/* The settings: a text file with "name = value" lines. They are separate from the options of the game, which are in the saved game */
+/* The settings: a text file with "name = value" lines. They are separate from the options of the game, which are in
+   the saved game */
 #include "gex.h"
 
 #include <SDL.h>
@@ -100,7 +101,7 @@ void SYS_UserFilesChanged(void)
 {
 #ifdef __EMSCRIPTEN__
     /* The page keeps this folder in the browser */
-    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function() {}););
+    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function(){}););
 #endif
 }
 

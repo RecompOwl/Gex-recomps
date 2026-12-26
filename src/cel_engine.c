@@ -246,10 +246,9 @@ static ushort CEL_MixPixel(uint pixc, uint colour, uint screen, uint multipliers
     uint half;
 
     half = (colour & PIXEL_IS_MODE_1) != 0 ? pixc >> 16 : pixc & 0xffff;
-    return RGB555_COLOUR(
-        CEL_MixComponent(half, RGB555_RED(colour), RGB555_RED(screen), multipliers >> 6 & 7),
-        CEL_MixComponent(half, RGB555_GREEN(colour), RGB555_GREEN(screen), multipliers >> 3 & 7),
-        CEL_MixComponent(half, RGB555_BLUE(colour), RGB555_BLUE(screen), multipliers & 7));
+    return RGB555_COLOUR(CEL_MixComponent(half, RGB555_RED(colour), RGB555_RED(screen), multipliers >> 6 & 7),
+                         CEL_MixComponent(half, RGB555_GREEN(colour), RGB555_GREEN(screen), multipliers >> 3 & 7),
+                         CEL_MixComponent(half, RGB555_BLUE(colour), RGB555_BLUE(screen), multipliers & 7));
 }
 
 /* Fills the pixels left..right-1 of a line */
@@ -273,8 +272,8 @@ static void CEL_DrawSpan(const CelDrawing *drawing, int y, int left, int right, 
     }
 }
 
-/* The point in a pixel that decides whether it is drawn: its last one at the lower right. So the edges are cut off to whole
-   numbers, as in cels that are not rotated */
+/* The point in a pixel that decides whether it is drawn: its last one at the lower right. So the edges are cut off
+   to whole numbers, as in cels that are not rotated */
 #define LAST_POINT(pixel) (FIXED(pixel) + FIXED(1) - 1)
 
 /* Fills a quadrangle. The pixel belongs to it when that point is inside, so neighbours leave no gaps */
@@ -425,7 +424,8 @@ void CEL_DrawToScreen(const GexCel *cel, ushort *screen)
                 }
                 corners[0] = CEL_ProjectCorner(x, y, hdx, hdy, column);
                 corners[1] = CEL_ProjectCorner(x, y, hdx, hdy, column + 1);
-                corners[2] = CEL_ProjectCorner(x + cel->vdx, y + cel->vdy, hdx + cel->hddx, hdy + cel->hddy, column + 1);
+                corners[2] =
+                    CEL_ProjectCorner(x + cel->vdx, y + cel->vdy, hdx + cel->hddx, hdy + cel->hddy, column + 1);
                 corners[3] = CEL_ProjectCorner(x + cel->vdx, y + cel->vdy, hdx + cel->hddx, hdy + cel->hddy, column);
                 CEL_DrawQuad(&drawing, corners, row.colours[column], row.multipliers[column]);
             }

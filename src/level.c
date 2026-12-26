@@ -80,8 +80,8 @@ static void M1_ResetScriptSettings(void)
     }
 }
 
-/* One tracker per object list of the map. The first pass creates the objects marked OIN_AT_START: Gex, and the start door
-   (CameraDoorInit, PortalDoorInit) */
+/* One tracker per object list of the map. The first pass creates the objects marked OIN_AT_START: Gex, and the start
+   door (CameraDoorInit, PortalDoorInit) */
 static void M1_CreateObjectTrackers(void)
 {
     ObjectIntroList *intros;
@@ -248,8 +248,8 @@ void M1_RotateAndScalePicture(int centreX, int centreY, int angle, int xScale, i
 
     sine = UTL_Sin(angle);
     cosine = UTL_Cos(angle);
-    UTL_RotateCelList(centreX, centreY, UTL_FixMul(xScale, cosine), UTL_FixMul(xScale, sine), UTL_FixMul(yScale, cosine),
-                      UTL_FixMul(yScale, -sine));
+    UTL_RotateCelList(centreX, centreY, UTL_FixMul(xScale, cosine), UTL_FixMul(xScale, sine),
+                      UTL_FixMul(yScale, cosine), UTL_FixMul(yScale, -sine));
 }
 
 /* Gex goes through a TV */
@@ -543,8 +543,8 @@ void M1_ExitLevel(M1Level *lev)
 }
 
 /* 0x04C50
-   Opens the directory of iCurrentLevel and that of its world in the bigfile. Some levels of the list were never made and
-   have no directory. The original crashes, here the title comes instead */
+   Opens the directory of iCurrentLevel and that of its world in the bigfile. Some levels of the list were never made
+   and have no directory. The original crashes, here the title comes instead */
 void M1_OpenLevelDirectories(void)
 {
     if (bLevelDirOpen == 0) {
@@ -682,7 +682,8 @@ void GAME_ModeLoadScene(void)
         bBackgroundStatic = 1;
         eExitTransition = ET_FADE;
         /* Play until it ends or tongue, jump or tail is pressed; one load step per frame */
-        while (M1_PlayLevel(pLevel) != 0 && abPadPressed.tongue == 0 && abPadPressed.jump == 0 && abPadPressed.tail == 0) {
+        while (M1_PlayLevel(pLevel) != 0 && abPadPressed.tongue == 0 && abPadPressed.jump == 0 &&
+               abPadPressed.tail == 0) {
             M1_LevelLoadStep(pLevelBuffer);
         }
         M1_ExitLevel(pLevel);
@@ -712,8 +713,8 @@ static bool M1_IsPlanetXFinished(void)
 }
 
 /* 0x051D4
-   After the end of the game: the gallery (abLevelSequence) if all levels of Planet X are done, otherwise the credits. While a
-   screen of the gallery is shown, the next one is loaded */
+   After the end of the game: the gallery (abLevelSequence) if all levels of Planet X are done, otherwise the
+   credits. While a screen of the gallery is shown, the next one is loaded */
 void M1_PlayLevelSequence(void)
 {
     M1Level *shown;

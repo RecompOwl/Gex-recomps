@@ -110,8 +110,8 @@ M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y)
 
 typedef enum TileSide { TILESIDE_LEFT, TILESIDE_RIGHT, TILESIDE_UP, TILESIDE_DOWN } TileSide;
 
-/* Calls the handler of the tile at (x, y) for this side of the object. Returns the block if the object was pushed out of
-   the tile, else NULL */
+/* Calls the handler of the tile at (x, y) for this side of the object. Returns the block if the object was pushed
+   out of the tile, else NULL */
 static M1Block *TILES_HitTileAt(GXObject *obj, int x, int y, TileSide side)
 {
     M1Block *block;
@@ -232,9 +232,6 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
             if (pfnHit(obj, block) == 0) {
                 break;
             }
-        }
-        /* For the crawl code: the wall starts below the first probe */
-        if (iWallProbePoints == 1 && iWallHitPoints == 0) {
         }
         if (y == yLast) {
             break;

@@ -134,7 +134,8 @@ static bool DISC_FindFile(const char *name, uint *pPos, uint *pSize)
     for (; *name != '\0'; name += length + (name[length] == '/')) {
         length = strcspn(name, "/");
         bFound = false;
-        for (nextBlock = 0; !bFound && nextBlock != FOLDER_IS_LAST; nextBlock = UTL_ReadU32(block + FOLDER_NEXT_BLOCK)) {
+        for (nextBlock = 0; !bFound && nextBlock != FOLDER_IS_LAST;
+             nextBlock = UTL_ReadU32(block + FOLDER_NEXT_BLOCK)) {
             if (!DISC_Read((firstBlock + nextBlock) * DISC_BLOCK_SIZE, block, sizeof(block))) {
                 return false;
             }

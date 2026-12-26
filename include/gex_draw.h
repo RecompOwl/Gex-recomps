@@ -37,8 +37,8 @@
 #define MAX_TILE_CELS 250
 #define MAX_CELS 1000
 
-/* TV static: 32-bit words with 2 pixels, in rows of 1024. The 3DO fills one page of its video memory and copies it to the
-   whole screen */
+/* TV static: 32-bit words with 2 pixels, in rows of 1024. The 3DO fills one page of its video memory and copies it
+   to the whole screen */
 #define VRAM_PAGE_SIZE 2048
 
 /* Colours for PAL_StartFade: red, green and blue each from darkness to light */

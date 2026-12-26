@@ -199,6 +199,14 @@ struct CD_UIMAGE {
     CelSource cdu_source;
 };
 
+/* Real position and size of an object while it is drawn with the zoom of a boss fight */
+typedef struct UnzoomedPlace {
+    int unz_xpos;
+    int unz_ypos;
+    int unz_xScale;
+    int unz_yScale;
+} UnzoomedPlace;
+
 struct FrameInfo {
     GXObFrame *fi_frame;
     int fi_angle;
@@ -280,7 +288,8 @@ struct GXHotTable {
     int **gxhtb_tables;
 };
 
-/* The frames of an animation. The number of the frame that comes after the last one is possible too: it means the end */
+/* The frames of an animation. The number of the frame that comes after the last one is possible too: it means the
+   end */
 struct GXAnim {
     int gan_nFrames;
     GXObFrame **gan_frames;
@@ -330,9 +339,9 @@ struct GXObjecTableEntry {
     StartValue *gte_initData;
 };
 
-/* An object of the game: Gex, enemies, platforms, texts ... All kinds have the same structure. The meaning of gob_work0-7
-   depends on the kind: each has its own names for them in the union. The scripts reach the members from gob_points to
-   gob_platHitType by their number (E_SFIELD), see GOB_GetField and GOB_SetField */
+/* An object of the game: Gex, enemies, platforms, texts ... All kinds have the same structure. The meaning of
+   gob_work0-7 depends on the kind: each has its own names for them in the union. The scripts reach the members from
+   gob_points to gob_platHitType by their number (E_SFIELD), see GOB_GetField and GOB_SetField */
 struct GXObject {
     NodeType gob_node;
     E_OBJTYPE gob_type;
@@ -899,11 +908,14 @@ typedef GXObject CameraDoor;
 typedef GXObject CameraFlash;
 typedef GXObject CyanSkull;
 typedef GXObject FrozenObj;
-/* Gex. gob_state and gob_newState are a PlayerState: apfnPlayerStateDoit[gob_state] runs each tick, PlayerDoit2 calls the
-   begin function of gob_newState (-1 = no change). The meaning of the work fields depends on the state:
-   gob_work0  nearly always the frame clock of the state (16.16 or whole frames); jumps: ticks the start speed is still held
-   gob_work1  jumps: y speed that is held; walk, run: distance to the next frame; falling: ticks until the scream; skid: direction
-   gob_work2  tongue states: number of breath shots or spits fired; jumps: ticks the start speed is held without the button
+/* Gex. gob_state and gob_newState are a PlayerState: apfnPlayerStateDoit[gob_state] runs each tick, PlayerDoit2 calls
+   the begin function of gob_newState (-1 = no change). The meaning of the work fields depends on the state:
+   gob_work0  nearly always the frame clock of the state (16.16 or whole frames)
+              jumps: ticks the start speed is still held
+   gob_work1  jumps: y speed that is held; walk, run: distance to the next frame
+              falling: ticks until the scream; skid: direction
+   gob_work2  tongue states: number of breath shots or spits fired
+              jumps: ticks the start speed is held without the button
    gob_work3  spins: tail pressed again; tongue, swallow, tail: 1 = started from a run; wall jump: y is moved first
    gob_work4  saved x position or x speed; standing: ticks until an idle animation
    gob_work5  saved y position or y speed */

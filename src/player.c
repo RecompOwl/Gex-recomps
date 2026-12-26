@@ -102,8 +102,8 @@ void PlayerDoit2(GXPlayer *player)
         case EXIT_PORTAL_2:
         case EXIT_PORTAL_3:
             if (iExitDestLevel == LV_NONE) {
-                /* The portals of the unfinished level KUNGFU6 lead nowhere. The original reads in front of aLevelInfo then and
-                   crashes; here he goes back to the map */
+                /* The portals of the unfinished level KUNGFU6 lead nowhere. The original reads in front of
+                   aLevelInfo then and crashes; here he goes back to the map */
                 iExitDestLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
             }
             player->gob_newState = PS_RezPortal;
@@ -396,7 +396,8 @@ static void PlayerDrawBreath(GXObject *playerObj)
     playerObj->gob_pixc = origPixc;
 }
 
-/* The power-up that was just eaten: sound, and the effect of the kinds that work at once. True = no animation for this one */
+/* The power-up that was just eaten: sound, and the effect of the kinds that work at once. True = no animation for
+   this one */
 static bool PlayerEatPowerUp(GXObject *playerObj)
 {
     int startSound;
@@ -410,8 +411,8 @@ static bool PlayerEatPowerUp(GXObject *playerObj)
         GOB_MakeSoundDefault(playerObj, SFX_EXTRA_LIFE);
         return true;
     case PU_EXTRA_PAW:
-        /* One more health container and full health. It also turns on bBouncePowerUp, but only when the animation runs, and
-           this kind skips it */
+        /* One more health container and full health. It also turns on bBouncePowerUp, but only when the animation
+           runs, and this kind skips it */
         if (nPawContainers < MAX_PAW_CONTAINERS) {
             nPawContainers++;
             iHealthPoints = nPawContainers;
@@ -453,8 +454,8 @@ static bool PlayerEatPowerUp(GXObject *playerObj)
     return false;
 }
 
-/* Middle of the animation (largest sphere): switches the power-up on. The dragonfly has no case here: cut, only its picture
-   is left. In the alpha Gex could fly with it (wiki) */
+/* Middle of the animation (largest sphere): switches the power-up on. The dragonfly has no case here: cut, only its
+   picture is left. In the alpha Gex could fly with it (wiki) */
 static void PlayerSwitchPowerUpOn(void)
 {
     switch (iActivatingPowerUp) {
@@ -546,7 +547,8 @@ static void PlayerDrawPowerUpAnimFront(GXObject *playerObj)
     }
 }
 
-/* The game stops for a moment after a hit. At the end of it Gex has the hurt pose of his state instead of the current one */
+/* The game stops for a moment after a hit. At the end of it Gex has the hurt pose of his state instead of the
+   current one */
 static void PlayerDrawHurtPose(GXObject *playerObj)
 {
     GXObject pose;
@@ -828,10 +830,7 @@ static void PlayerAddBubbles(GXObject *obj)
    draws the breath sparkles */
 void PlayerDraw(GXObject *obj)
 {
-    int savedX;
-    int savedY;
-    int savedXScale;
-    int savedYScale;
+    UnzoomedPlace saved;
 
     if (iPlayerSoundRequest >= 0) {
         GOB_MakeSound(obj, iPlayerSoundRequest, SFX_FULL_VOLUME, 96);
@@ -844,16 +843,9 @@ void PlayerDraw(GXObject *obj)
         PlayerDisplay(obj);
     }
     else {
-        savedX = obj->gob_xpos;
-        savedY = obj->gob_ypos;
-        savedXScale = obj->gob_xScale;
-        savedYScale = obj->gob_yScale;
-        ZOOM_ApplyToObjectShifted(obj);
+        ZOOM_BeginDraw(obj, &saved);
         PlayerDisplay(obj);
-        obj->gob_xpos = savedX;
-        obj->gob_ypos = savedY;
-        obj->gob_xScale = savedXScale;
-        obj->gob_yScale = savedYScale;
+        ZOOM_EndDraw(obj, &saved);
     }
     if (iFreezeTime == 1 && nHurtFreezeTimer != 0) {
         /* Short stop of the game after a hit */

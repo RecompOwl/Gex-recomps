@@ -1,7 +1,8 @@
 /* The videos. The original has a program of its own for them, gxduckPlay, and four files per video in GXdata/duckart:
    .HDR size and differences, .TBL table of the patterns, .FRM where the frames begin, .DUK the frames.
 
-   The pictures are packed with Duck TrueMotion, the sound with IMA ADPCM. Each frame has its sound and a whole picture */
+   The pictures are packed with Duck TrueMotion, the sound with IMA ADPCM. Each frame has its sound and a whole
+   picture */
 #include "gex.h"
 
 #define VIDEO_RATE 22050 /* samples per second, two channels */
@@ -39,7 +40,8 @@
 typedef uint PixelPair;
 #define PIXEL_PAIR(upper, lower) (((uint)(upper) << 16) + (uint)(lower))
 
-/* What a pattern adds to its pixels. A step in the pattern is either a colour or a brightness, that depends on its place */
+/* What a pattern adds to its pixels. A step in the pattern is either a colour or a brightness, that depends on its
+   place */
 typedef struct Pattern {
     int ptn_nPairs;
     PixelPair ptn_light[MAX_PAIRS];
@@ -186,9 +188,8 @@ static void VID_ShowPairs(const PixelPair *pairs, int nPairs, uint *upperLine)
     }
 }
 
-/* 0x466C of gxduckPlay
-   Unpacks a frame into the middle of the picture. Two lines at a time: each pair of pixels is the pair above it plus the sum
-   of all steps since the left side */
+/* 0x466C of gxduckPlay Unpacks a frame into the middle of the picture. Two lines at a time: each pair of pixels is
+   the pair above it plus the sum of all steps since the left side */
 static void VID_DecodePicture(Video *video, uint frame, uint *picture)
 {
     PixelPair pairs[VIDEO_BLOCK_SIZE / 2][SCREEN_WIDTH];
@@ -240,12 +241,12 @@ static int VID_DecodeSample(int code, int sample, int *pIndex)
 {
     static const int aiIndexSteps[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
     static const short aiStepSizes[89] = {
-        7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,    28,
-        31,    34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
-        130,   143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,   494,
-        544,   598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
-        2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,
-        9493,  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
+        7,    8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,    28,
+        31,   34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
+        130,  143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,   494,
+        544,  598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
+        2272, 2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,
+        9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
     };
     int stepSize;
     int difference;
@@ -322,7 +323,8 @@ static bool VID_OpenVideo(Video *video, const char *name)
     video->vid_frameList = VID_LoadFile(name, "FRM", (NUM_FRAMES_NOT_SHOWN + 1) * 4, &size);
     video->vid_nFrames = size / 4;
     video->vid_data = VID_LoadFile(name, "DUK", FRAME_HEADER_SIZE, &video->vid_dataSize);
-    if (video->vid_header == NULL || video->vid_table == NULL || video->vid_frameList == NULL || video->vid_data == NULL) {
+    if (video->vid_header == NULL || video->vid_table == NULL || video->vid_frameList == NULL ||
+        video->vid_data == NULL) {
         return false;
     }
     video->vid_width = UTL_ReadU16(video->vid_header + HDR_BLOCKS_ACROSS) * VIDEO_BLOCK_SIZE;

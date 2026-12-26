@@ -1,5 +1,5 @@
-/* Basic types and macros. Only standard C, so the game compiles everywhere; everything that needs the operating system is in
-   src/platform and uses SDL2 */
+/* Basic types and macros. Only standard C, so the game compiles everywhere; everything that needs the operating
+   system is in src/platform and uses SDL2 */
 #ifndef GEX_BASE_H
 #define GEX_BASE_H
 
@@ -61,8 +61,8 @@ typedef union MaxAlign {
 #define ROUND_DOWN(x, step) ((x) & ~((step) - 1))
 #define ROUND_UP(x, step) ROUND_DOWN((x) + (step) - 1, step)
 
-/* 32-bit arithmetic that starts again at the other end when the result is too large. With int alone C leaves it open what
-   happens */
+/* 32-bit arithmetic that starts again at the other end when the result is too large. With int alone C leaves it open
+   what happens */
 #define WRAP_ADD(a, b) ((int)((uint)(a) + (uint)(b)))
 #define WRAP_SUB(a, b) ((int)((uint)(a) - (uint)(b)))
 #define WRAP_MUL(a, b) ((int)((uint)(a) * (uint)(b)))

@@ -181,10 +181,6 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     int nBurned;
     int x;
     int y;
-    int savedX;
-    int savedY;
-    int savedXScale;
-    int savedYScale;
     int i;
 
     frame = GOB_GetFrame((GXObject *)obj);
@@ -235,16 +231,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
             GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
         }
         else {
-            savedX = obj->gob_xpos;
-            savedY = obj->gob_ypos;
-            savedXScale = obj->gob_xScale;
-            savedYScale = obj->gob_yScale;
-            ZOOM_ApplyToObjectShifted((GXObject *)obj);
-            GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-            obj->gob_xpos = savedX;
-            obj->gob_ypos = savedY;
-            obj->gob_xScale = savedXScale;
-            obj->gob_yScale = savedYScale;
+            ZOOM_DisplayObject((GXObject *)obj);
         }
     }
     obj->brn_step++;
@@ -940,22 +927,8 @@ void Breath369Doit(Breath *obj)
    Draws the breath type 369 */
 void Breath369Draw(Breath *obj)
 {
-    int x;
-    int xScale;
-    int y;
-    int yScale;
-
-    y = obj->gob_ypos;
-    x = obj->gob_xpos;
-    xScale = obj->gob_xScale;
-    yScale = obj->gob_yScale;
     GOB_RezzifyObject((GXObject *)obj);
-    ZOOM_ApplyToObjectShifted((GXObject *)obj);
-    GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-    obj->gob_xpos = x;
-    obj->gob_ypos = y;
-    obj->gob_xScale = xScale;
-    obj->gob_yScale = yScale;
+    ZOOM_DisplayObject((GXObject *)obj);
 }
 
 /* 0x28840

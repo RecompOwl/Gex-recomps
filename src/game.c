@@ -56,8 +56,8 @@ void GAME_Run(void)
     CLD_InitCollides();
     PlayerInitData();
     GAME_RunLevelLoop();
-    /* The original does not free the level here: after the end of the game its directories are still "open", and the next
-       level reads tables that are gone. A level that has only been started counts too */
+    /* The original does not free the level here: after the end of the game its directories are still "open", and the
+       next level reads tables that are gone. A level that has only been started counts too */
     bLevelLoaded = 1;
     M1_EndOfLevel();
     GOB_FreeIdleAnims();

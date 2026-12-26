@@ -53,6 +53,34 @@ void ZOOM_ApplyToObjectShifted(GXObject *obj)
     obj->gob_ypos += iZoomShiftY;
 }
 
+/* Gives the object the position and size of the zoomed picture, to draw it. ZOOM_EndDraw puts the real ones back */
+void ZOOM_BeginDraw(GXObject *obj, UnzoomedPlace *saved)
+{
+    saved->unz_xpos = obj->gob_xpos;
+    saved->unz_ypos = obj->gob_ypos;
+    saved->unz_xScale = obj->gob_xScale;
+    saved->unz_yScale = obj->gob_yScale;
+    ZOOM_ApplyToObjectShifted(obj);
+}
+
+void ZOOM_EndDraw(GXObject *obj, UnzoomedPlace *saved)
+{
+    obj->gob_xpos = saved->unz_xpos;
+    obj->gob_ypos = saved->unz_ypos;
+    obj->gob_xScale = saved->unz_xScale;
+    obj->gob_yScale = saved->unz_yScale;
+}
+
+/* Draws the object in the zoomed picture */
+void ZOOM_DisplayObject(GXObject *obj)
+{
+    UnzoomedPlace saved;
+
+    ZOOM_BeginDraw(obj, &saved);
+    GOB_DisplayObjectScaleAndRotate(obj);
+    ZOOM_EndDraw(obj, &saved);
+}
+
 /* 0x4CB50
    Boss run by code (types 229 and 234): runs the script of one state. A new state loads its saved context
    first. Returns 1 when the script has ended, and loads the context again */
@@ -146,8 +174,8 @@ static __inline void ZOOM_GetPosition(GXObject *obj, int *x, int *y)
     obj->gob_yScale = yScale;
 }
 
-/* Positions of the three targets on one axis: their order (E_ZOOMORDER) and the distance of the outer ones. In the first
-   test the original compares x with < and y with <= */
+/* Positions of the three targets on one axis: their order (E_ZOOMORDER) and the distance of the outer ones. In the
+   first test the original compares x with < and y with <= */
 static int ZOOM_GetOrder(int a, int b, int c, bool bStrict, int *span)
 {
     if (bStrict ? a < b && b < c : a <= b && b <= c) {
@@ -233,8 +261,8 @@ static int ZOOM_Smooth(int *history, int value)
     return sum >> 4;
 }
 
-/* The tiles of the arena are not zoomed. Shift of all objects on one axis, so that they stand on the tiles: exact when the
-   wall at the start or at the end is on the screen, in between the camera goes from tileStart to tileEnd */
+/* The tiles of the arena are not zoomed. Shift of all objects on one axis, so that they stand on the tiles: exact
+   when the wall at the start or at the end is on the screen, in between the camera goes from tileStart to tileEnd */
 static int ZOOM_GetShift(int camera, int screenSize, int start, int end, int tileStart, int tileEnd)
 {
     int way;

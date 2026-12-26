@@ -229,8 +229,8 @@ int UTL_CoarseAngle(int x1, int y1, int x2, int y2)
 }
 
 /* 0x08C84
-   Product of two 16.16 numbers. The product of the two fractions is read with a sign: when it is 0.5 or more, the result
-   is 1 too small */
+   Product of two 16.16 numbers. The product of the two fractions is read with a sign: when it is 0.5 or more, the
+   result is 1 too small */
 int UTL_FixMul(int a, int b)
 {
     return (int)((uint)b * (uint)FIXED_INT(a) + (uint)FIXED_INT(b) * FIXED_FRACTION(a) +
@@ -256,8 +256,8 @@ void UTL_WriteU32(byte *data, uint value)
     data[3] = (byte)value;
 }
 
-/* The function rand() of the 3DO, so that the scripts get the same numbers as there. Every number is the sum of two older
-   ones: aRandom is a ring with the last 54 */
+/* The function rand() of the 3DO, so that the scripts get the same numbers as there. Every number is the sum of two
+   older ones: aRandom is a ring with the last 54 */
 #define RANDOM_RING 54
 #define RANDOM_LAG 23
 

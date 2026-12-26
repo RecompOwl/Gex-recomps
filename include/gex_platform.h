@@ -35,7 +35,15 @@ typedef struct SoundData {
 #define VOLUME_FULL 0x10000
 
 /* Channels of the mixer */
-enum E_CHANNEL { CHN_MUSIC, CHN_VOICE, CHN_VIDEO_LEFT, CHN_VIDEO_RIGHT, CHN_SFX, NUM_SFX_CHANNELS = 6, NUM_CHANNELS = CHN_SFX + NUM_SFX_CHANNELS };
+enum E_CHANNEL {
+    CHN_MUSIC,
+    CHN_VOICE,
+    CHN_VIDEO_LEFT,
+    CHN_VIDEO_RIGHT,
+    CHN_SFX,
+    NUM_SFX_CHANNELS = 6,
+    NUM_CHANNELS = CHN_SFX + NUM_SFX_CHANNELS
+};
 
 /* system.c: start, events, time, pause, end */
 void SYS_PumpEvents(void);

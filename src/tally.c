@@ -76,8 +76,8 @@ static void TallyCountLives(Tally *obj)
     TallyPrintNumber(TALLY_TEXT_LIVES, obj->tal_count);
 }
 
-/* Points for the stored power-ups (all together, only once), then for each extra paw: 2000, doubled up to 8000, which then
-   goes to the text below */
+/* Points for the stored power-ups (all together, only once), then for each extra paw: 2000, doubled up to 8000,
+   which then goes to the text below */
 static void TallyCountPowerUps(Tally *obj)
 {
     int line;

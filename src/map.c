@@ -1222,7 +1222,8 @@ static void MapPlayerStartLevel(MapPlayer *obj)
     MNU_RestorePadMap();
 }
 
-/* The path from his TV to the neighbour on the side of the pressed button, NULL = there is none, or he may not go there */
+/* The path from his TV to the neighbour on the side of the pressed button, NULL = there is none, or he may not go
+   there */
 static MapNode *MapPlayerChoosePath(MapPlayer *obj)
 {
     MapTv *tv;

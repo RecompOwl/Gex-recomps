@@ -124,58 +124,12 @@ void RezBossShoot(RezBoss *rez)
     }
 }
 
-/* 0x4E2B4
-   Beam from the hand of Rez (hot spot 0) down to the floor, with a spark where it lands. angle: 0-255.
-   The line is kept for RezBossBeamHitsGex */
-void RezBossDrawBeam(RezBoss *rez, int angle)
+/* Spark where the beam meets the floor */
+static void RezAddBeamSpark(RezBoss *rez, int x)
 {
     Particle *spark;
-    E_OB flipX;
-    int spotX;
-    int spotY;
-    int handX;
-    int handY;
-    int handX2;
-    int handY2;
-    int floorX;
-    int floorX2;
-    int cosine;
-    int tangent;
-    int reach;
-    int invZoom;
-    int screenX;
-    int screenY;
-    int floorY;
-    int savedGroup;
-    int savedIndex;
-    int savedX;
-    int savedY;
 
-    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &spotX, &spotY) == 0) {
-        return;
-    }
-    handX = rez->gob_xpos + spotX;
-    handY = rez->gob_ypos + spotY;
-    flipX = rez->gob_flags & OB_FLIPX;
-    /* One pixel wide at the hand */
-    handX2 = flipX == 0 ? handX + GEX_POS(1) : handX - GEX_POS(1);
-    handY2 = handY + GEX_POS(1);
-    iRezBeamY0 = handY;
-    cosine = FIXED8(UTL_Cos(angle));
-    if (cosine == 0) {
-        cosine = 1;
-    }
-    tangent = (UTL_Sin(angle) << 8) / cosine;
-    reach = FIXED_MUL(tangent, GEX_POS(REZ_ARENA_FLOOR) - handY);
-    floorX = flipX == 0 ? handX - reach : handX + reach;
-    /* Six pixels wide on the floor, the line for the collision is in the middle */
-    floorX2 = floorX - GEX_POS(6);
-    iRezBeamX0 = handX;
-    iRezBeamX1 = floorX - GEX_POS(3);
-    iRezBeamY1 = GEX_POS(REZ_ARENA_FLOOR);
-    /* Spark where the beam meets the floor */
-    spark =
-        (Particle *)GOB_AddObject(OBT_PARTICLE, floorX - GEX_POS(3), GEX_POS(REZ_ARENA_FLOOR), pPlayerObjectLoadData);
+    spark = (Particle *)GOB_AddObject(OBT_PARTICLE, x, GEX_POS(REZ_ARENA_FLOOR), pPlayerObjectLoadData);
     if (spark != NULL) {
         spark->gob_flags |= OB_ALLOWYCHANGE;
         spark->gob_maxyVel = SPEED_NO_LIMIT;
@@ -187,27 +141,63 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
         spark->gob_flags2 |= OB2_SCALED_DRAW;
         GOB_PutObjectInfrontOfObject((GXObject *)spark, (GXObject *)rez);
     }
-    /* Level position -> screen position with the zoom */
-    invZoom = ZOOM_GetInverse();
-    screenX = iZoomCentreX + iZoomShiftX - iCameraX;
-    screenY = iZoomCentreY + iZoomShiftY - iCameraY;
-    floorY = FIXED_MUL(GEX_POS(REZ_ARENA_FLOOR) - iZoomCentreY, invZoom) + screenY;
-    savedIndex = rez->gob_currentFrameIndex;
-    savedGroup = rez->gob_currentFrameGroup;
-    savedY = rez->gob_ypos;
-    savedX = rez->gob_xpos;
-    /* A small picture, stretched to 4 corners */
-    rez->gob_currentFrameGroup = RZA_BEAM;
-    rez->gob_currentFrameIndex = 0;
-    GOB_DisplayCelToQuad(
-        (GXObject *)rez, 0, FIXED_MUL(handX - iZoomCentreX, invZoom) + screenX,
-        FIXED_MUL(handY - iZoomCentreY, invZoom) + screenY, FIXED_MUL(handX2 - iZoomCentreX, invZoom) + screenX,
-        FIXED_MUL(handY2 - iZoomCentreY, invZoom) + screenY, FIXED_MUL(floorX - iZoomCentreX, invZoom) + screenX,
-        floorY, FIXED_MUL(floorX2 - iZoomCentreX, invZoom) + screenX, floorY);
-    rez->gob_currentFrameGroup = savedGroup;
-    rez->gob_currentFrameIndex = savedIndex;
-    rez->gob_xpos = savedX;
-    rez->gob_ypos = savedY;
+}
+
+/* Position in the level -> position on the screen, with the zoom */
+static int RezGetScreenX(int x)
+{
+    return FIXED_MUL(x - iZoomCentreX, ZOOM_GetInverse()) + iZoomCentreX + iZoomShiftX - iCameraX;
+}
+
+static int RezGetScreenY(int y)
+{
+    return FIXED_MUL(y - iZoomCentreY, ZOOM_GetInverse()) + iZoomCentreY + iZoomShiftY - iCameraY;
+}
+
+/* 0x4E2B4
+   Beam from the hand of Rez (hot spot 0) down to the floor, with a spark where it lands. angle: 0-255.
+   The line is kept for RezBossBeamHitsGex */
+void RezBossDrawBeam(RezBoss *rez, int angle)
+{
+    GXObject beam;
+    int spotX;
+    int spotY;
+    int handX;
+    int handY;
+    int floorX;
+    int floorY;
+    int reach;
+    int cosine;
+    int tangent;
+    int side;
+
+    if (GOB_GetHotSpot((GXObject *)rez, HS_ATTACK, 0, &spotX, &spotY) == 0) {
+        return;
+    }
+    side = (rez->gob_flags & OB_FLIPX) == 0 ? -1 : 1;
+    handX = rez->gob_xpos + spotX;
+    handY = rez->gob_ypos + spotY;
+    cosine = FIXED8(UTL_Cos(angle));
+    if (cosine == 0) {
+        cosine = 1;
+    }
+    tangent = (UTL_Sin(angle) << 8) / cosine;
+    floorY = GEX_POS(REZ_ARENA_FLOOR);
+    reach = FIXED_MUL(tangent, floorY - handY);
+    floorX = handX + side * reach;
+    /* The line for the collision ends in the middle of the beam */
+    iRezBeamX0 = handX;
+    iRezBeamY0 = handY;
+    iRezBeamX1 = floorX - GEX_POS(3);
+    iRezBeamY1 = floorY;
+    RezAddBeamSpark(rez, floorX - GEX_POS(3));
+    /* A small picture, stretched to 4 corners: one pixel wide at the hand, 6 on the floor */
+    beam = *(GXObject *)rez;
+    beam.gob_currentFrameGroup = RZA_BEAM;
+    beam.gob_currentFrameIndex = 0;
+    GOB_DisplayCelToQuad(&beam, 0, RezGetScreenX(handX), RezGetScreenY(handY), RezGetScreenX(handX - side * GEX_POS(1)),
+                         RezGetScreenY(handY + GEX_POS(1)), RezGetScreenX(floorX), RezGetScreenY(floorY),
+                         RezGetScreenX(floorX - GEX_POS(6)), RezGetScreenY(floorY));
 }
 
 /* 0x4EE48
@@ -447,6 +437,61 @@ static void RezRunOrder(RezBoss *rez)
     rez->rez_order = 0;
 }
 
+/* The scripts can start two clocks: script variable 1 or 2 counts the ticks, at most to 500 */
+static void RezCountScriptVar(int *var, int *bCounts)
+{
+    (*var)++;
+    if (*var > 500) {
+        *var = 0;
+        *bCounts = 0;
+    }
+}
+
+/* Runs the event scripts of Rez, like SCRIPT_RunObjectScripts, but with a context of their own */
+static void RezRunEventScripts(RezBoss *rez)
+{
+    E_SEVENT event;
+    int i;
+
+    for (i = 0; i < COUNT_OF(rez->gob_events); i++) {
+        event = rez->gob_events[i].goe_eventType;
+        if (event != SEV_NONE && apfnScriptEvents[event]((GXObject *)rez) != 0) {
+            SCRIPT_RunForObject((GXObject *)rez, &oRezEventContext, rez->gob_events[i].goe_eventScript, event);
+        }
+    }
+}
+
+/* He passes the depth of the monitors: draws him behind or in front of them */
+static void RezUpdateLayer(RezBoss *rez)
+{
+    if ((iRezOldDepth <= FIXED(0.5) && rez->rez_depth > FIXED(0.5)) ||
+        (iRezOldDepth > FIXED(1) && rez->rez_depth <= FIXED(1))) {
+        GOB_SetObjectDisplayPriority((GXObject *)rez, 2);
+    }
+    else if (iRezOldDepth > 0 && rez->rez_depth == 0) {
+        GOB_SetObjectDisplayPriority((GXObject *)rez, 3);
+    }
+}
+
+/* All commands up to the next state run at once, then the script of the state runs for one tick. false = he waits */
+static bool RezFollowPlan(RezBoss *rez)
+{
+    E_REZCMD cmd;
+
+    cmd = *pRezSequence++;
+    while (RC_IS_COMMAND(cmd)) {
+        if (RezRunCommand(rez, cmd) != 0) {
+            return false;
+        }
+        cmd = *pRezSequence++;
+    }
+    /* The script still runs: stay at this step of the plan */
+    if (BOSS_RunStateScript((GXObject *)rez, cmd) == 0) {
+        pRezSequence--;
+    }
+    return true;
+}
+
 /* 0x4F074
    Rez: follows the fight plan pRezSequence. After each hit the plan goes on with the next phase; the 5th hit
    ends the game.
@@ -454,10 +499,7 @@ static void RezRunOrder(RezBoss *rez)
    rez_depth = distance to the background (0 = level with Gex) */
 void RezBossDoit(RezBoss *rez)
 {
-    E_SEVENT event;
     byte *script;
-    E_REZCMD cmd;
-    int i;
 
     if (pRezSequence == NULL) {
         /* The turret of the arena brings the plan. The original crashes without it */
@@ -482,57 +524,24 @@ void RezBossDoit(RezBoss *rez)
         PadClear(&abPadPressed);
         uPadState = 0;
     }
-    cmd = *pRezSequence++;
     iRezOldDepth = rez->rez_depth;
     rez->gob_flags &= ~OB_EVENTMASK;
     ScriptObjMoveX((GXObject *)rez);
     ScriptObjMoveY((GXObject *)rez);
-    /* All commands up to the next state run at once, then the script of the state runs for one tick */
-    while (RC_IS_COMMAND(cmd)) {
-        if (RezRunCommand(rez, cmd) != 0) {
-            GOB_ResetPlatformHit((GXObject *)rez);
-            return;
+    if (RezFollowPlan(rez)) {
+        script = rez->gob_scripts[1].gas_scriptPtr;
+        if (script != NULL) {
+            rez->gob_scripts[1].gas_scriptPtr = SCRIPT_RunForObject((GXObject *)rez, &rez->gob_scripts[1], script, -1);
         }
-        cmd = *pRezSequence++;
-    }
-    /* Still running: stay at this step of the plan */
-    if (BOSS_RunStateScript((GXObject *)rez, cmd) == 0) {
-        pRezSequence--;
-    }
-    script = rez->gob_scripts[1].gas_scriptPtr;
-    if (script != NULL) {
-        rez->gob_scripts[1].gas_scriptPtr = SCRIPT_RunForObject((GXObject *)rez, &rez->gob_scripts[1], script, -1);
-    }
-    /* Clocks of the scripts */
-    if (bScriptVar1Counts != 0) {
-        iScriptVar1++;
-        if (iScriptVar1 > 500) {
-            iScriptVar1 = 0;
-            bScriptVar1Counts = 0;
+        if (bScriptVar1Counts != 0) {
+            RezCountScriptVar(&iScriptVar1, &bScriptVar1Counts);
         }
-    }
-    else if (bScriptVar2Counts != 0) {
-        iScriptVar2++;
-        if (iScriptVar2 > 500) {
-            iScriptVar2 = 0;
-            bScriptVar2Counts = 0;
+        else if (bScriptVar2Counts != 0) {
+            RezCountScriptVar(&iScriptVar2, &bScriptVar2Counts);
         }
-    }
-    RezRunOrder(rez);
-    /* Same event test as SCRIPT_RunObjectScripts, with its own context */
-    for (i = 0; i < COUNT_OF(rez->gob_events); i++) {
-        event = rez->gob_events[i].goe_eventType;
-        if (event != SEV_NONE && apfnScriptEvents[event]((GXObject *)rez) != 0) {
-            SCRIPT_RunForObject((GXObject *)rez, &oRezEventContext, rez->gob_events[i].goe_eventScript, event);
-        }
-    }
-    /* He passes the depth of the monitors: draw him behind or in front of them */
-    if ((iRezOldDepth <= FIXED(0.5) && rez->rez_depth > FIXED(0.5)) ||
-        (iRezOldDepth > FIXED(1) && rez->rez_depth <= FIXED(1))) {
-        GOB_SetObjectDisplayPriority((GXObject *)rez, 2);
-    }
-    else if (iRezOldDepth > 0 && rez->rez_depth == 0) {
-        GOB_SetObjectDisplayPriority((GXObject *)rez, 3);
+        RezRunOrder(rez);
+        RezRunEventScripts(rez);
+        RezUpdateLayer(rez);
     }
     GOB_ResetPlatformHit((GXObject *)rez);
 }
@@ -541,31 +550,15 @@ void RezBossDoit(RezBoss *rez)
    Rez (type 229): draw with zoom, flashes when hit */
 void RezBossDraw(RezBoss *obj)
 {
-    int savedX;
-    int savedY;
-    int savedXScale;
-    int savedYScale;
     int savedPixc;
 
-    savedX = obj->gob_xpos;
-    savedY = obj->gob_ypos;
-    savedXScale = obj->gob_xScale;
-    savedYScale = obj->gob_yScale;
-    ZOOM_ApplyToObjectShifted((GXObject *)obj);
     obj->gob_flashTime--;
+    savedPixc = obj->gob_pixc;
     if (obj->gob_flashTime > 0 && obj->gob_flashTime % 2 == 0) {
-        savedPixc = obj->gob_pixc;
         obj->gob_pixc = PIXC_DOUBLE_BRIGHT;
-        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        obj->gob_pixc = savedPixc;
     }
-    else {
-        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-    }
-    obj->gob_xpos = savedX;
-    obj->gob_ypos = savedY;
-    obj->gob_xScale = savedXScale;
-    obj->gob_yScale = savedYScale;
+    ZOOM_DisplayObject((GXObject *)obj);
+    obj->gob_pixc = savedPixc;
     if (bRezBeamOn != 0) {
         RezBossDrawBeam(obj, obj->rez_orderValue);
     }
@@ -691,22 +684,8 @@ void RezBossClid(RezBoss *obj, CollideInfo *clid)
    Draws the energy ball with the zoom of the fight */
 void RezArenaPartDraw(GXObject *obj)
 {
-    int origX;
-    int origXScale;
-    int origY;
-    int origYScale;
-
-    origY = obj->gob_ypos;
-    origX = obj->gob_xpos;
-    origXScale = obj->gob_xScale;
-    origYScale = obj->gob_yScale;
     obj->gob_flags2 |= OB2_SCALED_DRAW;
-    ZOOM_ApplyToObjectShifted(obj);
-    GOB_DisplayObjectScaleAndRotate(obj);
-    obj->gob_xpos = origX;
-    obj->gob_ypos = origY;
-    obj->gob_xScale = origXScale;
-    obj->gob_yScale = origYScale;
+    ZOOM_DisplayObject(obj);
 }
 
 /* Next step of a hovering thing in the arena */
@@ -756,24 +735,14 @@ void RezArenaMonitorDoit(RezMonitor *obj)
    Draws the monitor with the zoom of the fight, if it is in the view */
 void RezArenaMonitorDraw(RezMonitor *obj)
 {
-    int origX;
-    int origXScale;
-    int origY;
-    int origYScale;
+    UnzoomedPlace saved;
 
-    origX = obj->gob_xpos;
-    origY = obj->gob_ypos;
-    origXScale = obj->gob_xScale;
-    origYScale = obj->gob_yScale;
-    ZOOM_ApplyToObjectShifted((GXObject *)obj);
+    ZOOM_BeginDraw((GXObject *)obj, &saved);
     if (iZoomViewLeft <= obj->gob_xpos && obj->gob_xpos < iZoomViewRight && iZoomViewTop <= obj->gob_ypos &&
         obj->gob_ypos < iZoomViewBottom) {
         GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
     }
-    obj->gob_xpos = origX;
-    obj->gob_ypos = origY;
-    obj->gob_xScale = origXScale;
-    obj->gob_yScale = origYScale;
+    ZOOM_EndDraw((GXObject *)obj, &saved);
 }
 
 /* A piece of a TV: spins, falls, smokes */
@@ -868,21 +837,7 @@ void RezArenaTvDoit(RezTv *obj)
    Draws the TV with the zoom of the fight */
 void RezArenaTvDraw(RezTv *obj)
 {
-    int origX;
-    int origXScale;
-    int origY;
-    int origYScale;
-
-    origX = obj->gob_xpos;
-    origY = obj->gob_ypos;
-    origXScale = obj->gob_xScale;
-    origYScale = obj->gob_yScale;
-    ZOOM_ApplyToObjectShifted((GXObject *)obj);
-    GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-    obj->gob_xpos = origX;
-    obj->gob_ypos = origY;
-    obj->gob_xScale = origXScale;
-    obj->gob_yScale = origYScale;
+    ZOOM_DisplayObject((GXObject *)obj);
 }
 
 /* 0x506BC

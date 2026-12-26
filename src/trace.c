@@ -1,5 +1,5 @@
-/* Recorder for tests: plays one level with a generated input and writes a line per tick, so that two versions of the program
-   can be compared. It has its own clock and runs as fast as possible, without window and sound */
+/* Recorder for tests: plays one level with a generated input and writes a line per tick, so that two versions of the
+   program can be compared. It has its own clock and runs as fast as possible, without window and sound */
 #include "gex.h"
 
 #define HASH_START 2166136261u
@@ -125,8 +125,8 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     }
     /* Seed 0: nobody touches the pad */
     bInputWaits = seed != 0;
-    /* GEX_DUMP = tick: also writes all objects of that tick, and its picture into the file GEX_PICTURE (ppm). GEX_DUMP_ALL:
-       the objects of every tick */
+    /* GEX_DUMP = tick: also writes all objects of that tick, and its picture into the file GEX_PICTURE (ppm).
+       GEX_DUMP_ALL: the objects of every tick */
     dumpTick = getenv("GEX_DUMP");
     if (dumpTick != NULL) {
         iDumpTick = atoi(dumpTick);
@@ -268,7 +268,8 @@ void TRACE_StartLevel(void)
     }
 }
 
-/* After every drawn tick: tick, level, time, random seed, number of objects, objects, picture, sounds until now, player */
+/* After every drawn tick: tick, level, time, random seed, number of objects, objects, picture, sounds until now,
+   player */
 void TRACE_Tick(void)
 {
     uint objects;

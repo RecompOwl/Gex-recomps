@@ -14,8 +14,9 @@ typedef struct CelSource {
     const ushort *cso_screen; /* instead: a picture in the memory, SCREEN_WIDTH pixels per row */
 } CelSource;
 
-/* One cel to draw. Its top left corner is at (x, y). The next pixel of a row is at (hdx, hdy) from there and the next row
-   at (vdx, vdy). hdx and hdy change by hddx and hddy in each row. So it can be flipped, scaled, rotated and bent */
+/* One cel to draw. Its top left corner is at (x, y). The next pixel of a row is at (hdx, hdy) from there and the
+   next row at (vdx, vdy). hdx and hdy change by hddx and hddy in each row. So it can be flipped, scaled, rotated and
+   bent */
 typedef struct GexCel {
     const CelSource *source; /* NULL = one pixel with this colour */
     ushort colour;
@@ -57,7 +58,8 @@ enum E_CELFLAG {
 /* PRE0_DEPTH */
 enum E_CELDEPTH { CED_1BIT = 1, CED_2BIT = 2, CED_4BIT = 3, CED_6BIT = 4, CED_8BIT = 5, CED_16BIT = 6 };
 
-/* A row of a packed cel: distance to the next row, then packets. Bits 7-6 of a packet: its kind, 5-0: number of pixels - 1 */
+/* A row of a packed cel: distance to the next row, then packets. Bits 7-6 of a packet: its kind, 5-0: number of
+   pixels - 1 */
 enum E_CELPACKET { CPK_END = 0, CPK_LITERAL = 1, CPK_TRANSPARENT = 2, CPK_REPEAT = 3 };
 
 /* pixc: two halves with the same meaning. Bit 15 of a pixel chooses the high one.

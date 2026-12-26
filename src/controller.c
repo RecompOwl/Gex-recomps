@@ -1,6 +1,6 @@
-/* The buttons of the game, from the pad or from the recording of a demo. src/platform/input.c reads keyboard and gamepad.
-   The second pad has no recording. The original also has functions for mouse, keyboard and analog pads of the 3DO (they only print that they
-   are not supported), for a computer player and for idle players (never used) */
+/* The buttons of the game, from the pad or from the recording of a demo. src/platform/input.c reads keyboard and
+   gamepad. The second pad has no recording. The original also has functions for mouse, keyboard and analog pads of
+   the 3DO (they only print that they are not supported), for a computer player and for idle players (never used) */
 #include "gex.h"
 
 /* Commands of a recording */
@@ -19,9 +19,9 @@ static InputRecording oRecording;
 static uint auLastBits[NUM_PADS];
 
 /* Button of each entry of abPadMap and PadButtons (E_PADINDEX) */
-static const uint auPadBits[NUM_PAD_BUTTONS] = {
-    PADBIT_LEFT,       PADBIT_RIGHT,       PADBIT_UP,    PADBIT_DOWN, PADBIT_A,        PADBIT_B,  PADBIT_C, PADBIT_X,
-    PADBIT_LEFT_SHIFT, PADBIT_RIGHT_SHIFT, PADBIT_START, PADBIT_X};
+static const uint auPadBits[NUM_PAD_BUTTONS] = {PADBIT_LEFT,       PADBIT_RIGHT,       PADBIT_UP,    PADBIT_DOWN,
+                                                PADBIT_A,          PADBIT_B,           PADBIT_C,     PADBIT_X,
+                                                PADBIT_LEFT_SHIFT, PADBIT_RIGHT_SHIFT, PADBIT_START, PADBIT_X};
 
 /* 0x0934C
    Next tick of the recording */

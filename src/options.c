@@ -4,7 +4,7 @@
 /* Which button does what. The screen changes obi_itemId */
 typedef struct ButtonItem {
     char obi_button; /* name of the button on the pad */
-    int obi_itemId;  /* E_OPTIONSITEM, -1 = this button does nothing */
+    int obi_itemId; /* E_OPTIONSITEM, -1 = this button does nothing */
     int obi_padIndex;
 } ButtonItem;
 

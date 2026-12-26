@@ -2,8 +2,8 @@
 #include "gex.h"
 
 /* 0xA480
-   Number of the code that has just been completed, from 1 on; 0 = none. Call it every tick. The original keeps the last 30
-   or 40 states of the pad, with the pauses between the buttons, here only the buttons are stored */
+   Number of the code that has just been completed, from 1 on; 0 = none. Call it every tick. The original keeps the
+   last 30 or 40 states of the pad, with the pauses between the buttons, here only the buttons are stored */
 int CheckInputCodes(uint bits, InputCodes *codes)
 {
     static const struct {

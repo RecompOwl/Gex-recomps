@@ -2,8 +2,8 @@
 
 /* Codes for the pause screen, in the order of E_PAUSECODE */
 static const char *const apszPauseCodes[] = {
-    "LCDDRACULA",  "LCDRRDBALLD", "LCDBLURBALLD", "LCDRRL",     "LCDRUUURR", "LCDRUBBRR",
-    "LCDUUCLRAR", "LCDLRADRL",   "LCDCDDCALR",   "LCDDUAP",    NULL,
+    "LCDDRACULA", "LCDRRDBALLD", "LCDBLURBALLD", "LCDRRL",  "LCDRUUURR", "LCDRUBBRR",
+    "LCDUUCLRAR", "LCDLRADRL",   "LCDCDDCALR",   "LCDDUAP", NULL,
 };
 static InputCodes oPauseCodes = {.icd_codes = apszPauseCodes}; /* 0x7AB14 */
 

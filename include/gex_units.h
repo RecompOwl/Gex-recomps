@@ -13,7 +13,8 @@
 #define FIXED8(x) ((x) >> 8)
 /* Product of two 16.16 numbers in 32 bits: the lowest 8 bits of both are lost. The zoom of the last fight overflows */
 #define FIXED_MUL(a, b) WRAP_MUL(FIXED8(a), FIXED8(b))
-/* 1 / x in 32 bits: the lowest 4 bits of x are lost. For numbers below 16 it is not possible, they get the highest value */
+/* 1 / x in 32 bits: the lowest 4 bits of x are lost. For numbers below 16 it is not possible, they get the highest
+   value */
 #define FIXED_INVERSE(x) (FIXED(4096) / ((x) >> 4))
 #define FIXED_INVERSE_MAX FIXED(4096)
 

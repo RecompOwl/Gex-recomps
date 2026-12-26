@@ -247,11 +247,10 @@ static void TurtleRemoveHeadAndNeck(void)
 }
 
 /* 0x517A4
-   CUT ATTACK of Toxic Turtle: the head shoots out on a long neck and comes back. Call it every tick; returns 1
-   at the end.
-   No level script calls it, but it works (tested) when the body shows animation 9.
-   Without a hot spot for the neck in the current frame, or without room for the objects, the attack is over at once. The
-   original crashes then */
+   CUT ATTACK of Toxic Turtle: the head shoots out on a long neck and comes back. Call it every tick; returns 1 at
+   the end. No level script calls it, but it works (tested) when the body shows animation 9. Without a hot spot for
+   the neck in the current frame, or without room for the objects, the attack is over at once. The original crashes
+   then */
 int TurtleHeadAttack(GXObject *turtle)
 {
     int xOffset;

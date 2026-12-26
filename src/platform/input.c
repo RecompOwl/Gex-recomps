@@ -6,10 +6,9 @@
 #define STICK_DEAD_ZONE 12000
 
 static const uint auBindingBits[NUM_BINDINGS] = {
-    [BIND_UP] = PADBIT_UP,       [BIND_DOWN] = PADBIT_DOWN, [BIND_LEFT] = PADBIT_LEFT,
-    [BIND_RIGHT] = PADBIT_RIGHT, [BIND_A] = PADBIT_A,       [BIND_B] = PADBIT_B,
-    [BIND_C] = PADBIT_C,         [BIND_X] = PADBIT_X,       [BIND_P] = PADBIT_START,
-    [BIND_L] = PADBIT_LEFT_SHIFT, [BIND_R] = PADBIT_RIGHT_SHIFT,
+    [BIND_UP] = PADBIT_UP,   [BIND_DOWN] = PADBIT_DOWN,    [BIND_LEFT] = PADBIT_LEFT,     [BIND_RIGHT] = PADBIT_RIGHT,
+    [BIND_A] = PADBIT_A,     [BIND_B] = PADBIT_B,          [BIND_C] = PADBIT_C,           [BIND_X] = PADBIT_X,
+    [BIND_P] = PADBIT_START, [BIND_L] = PADBIT_LEFT_SHIFT, [BIND_R] = PADBIT_RIGHT_SHIFT,
 };
 
 static SDL_GameController *apGamepads[NUM_PADS];

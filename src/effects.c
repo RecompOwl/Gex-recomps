@@ -7,10 +7,6 @@
 void ParticleDraw(Particle *obj)
 {
     E_PARTICLE effects;
-    int origX;
-    int origXScale;
-    int origY;
-    int origYScale;
 
     if ((obj->gob_flags & OB_ALLOWXCHANGE) != 0) {
         GOB_MoveX((GXObject *)obj);
@@ -55,16 +51,7 @@ void ParticleDraw(Particle *obj)
         }
     }
     if ((obj->gob_flags2 & OB2_SCALED_DRAW) != 0) {
-        origX = obj->gob_xpos;
-        origY = obj->gob_ypos;
-        origXScale = obj->gob_xScale;
-        origYScale = obj->gob_yScale;
-        ZOOM_ApplyToObjectShifted((GXObject *)obj);
-        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        obj->gob_xpos = origX;
-        obj->gob_ypos = origY;
-        obj->gob_xScale = origXScale;
-        obj->gob_yScale = origYScale;
+        ZOOM_DisplayObject((GXObject *)obj);
         return;
     }
     if (obj->gob_angle == 0 && (effects & (PTF_YSCALE | PTF_XSCALE)) == 0) {

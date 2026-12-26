@@ -1,6 +1,7 @@
 #include "gex.h"
 
-/* Slopes 24 pixels in front of a Gex who crawls straight: the wall bends towards him (inside) or away from him (outside) */
+/* Slopes 24 pixels in front of a Gex who crawls straight: the wall bends towards him (inside) or away from him
+   (outside) */
 typedef struct CrawlCorner {
     E_TILE ccn_inside45;
     E_TILE ccn_outside45;

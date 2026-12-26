@@ -61,106 +61,124 @@ int PlayerContourDistAt(M1Level *lev, GXPlayer *player, int x, int y)
     return dist;
 }
 
+/* Stands on a tile or platform where he slides down? */
+static bool PlayerStandsOnSlope(GXPlayer *player)
+{
+    E_TILE tile;
+
+    if (player->gob_platform != NULL) {
+        return (((Platform *)player->gob_platform)->plt_flags & PLAT_SLOPE_MASK) != 0;
+    }
+    tile = M1_GetAttributeFlagsAt(player->gob_xpos, player->gob_ypos);
+    return (tile & (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_SLIDE_UP_R | TIL_SLIDE_UP_L)) != 0;
+}
+
+/* No ground 6 pixels in front of him: he balances on the edge and says so */
+static void PlayerBalanceOnEdge(GXPlayer *player)
+{
+    int distRight;
+    int distLeft;
+    int distAhead;
+
+    distRight = PlayerContourDistAt(pLevData, player, player->gob_xpos + GEX_POS(6), player->gob_ypos);
+    distLeft = PlayerContourDistAt(pLevData, player, player->gob_xpos - GEX_POS(6), player->gob_ypos);
+    distAhead = (player->gob_flags & OB_FLIPX) != 0 ? distRight : distLeft;
+    if (player->gob_platform == NULL && (distAhead > GEX_POS(17) || distAhead < GEX_POS(-10000))) {
+        SND_VoicePlay(VS_WAITING);
+        player->gob_currentFrameGroup = GXA_BALANCE;
+        if (player->gob_currentFrameIndex > 29) {
+            player->gob_currentFrameIndex = 0;
+        }
+    }
+}
+
+/* Starts what the pad or the ground asks for. true = he does not stand any more */
+static bool PlayerLeaveStand(GXPlayer *player)
+{
+    if (abPadHeld.down != 0) {
+        InitPlayerDucking(player);
+        return true;
+    }
+    /* Idle animation queued after rezzing in. The tests below still run in this tick */
+    if (bIdleAfterRezIn != 0 && pIdleAnims != NULL) {
+        InitPlayerOldMan(player);
+    }
+    if (abPadHeld.left != 0 || abPadHeld.right != 0) {
+        InitPlayerWalk(player);
+    }
+    else if (abPadPressed.tail != 0) {
+        InitPlayerTailSlash(player);
+    }
+    else if (abPadPressed.jump != 0) {
+        InitPlayerStandJumpStart(player);
+    }
+    else if (abPadPressed.tongue != 0) {
+        InitPlayerTongueLash(player);
+    }
+    else if (PlayerFollowGround(pLevData, player) == 0) {
+        InitPlayerFall(player);
+    }
+    else if (PlayerStandsOnSlope(player)) {
+        InitPlayerSlide45(player);
+    }
+    else if (abPadHeld.up != 0) {
+        InitPlayerLookup(player);
+    }
+    else {
+        return false;
+    }
+    return true;
+}
+
+/* After a while he loads one of the idle animations, and plays it as soon as it is there. true = he starts it */
+static bool PlayerGetBored(GXPlayer *player)
+{
+    int part;
+
+    if (player->gob_currentFrameGroup != GXA_STAND || player->gob_platform != NULL || iCurrentLevel == LV_TALLY) {
+        return false;
+    }
+    player->gob_work4++;
+    if (player->gob_work4 == IDLE_ANIM_STEPS) {
+        part = iIdleAnimsOverride;
+        if (part == 0) {
+            part = aIdleAnimParts[UTL_ReallyRandom(15)];
+        }
+        GOB_LoadIdleAnims(part);
+    }
+    else if (player->gob_work4 > IDLE_ANIM_STEPS && GOB_PollIdleAnimsLoad() != 0 && iCurrentLevel != LV_REZ7_BOSS &&
+             bSpeedPowerUp == 0) {
+        InitPlayerOldMan(player);
+        return true;
+    }
+    return false;
+}
+
 /* 0x30C5C
    Stand: reads the pad once a frame (down Ducking, left/right Walk, tail TailSlash, jump
    StandJumpStart, tongue TongueLash, up Lookup), slides on slopes, falls off edges, balances on ledges and
    starts idle animations */
 void PlayerStand(GXPlayer *player)
 {
-    int attr;
-    bool bSlope;
-    int distRight;
-    int distLeft;
-    int distAhead;
-    int idlePart;
-
-    /* Tally screen, second run this frame (speed power-up) or auto-walk: animate only */
+    /* Tally screen, second run in this tick (speed power-up) or auto-walk: animate only */
     if (iCurrentLevel != LV_TALLY && bStandInputDone == 0 && bPlayerAutoWalk == 0) {
         bStandInputDone = 1;
-        if (abPadHeld.down != 0) {
-            InitPlayerDucking(player);
-            return;
-        }
-        /* Idle animation queued after rezzing in */
-        if (bIdleAfterRezIn != 0 && pIdleAnims != NULL) {
-            /* No return: the checks below still run in this tick */
-            InitPlayerOldMan(player);
-        }
-        if (abPadHeld.left != 0 || abPadHeld.right != 0) {
-            InitPlayerWalk(player);
-            return;
-        }
-        if (abPadPressed.tail != 0) {
-            InitPlayerTailSlash(player);
-            return;
-        }
-        if (abPadPressed.jump != 0) {
-            InitPlayerStandJumpStart(player);
-            return;
-        }
-        if (abPadPressed.tongue != 0) {
-            InitPlayerTongueLash(player);
-            return;
-        }
-        /* Ground gone: fall */
-        if (PlayerFollowGround(pLevData, player) == 0) {
-            InitPlayerFall(player);
-            return;
-        }
-        /* Sloped tile or platform: slide */
-        if (player->gob_platform == NULL) {
-            attr = M1_GetAttributeAt(pLevData, player->gob_xpos, player->gob_ypos);
-            bSlope = (aTileAttributes[attr].til_flags &
-                      (TIL_SLOPE_UP_L | TIL_SLOPE_UP_R | TIL_SLIDE_UP_R | TIL_SLIDE_UP_L)) != 0;
-        }
-        else {
-            bSlope = (((Platform *)player->gob_platform)->plt_flags & PLAT_SLOPE_MASK) != 0;
-        }
-        if (bSlope) {
-            InitPlayerSlide45(player);
-            return;
-        }
-        if (abPadHeld.up != 0) {
-            InitPlayerLookup(player);
+        if (PlayerLeaveStand(player)) {
             return;
         }
         PlayerMoveX(player);
         PlayerCheckWalls(pLevData, player);
-        /* Ground 6 px ahead missing: teeter on the ledge and say so */
-        distRight = PlayerContourDistAt(pLevData, player, player->gob_xpos + GEX_POS(6), player->gob_ypos);
-        distLeft = PlayerContourDistAt(pLevData, player, player->gob_xpos - GEX_POS(6), player->gob_ypos);
-        distAhead = (player->gob_flags & OB_FLIPX) != 0 ? distRight : distLeft;
-        if (player->gob_platform == NULL && (distAhead > GEX_POS(17) || distAhead < GEX_POS(-10000))) {
-            SND_VoicePlay(VS_WAITING);
-            player->gob_currentFrameGroup = GXA_BALANCE;
-            if (player->gob_currentFrameIndex > 29) {
-                player->gob_currentFrameIndex = 0;
-            }
-        }
+        PlayerBalanceOnEdge(player);
     }
-    /* Advance the animation every 3 frames (2 while teetering) */
+    /* Next picture of the animation every 4 ticks, every 2 while he balances */
     if (player->gob_work0 != 0) {
         player->gob_work0--;
         return;
     }
     player->gob_work0 = player->gob_currentFrameGroup == GXA_BALANCE ? 1 : 3;
-    if (player->gob_currentFrameGroup == GXA_STAND && player->gob_platform == NULL && iCurrentLevel != LV_TALLY) {
-        /* Load a random idle set after a while; once loaded play it (OldMan) */
-        player->gob_work4++;
-        if (player->gob_work4 == IDLE_ANIM_STEPS) {
-            idlePart = iIdleAnimsOverride;
-            if (idlePart == 0) {
-                idlePart = aIdleAnimParts[UTL_ReallyRandom(15)];
-            }
-            GOB_LoadIdleAnims(idlePart);
-        }
-        else if (player->gob_work4 > IDLE_ANIM_STEPS && GOB_PollIdleAnimsLoad() != 0 && iCurrentLevel != LV_REZ7_BOSS &&
-                 bSpeedPowerUp == 0) {
-            InitPlayerOldMan(player);
-            return;
-        }
+    if (!PlayerGetBored(player)) {
+        player->gob_currentFrameIndex++;
     }
-    player->gob_currentFrameIndex++;
 }
 
 /* 0x31044
@@ -2175,8 +2193,8 @@ void PlayerTailSlash(GXPlayer *player)
 }
 
 /* 0x358F8
-   Enters TailSlash: voice VS_TAIL_ATTACK (or sound SFX_TAIL_WHIP when speech is off); gob_work3 = 1 when it started from a run
-   (it ends in Run) */
+   Enters TailSlash: voice VS_TAIL_ATTACK (or sound SFX_TAIL_WHIP when speech is off); gob_work3 = 1 when it started
+   from a run (it ends in Run) */
 void StartPlayerTailSlash(GXPlayer *player)
 {
     PlayerBeginState(player);

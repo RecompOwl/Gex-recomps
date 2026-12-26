@@ -1,7 +1,7 @@
 /* Start and end of the program, events, time and pause.
 
-   The original has three threads: the game, the sound and the window. Here the game runs in the main thread. It asks for
-   events whenever it reads the input or waits */
+   The original has three threads: the game, the sound and the window. Here the game runs in the main thread. It asks
+   for events whenever it reads the input or waits */
 #include "gex.h"
 
 #include <SDL.h>
@@ -228,7 +228,8 @@ void GAME_Exit(void)
 /* The game in this folder: the files of the disc, or an image with a usual name */
 static bool SYS_FindGameInFolder(const char *folder)
 {
-    static const char *const apszImages[] = {"gex.iso", "gex.bin", "gex.img", "Gex.iso", "Gex.bin", "GEX.ISO", "GEX.BIN"};
+    static const char *const apszImages[] = {"gex.iso", "gex.bin", "gex.img", "Gex.iso",
+                                             "Gex.bin", "GEX.ISO", "GEX.BIN"};
     char path[1100];
     int i;
 
@@ -264,7 +265,8 @@ static void SYS_FindGame(const char *path)
     bFound = programFolder != NULL && SYS_FindGameInFolder(programFolder);
     SDL_free(programFolder);
     if (!bFound) {
-        ERR_Fatal("The disc of Gex for the 3DO is missing. Start this program with an image of the disc: gex \"Gex.iso\"");
+        ERR_Fatal(
+            "The disc of Gex for the 3DO is missing. Start this program with an image of the disc: gex \"Gex.iso\"");
     }
 }
 
@@ -310,7 +312,8 @@ int main(int argc, char *argv[])
             game = argv[i];
         }
         else {
-            printf("Usage: %s [<image of the disc, or folder with its files>] [--skip-videos] [--level <number>] [--debug]\n",
+            printf("Usage: %s [<image of the disc, or folder with its files>] [--skip-videos] [--level <number>] "
+                   "[--debug]\n",
                    argv[0]);
             return strcmp(argv[i], "--help") == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
         }

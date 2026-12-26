@@ -1319,8 +1319,8 @@ typedef enum E_MAPDIR {
 /* uRemotePieces: one bit for each of the 5 pieces */
 #define ALL_REMOTE_PIECES 0x1f
 
-/* Buttons of a tick: the pad of the 3DO, with the directions moved to the lowest bits. The demo files have them in this order.
-   The last three are not from the 3DO */
+/* Buttons of a tick: the pad of the 3DO, with the directions moved to the lowest bits. The demo files have them in
+   this order. The last three are not from the 3DO */
 typedef enum E_PADBIT {
     PADBIT_LEFT = 0x1,
     PADBIT_RIGHT = 0x2,
@@ -1464,8 +1464,8 @@ typedef enum E_OPTIONSANIM {
 /* Gex talks again when nothing was pressed for so long */
 #define OPTIONS_VOICE_TICKS (7 * TICKS_PER_SECOND)
 
-/* Objects of the save screen (gob_work0 of type 110): three video recorders with the buttons play, erase and copy, the text
-   for each button and the number of remotes on each tape */
+/* Objects of the save screen (gob_work0 of type 110): three video recorders with the buttons play, erase and copy,
+   the text for each button and the number of remotes on each tape */
 typedef enum E_SAVEITEM {
     SVI_PLAY = 1,       /* + slot */
     SVI_ERASE = 4,      /* + slot */
@@ -1547,8 +1547,8 @@ typedef enum E_REZORDER {
     RZO_BEAM_OFF = 11
 } E_REZORDER;
 
-/* aBossScripts: one script for each state. The first ones are in the graphics file of the energy ball, the others in the
-   one of Rez */
+/* aBossScripts: one script for each state. The first ones are in the graphics file of the energy ball, the others in
+   the one of Rez */
 #define NUM_ENERGY_STATES 6
 #define NUM_REZ_STATES 40
 typedef enum E_BOSSSTATE {
@@ -1600,8 +1600,8 @@ typedef enum E_ZOOMAXIS {
     ZOOM_AXIS_Y
 } E_ZOOMAXIS;
 
-/* The placed objects of Morphina, her skulls and the wheel are invisible and control the others: mor_part, skl_index and
-   whl_role */
+/* The placed objects of Morphina, her skulls and the wheel are invisible and control the others: mor_part, skl_index
+   and whl_role */
 #define MORPHINA_CONTROLLER 0x40
 #define SKULL_CONTROLLER 0x80
 #define WHEEL_CONTROLLER 0x100

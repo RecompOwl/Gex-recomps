@@ -615,8 +615,8 @@ int PlayerFollowGround(M1Level *lev, GXPlayer *player)
 }
 
 /* 0x2C574
-   Airborne landing test from the box bottom: steps 6 px towards the ground with GOB_LandedOnContoursWithOffset; on landing
-   requests the land sound SFX_HARD_LANDING */
+   Airborne landing test from the box bottom: steps 6 px towards the ground with GOB_LandedOnContoursWithOffset; on
+   landing requests the land sound SFX_HARD_LANDING */
 int PlayerCheckLanding(GXPlayer *player)
 {
     FrameInfo fi;
@@ -792,52 +792,52 @@ int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block)
     return 1;
 }
 
-/* 0x2CC38
-   From a jump or fall: grabs a climbable wall Gex pushes into, or a climbable ceiling with up held ->
-   AirToSideCrawl; 1 = grabbed */
-int PlayerTryGrabWall(GXPlayer *player)
+/* In the air at a wall and he presses towards it: 1 = he holds on to it */
+static int PlayerTryGrabSide(GXPlayer *player)
 {
     FrameInfo fi;
-    E_TILE tileLeft;
-    E_TILE tileRight;
+    bool bLeft;
     int edgeX;
     int probeX;
     int dist;
 
-    /* Every probe point hit the wall and he presses towards it */
-    if (iWallHitPoints == iWallProbePoints && iBounceRequest == 0) {
-        if ((iWallHitXVel <= 0 || abPadHeld.right == 0) && (iWallHitXVel >= 0 || abPadHeld.left == 0)) {
-            return 0;
-        }
-        if (CLD_ComputeAngleEdges((GXObject *)player, &fi) == 0) {
-            return 0;
-        }
-        edgeX = iWallHitXVel < 0 ? fi.fi_left : fi.fi_right;
-        /* The wall must be climbable 56 px and 8 px above the feet */
-        if (M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(56)) != TIL_WALL ||
-            M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(8)) != TIL_WALL) {
-            return 0;
-        }
-        /* And its shape must allow it, 2 px outside the edge */
-        probeX = edgeX + (iWallHitXVel < 0 ? GEX_POS(2) : GEX_POS(-2));
-        dist = PlayerContourDistAt(pLevData, player, probeX, player->gob_ypos - GEX_POS(8));
-        if (dist <= 0 && dist >= GEX_POS(-48)) {
-            return 0;
-        }
-        dist = PlayerContourDistAt(pLevData, player, probeX, player->gob_ypos - GEX_POS(56));
-        if (dist >= 0 && dist <= GEX_POS(48)) {
-            return 0;
-        }
-        player->gob_xpos = edgeX;
-        player->gob_checkXpos = edgeX;
-        InitPlayerAirToSideCrawl(player);
-        return 1;
-    }
-    /* Up held while rising: try to grab the ceiling */
-    if (abPadHeld.up == 0 || player->gob_yVel > 0) {
+    bLeft = iWallHitXVel < 0;
+    if (iWallHitXVel == 0 || (bLeft ? abPadHeld.left : abPadHeld.right) == 0) {
         return 0;
     }
     if (CLD_ComputeAngleEdges((GXObject *)player, &fi) == 0) {
+        return 0;
+    }
+    edgeX = bLeft ? fi.fi_left : fi.fi_right;
+    /* The wall must be climbable 56 px and 8 px above the feet */
+    if (M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(56)) != TIL_WALL ||
+        M1_GetSolidFlagsAt(pLevData, edgeX, player->gob_ypos - GEX_POS(8)) != TIL_WALL) {
+        return 0;
+    }
+    /* And its shape must allow it, 2 px inside the edge */
+    probeX = bLeft ? edgeX + GEX_POS(2) : edgeX - GEX_POS(2);
+    dist = PlayerContourDistAt(pLevData, player, probeX, player->gob_ypos - GEX_POS(8));
+    if (dist <= 0 && dist >= GEX_POS(-48)) {
+        return 0;
+    }
+    dist = PlayerContourDistAt(pLevData, player, probeX, player->gob_ypos - GEX_POS(56));
+    if (dist >= 0 && dist <= GEX_POS(48)) {
+        return 0;
+    }
+    player->gob_xpos = edgeX;
+    player->gob_checkXpos = edgeX;
+    InitPlayerAirToSideCrawl(player);
+    return 1;
+}
+
+/* Up held while he rises: 1 = he holds on to the ceiling */
+static int PlayerTryGrabCeiling(GXPlayer *player)
+{
+    FrameInfo fi;
+    bool bLeftSolid;
+    bool bRightSolid;
+
+    if (abPadHeld.up == 0 || player->gob_yVel > 0 || CLD_ComputeAngleEdges((GXObject *)player, &fi) == 0) {
         return 0;
     }
     fi.fi_top += player->gob_yVel - GEX_POS(4);
@@ -847,16 +847,28 @@ int PlayerTryGrabWall(GXPlayer *player)
     player->gob_angle = (player->gob_flags & OB_FLIPX) == 0 ? GEX_ANGLE(90) : GEX_ANGLE(270);
     player->gob_checkYpos = fi.fi_top;
     /* Only one side can be climbed: move him away from the end */
-    tileLeft = M1_GetSolidFlagsAt(pLevData, player->gob_xpos - GEX_POS(24), fi.fi_top);
-    tileRight = M1_GetSolidFlagsAt(pLevData, player->gob_xpos + GEX_POS(24), fi.fi_top);
-    if (tileLeft == TIL_WALL && tileRight != TIL_WALL) {
+    bLeftSolid = M1_GetSolidFlagsAt(pLevData, player->gob_xpos - GEX_POS(24), fi.fi_top) == TIL_WALL;
+    bRightSolid = M1_GetSolidFlagsAt(pLevData, player->gob_xpos + GEX_POS(24), fi.fi_top) == TIL_WALL;
+    if (bLeftSolid && !bRightSolid) {
         player->gob_xpos -= GEX_POS_WHOLE_IN_TILE(player->gob_xpos - GEX_POS(8)) + GEX_POS(1);
     }
-    else if (tileLeft != TIL_WALL && tileRight == TIL_WALL) {
-        player->gob_xpos += GEX_POS(33) - GEX_POS_WHOLE_IN_TILE(player->gob_xpos + GEX_POS(8));
+    else if (!bLeftSolid && bRightSolid) {
+        player->gob_xpos += TILE_SIZE + GEX_POS(1) - GEX_POS_WHOLE_IN_TILE(player->gob_xpos + GEX_POS(8));
     }
     InitPlayerAirToSideCrawl(player);
     return 1;
+}
+
+/* 0x2CC38
+   From a jump or fall: grabs a climbable wall Gex pushes into, or a climbable ceiling with up held ->
+   AirToSideCrawl; 1 = grabbed */
+int PlayerTryGrabWall(GXPlayer *player)
+{
+    /* Every probe point hit the wall */
+    if (iWallHitPoints == iWallProbePoints && iBounceRequest == 0) {
+        return PlayerTryGrabSide(player);
+    }
+    return PlayerTryGrabCeiling(player);
 }
 
 /* 0x2CFE4
@@ -1280,8 +1292,8 @@ static void PlayerSpitObject(GXPlayer *player)
     GOB_MakeSound((GXObject *)player, SFX_BREATH, SFX_FULL_VOLUME, 96);
 }
 
-/* A part of the speed for a new angle: speed * newPart / oldPart, where the parts are the sines (for y) or cosines (for x)
-   of both angles. When the old part is 0 the whole speed is in the other direction */
+/* A part of the speed for a new angle: speed * newPart / oldPart, where the parts are the sines (for y) or cosines
+   (for x) of both angles. When the old part is 0 the whole speed is in the other direction */
 static int PlayerTurnSpeed(int speed, int otherSpeed, int oldPart, int newPart)
 {
     if (oldPart == 0) {
@@ -1419,83 +1431,6 @@ int PlayerCheckAirTongue(GXPlayer *player)
     return 1;
 }
 
-/* 0x2F6EC
-   Like PlayerScanFaceTiles for a solid object Gex touches */
-void PlayerScanFaceObject(GXPlayer *player, GXObject *obj)
-{
-    int left;
-    int right;
-    int x;
-    int row;
-    int column;
-    int y;
-    int bottomOffset;
-    FrameInfo box;
-    int bottom;
-    int topOffset;
-    int playerX;
-
-    if (CLD_ComputeAngleEdges(obj, &box) != 0) {
-        playerX = player->gob_xpos;
-        if (!GEX_ANGLE_IS_SIDEWAYS(player->gob_angle)) {
-            left = playerX - GEX_POS(16);
-            right = playerX + GEX_POS(16);
-            /* Upright: 32 x 48 pixels, sideways: 48 x 32 */
-            topOffset = player->gob_ypos - GEX_POS(24);
-            bottomOffset = player->gob_ypos + GEX_POS(24);
-        }
-        else {
-            left = playerX - GEX_POS(24);
-            right = playerX + GEX_POS(24);
-            topOffset = player->gob_ypos - GEX_POS(16);
-            bottomOffset = player->gob_ypos + GEX_POS(16);
-        }
-        /* Top and bottom edge, a sample every 16 pixels */
-        column = 0;
-        y = aiPlayerStateYOffset[player->gob_state] - GEX_POS(32) + topOffset;
-        bottom = aiPlayerStateYOffset[player->gob_state] - GEX_POS(32) + bottomOffset;
-        x = left;
-        while (true) {
-            if (box.fi_left <= x && x <= box.fi_right) {
-                if (box.fi_top <= y && y <= box.fi_bottom) {
-                    abFaceTop[column] = 1;
-                }
-                if (box.fi_top <= bottom && bottom <= box.fi_bottom) {
-                    abFaceBottom[column] = 1;
-                }
-            }
-            if (x == right) {
-                break;
-            }
-            column++;
-            x += GEX_POS(16);
-            if (right < x) {
-                x = right;
-            }
-        }
-        /* Left and right edge */
-        row = 0;
-        while (true) {
-            if (box.fi_top <= y && y <= box.fi_bottom) {
-                if (box.fi_left <= left && left <= box.fi_right) {
-                    abFaceLeft[row] = 1;
-                }
-                if (box.fi_left <= right && right <= box.fi_right) {
-                    abFaceRight[row] = 1;
-                }
-            }
-            if (y == bottom) {
-                break;
-            }
-            row++;
-            y += GEX_POS(16);
-            if (bottom < y) {
-                y = bottom;
-            }
-        }
-    }
-}
-
 /* Can Gex hold on to the background at this point? One attribute bit per quarter (16 px) of a tile; the solid part of
    the tile does not count */
 static bool PlayerCanHoldAt(int x, int y)
@@ -1524,9 +1459,17 @@ static bool PlayerCanHoldAt(int x, int y)
     return (aTileAttributes[block->blk_attributeID].til_flags & (TIL_FACE_BR << quarter)) != 0;
 }
 
-/* 0x2F900
-   Samples the face-climbable bits (attribute flags 16-19, one per 16 px quarter) along the four edges of Gex */
-void PlayerScanFaceTiles(GXPlayer *player)
+/* Can he hold on at this point: in the box of an object, or without a box on the tiles? */
+static bool PlayerCanHoldInBoxAt(const FrameInfo *box, int x, int y)
+{
+    if (box == NULL) {
+        return PlayerCanHoldAt(x, y);
+    }
+    return box->fi_left <= x && x <= box->fi_right && box->fi_top <= y && y <= box->fi_bottom;
+}
+
+/* Marks where he can hold on along his four edges, a sample every 16 pixels */
+static void PlayerScanFaceEdges(GXPlayer *player, const FrameInfo *box)
 {
     int halfW;
     int halfH;
@@ -1552,34 +1495,44 @@ void PlayerScanFaceTiles(GXPlayer *player)
     y = player->gob_ypos + aiPlayerStateYOffset[player->gob_state] - GEX_POS(32);
     top = y - halfH;
     bottom = y + halfH;
-    /* Top and bottom edge, a sample every 16 pixels and one at the end */
-    x = left;
-    for (i = 0;; i++) {
-        if (PlayerCanHoldAt(x, top)) {
+    i = 0;
+    for (x = left; x <= right; x += GEX_POS(16)) {
+        if (PlayerCanHoldInBoxAt(box, x, top)) {
             abFaceTop[i] = 1;
         }
-        if (PlayerCanHoldAt(x, bottom)) {
+        if (PlayerCanHoldInBoxAt(box, x, bottom)) {
             abFaceBottom[i] = 1;
         }
-        if (x == right) {
-            break;
-        }
-        x = min(x + GEX_POS(16), right);
+        i++;
     }
-    /* Left and right edge */
-    y = top;
-    for (i = 0;; i++) {
-        if (PlayerCanHoldAt(left, y)) {
+    i = 0;
+    for (y = top; y <= bottom; y += GEX_POS(16)) {
+        if (PlayerCanHoldInBoxAt(box, left, y)) {
             abFaceLeft[i] = 1;
         }
-        if (PlayerCanHoldAt(right, y)) {
+        if (PlayerCanHoldInBoxAt(box, right, y)) {
             abFaceRight[i] = 1;
         }
-        if (y == bottom) {
-            break;
-        }
-        y = min(y + GEX_POS(16), bottom);
+        i++;
     }
+}
+
+/* 0x2F6EC
+   Like PlayerScanFaceTiles for a solid object Gex touches */
+void PlayerScanFaceObject(GXPlayer *player, GXObject *obj)
+{
+    FrameInfo box;
+
+    if (CLD_ComputeAngleEdges(obj, &box) != 0) {
+        PlayerScanFaceEdges(player, &box);
+    }
+}
+
+/* 0x2F900
+   Samples the face-climbable bits (attribute flags 16-19, one per 16 px quarter) along the four edges of Gex */
+void PlayerScanFaceTiles(GXPlayer *player)
+{
+    PlayerScanFaceEdges(player, NULL);
 }
 
 /* 0x301D8
@@ -1632,61 +1585,53 @@ int PlayerCountFaceScan(void)
     return count;
 }
 
+/* How much of him is on this object */
+static int PlayerCountFaceObject(GXPlayer *player, GXObject *obj)
+{
+    if (obj == NULL) {
+        return 0;
+    }
+    PlayerClearFaceScan();
+    PlayerScanFaceObject(player, obj);
+    return PlayerCountFaceScan();
+}
+
 /* 0x30304
    Once a frame: on a face wall that is a moving solid object (more coverage than tiles), moves Gex with it */
 void PlayerFollowFacePlatform(GXPlayer *player)
 {
-    int nTiles;
     GXObject *plat;
     int nContact0;
     int nContact1;
-    int platY;
-    int platOldY;
-    GXObject *contact0;
-    GXObject *contact1;
+    int nTiles;
+    int moveX;
+    int moveY;
 
-    contact0 = pSolidContact0;
-    contact1 = pSolidContact1;
-    nContact0 = 0;
-    nContact1 = 0;
     /* Once per tick */
-    if ((pSolidContact0 != NULL || pSolidContact1 != NULL) && uTimer != uFacePlatformTimer) {
-        uFacePlatformTimer = uTimer;
-        if (pSolidContact0 != NULL) {
-            PlayerClearFaceScan();
-            PlayerScanFaceObject(player, contact0);
-            /* How much of him is on each object and on the tiles */
-            nContact0 = PlayerCountFaceScan();
-        }
-        if (contact1 != NULL) {
-            PlayerClearFaceScan();
-            PlayerScanFaceObject(player, contact1);
-            nContact1 = PlayerCountFaceScan();
-        }
-        PlayerClearFaceScan();
-        PlayerScanFaceTiles(player);
-        nTiles = PlayerCountFaceScan();
-        plat = contact0;
-        if (contact0 != NULL && contact1 != NULL) {
-            plat = contact1;
-            if (nContact1 < nContact0) {
-                plat = contact0;
-            }
-        }
-        /* BUG (tested): compares the tiles with the first object only, also when the second one was chosen */
-        if (nContact0 < nTiles) {
-            plat = NULL;
-        }
-        if (plat != NULL) {
-            platY = plat->gob_ypos;
-            platOldY = plat->gob_yold;
-            /* Move with the object he is on most */
-            player->gob_xpos += plat->gob_xpos - plat->gob_xold;
-            TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
-            player->gob_ypos += platY - platOldY;
-            TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
-        }
+    if ((pSolidContact0 == NULL && pSolidContact1 == NULL) || uTimer == uFacePlatformTimer) {
+        return;
     }
+    uFacePlatformTimer = uTimer;
+    nContact0 = PlayerCountFaceObject(player, pSolidContact0);
+    nContact1 = PlayerCountFaceObject(player, pSolidContact1);
+    PlayerClearFaceScan();
+    PlayerScanFaceTiles(player);
+    nTiles = PlayerCountFaceScan();
+    /* The object with the most of him */
+    plat = pSolidContact0;
+    if (pSolidContact0 != NULL && pSolidContact1 != NULL && nContact1 >= nContact0) {
+        plat = pSolidContact1;
+    }
+    /* BUG (tested): compares the tiles with the first object only, also when the second one was chosen */
+    if (plat == NULL || nContact0 < nTiles) {
+        return;
+    }
+    moveX = plat->gob_xpos - plat->gob_xold;
+    moveY = plat->gob_ypos - plat->gob_yold;
+    player->gob_xpos += moveX;
+    TILES_CheckXTileClid(pLevData, (GXObject *)player, NULL);
+    player->gob_ypos += moveY;
+    TILES_CheckYTileClid(pLevData, (GXObject *)player, NULL);
 }
 
 /* 0x30488

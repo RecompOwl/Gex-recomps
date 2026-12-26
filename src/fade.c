@@ -1,5 +1,5 @@
-/* Fades: the 3DO has a table with 32 entries for the way from the picture to the TV. Each entry says how bright this level of
-   red, green and blue is */
+/* Fades: the 3DO has a table with 32 entries for the way from the picture to the TV. Each entry says how bright this
+   level of red, green and blue is */
 #include "gex.h"
 
 #define PAL_STEP_ROUND FIXED(NUM_PAL_ENTRIES - 1)
@@ -99,8 +99,8 @@ void PAL_StartHsvFade(int fadeInTime, int hue, int saturation, int value)
 }
 
 /* 0x61E68
-   One step of the fade. The table goes to the screen that is shown now: with two screens the fade needs two more ticks at the
-   end */
+   One step of the fade. The table goes to the screen that is shown now: with two screens the fade needs two more
+   ticks at the end */
 void PAL_UpdateFade(void)
 {
     uint auColours[NUM_PAL_ENTRIES];

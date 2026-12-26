@@ -217,7 +217,8 @@ void PlatformInitStopState(Platform *plat)
 }
 
 /* 0x41A08
-   Platform (type 3 and others): state machine (E_PLATSTATE) and animation. gob_yVel is also the frame clock: plt_frameSpeed is added every tick */
+   Platform (type 3 and others): state machine (E_PLATSTATE) and animation. gob_yVel is also the frame clock:
+   plt_frameSpeed is added every tick */
 void PlatformDoit(Platform *plat)
 {
     GOB_SaveOldState((GXObject *)plat);
@@ -369,8 +370,8 @@ static void PlatformGetOldBox(GXObject *obj, FrameInfo *fi)
     CLD_ComputeAngleEdgesWithFrame(fi);
 }
 
-/* Side of the platform that obj has hit (PLS_*). Depends on where both were in the last tick and on whether the overlap is
-   wider than high */
+/* Side of the platform that obj has hit (PLS_*). Depends on where both were in the last tick and on whether the
+   overlap is wider than high */
 static E_PLATSIDE PlatformFindSide(Platform *plat, GXObject *obj, CollideInfo *info)
 {
     FrameInfo oldPlat;

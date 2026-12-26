@@ -532,8 +532,8 @@ void PlayerRezPortal(GXPlayer *player)
     }
     else if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) == 0) {
         if (iExitDestLevel == LV_SECRET6 || iExitDestLevel == LV_BONUS_6) {
-            /* These levels were never made. The original ends the game here and then hangs, because its main loop does not
-               know the next part of the program (iAppState 8 or 7) */
+            /* These levels were never made. The original ends the game here and then hangs, because its main loop
+               does not know the next part of the program (iAppState 8 or 7) */
             iExitDestLevel = iCurrentLevel;
         }
         iGameMode = GM_CHANGE_LEVEL;
@@ -603,7 +603,8 @@ void PlayerRezInFromPortal(GXPlayer *player)
 }
 
 /* 0x3D238
-   Begin of RezInFromPortal: level start: rez in through a portal (sound SFX_REZ_IN, fade-in), or StartFromCamera at a camera checkpoint ('Bad Start Door Type') */
+   Begin of RezInFromPortal: level start: rez in through a portal (sound SFX_REZ_IN, fade-in), or StartFromCamera at
+   a camera checkpoint ('Bad Start Door Type') */
 void InitPlayerRezInFromPortal(GXPlayer *player)
 {
     PlayerBeginState(player);

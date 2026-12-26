@@ -1,5 +1,6 @@
-/* Music: files with 22050 samples per second, 8 bits, one channel. Two can wait: the first one plays once, the second one
-   again and again. The original reads the files piece by piece in a thread of its own; here a file is loaded as a whole */
+/* Music: files with 22050 samples per second, 8 bits, one channel. Two can wait: the first one plays once, the
+   second one again and again. The original reads the files piece by piece in a thread of its own; here a file is
+   loaded as a whole */
 #include "gex.h"
 
 #define MUSIC_RATE 22050

@@ -6,8 +6,8 @@ static void GOB_AddToFreeList(GXObject *obj)
     LST_AddNode(obj - paGXObjects < MAX_OBJECTS ? &lstVacantGXObjects : &lstReservedGXObjects, &obj->gob_node);
 }
 
-/* A free object for the game code. When particles have taken all of them, the parts of bosses, bombs and so on still get
-   one from the reserve: many of these functions cannot do without. The original crashes then */
+/* A free object for the game code. When particles have taken all of them, the parts of bosses, bombs and so on still
+   get one from the reserve: many of these functions cannot do without. The original crashes then */
 static GXObject *GOB_TakeFreeObject(E_OBJTYPE type)
 {
     GXObject *obj;
@@ -664,7 +664,8 @@ byte *GOB_GetScript(GXLoadObject *loadData, int number)
     return loadData != NULL && number < loadData->gxlob_nScripts ? loadData->gxlob_scripts[number] : NULL;
 }
 
-/* Is there an animation with this number, and is the number of the frame possible? The number behind the last frame is */
+/* Is there an animation with this number, and is the number of the frame possible? The number behind the last frame
+   is */
 static bool GOB_CheckFrame(GXObject *obj, int group, int index, char *groupError, char *indexError)
 {
     GXLoadObject *loadData;

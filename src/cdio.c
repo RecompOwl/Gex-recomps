@@ -1,5 +1,5 @@
-/* The file GXdata/bigfile: all data of the game except the videos. It is a directory, and the entries for the levels and
-   the voices are directories again */
+/* The file GXdata/bigfile: all data of the game except the videos. It is a directory, and the entries for the levels
+   and the voices are directories again */
 #include "gex.h"
 
 /* A directory: number of entries, one entry that is not used, the entries, the names */

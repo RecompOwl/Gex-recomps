@@ -1,5 +1,5 @@
-/* Numbers of sounds, voice lines, animations and tile kinds. The game only knows the numbers: the names were given after
-   the places where the code uses them */
+/* Numbers of sounds, voice lines, animations and tile kinds. The game only knows the numbers: the names were given
+   after the places where the code uses them */
 #ifndef GEX_IDS_H
 #define GEX_IDS_H
 

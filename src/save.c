@@ -1,5 +1,5 @@
-/* The saved games: three tapes in one file. It has the name and the contents of the file that the 3DO keeps in its NVRAM
-   (/NVRAM/GEX_Videos), so both can use the same file */
+/* The saved games: three tapes in one file. It has the name and the contents of the file that the 3DO keeps in its
+   NVRAM (/NVRAM/GEX_Videos), so both can use the same file */
 #include "gex.h"
 
 #define SAVE_FILE_NAME "GEX_Videos"

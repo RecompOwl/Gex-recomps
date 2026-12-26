@@ -58,8 +58,8 @@ static int GFX_PullCelToMiddle(GexCel *cel)
 }
 
 /* 0x12C44
-   The last picture of the level swirls into the middle of the screen. Tongue skips it. With run held at the start the tiles
-   go one after the other, with jump held first those in the middle */
+   The last picture of the level swirls into the middle of the screen. Tongue skips it. With run held at the start
+   the tiles go one after the other, with jump held first those in the middle */
 void GFX_TilesFlyApart(void)
 {
     GexCel *cel;

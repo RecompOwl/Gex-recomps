@@ -13,8 +13,8 @@
 static GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS];
 static int nGraphicsNumbers;
 
-/* Scripts only know numbers. In the original an object or graphics is its address, here it is a number: objects count from 1
-   in the order of the pool, 0 = none */
+/* Scripts only know numbers. In the original an object or graphics is its address, here it is a number: objects
+   count from 1 in the order of the pool, 0 = none */
 int SCRIPT_NumberOfObject(GXObject *obj)
 {
     return obj == NULL ? 0 : (int)(obj - paGXObjects) + 1;
@@ -238,8 +238,8 @@ static void SCRIPT_Calculate(int command, int operand)
     SCRIPT_SetFlags(iScriptAcc);
 }
 
-/* New object at the position of its creator. field 0 = same graphics as the creator, else the field that holds the graphics
-   number. NULL when there are too many objects */
+/* New object at the position of its creator. field 0 = same graphics as the creator, else the field that holds the
+   graphics number. NULL when there are too many objects */
 static GXObject *SCRIPT_CreateObject(GXObject *creator, E_OBJTYPE type, int field)
 {
     GXObject *obj;
@@ -382,8 +382,8 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             next = args + 4;
             break;
         case SOP_CREATE:
-            /* type, field: from here on the commands work on the new object, until CREATE_DONE. Z = creation failed (then
-               they work on this object!) */
+            /* type, field: from here on the commands work on the new object, until CREATE_DONE. Z = creation failed
+               (then they work on this object!) */
             pScriptCreator = obj;
             newObj = SCRIPT_CreateObject(obj, UTL_ReadU16(args), args[2]);
             if (newObj != NULL) {
