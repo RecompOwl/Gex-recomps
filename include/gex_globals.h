@@ -636,7 +636,7 @@ extern int nRezOutsInARow; /* 0x77388 */
 extern uint uLastRezOutTime; /* 0x77384 */
 extern uint uRezStaticTime; /* 0x77310 */
 extern ushort auRezPlut[NUM_PLUT_COLOURS]; /* 0x77314: palette of random black and white, new every tick */
-extern GXObject *apTurtleNeck[8]; /* 0x7BFA4 */
+extern GXObject *apTurtleNeck[NUM_NECK_PARTS]; /* 0x7BFA4 */
 extern GXObject *pTurtle; /* 0x7BF8C */
 extern GXObject *pTurtleHead; /* 0x7BF88 */
 extern int nSunSnakeTicks; /* 0x7BBC0 */

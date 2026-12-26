@@ -2784,7 +2784,7 @@ int nRezOutsInARow; /* 0x77388 */
 uint uLastRezOutTime; /* 0x77384 */
 uint uRezStaticTime; /* 0x77310 */
 ushort auRezPlut[NUM_PLUT_COLOURS]; /* 0x77314 */
-GXObject *apTurtleNeck[8]; /* 0x7BFA4 */
+GXObject *apTurtleNeck[NUM_NECK_PARTS]; /* 0x7BFA4 */
 GXObject *pTurtle; /* 0x7BF8C */
 GXObject *pTurtleHead; /* 0x7BF88 */
 int nSunSnakeTicks; /* 0x7BBC0 */
