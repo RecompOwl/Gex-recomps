@@ -29,7 +29,7 @@ void GFX_CloseBackgroundCelList(void)
     pBgCelTailB->next = NULL;
 }
 
-/* The original draws only the lines that a window shows, so full screen has black bars at the top and at the bottom */
+/* The original draws only 224 lines, so full screen has black bars at the top and at the bottom */
 static void GFX_SetDrawnLines(void)
 {
     clipRect.cr_y0 = oSettings.set_bAllLines != 0 ? 0 : PICTURE_TOP;

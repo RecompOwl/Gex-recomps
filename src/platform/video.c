@@ -72,6 +72,32 @@ static void VID_ShowIcon(void)
     }
 }
 
+/* A window that was made for the picture with 224 lines gets the height for 240 lines, and the other way round */
+static void VID_FitWindowSize(void)
+{
+    int width;
+    int otherHeight;
+
+    width = oSettings.set_windowWidth;
+    otherHeight = oSettings.set_bAllLines != 0 ? PICTURE_HEIGHT : SCREEN_HEIGHT;
+    if (oSettings.set_windowHeight == width * otherHeight / SCREEN_WIDTH) {
+        oSettings.set_windowHeight = width * WINDOW_HEIGHT / SCREEN_WIDTH;
+    }
+}
+
+/* Call it when the number of lines has changed */
+void VID_FitWindow(void)
+{
+    int height;
+
+    height = oSettings.set_windowHeight;
+    VID_FitWindowSize();
+    if (pWindow != NULL && height != oSettings.set_windowHeight &&
+        (SDL_GetWindowFlags(pWindow) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED)) == 0) {
+        SDL_SetWindowSize(pWindow, oSettings.set_windowWidth, oSettings.set_windowHeight);
+    }
+}
+
 void VID_Open(void)
 {
     int width;
@@ -79,6 +105,7 @@ void VID_Open(void)
     int newWidth;
     int newHeight;
 
+    VID_FitWindowSize();
     width = oSettings.set_windowWidth;
     height = oSettings.set_windowHeight;
     /* The options window is in front of the full screen */
@@ -149,6 +176,10 @@ void VID_SetFullscreen(bool bFullscreen)
     }
     if (bFullscreen) {
         UI_ShowMenu(false);
+    }
+    else if ((SDL_GetWindowFlags(pWindow) & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED)) == 0) {
+        /* The number of lines can have changed in full screen */
+        SDL_SetWindowSize(pWindow, oSettings.set_windowWidth, oSettings.set_windowHeight);
     }
     SDL_ShowCursor(bFullscreen ? SDL_DISABLE : SDL_ENABLE);
     oSettings.set_bFullscreen = bFullscreen;

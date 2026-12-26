@@ -72,7 +72,7 @@
 /* A line of the picture that is shown next, and of the copy below it (frozen picture of the pause) */
 #define FRAME_LINE(y) (pDibBits + (y) * VRAM_WIDTH)
 #define SAVED_FRAME_LINE(y) FRAME_LINE(SCREEN_HEIGHT + (y))
-/* The game draws 240 lines, but a window shows only 224: 8 are missing at the top and at the bottom */
+/* The game has 240 lines, but the original draws only 224: 8 are missing at the top and at the bottom */
 #define PICTURE_TOP 8
 #define PICTURE_HEIGHT 224
 #define PICTURE_BOTTOM (PICTURE_TOP + PICTURE_HEIGHT)

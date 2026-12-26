@@ -98,6 +98,7 @@ void VID_Open(void);
 void VID_Close(void);
 void VID_SetFullscreen(bool bFullscreen);
 void VID_SetWindowSize(int width, int height);
+void VID_FitWindow(void);
 void VID_RememberWindow(void);
 void VID_Show(const ushort *pixels, int width, int height, int lineLength);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
@@ -213,7 +214,7 @@ typedef struct Settings {
     int set_bIntegerScale; /* only whole multiples of the picture size */
     int set_bPauseInBackground;
     int set_bVideos;
-    int set_bAllLines; /* 240 lines in full screen, not 224 */
+    int set_bAllLines; /* 240 lines, not 224 */
     int set_bSfx;
     int set_bVoice;
     int set_bMusic;
@@ -234,7 +235,7 @@ extern const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS];
 /* The installed game is a folder, the 3DO version has a file here */
 #define GAME_IS_FOLDER 1
 #define HAS_NEW_GAME_COMMAND 1
-#define WINDOW_HEIGHT PICTURE_HEIGHT
+#define WINDOW_HEIGHT (oSettings.set_bAllLines != 0 ? SCREEN_HEIGHT : PICTURE_HEIGHT)
 
 
 void SND_ApplySettings(void);

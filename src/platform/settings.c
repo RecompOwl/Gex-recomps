@@ -13,7 +13,7 @@
 Settings oSettings = {
     .set_bFullscreen = 0,
     .set_windowWidth = SCREEN_WIDTH * 3,
-    .set_windowHeight = PICTURE_HEIGHT * 3,
+    .set_windowHeight = SCREEN_HEIGHT * 3,
     .set_bIntegerScale = 0,
     .set_bPauseInBackground = 1,
     .set_bVideos = 1,

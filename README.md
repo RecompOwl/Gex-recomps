@@ -78,7 +78,7 @@ for their folder.
 
 The Extra page of the options has changes that can be switched off:
 
-- Draw all 240 lines in full screen: the original draws only 224 and has black bars at the top and bottom.
+- Draw all 240 lines: the original draws only 224, and in full screen it has black bars at the top and bottom.
 
 ## Differences from the original
 

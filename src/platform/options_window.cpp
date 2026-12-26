@@ -512,8 +512,8 @@ void OptionsDialog::MakeExtraPage()
     wxSizer *content;
 
     panel = AddPage("Extra", &content, PAGE_EXTRA);
-    AddCheckBox(panel, content, "&Draw all 240 lines in full screen", &oSettings.set_bAllLines)
-        ->SetToolTip("The original draws only 224 and has black bars at the top and at the bottom");
+    AddCheckBox(panel, content, "&Draw all 240 lines", &oSettings.set_bAllLines)
+        ->SetToolTip("The original draws only 224. In full screen it has black bars at the top and at the bottom");
 }
 
 /* oSettings -> what the window shows */
@@ -659,6 +659,11 @@ void OptionsDialog::OnPageChanged()
     StopListening();
     /* Only here the music plays, so that the volume can be heard */
     AUD_Pause(book->GetSelection() != PAGE_SOUND);
+    /* The page Extra changes the height of the picture */
+    for (int i = 1; i <= MAX_WINDOW_SCALE; i++) {
+        sizeChoice->SetString(SIZE_FIRST_SCALE + i - 1,
+                              wxString::Format("%d x %d (%dx)", SCREEN_WIDTH * i, WINDOW_HEIGHT * i, i));
+    }
 }
 
 /* OK, Cancel, Esc or the button in the title */
@@ -676,6 +681,7 @@ void OptionsDialog::OnClose(wxCommandEvent &event)
     AUD_Pause(true);
     choice = sizeChoice->GetSelection();
     EndModal(event.GetId());
+    VID_FitWindow();
     if (event.GetId() == wxID_OK && choice == SIZE_FULLSCREEN) {
         VID_SetFullscreen(true);
     }

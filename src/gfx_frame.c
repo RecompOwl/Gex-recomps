@@ -183,8 +183,8 @@ void GFX_ClearFrameBuffer(void)
 }
 
 /* 0x406C30
-   Shows the frame and clears it. When paused the saved frame is copied first. A window leaves out some lines at the top
-   and at the bottom, full screen shows all */
+   Shows the frame and clears it. When paused the saved frame is copied first. A window leaves out the lines that are
+   not drawn, full screen shows them black */
 void GFX_BlitToWindow(void)
 {
     int y;
@@ -195,7 +195,7 @@ void GFX_BlitToWindow(void)
             memcpy(FRAME_LINE(y), SAVED_FRAME_LINE(y), SCREEN_WIDTH * sizeof(ushort));
         }
     }
-    if (bTrace == 0 && oSettings.set_bFullscreen != 0) {
+    if (bTrace == 0 && (oSettings.set_bFullscreen != 0 || oSettings.set_bAllLines != 0)) {
         VID_Show(FRAME_LINE(0), SCREEN_WIDTH, SCREEN_HEIGHT, VRAM_WIDTH);
     }
     else if (bTrace == 0) {

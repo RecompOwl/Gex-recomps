@@ -135,7 +135,8 @@ static int SYS_TranslateKey(SDL_Keycode key)
     }
 }
 
-/* F1 options, F2 new game, F3 or Pause: pause, F4 or Alt+Enter fullscreen, F5 window 320 x 224, F6 window 640 x 448, Esc quit */
+/* F1 options, F2 new game, F3 or Pause: pause, F4 or Alt+Enter fullscreen, F5 small window, F6 a window twice as large,
+   Esc quit */
 static void SYS_KeyDown(const SDL_KeyboardEvent *event)
 {
     if (event->repeat == 0) {
@@ -155,10 +156,10 @@ static void SYS_KeyDown(const SDL_KeyboardEvent *event)
             VID_SetFullscreen(oSettings.set_bFullscreen == 0);
             return;
         case SDLK_F5:
-            VID_SetWindowSize(SCREEN_WIDTH, PICTURE_HEIGHT);
+            VID_SetWindowSize(SCREEN_WIDTH, WINDOW_HEIGHT);
             return;
         case SDLK_F6:
-            VID_SetWindowSize(SCREEN_WIDTH * 2, PICTURE_HEIGHT * 2);
+            VID_SetWindowSize(SCREEN_WIDTH * 2, WINDOW_HEIGHT * 2);
             return;
         case SDLK_RETURN:
             if ((event->keysym.mod & KMOD_ALT) != 0) {
