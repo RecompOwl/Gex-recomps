@@ -80,6 +80,9 @@ yourself. Keyboard and controller work at the same time, and the game shows the 
 The settings are saved in `gex3do.ini` in your user folder (`%APPDATA%\GexDecomp` on Windows, `~/.local/share/GexDecomp` on
 Linux), next to the saved games. If the game does not find your disc image, it asks for it.
 
+The Extra page of the options has changes of the game itself. If you switch off "Smooth falling" there, Gex and the camera
+stop for one frame when he starts to fall, as in the PC version.
+
 The developers' debug functions are still in the game. Most of them need a second gamepad; without one, hold Tab to use the
 keyboard as the second pad. [`src/developer.c`](src/developer.c) lists them.
 
