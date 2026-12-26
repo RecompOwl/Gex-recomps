@@ -74,6 +74,10 @@ PlayStation or Nintendo); if it takes it for the wrong kind, choose the button l
 the same time, and the game shows the keys or the buttons, whichever you used last. If the game does not find its files, it asks
 for their folder.
 
+The Extra page of the options has changes that make the game different from the original. They are off at the start:
+
+- Smooth falling, as in the 3DO version: in the PC version Gex and the camera stop for one frame when he starts to fall.
+
 ## Differences from the original
 
 The gameplay is meant to be identical, so minor bugs of the original are kept and marked with `BUG` in the source. The main
