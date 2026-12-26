@@ -175,7 +175,6 @@ extern int nBonusScore; /* 0x7AC08: Bonus stage: things collected or hit so far.
 extern int iBonusState; /* 0x7AC0C: Bonus stage: 0 none, 1 intro, 2 running, 3 time up, 4 won/over. Script global 67 */
 extern int nBonusGoal; /* 0x7AC10: Bonus stage: number needed. Script global 68 */
 extern uint auBreathIconPixc[17]; /* 0x7AC28: Blinking of the breath icon in the HUD, 0 = start again */
-extern GXObject *pGobToDrawPrint;
 extern uint auScorePopupPixc[23]; /* 0x7AC70: Fading of the score popup, one step every 2 ticks, 0 = end */
 extern char szFormatNumber[4];
 extern E_POWERUP iPowerUp; /* 0x7A688 */
@@ -512,8 +511,6 @@ extern GXObject *pAttackHitbox0; /* 0x78298 */
 extern GXObject *pAttackHitbox1; /* 0x7829C */
 extern int iSwirlFrame; /* 0x784E8 */
 extern ushort auBreathPlut[NUM_PLUT_COLOURS]; /* 0x7A4C4: Copy of the palette of Gex, changed every tick while a breath is ready */
-extern int aiGhostYScale[8];
-extern int aiGhostXScale[8];
 extern GXObject *pAltHitbox0; /* 0x782A0 */
 extern GXObject *pAltHitbox1; /* 0x782A4 */
 extern ushort auSphereFrontPlut[NUM_PLUT_COLOURS]; /* 0x7A508 */

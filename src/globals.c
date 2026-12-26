@@ -995,7 +995,7 @@ PowerUpAnimStep aPowerUpAnim[18] = {
     {3, FIXED(1.125)},
     {2, FIXED(1.25)},
     {1, FIXED(1.375)},
-    {0, FIXED(1.5) + 1},
+    {0, FIXED(1.5) | PAS_SWITCH_ON},
     {1, FIXED(1.375)},
     {2, FIXED(1.25)},
     {3, FIXED(1.125)},
@@ -1219,7 +1219,6 @@ uint auBreathIconPixc[17] = {
     0x1f801c80, 0x9bc09ac1, 0x97c096c1, 0x93c092c1, 0x8fc08ec1, 0x8bc08ac1, 0x87c086c1, 0x83c082c1, 0x1f001c00,
     0x83c082c1, 0x87c086c1, 0x8bc08ac1, 0x8fc08ec1, 0x93c092c1, 0x97c096c1, 0x9bc09ac1
 }; /* 0x7AC28 */
-GXObject *pGobToDrawPrint;
 uint auScorePopupPixc[23] = {
     0x1f001f00, 0x1f001f00, 0x1f001f00, 0x1f001f00, 0x80c080c0, 0x84c084c0, 0x88c088c0, 0x90c090c0, 0x98c098c0,
     0x93c093c0, 0x97c097c0, 0x9bc09bc0, 0x1f801f80, 0x1b801b80, 0x17801780, 0x13801380, 0x18801880, 0x10801080,
@@ -2660,8 +2659,6 @@ GXObject *pAttackHitbox0; /* 0x78298 */
 GXObject *pAttackHitbox1; /* 0x7829C */
 int iSwirlFrame; /* 0x784E8 */
 ushort auBreathPlut[NUM_PLUT_COLOURS]; /* 0x7A4C4 */
-int aiGhostYScale[8];
-int aiGhostXScale[8];
 GXObject *pAltHitbox0; /* 0x782A0 */
 GXObject *pAltHitbox1; /* 0x782A4 */
 ushort auSphereFrontPlut[NUM_PLUT_COLOURS]; /* 0x7A508 */

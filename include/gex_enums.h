@@ -1723,6 +1723,11 @@ enum E_GEXFILE {
 #define IDLE_ANIM_STEPS 160
 /* The game stops when Gex is hit */
 #define HURT_FREEZE_TICKS 20
+#define HURT_POSE_TICKS 10 /* the end of it, with the hurt pose */
+/* auInvincibilityPixc: ticks with the same transparency */
+#define INVINCIBILITY_PHASE_TICKS 8
+/* aPowerUpAnim: bit 0 of the size = this step switches the power-up on */
+#define PAS_SWITCH_ON 1
 /* Copies of Gex behind him with the speed power-up */
 #define MAX_GHOSTS 8
 /* auHeldRemotes: remotes that Gex carries */

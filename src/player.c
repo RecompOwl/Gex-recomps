@@ -401,6 +401,351 @@ static void PlayerDrawBreath(GXObject *playerObj)
     playerObj->gob_pixc = origPixc;
 }
 
+/* The power-up that was just eaten: sound, and the effect of the kinds that work at once. True = no animation for this one */
+static bool PlayerEatPowerUp(GXObject *playerObj)
+{
+    int startSound;
+
+    startSound = 0;
+    switch (iActivatingPowerUp) {
+    case PU_EXTRA_LIFE:
+        if (nLives < MAX_LIVES) {
+            nLives++;
+        }
+        GOB_MakeSoundDefault(playerObj, SFX_EXTRA_LIFE);
+        return true;
+    case PU_EXTRA_PAW:
+        /* One more health container and full health. It also turns on bBouncePowerUp, but only when the animation runs, and
+           this kind skips it */
+        if (nPawContainers < MAX_PAW_CONTAINERS) {
+            nPawContainers++;
+            iHealthPoints = nPawContainers;
+        }
+        GOB_MakeSound(playerObj, SFX_EAT, SFX_FULL_VOLUME, 96);
+        return true;
+    case PU_FULL_HEALTH:
+        iHealthPoints = nPawContainers;
+        GOB_MakeSound(playerObj, SFX_FULL_HEALTH, SFX_FULL_VOLUME, 96);
+        return true;
+    case PU_INVINCIBILITY:
+        SND_VoicePlay(VS_INVINCIBILITY);
+        startSound = SFX_POWER_UP_ANIM;
+        break;
+    case PU_SPEED:
+        SND_VoicePlay(VS_SPEED_ANIM);
+        startSound = SFX_POWER_UP_ANIM;
+        break;
+    case PU_ICE_BREATH:
+    case PU_FIRE_BREATH:
+    case PU_ELECTRIC_BREATH:
+    case PU_SUPER_JUMP:
+    case PU_FOURTH_BREATH:
+        startSound = SFX_POWER_UP_ANIM;
+        break;
+    case PU_DRAGONFLY:
+        break;
+    default:
+        /* Everything else gives one health point */
+        GOB_MakeSound(playerObj, SFX_EAT, SFX_FULL_VOLUME, 96);
+        if (iHealthPoints < nPawContainers) {
+            iHealthPoints++;
+        }
+        return true;
+    }
+    if (startSound != 0 && iPowerUpAnimStep == 0) {
+        GOB_MakeSound(playerObj, startSound, SFX_FULL_VOLUME, 96);
+    }
+    return false;
+}
+
+/* Middle of the animation (largest sphere): switches the power-up on. The dragonfly has no case here: cut, only its picture
+   is left. In the alpha Gex could fly with it (wiki) */
+static void PlayerSwitchPowerUpOn(void)
+{
+    switch (iActivatingPowerUp) {
+    case PU_INVINCIBILITY:
+        bInvincibilityPowerUp = 1;
+        nInvincibilityTicks = INVINCIBILITY_PHASE_TICKS;
+        iInvincibilityPhase = 0;
+        break;
+    case PU_SPEED:
+        bSpeedPowerUp = 1;
+        nGhosts = 0;
+        nSpeedPowerUpTicks = 20 * TICKS_PER_SECOND;
+        break;
+    case PU_ICE_BREATH:
+        PlayerStartBreath(PU_ICE_BREATH, BE_ICE);
+        break;
+    case PU_FIRE_BREATH:
+        PlayerStartBreath(PU_FIRE_BREATH, BE_FIRE);
+        break;
+    case PU_ELECTRIC_BREATH:
+        PlayerStartBreath(PU_ELECTRIC_BREATH, BE_ELECTRIC);
+        break;
+    case PU_FOURTH_BREATH:
+        PlayerStartBreath(PU_FOURTH_BREATH, BE_FOURTH);
+        break;
+    case PU_EXTRA_PAW:
+        bBouncePowerUp = 1;
+        break;
+    case PU_SUPER_JUMP:
+        bJumpPowerUp = 1;
+        nJumpSparkleTimer = 0;
+        break;
+    default:
+        break;
+    }
+}
+
+/* The animation is over: the game goes on, and Gex says something */
+static void PlayerEndPowerUpAnim(GXObject *playerObj)
+{
+    iFreezeTime -= nPowerUpAnimFreeze;
+    nPowerUpAnimFreeze = 0;
+    bPowerUpAnimRunning = 0;
+    switch (iActivatingPowerUp) {
+    case PU_INVINCIBILITY:
+        SND_VoicePlay(VS_INVINCIBILITY_ANIM_OVER);
+        break;
+    case PU_ICE_BREATH:
+        SND_VoicePlay(VS_ICE_BREATH);
+        SND_VoiceAddSituation(VS_FROZE_SOMEBODY);
+        break;
+    case PU_ELECTRIC_BREATH:
+        SND_VoicePlay(VS_ELECTRIC_BREATH);
+        break;
+    case PU_SUPER_JUMP:
+        GOB_MakeSoundDefault(playerObj, SFX_SUPER_JUMP);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Power-up animation behind Gex. The game is frozen as long as it runs */
+static void PlayerDrawPowerUpAnimBack(GXObject *playerObj)
+{
+    PowerUpAnimStep *step;
+    bool bAtOnce;
+
+    step = &aPowerUpAnim[iPowerUpAnimStep];
+    bAtOnce = PlayerEatPowerUp(playerObj);
+    if (bAtOnce || step->pas_frame < 0) {
+        PlayerEndPowerUpAnim(playerObj);
+        return;
+    }
+    if ((step->pas_scale & PAS_SWITCH_ON) != 0) {
+        PlayerSwitchPowerUpOn();
+    }
+    PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, auSphereBackPlut, uSphereBackPixc);
+}
+
+/* Power-up animation in front of Gex, then its next step */
+static void PlayerDrawPowerUpAnimFront(GXObject *playerObj)
+{
+    PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, auSphereFrontPlut, uSphereFrontPixc);
+    nPowerUpAnimTimer--;
+    if (nPowerUpAnimTimer <= 0) {
+        nPowerUpAnimTimer = nPowerUpAnimStepTicks;
+        iPowerUpAnimStep++;
+    }
+}
+
+/* The game stops for a moment after a hit. At the end of it Gex has the hurt pose of his state instead of the current one */
+static void PlayerDrawHurtPose(GXObject *playerObj)
+{
+    GXObject pose;
+
+    pose = *playerObj;
+    if ((auPlayerStateFlags[playerObj->gob_state] & PSF_CAM_MASK) == PSF_CAM_DUCK) {
+        pose.gob_angle = 0;
+    }
+    pose.gob_currentFrameGroup = aiPlayerStateHurtGroup[playerObj->gob_state];
+    pose.gob_currentFrameIndex = 0;
+    pose.gob_objectLoadData = pPlayerObjectLoadData;
+    GOB_DisplayObjectScaleAndRotate(&pose);
+}
+
+/* A dark copy of Gex 4 pixels lower: his shadow on the background wall */
+static void PlayerDrawFaceShadow(GXObject *playerObj)
+{
+    GXObject shadow;
+
+    shadow = *playerObj;
+    shadow.gob_xpos += iPlayerDrawXOffset;
+    shadow.gob_ypos += GEX_POS(4);
+    shadow.gob_pixc = PIXC_SHADOW;
+    GOB_DisplayObjectScaleAndRotate(&shadow);
+}
+
+/* Jump power-up: a sparkle every 2 or 3 ticks */
+static void PlayerAddJumpSparkle(GXObject *playerObj)
+{
+    Particle *sparkle;
+    int xOffset;
+
+    nJumpSparkleTimer--;
+    if (nJumpSparkleTimer > 0) {
+        return;
+    }
+    nJumpSparkleTimer = UTL_ReallyRandom(2) + 2;
+    xOffset = UTL_ReallyRandom32() % 2 == 0 ? GEX_POS(4) : GEX_POS(-4);
+    sparkle = (Particle *)GOB_AddObject(OBT_PARTICLE, playerObj->gob_xpos + xOffset, playerObj->gob_ypos,
+                                        pPlayerObjectLoadData);
+    if (sparkle != NULL) {
+        sparkle->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
+        sparkle->gob_maxxVel = SPEED_NO_LIMIT;
+        sparkle->gob_xVel = GEX_POS(3 - UTL_ReallyRandom(6)) >> 1;
+        sparkle->gob_maxyVel = SPEED_NO_LIMIT;
+        sparkle->gob_yVel = -UTL_ReallyRandom(GEX_POS(2));
+        sparkle->gob_yAccl = GEX_POS(0.0625);
+        sparkle->gob_currentFrameGroup = GXA_JUMP_SPARKLE;
+        sparkle->prt_ticksPerFrame = 6;
+        sparkle->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
+        GOB_PutObjectBehindObject((GXObject *)sparkle, playerObj);
+    }
+}
+
+/* Speed power-up: Gex at his last positions, oldest first */
+static void PlayerDrawGhosts(GXObject *playerObj)
+{
+    GXObject ghost;
+    int slot;
+    int i;
+
+    slot = iNextGhost - nGhosts;
+    if (slot < 0) {
+        slot += MAX_GHOSTS;
+    }
+    ghost = *playerObj;
+    for (i = 0; i < nGhosts; i++) {
+        ghost.gob_xpos = aiGhostX[slot];
+        ghost.gob_ypos = aiGhostY[slot];
+        ghost.gob_pixc = auGhostPixc[i];
+        ghost.gob_angle = aiGhostAngle[slot];
+        ghost.gob_objectLoadData = apGhostLoadData[slot];
+        if (bGhostsKeepPose != 0) {
+            ghost.gob_flags = aeGhostFlags[slot];
+            ghost.gob_currentFrameIndex = aiGhostFrameIndex[slot];
+            ghost.gob_currentFrameGroup = aiGhostFrameGroup[slot];
+        }
+        GOB_DisplayObjectScaleAndRotate(&ghost);
+        slot++;
+        if (slot == MAX_GHOSTS) {
+            slot = 0;
+        }
+    }
+}
+
+/* Remembers Gex for the next ghost, moved one pixel in a circle */
+static void PlayerSaveGhost(GXObject *playerObj)
+{
+    int offset;
+
+    /* Every 2 ticks the next of the first 8 points */
+    offset = uTimer / 2 % 8 * 2;
+    aiGhostX[iNextGhost] = playerObj->gob_xpos + aiCircleOffsets[offset];
+    aiGhostY[iNextGhost] = playerObj->gob_ypos + aiCircleOffsets[offset + 1];
+    aeGhostFlags[iNextGhost] = playerObj->gob_flags;
+    aiGhostFrameIndex[iNextGhost] = playerObj->gob_currentFrameIndex;
+    aiGhostFrameGroup[iNextGhost] = playerObj->gob_currentFrameGroup;
+    aiGhostAngle[iNextGhost] = playerObj->gob_angle;
+    apGhostLoadData[iNextGhost] = playerObj->gob_objectLoadData;
+    iNextGhost++;
+    if (iNextGhost == MAX_GHOSTS) {
+        iNextGhost = 0;
+    }
+    if (nGhosts < MAX_GHOSTS) {
+        nGhosts++;
+    }
+}
+
+/* Speed power-up: ghosts, sound and the time left. It runs on while the game is frozen */
+static void PlayerUpdateSpeedPowerUp(GXObject *playerObj)
+{
+    if (uTimer % 8 == 0) {
+        GOB_MakeSoundDefault(playerObj, SFX_SPEED);
+    }
+    SND_VoicePlay(VS_SPEED);
+    PlayerDrawGhosts(playerObj);
+    nGhostTimer--;
+    if (nGhostTimer <= 0) {
+        nGhostTimer = nGhostInterval;
+        PlayerSaveGhost(playerObj);
+    }
+    nSpeedPowerUpTicks--;
+    if (nSpeedPowerUpTicks < 0) {
+        bSpeedPowerUp = 0;
+    }
+    else if (nSpeedPowerUpTicks < 3 * TICKS_PER_SECOND) {
+        /* At the end one ghost disappears every 10 ticks */
+        nGhosts = min(nSpeedPowerUpTicks / 10, MAX_GHOSTS);
+    }
+}
+
+/* Invincibility: the front half of the swirl, sound and the time left. It stands still while the game is frozen */
+static void PlayerUpdateInvincibility(GXObject *playerObj)
+{
+    if (uTimer % 4 == 0) {
+        GOB_MakeSoundDefault(playerObj, SFX_INVINCIBILITY);
+    }
+    PlayerDrawSwirl(playerObj, GXA_SWIRL_FRONT);
+    if (iFreezeTime == 0) {
+        nInvincibilityTicks--;
+    }
+    if (nInvincibilityTicks == 0) {
+        /* The table has 66 phases = 17.6 seconds */
+        nInvincibilityTicks = INVINCIBILITY_PHASE_TICKS;
+        iInvincibilityPhase++;
+        if (auInvincibilityPixc[iInvincibilityPhase] == 0) {
+            bInvincibilityPowerUp = 0;
+        }
+    }
+}
+
+/* Gex with everything that belongs to him, from back to front: shadow, swirl, breath, ghosts, Gex, swirl */
+static void PlayerDrawWithEffects(GXObject *playerObj)
+{
+    bool bDrawGex;
+
+    if (iFreezeTime == 0 && playerObj->gob_flashTime != 0) {
+        playerObj->gob_flashTime--;
+    }
+    /* Blinking after a hit */
+    playerObj->gob_pixc = auFlashPixc[playerObj->gob_flashTime % 4];
+    if (bDrawFaceShadow != 0) {
+        PlayerDrawFaceShadow(playerObj);
+    }
+    DEV_GivePowerUp();
+    if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
+        iSwirlFrame++;
+        if (iSwirlFrame > 2) {
+            iSwirlFrame = 0;
+        }
+        PlayerDrawSwirl(playerObj, GXA_SWIRL_BACK);
+    }
+    playerObj->gob_plut = NULL;
+    bDrawGex = true;
+    if (bInBonusLev == 0 && bBreathReady != 0) {
+        /* Draws Gex too, with a glow */
+        PlayerDrawBreath(playerObj);
+        bDrawGex = false;
+    }
+    if (bJumpPowerUp != 0) {
+        PlayerAddJumpSparkle(playerObj);
+        bDrawGex = true;
+    }
+    if (bSpeedPowerUp != 0) {
+        PlayerUpdateSpeedPowerUp(playerObj);
+    }
+    if (bDrawGex) {
+        GOB_DisplayObjectScaleAndRotate(playerObj);
+    }
+    if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
+        PlayerUpdateInvincibility(playerObj);
+    }
+}
+
 /* 0x3EA74
    Draws Gex with everything around him. Order: activation sphere (back half), invincibility swirl (behind),
    Gex in breath colours, jump sparkles, ghosts of the speed power-up, Gex, invincibility swirl (front),
@@ -409,325 +754,21 @@ static void PlayerDrawBreath(GXObject *playerObj)
    while Gex is not drawn */
 void PlayerDisplay(GXObject *playerObj)
 {
-    Particle *sparkle;
-    GXLoadObject *origLoadData;
-    uint origPixc;
-    uint random;
-    E_OB origFlags;
-    int origX;
-    int origY;
-    int origAngle;
-    int origXScale;
-    int origYScale;
-    int origGroup;
-    int origIndex;
-    int startSound;
-    int ghost;
-    int i;
-    bool bDrawPlain;
-    bool bAtOnce;
-
-    bDrawPlain = true;
-    bAtOnce = false;
-    origLoadData = playerObj->gob_objectLoadData;
     if (iFreezeTime != 0 && bPowerUpAnimRunning != 0) {
-        /* Power-up just eaten: sounds, and the kinds that work at once (extra life, health) */
-        startSound = 0;
-        switch (iActivatingPowerUp) {
-        case PU_EXTRA_LIFE:
-            if (nLives < MAX_LIVES) {
-                nLives++;
-            }
-            bAtOnce = true;
-            GOB_MakeSoundDefault(playerObj, SFX_EXTRA_LIFE);
-            break;
-        case PU_INVINCIBILITY:
-            SND_VoicePlay(VS_INVINCIBILITY);
-            startSound = SFX_POWER_UP_ANIM;
-            break;
-        case PU_SPEED:
-            SND_VoicePlay(VS_SPEED_ANIM);
-            startSound = SFX_POWER_UP_ANIM;
-            break;
-        case PU_ICE_BREATH:
-        case PU_FIRE_BREATH:
-        case PU_ELECTRIC_BREATH:
-        case PU_SUPER_JUMP:
-        case PU_FOURTH_BREATH:
-            startSound = SFX_POWER_UP_ANIM;
-            break;
-        case PU_DRAGONFLY:
-            break;
-        case PU_EXTRA_PAW:
-            /* One more health container and full health. It also turns on bBouncePowerUp, but only when the animation
-               runs, and this kind skips it */
-            if (nPawContainers < MAX_PAW_CONTAINERS) {
-                nPawContainers++;
-                iHealthPoints = nPawContainers;
-            }
-            bAtOnce = true;
-            GOB_MakeSound(playerObj, SFX_EAT, SFX_FULL_VOLUME, 96);
-            break;
-        case PU_FULL_HEALTH:
-            iHealthPoints = nPawContainers;
-            bAtOnce = true;
-            GOB_MakeSound(playerObj, SFX_FULL_HEALTH, SFX_FULL_VOLUME, 96);
-            break;
-        default:
-            GOB_MakeSound(playerObj, SFX_EAT, SFX_FULL_VOLUME, 96);
-            if (iHealthPoints < nPawContainers) {
-                iHealthPoints++;
-            }
-            bAtOnce = true;
-        }
-        if (startSound != 0 && iPowerUpAnimStep == 0) {
-            GOB_MakeSound(playerObj, startSound, SFX_FULL_VOLUME, 96);
-        }
-        if (aPowerUpAnim[iPowerUpAnimStep].pas_frame < 0 || bAtOnce) {
-            /* Animation over: the game goes on */
-            iFreezeTime -= nPowerUpAnimFreeze;
-            nPowerUpAnimFreeze = 0;
-            bPowerUpAnimRunning = 0;
-            switch (iActivatingPowerUp) {
-            case PU_INVINCIBILITY:
-                SND_VoicePlay(VS_INVINCIBILITY_ANIM_OVER);
-                break;
-            case PU_ICE_BREATH:
-                SND_VoicePlay(VS_ICE_BREATH);
-                SND_VoiceAddSituation(VS_FROZE_SOMEBODY);
-                break;
-            case PU_ELECTRIC_BREATH:
-                SND_VoicePlay(VS_ELECTRIC_BREATH);
-                break;
-            case PU_SUPER_JUMP:
-                GOB_MakeSoundDefault(playerObj, SFX_SUPER_JUMP);
-                break;
-            default:
-                break;
-            }
-        }
-        else {
-            if ((aPowerUpAnim[iPowerUpAnimStep].pas_scale & 1) != 0) {
-                /* Middle of the animation (largest sphere): switch the power-up on. The dragonfly (kind 3) has no case
-                   here: cut, only its picture is left. In the alpha Gex could fly with it (wiki) */
-                switch (iActivatingPowerUp) {
-                case PU_INVINCIBILITY:
-                    bInvincibilityPowerUp = 1;
-                    nInvincibilityTicks = 8;
-                    iInvincibilityPhase = 0;
-                    break;
-                case PU_SPEED:
-                    bSpeedPowerUp = 1;
-                    nGhosts = 0;
-                    nSpeedPowerUpTicks = 20 * TICKS_PER_SECOND;
-                    break;
-                case PU_ICE_BREATH:
-                    PlayerStartBreath(PU_ICE_BREATH, BE_ICE);
-                    break;
-                case PU_FIRE_BREATH:
-                    PlayerStartBreath(PU_FIRE_BREATH, BE_FIRE);
-                    break;
-                case PU_ELECTRIC_BREATH:
-                    PlayerStartBreath(PU_ELECTRIC_BREATH, BE_ELECTRIC);
-                    break;
-                case PU_EXTRA_PAW:
-                    bBouncePowerUp = 1;
-                    break;
-                case PU_SUPER_JUMP:
-                    bJumpPowerUp = 1;
-                    nJumpSparkleTimer = 0;
-                    break;
-                case PU_FOURTH_BREATH:
-                    PlayerStartBreath(PU_FOURTH_BREATH, BE_FOURTH);
-                    break;
-                default:
-                    break;
-                }
-            }
-            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_BACK, auSphereBackPlut, uSphereBackPixc);
-        }
+        PlayerDrawPowerUpAnimBack(playerObj);
     }
-    else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < 10 && playerObj->gob_flashTime != 0) {
-        /* Last 9 ticks of the stop after a hit: draw the hurt pose instead of the current one */
-        origAngle = playerObj->gob_angle;
-        origGroup = playerObj->gob_currentFrameGroup;
-        origIndex = playerObj->gob_currentFrameIndex;
-        if ((auPlayerStateFlags[playerObj->gob_state] & PSF_CAM_MASK) == PSF_CAM_DUCK) {
-            playerObj->gob_angle = 0;
-        }
-        playerObj->gob_currentFrameGroup = aiPlayerStateHurtGroup[playerObj->gob_state];
-        playerObj->gob_currentFrameIndex = 0;
-        playerObj->gob_objectLoadData = pPlayerObjectLoadData;
-        GOB_DisplayObjectScaleAndRotate(playerObj);
-        playerObj->gob_objectLoadData = origLoadData;
-        playerObj->gob_angle = origAngle;
-        playerObj->gob_currentFrameGroup = origGroup;
-        playerObj->gob_currentFrameIndex = origIndex;
+    else if (iFreezeTime != 0 && nHurtFreezeTimer != 0 && nHurtFreezeTimer < HURT_POSE_TICKS &&
+             playerObj->gob_flashTime != 0) {
+        PlayerDrawHurtPose(playerObj);
     }
     if (nHurtFreezeTimer == 0 || bPowerUpAnimRunning != 0) {
-        if (iFreezeTime == 0 && playerObj->gob_flashTime != 0) {
-            playerObj->gob_flashTime--;
-        }
-        /* Blinking after a hit */
-        playerObj->gob_pixc = auFlashPixc[playerObj->gob_flashTime & 3];
-        if (bDrawFaceShadow != 0) {
-            /* Dark copy 4 pixels lower = shadow on the background wall */
-            origX = playerObj->gob_xpos;
-            origY = playerObj->gob_ypos;
-            origPixc = playerObj->gob_pixc;
-            playerObj->gob_xpos += iPlayerDrawXOffset;
-            playerObj->gob_ypos += GEX_POS(4);
-            playerObj->gob_pixc = PIXC_SHADOW;
-            GOB_DisplayObjectScaleAndRotate(playerObj);
-            playerObj->gob_xpos = origX;
-            playerObj->gob_ypos = origY;
-            playerObj->gob_pixc = origPixc;
-        }
-        DEV_GivePowerUp();
-        if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
-            iSwirlFrame++;
-            if (iSwirlFrame > 2) {
-                iSwirlFrame = 0;
-            }
-            PlayerDrawSwirl(playerObj, GXA_SWIRL_BACK);
-        }
-        playerObj->gob_plut = NULL;
-        if (bInBonusLev == 0 && bBreathReady != 0) {
-            bDrawPlain = false;
-            PlayerDrawBreath(playerObj);
-        }
-        if (bJumpPowerUp != 0) {
-            /* Jump power-up: a sparkle every 2-3 ticks */
-            nJumpSparkleTimer--;
-            if (nJumpSparkleTimer <= 0) {
-                nJumpSparkleTimer = UTL_ReallyRandom(2) + 2;
-                random = UTL_ReallyRandom32();
-                sparkle = (Particle *)GOB_AddObject(
-                    OBT_PARTICLE, playerObj->gob_xpos + ((random & 1) == 0 ? GEX_POS(4) : GEX_POS(-4)),
-                    playerObj->gob_ypos, pPlayerObjectLoadData);
-                if (sparkle != NULL) {
-                    sparkle->gob_flags |= OB_ALLOWYCHANGE | OB_ALLOWXCHANGE;
-                    sparkle->gob_maxxVel = SPEED_NO_LIMIT;
-                    sparkle->gob_xVel = GEX_POS(3 - UTL_ReallyRandom(6)) >> 1;
-                    sparkle->gob_maxyVel = SPEED_NO_LIMIT;
-                    sparkle->gob_yVel = -UTL_ReallyRandom(GEX_POS(2));
-                    sparkle->gob_yAccl = GEX_POS(0.0625);
-                    sparkle->gob_currentFrameGroup = GXA_JUMP_SPARKLE;
-                    sparkle->prt_ticksPerFrame = 6;
-                    sparkle->prt_effects = PTF_REMOVE_AT_END | PTF_ANIMATED;
-                    GOB_PutObjectBehindObject((GXObject *)sparkle, playerObj);
-                }
-            }
-            bDrawPlain = true;
-        }
-        if (bSpeedPowerUp != 0) {
-            if (uTimer % 8 == 0) {
-                GOB_MakeSoundDefault(playerObj, SFX_SPEED);
-            }
-            origX = playerObj->gob_xpos;
-            origY = playerObj->gob_ypos;
-            origFlags = playerObj->gob_flags;
-            origPixc = playerObj->gob_pixc;
-            origAngle = playerObj->gob_angle;
-            origXScale = playerObj->gob_xScale;
-            origYScale = playerObj->gob_yScale;
-            origGroup = playerObj->gob_currentFrameGroup;
-            origIndex = playerObj->gob_currentFrameIndex;
-            SND_VoicePlay(VS_SPEED);
-            /* Speed power-up: draw the last positions, oldest first */
-            ghost = iNextGhost - nGhosts;
-            if (ghost < 0) {
-                ghost += MAX_GHOSTS;
-            }
-            for (i = 0; i < nGhosts; i++) {
-                playerObj->gob_xpos = aiGhostX[ghost];
-                playerObj->gob_ypos = aiGhostY[ghost];
-                playerObj->gob_pixc = auGhostPixc[i];
-                playerObj->gob_angle = aiGhostAngle[ghost];
-                playerObj->gob_objectLoadData = apGhostLoadData[ghost];
-                if (bGhostsKeepPose != 0) {
-                    playerObj->gob_flags = aeGhostFlags[ghost];
-                    playerObj->gob_currentFrameIndex = aiGhostFrameIndex[ghost];
-                    playerObj->gob_currentFrameGroup = aiGhostFrameGroup[ghost];
-                }
-                ghost++;
-                if (ghost == MAX_GHOSTS) {
-                    ghost = 0;
-                }
-                GOB_DisplayObjectScaleAndRotate(playerObj);
-            }
-            playerObj->gob_xpos = origX;
-            playerObj->gob_ypos = origY;
-            playerObj->gob_flags = origFlags;
-            playerObj->gob_pixc = origPixc;
-            playerObj->gob_angle = origAngle;
-            playerObj->gob_xScale = origXScale;
-            playerObj->gob_yScale = origYScale;
-            playerObj->gob_currentFrameGroup = origGroup;
-            playerObj->gob_currentFrameIndex = origIndex;
-            playerObj->gob_objectLoadData = origLoadData;
-            nGhostTimer--;
-            if (nGhostTimer <= 0) {
-                /* Save the current position for the ghosts, moved one pixel in a circle */
-                nGhostTimer = nGhostInterval;
-                aiGhostX[iNextGhost] = origX + aiCircleOffsets[uTimer & 0xe];
-                aiGhostY[iNextGhost] = origY + aiCircleOffsets[(uTimer & 0xe) + 1];
-                aeGhostFlags[iNextGhost] = origFlags;
-                aiGhostFrameIndex[iNextGhost] = origIndex;
-                aiGhostFrameGroup[iNextGhost] = origGroup;
-                aiGhostAngle[iNextGhost] = origAngle;
-                aiGhostXScale[iNextGhost] = origXScale;
-                aiGhostYScale[iNextGhost] = origYScale;
-                apGhostLoadData[iNextGhost] = origLoadData;
-                iNextGhost++;
-                if (iNextGhost == MAX_GHOSTS) {
-                    iNextGhost = 0;
-                }
-                if (nGhosts < MAX_GHOSTS) {
-                    nGhosts++;
-                }
-            }
-            /* Time left. In the last 3 seconds one ghost disappears every 10 ticks. Runs on while the game is frozen */
-            nSpeedPowerUpTicks--;
-            if (nSpeedPowerUpTicks < 0) {
-                bSpeedPowerUp = 0;
-            }
-            else if (nSpeedPowerUpTicks < 3 * TICKS_PER_SECOND) {
-                nGhosts = min(nSpeedPowerUpTicks / 10, MAX_GHOSTS);
-            }
-        }
-        if (bDrawPlain) {
-            GOB_DisplayObjectScaleAndRotate(playerObj);
-        }
-        if (bInvincibilityPowerUp != 0 && bPowerUpAnimPending == 0) {
-            if (uTimer % 4 == 0) {
-                GOB_MakeSoundDefault(playerObj, SFX_INVINCIBILITY);
-            }
-            PlayerDrawSwirl(playerObj, GXA_SWIRL_FRONT);
-            /* 66 steps of 8 ticks = 17.6 seconds. Stands still while the game is frozen */
-            if (iFreezeTime == 0) {
-                nInvincibilityTicks--;
-            }
-            if (nInvincibilityTicks == 0) {
-                nInvincibilityTicks = 8;
-                iInvincibilityPhase++;
-                if (auInvincibilityPixc[iInvincibilityPhase] == 0) {
-                    bInvincibilityPowerUp = 0;
-                }
-            }
-        }
+        PlayerDrawWithEffects(playerObj);
     }
     if (iFreezeTime != 0) {
         if (bPowerUpAnimRunning != 0) {
-            PlayerDrawPowerUpSphere(playerObj, GXA_SPHERE_FRONT, auSphereFrontPlut, uSphereFrontPixc);
-            /* Next step of the animation */
-            nPowerUpAnimTimer--;
-            if (nPowerUpAnimTimer <= 0) {
-                nPowerUpAnimTimer = nPowerUpAnimStepTicks;
-                iPowerUpAnimStep++;
-            }
+            PlayerDrawPowerUpAnimFront(playerObj);
         }
-        else if (playerObj->gob_flashTime != 0 && nHurtFreezeTimer > 9) {
+        else if (playerObj->gob_flashTime != 0 && nHurtFreezeTimer >= HURT_POSE_TICKS) {
             GOB_DisplayObjectScaleAndRotate(playerObj);
         }
     }

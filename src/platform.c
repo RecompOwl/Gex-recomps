@@ -417,29 +417,221 @@ static void PlatformUseContourEnd(FrameInfo *fi, bool last)
     }
 }
 
+/* An object hits the left or right side of a solid platform and is pushed out. False: its feet are above the end of the
+   contour, so it is on top */
+static bool PlatformHitSide(Platform *plat, GXObject *obj, CollideInfo *info, E_PLATSIDE side)
+{
+    FrameInfo *box;
+    FrameInfo *objBox;
+    bool isPlayer;
+    bool inside;
+
+    box = &info->cld_g;
+    objBox = &info->cld_o;
+    PlatformUseContourEnd(box, (side == PLS_LEFT) == (box->fi_xflip != 0));
+    if (objBox->fi_bottom < box->fi_top) {
+        if (side == PLS_LEFT) {
+            obj->gob_platform = (GXObject *)plat;
+            obj->gob_platHitType = PHT_END_OF_CONTOUR;
+        }
+        return false;
+    }
+    isPlayer = obj == (GXObject *)pPlayer;
+    if (isPlayer) {
+        if (objBox->fi_top < box->fi_top) {
+            PlayerTouchSolidTop();
+        }
+        /* Already pushed the other way this frame: crushed */
+        if ((side == PLS_LEFT ? obj->gob_rightEdge : obj->gob_leftEdge) != 0) {
+            PlatformCrushPlayer(plat, obj);
+        }
+    }
+    inside = objBox->fi_top >= box->fi_top && objBox->fi_bottom <= box->fi_bottom;
+    if (side == PLS_LEFT) {
+        obj->gob_leftEdge = box->fi_left;
+        obj->gob_xpos += box->fi_left - objBox->fi_right;
+    }
+    else {
+        obj->gob_rightEdge = box->fi_right;
+        obj->gob_xpos += box->fi_right - objBox->fi_left;
+    }
+    if (isPlayer) {
+        if (inside && (plat->plt_flags & PLAT_CLIMB) != 0) {
+            PlayerGrabClimbObject((GXObject *)plat, info, side == PLS_LEFT);
+        }
+        iTouchedSolidSide = side;
+        pTouchedSolid = (GXObject *)plat;
+    }
+    return true;
+}
+
+/* An object hits the lower side of a solid platform with its head */
+static void PlatformHitBottom(Platform *plat, GXObject *obj, CollideInfo *info)
+{
+    bool isPlayer;
+
+    isPlayer = obj == (GXObject *)pPlayer;
+    if ((plat->plt_flags & PLAT_PUSH_ASIDE) != 0) {
+        if (isPlayer) {
+            PlatformCrushPlayer(plat, obj);
+            return;
+        }
+        PlatformPushAside(plat, obj);
+    }
+    obj->gob_ypos += info->cld_g.fi_bottom - info->cld_o.fi_top;
+    obj->gob_bottomEdge = info->cld_g.fi_bottom;
+    if (isPlayer) {
+        obj->gob_yVel = 0;
+        if ((plat->plt_flags & PLAT_CLIMB) != 0) {
+            PlayerGrabClimbObject((GXObject *)plat, info, 2);
+        }
+        iTouchedSolidSide = PLS_BOTTOM;
+        pTouchedSolid = (GXObject *)plat;
+    }
+}
+
+/* Is this platform solid from all sides for the object? */
+static bool PlatformIsSolid(Platform *plat, GXObject *obj)
+{
+    if ((plat->plt_flags & PLAT_SOLID) != 0) {
+        return true;
+    }
+    return (plat->plt_flags & PLAT_SOLID_ON_FACE) != 0 && obj == (GXObject *)pPlayer && bPlayerOnFaceWall != 0;
+}
+
+/* Gex hangs on it, or it lets him pass while he does not walk */
+static bool PlatformIgnoresPlayer(Platform *plat, GXObject *obj)
+{
+    if (pClimbObject == (GXObject *)plat) {
+        return true;
+    }
+    return obj == (GXObject *)pPlayer && (plat->plt_flags & PLAT_SOLID_IF_WALKING) != 0 && abPadHeld.left == 0 &&
+           abPadHeld.right == 0;
+}
+
+/* Height of the platform under the object. False = the object is not over its contour */
+static bool PlatformGetSurface(Platform *plat, GXObject *obj, CollideInfo *clid, GXObFrame *frame, int *surfaceY)
+{
+    GXContour *contour;
+    int column;
+
+    if ((frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
+        *surfaceY = clid->cld_g.fi_top;
+        return true;
+    }
+    contour = frame->gxfrm_contour;
+    column = PlatformContourColumn(obj->gob_xpos, plat->gob_xpos, plat->gob_flags, contour);
+    if (column < 0 || (uint)column >= contour->gxcon_width) {
+        if ((plat->plt_flags & PLAT_SOLID) != 0) {
+            PlatformPushFromContour(plat, obj, frame, column);
+        }
+        return false;
+    }
+    if (contour->gxcon_data[column] == 0) {
+        DEBUG_Printf("Bad Contour in Object Type #%d: Non Perfect Green pixel at offset %d\n", plat->gob_type, column);
+        return false;
+    }
+    *surfaceY = contour->gxcon_yoffset + GEX_POS(contour->gxcon_data[column]) + plat->gob_ypos;
+    return true;
+}
+
+/* Height of the platform under the object in the last tick */
+static int PlatformGetOldSurface(Platform *plat, GXObject *obj, CollideInfo *clid, int surfaceY)
+{
+    GXObFrame *frame;
+    GXContour *contour;
+    int column;
+
+    frame = GOB_GetOldFrame((GXObject *)plat);
+    if (frame == NULL) {
+        return surfaceY - GEX_POS(16);
+    }
+    if ((frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
+        return clid->cld_g.fi_top;
+    }
+    contour = frame->gxfrm_contour;
+    column = PlatformContourColumn(obj->gob_xold, plat->gob_xold, plat->gob_oldFlags, contour);
+    if (column < 0) {
+        column = 0;
+    }
+    else if ((uint)column >= contour->gxcon_width) {
+        column = contour->gxcon_width - 1;
+    }
+    if (contour->gxcon_data[column] == 0) {
+        return surfaceY - GEX_POS(24);
+    }
+    return GEX_POS(contour->gxcon_data[column] - 1) + contour->gxcon_yoffset + plat->gob_yold;
+}
+
+static void PlatformPrintCollision(Platform *plat, GXObject *obj, int surfaceY)
+{
+    char *msg;
+
+    msg = "---\nNew collision";
+    if (obj->gob_platform == (GXObject *)plat) {
+        msg = "---\nplatforms are already colliding";
+    }
+    printf(szFmtLoadStatus, msg);
+    DEBUG_Printf("otherOb->gob_ypos = %d\n", GEX_POS_PIXEL(obj->gob_ypos));
+    DEBUG_Printf("              top = %d\n", GEX_POS_PIXEL(surfaceY));
+    DEBUG_Printf("           topold = %d\n", GEX_POS_PIXEL(surfaceY));
+    DEBUG_Printf("otherOb->gob_yVel = %d\n", GEX_POS_PIXEL(obj->gob_yVel));
+}
+
+/* An object is on top of the platform: it moves along, or lands */
+static void PlatformHitTop(Platform *plat, GXObject *obj, CollideInfo *clid, GXObFrame *frame)
+{
+    int surfaceY;
+    int oldSurfaceY;
+    bool bFromAbove;
+
+    if (obj->gob_platform == (GXObject *)plat) {
+        /* Standing on it: moves along, but not into walls */
+        obj->gob_xpos += plat->gob_xpos - plat->gob_xold;
+        TILES_CheckXTileClid(pLevData, obj, NULL);
+        obj->gob_ypos += plat->gob_ypos - plat->gob_yold;
+        TILES_CheckYTileClid(pLevData, obj, NULL);
+    }
+    if (!PlatformGetSurface(plat, obj, clid, frame, &surfaceY)) {
+        return;
+    }
+    if ((frame->gxfrm_left & FRM_HAS_CONTOUR) != 0) {
+        /* Within 8 pixels of the contour he stands on it */
+        if ((obj->gob_ypos >= surfaceY && obj->gob_ypos < surfaceY + GEX_POS(8)) ||
+            (obj->gob_ypos <= surfaceY && obj->gob_ypos > surfaceY - GEX_POS(8) && obj->gob_oldContourDist == 0)) {
+            obj->gob_platform = (GXObject *)plat;
+        }
+    }
+    oldSurfaceY = PlatformGetOldSurface(plat, obj, clid, surfaceY);
+    if (iDebugLevel > 2) {
+        PlatformPrintCollision(plat, obj, surfaceY);
+    }
+    if (obj->gob_yVel < 0 || (obj != (GXObject *)pPlayer && (obj->gob_flags & OB_CLDTYPE_MASK) == OB_CLD_PLAYER)) {
+        return;
+    }
+    /* Lands when he came from above, with 2 pixels tolerance */
+    bFromAbove = obj->gob_ypos >= surfaceY && obj->gob_yold <= oldSurfaceY + GEX_POS(2);
+    if (bFromAbove || obj->gob_platform == (GXObject *)plat) {
+        obj->gob_platform = (GXObject *)plat;
+        plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;
+        obj->gob_platHitType = PHT_ON_TOP;
+        obj->gob_topEdge = surfaceY;
+        obj->gob_ypos = surfaceY;
+    }
+}
+
 /* 0x42764
    Moves Gex or an object out of or along with a platform; flags in plt_flags (E_PLAT) */
 void PlatformCollide(Platform *plat, CollideInfo *clid)
 {
     GXObject *obj;
-    GXObFrame *platFrame;
-    GXObFrame *oldFrame;
-    GXContour *contour;
+    GXObFrame *frame;
     CollideInfo info;
-    char *msg;
-    int dxPlat;
-    int dyPlat;
-    int surfaceY;
-    int oldTop;
-    int column;
-    int side;
+    E_PLATSIDE side;
     bool isPlayer;
-    bool inside;
 
-    dxPlat = plat->gob_xpos - plat->gob_xold;
-    dyPlat = plat->gob_ypos - plat->gob_yold;
     obj = plat->gob_pgobClidWith;
-    isPlayer = (GXObject *)pPlayer == obj;
+    isPlayer = obj == (GXObject *)pPlayer;
     if (clid->cld_small != 0 && HIT_AREA_TYPE(plat->gob_phaClid) == HA_ATTACK && isPlayer) {
         PlayerTakeHit();
     }
@@ -458,162 +650,25 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     if (clid->cld_type != 0) {
         return;
     }
-    platFrame = GOB_GetFrame((GXObject *)plat);
-    if (platFrame == NULL) {
+    frame = GOB_GetFrame((GXObject *)plat);
+    if (frame == NULL) {
         return;
     }
-    if ((plat->plt_flags & PLAT_SOLID) != 0 ||
-        ((plat->plt_flags & PLAT_SOLID_ON_FACE) != 0 && isPlayer && bPlayerOnFaceWall != 0)) {
-        /* Solid from all sides */
-        if (pClimbObject == (GXObject *)plat || (isPlayer && (plat->plt_flags & PLAT_SOLID_IF_WALKING) != 0 &&
-                                                 abPadHeld.left == 0 && abPadHeld.right == 0)) {
+    if (PlatformIsSolid(plat, obj)) {
+        if (PlatformIgnoresPlayer(plat, obj)) {
             return;
         }
         info = *clid;
         side = PlatformFindSide(plat, obj, &info);
-        if (side == PLS_LEFT || side == PLS_RIGHT) {
-            PlatformUseContourEnd(&info.cld_g, (side == PLS_LEFT) == (info.cld_g.fi_xflip != 0));
-            if (info.cld_o.fi_bottom < info.cld_g.fi_top) {
-                /* Feet above the end of the contour: onto the top after all */
-                if (side == PLS_LEFT) {
-                    obj->gob_platform = (GXObject *)plat;
-                    obj->gob_platHitType = PHT_END_OF_CONTOUR;
-                }
-                side = PLS_TOP;
-            }
-            else {
-                inside = info.cld_o.fi_top >= info.cld_g.fi_top && info.cld_o.fi_bottom <= info.cld_g.fi_bottom;
-                if (isPlayer) {
-                    if (info.cld_o.fi_top < info.cld_g.fi_top) {
-                        PlayerTouchSolidTop();
-                    }
-                    /* Already pushed the other way this frame: crushed */
-                    if ((side == PLS_LEFT ? obj->gob_rightEdge : obj->gob_leftEdge) != 0) {
-                        PlatformCrushPlayer(plat, obj);
-                    }
-                }
-                /* Push the object out */
-                if (side == PLS_LEFT) {
-                    obj->gob_leftEdge = info.cld_g.fi_left;
-                    obj->gob_xpos += info.cld_g.fi_left - info.cld_o.fi_right;
-                }
-                else {
-                    obj->gob_rightEdge = info.cld_g.fi_right;
-                    obj->gob_xpos += info.cld_g.fi_right - info.cld_o.fi_left;
-                }
-                if (isPlayer) {
-                    if (inside && (plat->plt_flags & PLAT_CLIMB) != 0) {
-                        PlayerGrabClimbObject((GXObject *)plat, &info, side == PLS_LEFT);
-                    }
-                    iTouchedSolidSide = side;
-                    pTouchedSolid = (GXObject *)plat;
-                }
-            }
+        if (side == PLS_BOTTOM) {
+            PlatformHitBottom(plat, obj, &info);
+            return;
         }
-        else if (side == PLS_BOTTOM) {
-            if ((plat->plt_flags & PLAT_PUSH_ASIDE) != 0) {
-                if (isPlayer) {
-                    PlatformCrushPlayer(plat, obj);
-                    return;
-                }
-                PlatformPushAside(plat, obj);
-            }
-            obj->gob_ypos += info.cld_g.fi_bottom - info.cld_o.fi_top;
-            obj->gob_bottomEdge = info.cld_g.fi_bottom;
-            if (isPlayer) {
-                obj->gob_yVel = 0;
-                if ((plat->plt_flags & PLAT_CLIMB) != 0) {
-                    PlayerGrabClimbObject((GXObject *)plat, &info, 2);
-                }
-                iTouchedSolidSide = PLS_BOTTOM;
-                pTouchedSolid = (GXObject *)plat;
-            }
-        }
-        else {
-            side = PLS_TOP;
-        }
-        if (side != PLS_TOP) {
+        if ((side == PLS_LEFT || side == PLS_RIGHT) && PlatformHitSide(plat, obj, &info, side)) {
             return;
         }
     }
-    /* Top. Standing on it: move along, but not into walls */
-    if (obj->gob_platform == (GXObject *)plat) {
-        obj->gob_xpos += dxPlat;
-        TILES_CheckXTileClid(pLevData, obj, NULL);
-        obj->gob_ypos += dyPlat;
-        TILES_CheckYTileClid(pLevData, obj, NULL);
-    }
-    if ((platFrame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
-        surfaceY = clid->cld_g.fi_top;
-    }
-    else {
-        /* Height of the contour under the object */
-        contour = platFrame->gxfrm_contour;
-        column = PlatformContourColumn(obj->gob_xpos, plat->gob_xpos, plat->gob_flags, contour);
-        if (column < 0 || (uint)column >= contour->gxcon_width) {
-            if ((plat->plt_flags & PLAT_SOLID) != 0) {
-                PlatformPushFromContour(plat, obj, platFrame, column);
-            }
-            return;
-        }
-        if (contour->gxcon_data[column] == 0) {
-            DEBUG_Printf("Bad Contour in Object Type #%d: Non Perfect Green pixel at offset %d\n", plat->gob_type,
-                         column);
-            return;
-        }
-        surfaceY = contour->gxcon_yoffset + GEX_POS(contour->gxcon_data[column]) + plat->gob_ypos;
-        /* Within 8 px of the surface */
-        if ((obj->gob_ypos >= surfaceY && obj->gob_ypos < surfaceY + GEX_POS(8)) ||
-            (obj->gob_ypos <= surfaceY && obj->gob_ypos > surfaceY - GEX_POS(8) && obj->gob_oldContourDist == 0)) {
-            obj->gob_platform = (GXObject *)plat;
-        }
-    }
-    /* Height of the top in the last frame */
-    oldFrame = GOB_GetOldFrame((GXObject *)plat);
-    if (oldFrame == NULL) {
-        oldTop = surfaceY - GEX_POS(16);
-    }
-    else if ((oldFrame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
-        oldTop = clid->cld_g.fi_top;
-    }
-    else {
-        contour = oldFrame->gxfrm_contour;
-        column = PlatformContourColumn(obj->gob_xold, plat->gob_xold, plat->gob_oldFlags, contour);
-        if (column < 0) {
-            column = 0;
-        }
-        else if ((uint)column >= contour->gxcon_width) {
-            column = contour->gxcon_width - 1;
-        }
-        if (contour->gxcon_data[column] == 0) {
-            oldTop = surfaceY - GEX_POS(24);
-        }
-        else {
-            oldTop = GEX_POS(contour->gxcon_data[column] - 1) + contour->gxcon_yoffset + plat->gob_yold;
-        }
-    }
-    if (iDebugLevel > 2) {
-        msg = "---\nplatforms are already colliding";
-        if (obj->gob_platform != (GXObject *)plat) {
-            msg = "---\nNew collision";
-        }
-        printf(szFmtLoadStatus, msg);
-        DEBUG_Printf("otherOb->gob_ypos = %d\n", GEX_POS_PIXEL(obj->gob_ypos));
-        DEBUG_Printf("              top = %d\n", GEX_POS_PIXEL(surfaceY));
-        DEBUG_Printf("           topold = %d\n", GEX_POS_PIXEL(surfaceY));
-        DEBUG_Printf("otherOb->gob_yVel = %d\n", GEX_POS_PIXEL(obj->gob_yVel));
-    }
-    /* Land: already on it, or it came from above (2 px tolerance). Not while rising */
-    if (obj->gob_yVel >= 0 &&
-        (obj->gob_platform == (GXObject *)plat ||
-         (obj->gob_ypos >= surfaceY && obj->gob_yold <= oldTop + GEX_POS(2))) &&
-        (isPlayer || (obj->gob_flags & OB_CLDTYPE_MASK) != OB_CLD_PLAYER)) {
-        obj->gob_platform = (GXObject *)plat;
-        plat->gob_flags2 |= OB2_EVENT_HITCONTOUR;
-        obj->gob_platHitType = PHT_ON_TOP;
-        obj->gob_topEdge = surfaceY;
-        obj->gob_ypos = surfaceY;
-    }
+    PlatformHitTop(plat, obj, clid, frame);
 }
 
 /* 0x436E4
