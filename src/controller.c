@@ -23,11 +23,8 @@ static const uint auPadBits[NUM_PAD_BUTTONS] = {
     PADBIT_LEFT,       PADBIT_RIGHT,       PADBIT_UP,    PADBIT_DOWN, PADBIT_A,        PADBIT_B,  PADBIT_C, PADBIT_X,
     PADBIT_LEFT_SHIFT, PADBIT_RIGHT_SHIFT, PADBIT_START, PADBIT_X};
 
-/* 0x40F520
-   Next tick of the recording
-   [OFFICIAL_ALPHA] name verified against alpha 0x7da0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x07DA0
-   3DO retail (LaunchMe) address: 0x0934C */
+/* 0x0934C
+   Next tick of the recording */
 static void PlayRecording(InputRecording *rec)
 {
     const byte *command;
@@ -48,11 +45,8 @@ static void PlayRecording(InputRecording *rec)
     rec->ir_pos += REC_BUTTONS_SIZE;
 }
 
-/* 0x40F4C0
-   Buttons of the pad, or of the recording that plays
-   [OFFICIAL_ALPHA] name verified against alpha 0x8470 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x08470
-   3DO retail (LaunchMe) address: 0x09AD4 */
+/* 0x09AD4
+   Buttons of the pad, or of the recording that plays */
 static uint ReadController(void)
 {
     if (!IsInputPlaying()) {
@@ -62,11 +56,8 @@ static uint ReadController(void)
     return oRecording.ir_bits;
 }
 
-/* 0x40F5E0
-   Only the buttons that were not down in the last call
-   [OFFICIAL_ALPHA] name verified against alpha 0x8554 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x08554
-   3DO retail (LaunchMe) address: 0x09B84 */
+/* 0x09B84
+   Only the buttons that were not down in the last call */
 static uint FilterInputForJustOn(int pad, uint bits)
 {
     uint newBits;
@@ -76,11 +67,8 @@ static uint FilterInputForJustOn(int pad, uint bits)
     return newBits;
 }
 
-/* 0x40F700
-   Turns button bits into one byte per action: out[map[i]] = bit auPadBits[i]
-   [OFFICIAL_ALPHA] name verified against alpha 0x8a9c (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x08A9C
-   3DO retail (LaunchMe) address: 0x0A0CC */
+/* 0x0A0CC
+   Turns button bits into one byte per action: out[map[i]] = bit auPadBits[i] */
 static void RemapInputBits(uint bits, const byte *map, byte *out)
 {
     int i;
@@ -90,11 +78,8 @@ static void RemapInputBits(uint bits, const byte *map, byte *out)
     }
 }
 
-/* 0x40F740
-   Plays a recording instead of the pad
-   [OFFICIAL_ALPHA] name verified against alpha 0x8d20 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x08D20
-   3DO retail (LaunchMe) address: 0x0A350 */
+/* 0x0A350
+   Plays a recording instead of the pad */
 void StartInputPlayback(const byte *data, uint size)
 {
     oRecording.ir_pos = data;
@@ -102,11 +87,8 @@ void StartInputPlayback(const byte *data, uint size)
     oRecording.ir_ticks = 0;
 }
 
-/* 0x40F780
-   The pad counts again
-   [OFFICIAL_ALPHA] name verified against alpha 0x8e08 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x08E08
-   3DO retail (LaunchMe) address: 0x0A438 */
+/* 0x0A438
+   The pad counts again */
 void FinishInputPlayback(void)
 {
     oRecording.ir_pos = NULL;
@@ -131,11 +113,8 @@ void PAD_LoadDemo(int fileNo)
     RIMP_Free(data);
 }
 
-/* 0x41FC40
-   Reads the buttons of this tick into abPadHeld, abPadPressed and iPadDirection
-   [OFFICIAL_ALPHA] name verified against alpha 0x74a8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x074A8
-   3DO retail (LaunchMe) address: 0x08930 */
+/* 0x08930
+   Reads the buttons of this tick into abPadHeld, abPadPressed and iPadDirection */
 void GXINP_ReadPads(void)
 {
     uint uSecondPadState;

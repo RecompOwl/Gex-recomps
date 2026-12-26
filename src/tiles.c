@@ -6,7 +6,7 @@
 /* The points of an object that are tested against the tiles: from this far inside its box, one per tile */
 #define PROBE_INSET GEX_POS(8)
 
-/* 0x42CC70
+/* 0x15948
    Crushed or touched a deadly tile: PlayerKill if obj is Gex */
 void TILE_KillPlayer(int unused, GXObject *obj)
 {
@@ -31,10 +31,8 @@ static void TILES_CallHitFunc(GXObject *obj, TileHitFunc *pfnHit)
     }
 }
 
-/* 0x42CC90
-   Autoscroll: keeps the object inside the screen, crushing Gex between the edge and a wall
-   [OFFICIAL_RETAIL] retail tracer name; call context matches the PC function
-   3DO retail (LaunchMe) address: 0x15984 */
+/* 0x15984
+   Autoscroll: keeps the object inside the screen, crushing Gex between the edge and a wall */
 int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
@@ -62,10 +60,8 @@ int TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
     return 0;
 }
 
-/* 0x42CD90
-   Autoscroll: keeps the object inside the screen, crushing Gex between the edge and a floor
-   [OFFICIAL_RETAIL] retail tracer name; call context matches the PC function
-   3DO retail (LaunchMe) address: 0x15B10 */
+/* 0x15B10
+   Autoscroll: keeps the object inside the screen, crushing Gex between the edge and a floor */
 int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
@@ -93,11 +89,8 @@ int TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit)
     return 0;
 }
 
-/* 0x42CE70
-   Block at a world position. Off the map: wall left and right, nothing above, deadly below
-   [OFFICIAL_ALPHA] name verified against alpha 0x11e18 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x11E18
-   3DO retail (LaunchMe) address: 0x15C68 */
+/* 0x15C68
+   Block at a world position. Off the map: wall left and right, nothing above, deadly below */
 M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y)
 {
     if (x < 0) {
@@ -154,11 +147,8 @@ static M1Block *TILES_HitTileAt(GXObject *obj, int x, int y, TileSide side)
     return block;
 }
 
-/* 0x42CEC0
-   Like TILES_CheckXTileClid, but with one probe at gob_ypos + yOffset
-   [OFFICIAL_ALPHA] name verified against alpha 0x11ee8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x11EE8
-   3DO retail (LaunchMe) address: 0x15D34 */
+/* 0x15D34
+   Like TILES_CheckXTileClid, but with one probe at gob_ypos + yOffset */
 int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset)
 {
     M1Block *block;
@@ -206,11 +196,8 @@ int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int y
     return 0;
 }
 
-/* 0x42D060
-   Pushes obj out of tiles in x: calls the handler of each tile it touches, then pfnHit
-   [OFFICIAL_ALPHA] name verified against alpha 0x12138 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x12138
-   3DO retail (LaunchMe) address: 0x15FC0 */
+/* 0x15FC0
+   Pushes obj out of tiles in x: calls the handler of each tile it touches, then pfnHit */
 int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
@@ -280,11 +267,8 @@ int TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
     return 0;
 }
 
-/* 0x42D2C0
-   Pushes obj out of tiles in y: calls the handler of each tile it touches, then pfnHit
-   [OFFICIAL_ALPHA] name verified against alpha 0x1253c (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1253C
-   3DO retail (LaunchMe) address: 0x16450 */
+/* 0x16450
+   Pushes obj out of tiles in y: calls the handler of each tile it touches, then pfnHit */
 int TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit)
 {
     FrameInfo fi;
@@ -342,7 +326,7 @@ static bool TILE_IsSolidAtProbe(GXObject *obj, M1Block *block, int *surfaceY)
     return *surfaceY != 0 && (int)GEX_POS_IN_TILE(obj->gob_checkYpos) >= *surfaceY - GEX_POS(1);
 }
 
-/* 0x42D4E0
+/* 0x167CC
    Wall touched with the left edge: pushes the object right; 1 = pushed */
 int TILE_PushRight(GXObject *obj, M1Block *block)
 {
@@ -357,7 +341,7 @@ int TILE_PushRight(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42D5C0
+/* 0x168D8
    Wall touched with the right edge: pushes the object left; 1 = pushed */
 int TILE_PushLeft(GXObject *obj, M1Block *block)
 {
@@ -372,7 +356,7 @@ int TILE_PushLeft(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42D680
+/* 0x169E4
    Ceiling touched with the top edge: pushes the object down */
 int TILE_PushDown(GXObject *obj, M1Block *block)
 {
@@ -382,7 +366,7 @@ int TILE_PushDown(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42D6E0
+/* 0x16A54
    Floor touched with the bottom edge: pushes the object up; 1 = pushed */
 int TILE_PushUp(GXObject *obj, M1Block *block)
 {
@@ -398,7 +382,7 @@ int TILE_PushUp(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42D7B0
+/* 0x16B60
    Til_groundFunc of solid tiles; never called on PC */
 int TILE_SolidGround(GXObject *obj, M1Block *block)
 {
@@ -414,7 +398,7 @@ static void TILE_CountWallHit(GXObject *obj, int surfaceY)
     }
 }
 
-/* 0x42D7C0
+/* 0x16B7C
    TILE_PushRight for Gex: stops 1/65536 px earlier and counts iWallHitPoints for the wall crawl */
 int TILE_PushPlayerRight(GXObject *obj, M1Block *block)
 {
@@ -433,7 +417,7 @@ int TILE_PushPlayerRight(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42D910
+/* 0x16D38
    TILE_PushLeft for Gex: stops 1/65536 px earlier and counts iWallHitPoints for the wall crawl */
 int TILE_PushPlayerLeft(GXObject *obj, M1Block *block)
 {
@@ -452,7 +436,7 @@ int TILE_PushPlayerLeft(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42DA40
+/* 0x16ECC
    TILE_PushDown for Gex: 1/65536 px less */
 int TILE_PushPlayerDown(GXObject *obj, M1Block *block)
 {
@@ -465,7 +449,7 @@ int TILE_PushPlayerDown(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42DAB0
+/* 0x16F64
    TILE_PushUp for Gex */
 int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
 {
@@ -487,7 +471,7 @@ int TILE_PushPlayerUp(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42DB90
+/* 0x17090
    Til_groundFunc of walls for Gex; never called on PC */
 int TILE_PlayerSolidGround(GXObject *obj, M1Block *block)
 {
@@ -497,21 +481,21 @@ int TILE_PlayerSolidGround(GXObject *obj, M1Block *block)
     return TILE_SolidGround(obj, block);
 }
 
-/* 0x42DBB0
+/* 0x170D8
    45 degree floors do not push here; the contour test does it */
 int TILE_SlopeLeft(GXObject *obj, M1Block *block)
 {
     return 0;
 }
 
-/* 0x42DBC0
+/* 0x170F4
    45 degree floors do not push here; the contour test does it */
 int TILE_SlopeRight(GXObject *obj, M1Block *block)
 {
     return 0;
 }
 
-/* 0x42DBD0
+/* 0x17110
    45 degree ceilings (TIL_CEIL_SOLID_*): pushes the object down to the slope */
 int TILE_SlopeCeiling(GXObject *obj, M1Block *block)
 {
@@ -544,14 +528,14 @@ int TILE_SlopeCeiling(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42DCE0
+/* 0x17430
    45 degree floors do not push here; the contour test does it */
 int TILE_SlopeGround(GXObject *obj, M1Block *block)
 {
     return 0;
 }
 
-/* 0x42DCF0
+/* 0x1744C
    Kills Gex, does not push */
 int TILE_Deadly(GXObject *obj, M1Block *block)
 {
@@ -561,7 +545,7 @@ int TILE_Deadly(GXObject *obj, M1Block *block)
     return 0;
 }
 
-/* 0x42DD10
+/* 0x17490
    Kills Gex and pushes the object right */
 int TILE_DeadlyLeft(GXObject *obj, M1Block *block)
 {
@@ -569,7 +553,7 @@ int TILE_DeadlyLeft(GXObject *obj, M1Block *block)
     return TILE_PushRight(obj, block);
 }
 
-/* 0x42DD40
+/* 0x174CC
    Kills Gex and pushes the object left */
 int TILE_DeadlyRight(GXObject *obj, M1Block *block)
 {
@@ -577,7 +561,7 @@ int TILE_DeadlyRight(GXObject *obj, M1Block *block)
     return TILE_PushLeft(obj, block);
 }
 
-/* 0x42DD70
+/* 0x17508
    Kills Gex and pushes the object down */
 int TILE_DeadlyUp(GXObject *obj, M1Block *block)
 {
@@ -585,7 +569,7 @@ int TILE_DeadlyUp(GXObject *obj, M1Block *block)
     return TILE_PushDown(obj, block);
 }
 
-/* 0x42DDA0
+/* 0x17544
    Kills Gex and pushes the object up */
 int TILE_DeadlyDown(GXObject *obj, M1Block *block)
 {
@@ -593,7 +577,7 @@ int TILE_DeadlyDown(GXObject *obj, M1Block *block)
     return TILE_PushUp(obj, block);
 }
 
-/* 0x42DDD0
+/* 0x17580
    Til_groundFunc; never called on PC */
 int TILE_DeadlyGround(GXObject *obj, M1Block *block)
 {
@@ -601,7 +585,7 @@ int TILE_DeadlyGround(GXObject *obj, M1Block *block)
     return TILE_SolidGround(obj, block);
 }
 
-/* 0x42DE00
+/* 0x175BC
    Attribute 0x73: kills Gex in the lower half of the tile */
 int TILE_DeadlyLowerHalf(GXObject *obj, M1Block *block)
 {
@@ -612,7 +596,7 @@ int TILE_DeadlyLowerHalf(GXObject *obj, M1Block *block)
     return 1;
 }
 
-/* 0x42DE30
+/* 0x17608
    Hurts Gex, does not push */
 int TILE_Hurt(GXObject *obj, M1Block *block)
 {
@@ -622,7 +606,7 @@ int TILE_Hurt(GXObject *obj, M1Block *block)
     return 0;
 }
 
-/* 0x42DE50
+/* 0x17648
    Hurts Gex and pushes the object right */
 int TILE_HurtLeft(GXObject *obj, M1Block *block)
 {
@@ -630,7 +614,7 @@ int TILE_HurtLeft(GXObject *obj, M1Block *block)
     return TILE_PushRight(obj, block);
 }
 
-/* 0x42DE80
+/* 0x17684
    Hurts Gex and pushes the object left */
 int TILE_HurtRight(GXObject *obj, M1Block *block)
 {
@@ -638,7 +622,7 @@ int TILE_HurtRight(GXObject *obj, M1Block *block)
     return TILE_PushLeft(obj, block);
 }
 
-/* 0x42DEB0
+/* 0x176C0
    Hurts Gex and pushes the object down */
 int TILE_HurtUp(GXObject *obj, M1Block *block)
 {
@@ -646,7 +630,7 @@ int TILE_HurtUp(GXObject *obj, M1Block *block)
     return TILE_PushDown(obj, block);
 }
 
-/* 0x42DEE0
+/* 0x176FC
    Hurts Gex and pushes the object up */
 int TILE_HurtDown(GXObject *obj, M1Block *block)
 {
@@ -654,7 +638,7 @@ int TILE_HurtDown(GXObject *obj, M1Block *block)
     return TILE_PushUp(obj, block);
 }
 
-/* 0x42DF10
+/* 0x17738
    Til_groundFunc; never called on PC */
 int TILE_HurtGround(GXObject *obj, M1Block *block)
 {
@@ -662,7 +646,7 @@ int TILE_HurtGround(GXObject *obj, M1Block *block)
     return TILE_SolidGround(obj, block);
 }
 
-/* 0x42DF40
+/* 0x17774
    Attribute 0x3f: only prints 'Remove this tile'. In no level */
 int TILE_ReportRemove(GXObject *obj, M1Block *block)
 {
@@ -694,7 +678,7 @@ static void TILE_NextBounce(void)
     }
 }
 
-/* 0x42DF80
+/* 0x178B0
    Floor bumper (attributes 0x61, 0x62; in no level): throws Gex up */
 int TILE_BounceUp(GXObject *obj, M1Block *block)
 {
@@ -709,7 +693,7 @@ int TILE_BounceUp(GXObject *obj, M1Block *block)
     return 0;
 }
 
-/* 0x42E040
+/* 0x179D8
    Ceiling bumper (attributes 0x64, 0x65): throws Gex down */
 int TILE_BounceDown(GXObject *obj, M1Block *block)
 {
@@ -725,7 +709,7 @@ int TILE_BounceDown(GXObject *obj, M1Block *block)
     return 0;
 }
 
-/* 0x42E110
+/* 0x17B08
    Wall bumper: throws Gex right */
 int TILE_BounceRight(GXObject *obj, M1Block *block)
 {
@@ -741,7 +725,7 @@ int TILE_BounceRight(GXObject *obj, M1Block *block)
     return 0;
 }
 
-/* 0x42E1E0
+/* 0x17C38
    Wall bumper: throws Gex left */
 int TILE_BounceLeft(GXObject *obj, M1Block *block)
 {

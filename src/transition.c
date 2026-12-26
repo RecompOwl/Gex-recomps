@@ -109,7 +109,7 @@ void GFX_TilesFlyApart(void)
     pNextCel = aCels;
 }
 
-/* 0x440850
+/* 0x13E4C
    Transition between levels: TV static, closing bars and a spinning Gex, loading the next level meanwhile.
    Game over when no lives are left */
 void M1_LevelTransition(void)
@@ -134,7 +134,7 @@ void M1_LevelTransition(void)
     GFX_DrawBackground(1);
 }
 
-/* 0x440930
+/* 0x13994
    Dark bars close in from top and bottom over TV static; tongue skips it */
 void M1_TransitionWipe(void)
 {
@@ -158,7 +158,7 @@ void M1_TransitionWipe(void)
     } while (abPadHeld.tongue == 0);
 }
 
-/* 0x440A30
+/* 0x13B10
    The picture shrinks to a line, then Gex spins towards the screen; tongue skips it */
 void M1_TransitionGexAnim(void)
 {

@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x40AF60
+/* 0x054A4
    Main loop of a game: runs game modes until one of them sets GM_END or the program quits */
 void GAME_RunLevelLoop(void)
 {
@@ -44,7 +44,7 @@ void GAME_RunLevelLoop(void)
     M1_StopLevelMusic(1);
 }
 
-/* 0x40B000
+/* 0x0577C
    The whole game from start to end: starts all modules, runs GAME_RunLevelLoop, closes all modules */
 void GAME_Run(void)
 {

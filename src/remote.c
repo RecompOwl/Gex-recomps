@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x41A590
+/* 0x47260
    LRS_*: whether the remote for a level is taken or carried by Gex */
 int M1_GetLevelRemoteState(int level)
 {
@@ -17,21 +17,21 @@ int M1_GetLevelRemoteState(int level)
     return LRS_NOT_TAKEN;
 }
 
-/* 0x41A600
+/* 0x47320
    AbReachedCheckpoints[iPlayingLevel] = 0 (SCRIPT_ClearMidPoint) */
 void M1_ClearPlayingLevelCheckpoint(void)
 {
     abReachedCheckpoints[iPlayingLevel] = 0;
 }
 
-/* 0x41A610
+/* 0x4734C
    Forgets the checkpoints of all levels */
 void M1_ClearReachedCheckpoints(void)
 {
     memset(abReachedCheckpoints, 0, sizeof(abReachedCheckpoints));
 }
 
-/* 0x41A630
+/* 0x47374
    Puts a remote into the first free slot */
 void PlayerAddHeldRemote(uint remote)
 {
@@ -45,7 +45,7 @@ void PlayerAddHeldRemote(uint remote)
     }
 }
 
-/* 0x41A660
+/* 0x473BC
    Empties the remote slots */
 void PlayerClearHeldRemotes(void)
 {
@@ -81,7 +81,7 @@ static void CameraDoorSetState(CameraDoor *obj, E_CAMDOORSTATE state, E_CAMDOORA
     obj->gob_currentFrameIndex = 0;
 }
 
-/* 0x41A6F0
+/* 0x47450
    Object init of a camera checkpoint: when the level is set up, the one matching iDoorIdx becomes the start
    (iStartDoorType DOOR_CAMERA); later it shows whether it was reached */
 void CameraDoorInit(CameraDoor *obj, int bRemoved)
@@ -119,7 +119,7 @@ void CameraDoorInit(CameraDoor *obj, int bRemoved)
     CameraDoorSetState(obj, CDS_OPENS, CDA_OPENS);
 }
 
-/* 0x41A810
+/* 0x475F8
    Flash of the camera (checkpoint): grows for 4 ticks, then fades the screen to white and back */
 void CameraFlashDraw(CameraFlash *flash)
 {
@@ -173,7 +173,7 @@ static int CameraDoorNextFrame(CameraDoor *obj)
     return 1;
 }
 
-/* 0x41A920
+/* 0x47734
    Object type 257 doit: camera checkpoint animation */
 void CameraDoorDoit(CameraDoor *obj)
 {
@@ -223,14 +223,14 @@ void CameraDoorDoit(CameraDoor *obj)
     }
 }
 
-/* 0x41AB00
+/* 0x4796C
    Object type 257 draw */
 void CameraDoorDraw(CameraDoor *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x41AB10
+/* 0x47990
    Object type 257 collision: Gex reaches the checkpoint */
 void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
 {
@@ -257,7 +257,7 @@ void CameraDoorClid(CameraDoor *obj, CollideInfo *clid)
     }
 }
 
-/* 0x41ABB0
+/* 0x47AA0
    Object type 114 init: TV remote; removed if already taken */
 void RemoteInit(Remote *obj, int bRemoved)
 {
@@ -278,7 +278,7 @@ void RemoteInit(Remote *obj, int bRemoved)
     }
 }
 
-/* 0x41AC70
+/* 0x47BD8
    Object type 114 doit: TV remote; the boss remote ends the level */
 void RemoteDoit(Remote *obj)
 {
@@ -330,7 +330,7 @@ void RemoteDoit(Remote *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x41AEA0
+/* 0x47E84
    Object type 114 collision: Gex takes the remote */
 void RemoteClid(Remote *obj, CollideInfo *clid)
 {
@@ -373,7 +373,7 @@ void RemoteClid(Remote *obj, CollideInfo *clid)
     obj->gob_clidFunc = NULL;
 }
 
-/* 0x41B010
+/* 0x4802C
    Object type 114 draw */
 void RemoteDraw(Remote *obj)
 {
@@ -385,7 +385,7 @@ void RemoteDraw(Remote *obj)
     }
 }
 
-/* 0x41B040
+/* 0x48074
    Video tape (type 117): removed when Gex already carries it */
 void VideoTapeInit(VideoTape *obj, int bRemoved)
 {
@@ -399,7 +399,7 @@ void VideoTapeInit(VideoTape *obj, int bRemoved)
     }
 }
 
-/* 0x41B070
+/* 0x480C8
    Video tape: animation */
 void VideoTapeDoit(VideoTape *obj)
 {
@@ -410,7 +410,7 @@ void VideoTapeDoit(VideoTape *obj)
     }
 }
 
-/* 0x41B0A0
+/* 0x48108
    Object type 117: Gex takes the video tape */
 void HeldRemoteClid(GXObject *obj, CollideInfo *clid)
 {
@@ -420,7 +420,7 @@ void HeldRemoteClid(GXObject *obj, CollideInfo *clid)
     }
 }
 
-/* 0x41B0D0
+/* 0x48144
    Normal draw */
 void VideoTapeDraw(VideoTape *obj)
 {

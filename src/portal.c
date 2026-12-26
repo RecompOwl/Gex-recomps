@@ -8,22 +8,7 @@ static const ushort auPulseReds[] = {
     PULSE_RED(3),  PULSE_RED(5),  PULSE_RED(7),  PULSE_RED(9),  PULSE_RED(11), PULSE_RED(13), PULSE_RED(15), PULSE_RED(17),
     PULSE_RED(19), PULSE_RED(21), PULSE_RED(23), PULSE_RED(25), PULSE_RED(27), PULSE_RED(29), COLOUR_LIST_END};
 
-/* 0x433E60
-   Draw of the rez portal: spun and scaled by iPortalXScale/YScale while pdo_spinFlag is PORTAL_SPINS */
-void PortalDraw(PortalDoor *obj)
-{
-    if (obj->pdo_spinFlag == PORTAL_SPINS) {
-        obj->gob_xScale = iPortalXScale;
-        obj->gob_yScale = iPortalYScale;
-        /* So little that nobody sees it */
-        obj->gob_angle += FIXED(1) / 256;
-        GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
-        return;
-    }
-    ScriptObjDraw((GXObject *)obj);
-}
-
-/* 0x433EC0
+/* 0x49900
    Draws the object, then a half transparent red copy that gets darker and brighter again (30 steps of 3
    ticks). For OB2_PULSE_RED */
 void DrawPulsingRed(GXObject *obj)

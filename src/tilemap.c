@@ -107,7 +107,7 @@ void RM_DrawVisibleScreens(RM_Map *map, M1Tile *tiles, int camX, int camY)
     }
 }
 
-/* 0x440430
+/* 0x0FA50
    M1Block of map cell (x,y), no bounds check; empty cells return blocks[0] */
 M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
 {
@@ -122,7 +122,7 @@ M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y)
     return BLOCK_AT(blocks, blockID);
 }
 
-/* 0x4404B0
+/* 0x0F9CC
    Map cell pointer at (x, y) in 16.16 world units, 0 when the screen is empty */
 ushort *RM_GetCellAt(RM_Map *map, uint x, uint y)
 {
@@ -146,16 +146,14 @@ static void RM_LinkCels(TileCelList *list)
 }
 
 /* 0x14C34
-   Hangs the tiles behind the objects into the cel list
-   [OFFICIAL_ALPHA] name verified against alpha 0x11120 (also a retail tracer name) */
+   Hangs the tiles behind the objects into the cel list */
 void RM_LinkLoPriCels(void)
 {
     RM_LinkCels(&oLowTiles);
 }
 
 /* 0x14D54
-   Hangs the tiles in front of the objects into the cel list
-   [OFFICIAL_ALPHA] name verified against alpha 0x11240 (also a retail tracer name) */
+   Hangs the tiles in front of the objects into the cel list */
 void RM_LinkHiPriCels(void)
 {
     RM_LinkCels(&oHighTiles);

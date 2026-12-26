@@ -5,7 +5,7 @@
 #define TALLY_TEXT_POWERUPS 2
 #define TALLY_TEXT_LIVES 3
 
-/* 0x40CF60
+/* 0x5B188
    Object type 256 init: tally screen after a level (LV_TALLY) */
 void TallyInit(Tally *obj, int bRemoved)
 {
@@ -29,7 +29,7 @@ void TallyInit(Tally *obj, int bRemoved)
     pPlayer->gob_flags |= OB_FLIPX;
 }
 
-/* 0x40D050
+/* 0x5B37C
    Type 256 doit: the tally after a level, one step every 12 ticks */
 void TallyDoit(Tally *obj)
 {
@@ -134,7 +134,7 @@ void TallyDoit(Tally *obj)
     obj->tal_delay = 0;
 }
 
-/* 0x40D3F0
+/* 0x5B2D4
    Writes value right-aligned with leading zeros into the text of menu item id */
 void TallyPrintNumber(int id, int value)
 {
@@ -157,7 +157,7 @@ void TallyPrintNumber(int id, int value)
     }
 }
 
-/* 0x40D470
+/* 0x5B7C0
    Object type 256 draw: the remotes won in the level */
 void TallyDraw(Tally *obj)
 {

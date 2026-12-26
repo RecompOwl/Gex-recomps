@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x41F840
+/* 0x258C8
    Forgets all candidates and the loaded clip */
 void SND_VoiceClearPool(void)
 {
@@ -9,7 +9,7 @@ void SND_VoiceClearPool(void)
     iVoiceBufferSituation = 0;
 }
 
-/* 0x41F860
+/* 0x25900
    Ring of the newest clips that may be loaded next, each with its situation */
 void SND_VoiceAddCandidate(int fileNo, int vsit)
 {
@@ -24,7 +24,7 @@ void SND_VoiceAddCandidate(int fileNo, int vsit)
     }
 }
 
-/* 0x41F8C0
+/* 0x2599C
    Makes all clips of a voice situation candidates */
 void SND_VoiceAddSituation(int vsit)
 {
@@ -55,7 +55,7 @@ void SND_VoiceAddSituation(int vsit)
     }
 }
 
-/* 0x41F950
+/* 0x25B2C
    Chooses one of the candidates and loads it */
 void SND_VoicePreloadRandom(void)
 {
@@ -80,7 +80,7 @@ void SND_VoicePreloadRandom(void)
     iVoiceBufferSituation = 0;
 }
 
-/* 0x41FA10
+/* 0x25C50
    Marks a loaded clip as ready; 1 when nothing is loading */
 int SND_VoicePollLoad(void)
 {
@@ -95,7 +95,7 @@ int SND_VoicePollLoad(void)
     return 1;
 }
 
-/* 0x41FA80
+/* 0x25D44
    Plays the loaded clip if it belongs to situation vsit; 1 = started */
 int SND_VoicePlay(int vsit)
 {
@@ -109,7 +109,7 @@ int SND_VoicePlay(int vsit)
     return 1;
 }
 
-/* 0x41FAF0
+/* 0x25DE4
    Every frame: loads the next clip when Gex is not talking */
 void SND_VoiceUpdate(void)
 {
@@ -132,7 +132,7 @@ void SND_VoiceUpdate(void)
     }
 }
 
-/* 0x41FB50
+/* 0x25E88
    1 when no clip is playing */
 int SND_VoiceIsIdle(void)
 {
@@ -145,7 +145,7 @@ int SND_VoiceIsIdle(void)
     return bVoicePlaying == 0;
 }
 
-/* 0x41FB80
+/* 0x25F7C
    Forces a situation: only its clips are loaded until SND_VoiceClearSituation */
 void SND_VoiceSetSituation(int vsit)
 {
@@ -155,14 +155,14 @@ void SND_VoiceSetSituation(int vsit)
     }
 }
 
-/* 0x41FBA0
+/* 0x25FF0
    1 when a clip of the forced situation is loaded */
 int SND_VoiceSituationReady(void)
 {
     return iVoiceBufferSituation == iVoiceSituation;
 }
 
-/* 0x41FBC0
+/* 0x26028
    Ends the forced situation */
 void SND_VoiceClearSituation(void)
 {
@@ -170,7 +170,7 @@ void SND_VoiceClearSituation(void)
     bVoiceSituationChanged = 0;
 }
 
-/* 0x41FBD0
+/* 0x26050
    Type 370 init: tells the voice system what to do: add a situation, force one, clear the pool or end the
    forced one */
 void VoiceControlInit(VoiceControl *obj, int bRemoved)

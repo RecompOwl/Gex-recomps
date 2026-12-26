@@ -27,12 +27,6 @@ void GFX_OpenGraphics(void)
     pNextCel = aCels;
 }
 
-/* The next picture is drawn here */
-ushort *GFX_GetBackScreen(void)
-{
-    return aauScreens[iBackScreen];
-}
-
 /* Sets the colour table of the screen that is shown, or of both */
 void GFX_SetScreenColours(const uint *colours, bool bBoth)
 {
@@ -91,8 +85,7 @@ void GFX_PutPixel(int x, int y, ushort rgb555)
 }
 
 /* 0x6D5E0
-   Draws all cels of the list into the back screen and starts a new list
-   [OFFICIAL_RETAIL] retail tracer name */
+   Draws all cels of the list into the back screen and starts a new list */
 void CEL_DrawCels(void)
 {
     GexCel *cel;

@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x42CBB0
+/* 0x2283C
    Puts objToPut in front of a node of a list */
 void LST_InsertNodeBefore(NodeType *node, NodeType *objToPut)
 {
@@ -13,7 +13,7 @@ void LST_InsertNodeBefore(NodeType *node, NodeType *objToPut)
     node->nd_prev = objToPut;
 }
 
-/* 0x42CBD0
+/* 0x22860
    Puts nodeToInsert behind a node of a list */
 void LST_InsertNodeAfter(NodeType *currentNode, NodeType *nodeToInsert)
 {
@@ -26,7 +26,7 @@ void LST_InsertNodeAfter(NodeType *currentNode, NodeType *nodeToInsert)
     currentNode->nd_next = nodeToInsert;
 }
 
-/* 0x42CBF0
+/* 0x22884
    Takes a node out of its list */
 void LST_DetachNode(NodeType *node)
 {
@@ -37,14 +37,14 @@ void LST_DetachNode(NodeType *node)
     before->nd_next->nd_prev = before;
 }
 
-/* 0x42CC00
+/* 0x22914
    Puts a node at the end of a list */
 void LST_AddNode(ListType *list, NodeType *obj)
 {
     LST_InsertNodeBefore((NodeType *)&list->lst_tail, obj);
 }
 
-/* 0x42CC20
+/* 0x22940
    Takes the last node out of a list, NULL = empty */
 NodeType *LST_PopNode(ListType *list)
 {
@@ -58,7 +58,7 @@ NodeType *LST_PopNode(ListType *list)
     return node;
 }
 
-/* 0x42CC50
+/* 0x22984
    Empty list: head points at lst_tail, lst_tailPred at the list (Amiga style) */
 void LST_Init(ListType *list)
 {

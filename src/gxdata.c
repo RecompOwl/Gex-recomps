@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x409880
+/* 0x004D0
    Loads the Gex graphics, a loose file. The original loads them in the background */
 void GOB_LoadGXData(void)
 {
@@ -14,9 +14,8 @@ void GOB_LoadGXData(void)
     }
 }
 
-/* 0x4098D0
-   Finishes GOB_LoadGXData; 0 while still loading
-   [OFFICIAL_STRING] function prints its own name in the PC build */
+/* 0x00544
+   Finishes GOB_LoadGXData; 0 while still loading */
 int GOB_ResolveLoadObject(void)
 {
     if (pPlayerObjectLoadData == NULL && bGXDataLoading != 0) {
@@ -27,7 +26,7 @@ int GOB_ResolveLoadObject(void)
     return 1;
 }
 
-/* 0x409940
+/* 0x00614
    Frees the Gex graphics */
 void GOB_FreeGXData(void)
 {

@@ -9,7 +9,7 @@ static void PowerUpPop(PowerUp *obj)
     obj->pup_frameClock = 0;
 }
 
-/* 0x4356E0
+/* 0x437C8
    Power-up collision: touched without the tongue it pops and gives one health point */
 void PowerUpClid(PowerUp *obj, CollideInfo *pClid)
 {
@@ -26,7 +26,7 @@ void PowerUpClid(PowerUp *obj, CollideInfo *pClid)
     }
 }
 
-/* 0x435760
+/* 0x4395C
    Power-up doit */
 void PowerUpDoit(PowerUp *obj)
 {
@@ -80,7 +80,7 @@ void PowerUpDoit(PowerUp *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x435980
+/* 0x43C08
    Power-up draw */
 void PowerUpDraw(PowerUp *obj)
 {
@@ -103,7 +103,7 @@ void PowerUpDraw(PowerUp *obj)
     }
 }
 
-/* 0x435A10
+/* 0x43898
    Draws the coloured part around a power-up icon: the shell, and in 3 of 4 steps a gleam on it */
 void PowerUpDrawShell(PowerUp *obj)
 {
@@ -129,7 +129,7 @@ void PowerUpDrawShell(PowerUp *obj)
     obj->gob_pixc = savedPixc;
 }
 
-/* 0x435AB0
+/* 0x43CC0
    Object types 57-66 and 304 init: power-ups. Kind 3 (type 60) is in no level and does nothing when eaten */
 void PowerUpInit(PowerUp *obj, int bRemoved)
 {
@@ -165,14 +165,14 @@ void PowerUpInit(PowerUp *obj, int bRemoved)
     }
 }
 
-/* 0x435B90
+/* 0x43E30
    Golden fly (type 311) */
 void GoldenFlyInit(GoldenFly *obj, int bRemoved)
 {
     obj->gob_currentFrameGroup = 1;
 }
 
-/* 0x435BA0
+/* 0x43E48
    Golden fly: animation, and the time limit for flies in a row */
 void GoldenFlyDoit(GoldenFly *obj)
 {
@@ -208,14 +208,14 @@ void GoldenFlyDoit(GoldenFly *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x435CB0
+/* 0x43FC8
    Normal draw */
 void GoldenFlyDraw(GoldenFly *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x435CC0
+/* 0x43FEC
    Collectable fly (type 311): counts it; voice lines for 10 and 20 in a row */
 void CollectFlyClid(GoldenFly *obj, CollideInfo *clid)
 {

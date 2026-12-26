@@ -10,7 +10,7 @@ struct MemoryPiece {
 
 static MemoryPiece *pMemoryPieces;
 
-/* 0x4096C0
+/* 0x6C0C0
    Allocates zeroed memory. The original allows only 32 pieces at a time */
 void *RIMP_Malloc(size_t size)
 {
@@ -28,7 +28,7 @@ void *RIMP_Malloc(size_t size)
     return piece->mpc_data;
 }
 
-/* 0x409740
+/* 0x6C250
    Frees memory from RIMP_Malloc */
 void RIMP_Free(void *mem)
 {
@@ -50,8 +50,7 @@ void RIMP_Free(void *mem)
     free(piece);
 }
 
-/* 0x4097B0
-   Frees everything RIMP_Malloc gave out */
+/* Frees everything RIMP_Malloc gave out */
 void RIMP_FreeAll(void)
 {
     MemoryPiece *next;

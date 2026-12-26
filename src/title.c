@@ -314,7 +314,7 @@ void MNU_StirRandom(TitleScreen *obj)
     obj->gob_pixc = savedPixc;
 }
 
-/* 0x40E530
+/* 0x576F4
    Start values of a static panel */
 void StaticPanelInit(StaticPanel *obj, int bRemoved)
 {
@@ -322,7 +322,7 @@ void StaticPanelInit(StaticPanel *obj, int bRemoved)
     obj->sp_scroll = 0;
 }
 
-/* 0x40E560
+/* 0x57714
    Empty: the panel only gets drawn */
 void StaticPanelDoit(StaticPanel *obj)
 {

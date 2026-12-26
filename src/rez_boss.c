@@ -9,7 +9,7 @@ static int GOB_RandomSparkVel(void)
     return sign * UTL_ReallyRandom(GEX_POS(3));
 }
 
-/* 0x42F5F0
+/* 0x4DEA0
    Sparkle at the object; flies in a random direction unless bStill */
 void GOB_AddSpark(GXObject *obj, int bStill)
 {
@@ -38,7 +38,7 @@ void GOB_AddSpark(GXObject *obj, int bStill)
     GOB_PutObjectInfrontOfObject((GXObject *)spark, obj);
 }
 
-/* 0x42F6E0
+/* 0x4DFB4
    Thrown remote: spins and leaves sparks */
 void RezThrownRemoteDoit(GXObject *obj)
 {
@@ -47,7 +47,7 @@ void RezThrownRemoteDoit(GXObject *obj)
     ScriptObjDoit(obj);
 }
 
-/* 0x42F720
+/* 0x4DFF4
    Rez throws his remote; it comes back like a boomerang */
 void RezBossThrowRemote(RezBoss *rez)
 {
@@ -74,7 +74,7 @@ void RezBossThrowRemote(RezBoss *rez)
     }
 }
 
-/* 0x42F800
+/* 0x4E110
    Ball that falls and bursts into a column */
 void RezBossDropBomb(RezBoss *rez, int x, int y)
 {
@@ -90,7 +90,7 @@ void RezBossDropBomb(RezBoss *rez, int x, int y)
     }
 }
 
-/* 0x42F860
+/* 0x4E194
    Bolt from the hand; rez_orderValue of Rez picks the direction */
 void RezBossShoot(RezBoss *rez)
 {
@@ -124,7 +124,7 @@ void RezBossShoot(RezBoss *rez)
     }
 }
 
-/* 0x42F910
+/* 0x4E2B4
    Beam from the hand of Rez (hot spot 0) down to the floor, with a spark where it lands. angle: 0-255.
    The line is kept for RezBossBeamHitsGex */
 void RezBossDrawBeam(RezBoss *rez, int angle)
@@ -210,7 +210,7 @@ void RezBossDrawBeam(RezBoss *rez, int angle)
     rez->gob_ypos = savedY;
 }
 
-/* 0x42FF10
+/* 0x4EE48
    Rez (type 229). Only the placed object (RZP_BOSS) starts the fight; his remote, bolts and balls have the same
    type */
 void RezBossInit(RezBoss *obj, int bRemove)
@@ -261,7 +261,7 @@ void RezBossInit(RezBoss *obj, int bRemove)
     }
 }
 
-/* 0x430060
+/* 0x4F030
    Next signed 16-bit number of the fight plan */
 int BOSS_ReadWord(byte **seq)
 {
@@ -447,7 +447,7 @@ static void RezRunOrder(RezBoss *rez)
     rez->rez_order = 0;
 }
 
-/* 0x430090
+/* 0x4F074
    Rez: follows the fight plan pRezSequence. After each hit the plan goes on with the next phase; the 5th hit
    ends the game.
    rez_order = order from the script (E_REZORDER), rez_orderValue = its value,
@@ -537,7 +537,7 @@ void RezBossDoit(RezBoss *rez)
     GOB_ResetPlatformHit((GXObject *)rez);
 }
 
-/* 0x4308D0
+/* 0x4FAD4
    Rez (type 229): draw with zoom, flashes when hit */
 void RezBossDraw(RezBoss *obj)
 {
@@ -571,7 +571,7 @@ void RezBossDraw(RezBoss *obj)
     }
 }
 
-/* 0x430990
+/* 0x4FBA0
    1 = the line (x0,y0)-(x1,y1) crosses the box of obj
    Box = top, bottom, left, right relative to the position of obj */
 int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int x0, int y0, int x1, int y1)
@@ -615,7 +615,7 @@ int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int
            (yAtLeft >= top && yAtLeft < bottom) || (yAtRight >= top && yAtRight < bottom);
 }
 
-/* 0x430B40
+/* 0x4FDAC
    1 = the beam crosses a hit area of Gex */
 int RezBossBeamHitsGex(void)
 {
@@ -645,7 +645,7 @@ int RezBossBeamHitsGex(void)
     return 0;
 }
 
-/* 0x430C50
+/* 0x4FF68
    Rez: hurts Gex; something that Gex spat hurts him */
 void RezBossClid(RezBoss *obj, CollideInfo *clid)
 {
@@ -687,7 +687,7 @@ void RezBossClid(RezBoss *obj, CollideInfo *clid)
     }
 }
 
-/* 0x430D70
+/* 0x500FC
    Draws the energy ball with the zoom of the fight */
 void RezArenaPartDraw(GXObject *obj)
 {
@@ -723,7 +723,7 @@ static void RezHover(int *yPos, int *hoverTicks, int *hoverStep)
     }
 }
 
-/* 0x430DE0
+/* 0x50154
    Monitor of the Rez arena: hovers, starts at a random height */
 void RezArenaMonitorInit(RezMonitor *obj, int bRemoved)
 {
@@ -735,7 +735,7 @@ void RezArenaMonitorInit(RezMonitor *obj, int bRemoved)
     obj->rmo_hoverStep = r % NUM_HOVER_STEPS;
 }
 
-/* 0x430E20
+/* 0x5019C
    Monitor: animation (unless rmo_bStill) and hovering */
 void RezArenaMonitorDoit(RezMonitor *obj)
 {
@@ -752,7 +752,7 @@ void RezArenaMonitorDoit(RezMonitor *obj)
     RezHover(&obj->gob_ypos, &obj->rmo_hoverTicks, &obj->rmo_hoverStep);
 }
 
-/* 0x430EA0
+/* 0x50248
    Draws the monitor with the zoom of the fight, if it is in the view */
 void RezArenaMonitorDraw(RezMonitor *obj)
 {
@@ -848,7 +848,7 @@ static void RezTvExplode(RezTv *obj)
     }
 }
 
-/* 0x430F20
+/* 0x502E4
    TV of the Rez arena (type 232): breaks into burning pieces when its script sets rtv_bExplode */
 void RezArenaTvDoit(RezTv *obj)
 {
@@ -864,7 +864,7 @@ void RezArenaTvDoit(RezTv *obj)
     }
 }
 
-/* 0x431220
+/* 0x50670
    Draws the TV with the zoom of the fight */
 void RezArenaTvDraw(RezTv *obj)
 {
@@ -885,7 +885,7 @@ void RezArenaTvDraw(RezTv *obj)
     obj->gob_yScale = origYScale;
 }
 
-/* 0x431280
+/* 0x506BC
    Camera of the Rez fight (type 233): starts at (816, 400), zoom 1.0. It resets only 8 of the 16 old zoom
    values, and not the old centres that ZOOM_FrameTargets uses */
 void ZoomCamInit(GXObject *obj, int bRemoved)
@@ -906,7 +906,7 @@ void ZoomCamInit(GXObject *obj, int bRemoved)
     iZoom = FIXED(1);
 }
 
-/* 0x431300
+/* 0x50788
    Object type 233 doit: frames the player, the boss and its helper by iZoomCamMode (ZOOM_FrameTargets) */
 void ZoomCamDoit(GXObject *obj)
 {
@@ -930,7 +930,7 @@ void ZoomCamDoit(GXObject *obj)
     }
 }
 
-/* 0x4313D0
+/* 0x5089C
    Rez arena (type 234), kind in rtu_part. RZP_ENERGY: energy ball that carries the fight plan and the scripts
    of its own states; RZP_TURRET: turret with something to eat */
 void RezArenaTurretInit(RezTurret *obj, int bRemoved)
@@ -976,7 +976,7 @@ static void RezTurretLoad(RezTurret *obj)
     RezInObject((GXObject *)obj);
 }
 
-/* 0x431470
+/* 0x5099C
    Turret: when the plan asks for it, shows an edible object. The turrets take turns */
 void RezArenaTurretDoit(RezTurret *obj)
 {
@@ -1017,7 +1017,7 @@ void RezArenaTurretDoit(RezTurret *obj)
     }
 }
 
-/* 0x431640
+/* 0x50B9C
    Tail hit on a turret: sparks, the cover dissolves, the object inside can be eaten */
 void RezArenaTurretClid(RezTurret *obj, CollideInfo *clid)
 {
@@ -1035,37 +1035,37 @@ void RezArenaTurretClid(RezTurret *obj, CollideInfo *clid)
     }
 }
 
-/* 0x4316D0
+/* 0x50CA0
    Type 240: all functions are empty */
 void Obj240Init(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x4316E0
+/* 0x50CB0
    Type 240: empty */
 void Obj240Doit(GXObject *obj)
 {
 }
 
-/* 0x4316F0
+/* 0x50CC0
    Type 240: empty */
 void Obj240Draw(GXObject *obj)
 {
 }
 
-/* 0x431700
+/* 0x50CD0
    Type 291: all functions are empty */
 void Obj291Init(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x431710
+/* 0x50CE0
    Type 291: empty */
 void Obj291Doit(GXObject *obj)
 {
 }
 
-/* 0x431720
+/* 0x50CF0
    Type 291: empty */
 void Obj291Draw(GXObject *obj)
 {

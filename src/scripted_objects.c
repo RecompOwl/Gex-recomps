@@ -51,14 +51,14 @@ static void HazardHurtsGex(Platform *obj, CollideInfo *clid)
     }
 }
 
-/* 0x43CCA0
+/* 0x45C3C
    Scenery (type 0): scn_frameSpeed = animation speed in frames per tick, 16.16 */
 void SceneryInit(Scenery *obj, int bRemoved)
 {
     obj->scn_frameSpeed = ScriptedFrameSpeed((GXObject *)obj, obj->scn_frameSpeed);
 }
 
-/* 0x43CD00
+/* 0x45CE4
    Scenery (type 0): animates; scripts are loaded but never run */
 void SceneryDoit(Scenery *obj)
 {
@@ -69,7 +69,7 @@ void SceneryDoit(Scenery *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x43CDE0
+/* 0x45DD8
    Normal draw, with TV static if OB2_REZZIFY is set */
 void SceneryDraw(Scenery *obj)
 {
@@ -79,13 +79,13 @@ void SceneryDraw(Scenery *obj)
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x43CE10
+/* 0x45E10
    Object type 0: empty */
 void SceneryClid(Scenery *obj, CollideInfo *clid)
 {
 }
 
-/* 0x43CE20
+/* 0x45E20
    Platform with script and path (type 89, never placed) */
 void PlatformScriptedInit(Platform *obj, int bRemoved)
 {
@@ -93,7 +93,7 @@ void PlatformScriptedInit(Platform *obj, int bRemoved)
     GOB_InitPath(obj);
 }
 
-/* 0x43CE90
+/* 0x45EDC
    Platform (type 89): moves along the path if plt_path is set, runs both scripts, no events */
 void PlatformScriptedDoit(Platform *obj)
 {
@@ -109,21 +109,21 @@ void PlatformScriptedDoit(Platform *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x43CFB0
+/* 0x46024
    Normal draw */
 void PlatformScriptedDraw(Platform *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x43CFC0
+/* 0x46048
    Object type 89: platform */
 void PlatformScriptedClid(Platform *obj, CollideInfo *clid)
 {
     PlatformClid(obj, clid);
 }
 
-/* 0x43CFE0
+/* 0x46074
    Hazard (type 90): script and path */
 void HazardScriptedInit(Platform *obj, int bRemoved)
 {
@@ -131,7 +131,7 @@ void HazardScriptedInit(Platform *obj, int bRemoved)
     GOB_InitPath(obj);
 }
 
-/* 0x43D050
+/* 0x46130
    Hazard (type 90): runs both scripts, then moves along the path; no events */
 void HazardScriptedDoit(Platform *obj)
 {
@@ -144,21 +144,21 @@ void HazardScriptedDoit(Platform *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x43D160
+/* 0x4626C
    Normal draw */
 void HazardScriptedDraw(Platform *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x43D170
+/* 0x46290
    Object type 90: hurts Gex */
 void HazardScriptedClid(Platform *obj, CollideInfo *clid)
 {
     HazardHurtsGex(obj, clid);
 }
 
-/* 0x43D1E0
+/* 0x46334
    Platform (type 120): the path can come from the first frame */
 void PlatformPathInit(Platform *obj, int bRemoved)
 {
@@ -174,7 +174,7 @@ void PlatformPathInit(Platform *obj, int bRemoved)
     GOB_InitPath(obj);
 }
 
-/* 0x43D230
+/* 0x46398
    Platform (type 120): moves along the path, animates */
 void PlatformPathDoit(Platform *obj)
 {
@@ -188,21 +188,21 @@ void PlatformPathDoit(Platform *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x43D320
+/* 0x464A0
    Normal draw */
 void PlatformPathDraw(Platform *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x43D330
+/* 0x464C4
    Object types 120 and 218: platform */
 void PlatformPathClid(Platform *obj, CollideInfo *clid)
 {
     PlatformClid(obj, clid);
 }
 
-/* 0x43D350
+/* 0x464F0
    Hazard (type 121): the path can come from the frame */
 void HazardPathInit(Platform *obj, int bRemoved)
 {
@@ -216,7 +216,7 @@ void HazardPathInit(Platform *obj, int bRemoved)
     GOB_InitPath(obj);
 }
 
-/* 0x43D3E0
+/* 0x465D4
    Hazard (type 121): moves along the path, animates */
 void HazardPathDoit(Platform *obj)
 {
@@ -229,21 +229,21 @@ void HazardPathDoit(Platform *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x43D4F0
+/* 0x46710
    Normal draw */
 void HazardPathDraw(Platform *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x43D500
+/* 0x46734
    Object types 121 and 219: hurts Gex */
 void HazardPathClid(Platform *obj, CollideInfo *clid)
 {
     HazardHurtsGex(obj, clid);
 }
 
-/* 0x43D570
+/* 0x467D4
    Object init of a rez-in portal door: when the level is set up, the one matching iDoorIdx becomes the start */
 void PortalDoorInit(PortalDoor *obj, int bRemoved)
 {
@@ -289,7 +289,7 @@ static int SineMoveGetOffset(int range, uint time, int speed, int bSine)
     return range * (phase * (FIXED(1) / 256) - FIXED(0.5));
 }
 
-/* 0x43D630
+/* 0x46904
    Types 218 and 219: position from the clock. smv_rangeX/smv_rangeY = size in x/y, smv_speedX/smv_speedY =
    speed, smv_phases = start time (x in the upper, y in the lower half), smv_sineFlags = SMF_* */
 void SineMoveDoit(SineMover *obj)
@@ -309,7 +309,7 @@ void SineMoveDoit(SineMover *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x43DAD0
+/* 0x47240
    Types 218 and 219: remembers the centre of the swing */
 void SineMoveInit(SineMover *obj, int bRemoved)
 {

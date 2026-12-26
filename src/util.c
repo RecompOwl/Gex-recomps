@@ -1,21 +1,15 @@
 #include "gex.h"
 
-/* 0x428C60
-   Next value of the 32-bit random generator (its own start value)
-   [OFFICIAL_ALPHA] name verified against alpha 0x58c4 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x058C4
-   3DO retail (LaunchMe) address: 0x06B0C */
+/* 0x06B0C
+   Next value of the 32-bit random generator (its own start value) */
 int UTL_ReallyRandom32(void)
 {
     uRandomSeed32 = UTL_NextRandom(uRandomSeed32);
     return uRandomSeed32;
 }
 
-/* 0x428C80
-   Random number 0 .. range-1
-   [OFFICIAL_ALPHA] name verified against alpha 0x5900 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x05900
-   3DO retail (LaunchMe) address: 0x06B94 */
+/* 0x06B94
+   Random number 0 .. range-1 */
 int UTL_ReallyRandom(int range)
 {
     ushort bits;
@@ -31,11 +25,8 @@ int UTL_ReallyRandom(int range)
     return (int)(uRandomSeed & 0x7fffffff) % range;
 }
 
-/* 0x428CC0
-   X, y, w and h in 16.16 pixels
-   [OFFICIAL_ALPHA] name verified against alpha 0x5a74 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x05A74
-   3DO retail (LaunchMe) address: 0x06D78 */
+/* 0x06D78
+   X, y, w and h in 16.16 pixels */
 void DrawRect(int x, int y, int w, int h, uint rgb555, uint pixc)
 {
     DrawARect(x, y, w, h, rgb555, pixc);
@@ -46,7 +37,7 @@ static int UTL_ClampColour(int value)
     return max(min(value, 255), 0);
 }
 
-/* 0x428CF0
+/* 0x070E4
    color[COL_R..COL_B] (0-255) to color[COL_HUE] (0-359), color[COL_SATURATION], color[COL_VALUE] (0-255).
    A grey keeps the old hue */
 void PAL_RgbToHsv(int *color)
@@ -91,7 +82,7 @@ void PAL_RgbToHsv(int *color)
     color[COL_VALUE] = highest;
 }
 
-/* 0x428E50
+/* 0x07348
    The opposite of PAL_RgbToHsv */
 void PAL_HsvToRgb(int *color)
 {
@@ -168,11 +159,8 @@ static int UTL_MoveColourValue(int value, int change)
     return UTL_ClampColour(value);
 }
 
-/* 0x428FA0
-   Copies a palette with changed hue (degrees), saturation and value (percent)
-   [OFFICIAL_ALPHA] name verified against alpha 0x638c (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x0638C
-   3DO retail (LaunchMe) address: 0x07550 */
+/* 0x07550
+   Copies a palette with changed hue (degrees), saturation and value (percent) */
 void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value)
 {
     int color[6];
@@ -209,7 +197,7 @@ void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value
     }
 }
 
-/* 0x429190
+/* 0x07A4C
    Direction from point 1 to point 2 in steps of 45 degrees (16.16) */
 int UTL_CoarseAngle(int x1, int y1, int x2, int y2)
 {
@@ -240,7 +228,7 @@ int UTL_CoarseAngle(int x1, int y1, int x2, int y2)
     return aiCoarseAngles[index];
 }
 
-/* 0x437E50
+/* 0x08C84
    Product of two 16.16 numbers. The product of the two fractions is read with a sign: when it is 0.5 or more, the result
    is 1 too small */
 int UTL_FixMul(int a, int b)

@@ -22,10 +22,8 @@ static GXObject *GOB_TakeFreeObject(E_OBJTYPE type)
     return obj;
 }
 
-/* 0x4194C0
-   Makes the list of free objects and the empty lists of active objects
-   [OFFICIAL_ALPHA] name verified against alpha 0x1394c
-   3DO alpha (gex_alpha) address: 0x1394C */
+/* 0x17DAC
+   Makes the list of free objects and the empty lists of active objects */
 void GOB_InitObjects(void)
 {
     int i;
@@ -41,7 +39,7 @@ void GOB_InitObjects(void)
     }
 }
 
-/* 0x419520
+/* 0x17E58
    Takes an object and its children and siblings out of the game: clears the pointers Gex holds to it; the
    memory is freed later (GOB_FreeAllRemovedObjects) */
 void GOB_RemoveObject(GXObject *obj)
@@ -228,11 +226,9 @@ static void GOB_SetTableValues(GXObject *obj, int number)
     }
 }
 
-/* 0x4195D0
+/* 0x17F88
    Creates an object of a type at (x, y): takes a free one, clears it and fills it from aObjectTypeTable. NULL
-   when none is free
-   [OFFICIAL_ALPHA] name verified against alpha 0x13a8c
-   3DO alpha (gex_alpha) address: 0x13A8C */
+   when none is free */
 GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
 {
     GXObject *obj;
@@ -246,7 +242,7 @@ GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData)
     return obj;
 }
 
-/* 0x4196E0
+/* 0x1810C
    Like GOB_AddObject, but the graphics are given as number in the object table of the level (from 1), whose
    start values are copied into the object */
 GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
@@ -263,7 +259,7 @@ GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id)
     return obj;
 }
 
-/* 0x419840
+/* 0x18318
    GOB_RemoveObject for an object of the map: its map entry may spawn it again (not with OB_NO_RESPAWN) */
 void GOB_RemoveMapObject(GXObject *obj)
 {
@@ -273,7 +269,7 @@ void GOB_RemoveMapObject(GXObject *obj)
     GOB_RemoveObject(obj);
 }
 
-/* 0x419870
+/* 0x18360
    Creates an object from its map entry, and the objects wired to it */
 void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
 {
@@ -348,7 +344,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     nActiveObjects++;
 }
 
-/* 0x419A80
+/* 0x186D4
    GOB_RemoveMapObject or GOB_RemoveObject, depending on OB_IS_MAPOBJECT. Not in the 3DO version */
 void GOB_RemoveAnyObject(GXObject *obj)
 {
@@ -359,10 +355,8 @@ void GOB_RemoveAnyObject(GXObject *obj)
     GOB_RemoveMapObject(obj);
 }
 
-/* 0x419AA0
-   Frees all objects of the 10 display lists and their collision objects
-   [OFFICIAL_ALPHA]
-   3DO alpha (gex_alpha) address: 0x1423C */
+/* 0x18710
+   Frees all objects of the 10 display lists and their collision objects */
 void GOB_RemoveAllObjects(void)
 {
     GXObject *obj;
@@ -384,7 +378,7 @@ void GOB_RemoveAllObjects(void)
     CLD_RemoveAllCollisionObjects();
 }
 
-/* 0x419B20
+/* 0x187F0
    CLD_FreeAllRemovedCollisionObjects, then returns every OB_REMOVED object of the display lists to
    lstVacantGXObjects */
 void GOB_FreeAllRemovedObjects(void)
@@ -406,7 +400,7 @@ void GOB_FreeAllRemovedObjects(void)
     }
 }
 
-/* 0x419B80
+/* 0x189D0
    Moves the object to another draw layer (LAYER_*, higher = more in front) */
 void GOB_SetObjectDisplayPriority(GXObject *obj, int layer)
 {
@@ -415,7 +409,7 @@ void GOB_SetObjectDisplayPriority(GXObject *obj, int layer)
     obj->gob_flags = (obj->gob_flags & ~OB_LAYER_MASK) | layer;
 }
 
-/* 0x419BC0
+/* 0x18A1C
    Draws obj directly before (behind) other */
 void GOB_PutObjectBehindObject(GXObject *obj, GXObject *other)
 {
@@ -423,7 +417,7 @@ void GOB_PutObjectBehindObject(GXObject *obj, GXObject *other)
     LST_InsertNodeBefore(&other->gob_node, &obj->gob_node);
 }
 
-/* 0x419BE0
+/* 0x18A50
    Draws obj directly after (in front of) other */
 void GOB_PutObjectInfrontOfObject(GXObject *obj, GXObject *other)
 {
@@ -431,11 +425,9 @@ void GOB_PutObjectInfrontOfObject(GXObject *obj, GXObject *other)
     LST_InsertNodeAfter(&other->gob_node, &obj->gob_node);
 }
 
-/* 0x419C00
+/* 0x18A84
    Hot spot of the current frame, relative to the object, with flip, scale and angle applied. 0 = the frame has
-   none
-   [OFFICIAL_ALPHA] SCRIPT_MoveToHotSpot/MoveToParentHotSpot/SnapToContour call it in both builds
-   3DO alpha (gex_alpha) address: 0x145D4 */
+   none */
 int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
 {
     GXObFrame *frame;
@@ -487,7 +479,7 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
     return 1;
 }
 
-/* 0x419FE0
+/* 0x193E4
    Bounds-checked RM_GetBlockAt on the level map; outside the map returns blocks[0] */
 M1Block *M1_GetBlockAt(M1Level *lev, int x, int y)
 {
@@ -497,7 +489,7 @@ M1Block *M1_GetBlockAt(M1Level *lev, int x, int y)
     return RM_GetBlockAt(lev->lvl_map, lev->lvl_blocks, x, y);
 }
 
-/* 0x41A030
+/* 0x19474
    Draws another frame of the object at another position */
 void GOB_DisplayFrameAt(GXObject *obj, int group, int index, int x, int y)
 {
@@ -521,14 +513,14 @@ void GOB_DisplayFrameAt(GXObject *obj, int group, int index, int x, int y)
     obj->gob_currentFrameGroup = origGroup;
 }
 
-/* 0x41A090
+/* 0x194DC
    GOB_CheckLanding with the feet at the object position */
 int GOB_CheckLandingHere(GXObject *obj)
 {
     return GOB_CheckLanding(obj, 0);
 }
 
-/* 0x41A0A0
+/* 0x19508
    Landing test with the object yOffset lower ('landeddist' debug print): snaps it onto a
    Contour from 16 px above to 1.5 px below its feet; 1 = landed or standing on a platform */
 int GOB_CheckLanding(GXObject *obj, int yOffset)
@@ -555,7 +547,7 @@ int GOB_CheckLanding(GXObject *obj, int yOffset)
     return obj->gob_platform != NULL && obj->gob_platHitType == PHT_ON_TOP;
 }
 
-/* 0x41A160
+/* 0x1962C
    Keeps a walking object on the ground ('gluedist' debug print): snaps it to a contour within 16 px; 1 = on
    ground */
 int GOB_GlueToContour(M1Level *lev, GXObject *obj)
@@ -588,7 +580,7 @@ int GOB_GlueToContour(M1Level *lev, GXObject *obj)
     return 0;
 }
 
-/* 0x41A250
+/* 0x19C68
    Sound at an object: how loud it is on the left and right side depends on its place on the screen */
 void GOB_MakeSound(GXObject *obj, int snd, int volume, int priority)
 {
@@ -635,21 +627,21 @@ void GOB_MakeSound(GXObject *obj, int snd, int volume, int priority)
     SND_PlaySound(snd, left, right, volume, priority, slot);
 }
 
-/* 0x41A320
+/* 0x19DE0
    GOB_MakeSound at volume/2 (SCRIPT_PlaySoundWithVolume) */
 void GOB_MakeSoundHalfVolume(GXObject *obj, int snd, int volume)
 {
     GOB_MakeSound(obj, snd, volume >> 1, 64);
 }
 
-/* 0x41A340
+/* 0x19E18
    GOB_MakeSound at normal volume */
 void GOB_MakeSoundDefault(GXObject *obj, int snd)
 {
     GOB_MakeSound(obj, snd, 96, 64);
 }
 
-/* 0x41A360
+/* 0x19E50
    Sound in the middle, at half of volume */
 void SND_PlaySound2D(int snd, int volume)
 {
@@ -702,7 +694,7 @@ static bool GOB_CheckCurrentFrame(GXObject *obj)
                           "ERROR: currentFrameIndex out of range for ob type #%d\n");
 }
 
-/* 0x41A380
+/* 0x19E94
    GXObFrame of the current group/index, falling back to frame 0 of the group; range errors printed */
 GXObFrame *GOB_GetFrame(GXObject *obj)
 {
@@ -715,7 +707,7 @@ GXObFrame *GOB_GetFrame(GXObject *obj)
     return frame != NULL ? frame : GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, 0);
 }
 
-/* 0x41A400
+/* 0x19FE4
    Like GOB_GetFrame for gob_oldGroup/gob_oldIndex */
 GXObFrame *GOB_GetOldFrame(GXObject *obj)
 {
@@ -729,7 +721,7 @@ GXObFrame *GOB_GetOldFrame(GXObject *obj)
     return frame != NULL ? frame : GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_oldGroup, 0);
 }
 
-/* 0x41A480
+/* 0x1A0C4
    GXObFrame of the current group/index, 0 when the slot is empty (end of an animation) */
 GXObFrame *GOB_GetFrameNoFallback(GXObject *obj)
 {
@@ -739,7 +731,7 @@ GXObFrame *GOB_GetFrameNoFallback(GXObject *obj)
     return GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, obj->gob_currentFrameIndex);
 }
 
-/* 0x41A500
+/* 0x1A188
    Like GOB_GetFrame, but at the end of an animation it also sets gob_currentFrameIndex back to 0 */
 GXObFrame *GOB_GetCurrentFrame(GXObject *obj)
 {

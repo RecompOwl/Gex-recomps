@@ -1,10 +1,7 @@
 #include "gex.h"
 
-/* 0x40F8C0
-   Level start: creates the objects that must exist at once
-   [OFFICIAL_ALPHA] name verified against alpha 0x16428 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x16428
-   3DO retail (LaunchMe) address: 0x1AEF0 */
+/* 0x1AEF0
+   Level start: creates the objects that must exist at once */
 void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker)
 {
     ObjectIntro *intro;
@@ -44,12 +41,9 @@ static ObjectIntro *OBI_IntroByY(ObjectIntro *intros, int i)
     return &intros[OIN_INDEX_BY_Y(intros[i].oin_IndexByYNType)];
 }
 
-/* 0x40F910
+/* 0x1AF94
    Every tick: creates the map objects that come into the spawn window around the screen. isRefreshed = look
-   through the whole list
-   [OFFICIAL_ALPHA] name verified against alpha 0x164cc (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x164CC
-   3DO retail (LaunchMe) address: 0x1AF94 */
+   through the whole list */
 void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed)
 {
     ObjectIntro *intros;
@@ -165,11 +159,8 @@ void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRef
     oit->oit_dyScreen = camY;
 }
 
-/* 0x40FCE0
-   Removes the object when it is more than gob_removeDist outside the screen; 1 = removed
-   [OFFICIAL_ALPHA] name verified against alpha 0x16b24 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x16B24
-   3DO retail (LaunchMe) address: 0x1B5EC */
+/* 0x1B5EC
+   Removes the object when it is more than gob_removeDist outside the screen; 1 = removed */
 int OBI_CheckRemoveObject(GXObject *obj)
 {
     int dist;
@@ -187,11 +178,8 @@ int OBI_CheckRemoveObject(GXObject *obj)
     return 0;
 }
 
-/* 0x40FD50
-   Sets up a tracker: screen size, spawn and remove distance, function that creates an object
-   [OFFICIAL_ALPHA] name verified against alpha 0x16bf0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x16BF0
-   3DO retail (LaunchMe) address: 0x1B6CC */
+/* 0x1B6CC
+   Sets up a tracker: screen size, spawn and remove distance, function that creates an object */
 void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen,
                                       int dxWrap, int dyWrap, int dpixIntro, int dpixRemove)
 {
@@ -210,11 +198,8 @@ void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *
     obj->oit_dpixRemove = dpixRemove;
 }
 
-/* 0x40FDA0
-   Allocates a tracker for a list of map objects
-   [OFFICIAL_ALPHA] name verified against alpha 0x16cb0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x16CB0
-   3DO retail (LaunchMe) address: 0x1B76C */
+/* 0x1B76C
+   Allocates a tracker for a list of map objects */
 ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc,
                                               int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro,
                                               int dpixRemove)

@@ -181,7 +181,7 @@ void WIN_ResumeGame(void)
     }
 }
 
-/* 0x405390
+/* 0x07B18
    The original function is empty: 146 calls still pass their messages here. With --debug they are printed */
 void DEBUG_Printf(const char *format, ...)
 {
@@ -212,8 +212,7 @@ void ERR_Fatal(const char *format, ...)
     exit(EXIT_FAILURE);
 }
 
-/* 0x4064D0
-   Saves the settings, frees everything and ends the program */
+/* Saves the settings, frees everything and ends the program */
 void GAME_Exit(void)
 {
     if (bTrace == 0) {

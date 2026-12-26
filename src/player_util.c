@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x4206D0
+/* 0x2AE7C
    Direction Gex looks at: LOOKS_LEFT, LOOKS_RIGHT, other values on walls and ceilings */
 uint CAM_GetPlayerDirection(void)
 {
@@ -23,7 +23,7 @@ uint CAM_GetPlayerDirection(void)
     return dir;
 }
 
-/* 0x420770
+/* 0x2AF6C
    SND_VoicePlay(vsit) when the object is within 60 x 40 px of Gex and faces away from him
    (SCRIPT_PlayVoiceIfGexSeesMe) */
 void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit)
@@ -41,14 +41,14 @@ void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit)
     }
 }
 
-/* 0x4207E0
+/* 0x2B03C
    Tile at (x,y) has TIL_SOLID */
 int M1_IsSolidAt(int x, int y)
 {
     return (aTileAttributes[M1_GetBlockAt(pLevData, x, y)->blk_attributeID].til_flags & TIL_SOLID) != 0;
 }
 
-/* 0x420820
+/* 0x2B0AC
    (x,y) is inside a solid tile: below its contour surface, or the tile has no contour */
 int M1_IsInsideSolidAt(int x, int y)
 {
@@ -68,28 +68,28 @@ int M1_IsInsideSolidAt(int x, int y)
     return 0;
 }
 
-/* 0x4208A0
+/* 0x2B170
    GOB_KeepOutOfTiles: moves the object right, out of the tile under its left edge */
 void GOB_PushOutRight(GXObject *obj, FrameInfo *fi)
 {
     obj->gob_xpos += GEX_POS(32) - GEX_POS_IN_TILE(fi->fi_left);
 }
 
-/* 0x4208D0
+/* 0x2B19C
    GOB_KeepOutOfTiles: moves the object left, out of the tile under its right edge */
 void GOB_PushOutLeft(GXObject *obj, FrameInfo *fi)
 {
     obj->gob_xpos -= GEX_POS_IN_TILE(fi->fi_right) + GEX_POS(1);
 }
 
-/* 0x4208F0
+/* 0x2B1C8
    GOB_KeepOutOfTiles: moves the object down, out of the tile at its top edge */
 void GOB_PushOutDown(GXObject *obj, FrameInfo *fi)
 {
     obj->gob_ypos += GEX_POS(32) - GEX_POS_IN_TILE(fi->fi_top);
 }
 
-/* 0x420920
+/* 0x2B1F4
    GOB_KeepOutOfTiles: lifts the object out of the tile at its bottom edge unless it can stand on the ground */
 void GOB_PushOutUp(GXObject *obj, FrameInfo *fi)
 {
@@ -99,7 +99,7 @@ void GOB_PushOutUp(GXObject *obj, FrameInfo *fi)
     }
 }
 
-/* 0x420960
+/* 0x2B248
    Pushes the object out of solid tiles by testing its four box corners (official name from its
    'GOB_KeepOutOfTiles: ERROR' string) */
 void GOB_KeepOutOfTiles(GXObject *obj)
@@ -166,7 +166,7 @@ void GOB_KeepOutOfTiles(GXObject *obj)
     }
 }
 
-/* 0x420BC0
+/* 0x2B544
    First call of every Start.../Init... of a player state: Gex graphics back to the normal set, edges cleared;
    prints the old state at debug level 3 */
 void PlayerBeginState(GXPlayer *player)
@@ -181,14 +181,14 @@ void PlayerBeginState(GXPlayer *player)
     }
 }
 
-/* 0x420C10
+/* 0x2B5D0
    ATileAttributes[attribute at (x,y)].til_flags */
 E_TILE M1_GetAttributeFlagsAt(int x, int y)
 {
     return aTileAttributes[M1_GetAttributeAt(pLevData, x, y)].til_flags;
 }
 
-/* 0x420C40
+/* 0x2B614
    Attribute flags of the tile at (x,y), only the solid and climbing bits
    TIL_WALL = plain climbable wall, 0 = free */
 E_TILE M1_GetSolidFlagsAt(M1Level *lev, int x, int y)
@@ -200,7 +200,7 @@ E_TILE M1_GetSolidFlagsAt(M1Level *lev, int x, int y)
                                               TIL_CEIL_SOLID_TL | TIL_CEIL_SOLID_TR | TIL_INSIDE_CORNER);
 }
 
-/* 0x420C70
+/* 0x2B66C
    Sets OB2_IN_WATER when the tile 8 px above the feet is water; returns 1 when Gex was in water in the last
    frame */
 int PlayerInWater(GXPlayer *player)
@@ -218,7 +218,7 @@ int PlayerInWater(GXPlayer *player)
     return (player->gob_flags2 & OB2_WAS_IN_WATER) != 0;
 }
 
-/* 0x420CE0
+/* 0x2B73C
    Speed divisor in water: 2, or 8 in TA_WATER_SLOW; 0 out of water */
 int PlayerGetWaterSlowdown(GXPlayer *player)
 {
@@ -234,14 +234,14 @@ int PlayerGetWaterSlowdown(GXPlayer *player)
     return divisor;
 }
 
-/* 0x420D30
+/* 0x2B7B0
    Called when an air bubble of Gex is removed: at most 10 at a time */
 void PlayerBubbleInit(GXObject *bubble, int bRemoved)
 {
     nPlayerBubbles--;
 }
 
-/* 0x420D40
+/* 0x2B7D8
    Draw func of an air bubble: rises with a wobble, removed when it leaves water (attribute flag 1) */
 void BubbleDraw(Bubble *obj)
 {
@@ -285,7 +285,7 @@ void BubbleDraw(Bubble *obj)
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x420E60
+/* 0x2B97C
    Draw func of a conveyor sand grain: animates, rides conveyor tiles TA_SAND_LEFT/RIGHT, removed when it leaves them */
 void SandDraw(SandGrain *obj)
 {
@@ -324,7 +324,7 @@ void SandDraw(SandGrain *obj)
     obj->gob_ypos = savedY;
 }
 
-/* 0x420F30
+/* 0x2BAC0
    1 in 4: adds a sand grain (OBT_PARTICLE with pSandLoadData) drawn by SandDraw */
 void PlayerSpawnSand(GXPlayer *player)
 {
@@ -347,7 +347,7 @@ void PlayerSpawnSand(GXPlayer *player)
     }
 }
 
-/* 0x420FA0
+/* 0x2BB5C
    Conveyor tiles under Gex: TA_CONVEYOR_LEFT/RIGHT move him 3 px, TA_SAND_LEFT/RIGHT 1 px and throw sand; once per
    frame */
 int PlayerApplyConveyors(GXPlayer *player)
@@ -391,7 +391,7 @@ int PlayerApplyConveyors(GXPlayer *player)
     return bOnConveyor;
 }
 
-/* 0x421120
+/* 0x2BD00
    Tube suction: pulls Gex towards (iSuctionX) while bSuctionPull, pushes away otherwise */
 void PlayerApplySuctionX(GXPlayer *player)
 {
@@ -414,7 +414,7 @@ void PlayerApplySuctionX(GXPlayer *player)
     }
 }
 
-/* 0x4211D0
+/* 0x2BE54
    Tube suction on y towards iSuctionY */
 void PlayerApplySuctionY(GXPlayer *player)
 {
@@ -452,7 +452,7 @@ void PlayerApplySuctionY(GXPlayer *player)
     }
 }
 
-/* 0x4212D0
+/* 0x2C090
    iBounceRequest > 0: jumps, the start speed is held for that many frames without the jump button; < 0:
    Falling; 1 = state changed */
 int PlayerCheckBounceRequest(GXPlayer *player)
@@ -477,7 +477,7 @@ int PlayerCheckBounceRequest(GXPlayer *player)
     return 1;
 }
 
-/* 0x421340
+/* 0x2C170
    X tile callback moving left: on a wall hit stores xVel in iWallHitXVel and stops */
 int PlayerHitWallLeft(GXPlayer *player, M1Block *block)
 {
@@ -490,7 +490,7 @@ int PlayerHitWallLeft(GXPlayer *player, M1Block *block)
     return 1;
 }
 
-/* 0x421380
+/* 0x2C1D0
    X tile callback moving right: on a wall hit stores xVel in iWallHitXVel and stops */
 int PlayerHitWallRight(GXPlayer *player, M1Block *block)
 {
@@ -503,7 +503,7 @@ int PlayerHitWallRight(GXPlayer *player, M1Block *block)
     return 1;
 }
 
-/* 0x4213C0
+/* 0x2C22C
    TILES_CheckXTileClid with PlayerHitWallLeft/Right for the direction of xVel */
 void PlayerCheckWalls(M1Level *lev, GXPlayer *player)
 {
@@ -516,7 +516,7 @@ void PlayerCheckWalls(M1Level *lev, GXPlayer *player)
     TILES_CheckXTileClid(lev, (GXObject *)player, pfnHit);
 }
 
-/* 0x4213F0
+/* 0x2C278
    XVel += xAccl (with 0.125 px friction in some states), clamp to maxxVel, conveyors, tube pull, then
    xpos += xVel (slowed in water) */
 void PlayerMoveX(GXPlayer *player)
@@ -551,7 +551,7 @@ void PlayerMoveX(GXPlayer *player)
     }
 }
 
-/* 0x4214D0
+/* 0x2C3D8
    YVel += yAccl clamped to maxyVel, tube pull, then ypos += yVel (slowed in water) */
 void PlayerMoveY(GXPlayer *player)
 {
@@ -579,7 +579,7 @@ void PlayerMoveY(GXPlayer *player)
     }
 }
 
-/* 0x421560
+/* 0x2C4CC
    Steps ypos from yold to ypos in 8 px steps, gluing to the contour; 1 = on ground (0 makes the caller fall) */
 int PlayerFollowGround(M1Level *lev, GXPlayer *player)
 {
@@ -614,7 +614,7 @@ int PlayerFollowGround(M1Level *lev, GXPlayer *player)
     return onGround;
 }
 
-/* 0x4215D0
+/* 0x2C574
    Airborne landing test from the box bottom: steps 6 px towards the ground with GOB_CheckLanding; on landing
    requests the land sound SFX_HARD_LANDING */
 int PlayerCheckLanding(GXPlayer *player)
@@ -657,7 +657,7 @@ int PlayerCheckLanding(GXPlayer *player)
     return landed;
 }
 
-/* 0x4216B0
+/* 0x2C6AC
    Adds a splash (OBT_PARTICLE with pSplashLoadData) at the water surface above the object (SCRIPT_MakeSplash) */
 void GOB_MakeSplash(GXObject *obj)
 {
@@ -686,7 +686,7 @@ void GOB_MakeSplash(GXObject *obj)
     }
 }
 
-/* 0x421740
+/* 0x2C784
    Makes a splash when Gex enters or leaves water */
 void PlayerCheckSplash(GXPlayer *player)
 {
@@ -700,7 +700,7 @@ void PlayerCheckSplash(GXPlayer *player)
     }
 }
 
-/* 0x421780
+/* 0x2C7F8
    After landing still, nudges xVel 2 px towards ground found 12 px to either side */
 void PlayerNudgeOffLedge(GXPlayer *player)
 {
@@ -720,7 +720,7 @@ void PlayerNudgeOffLedge(GXPlayer *player)
     }
 }
 
-/* 0x421820
+/* 0x2C8AC
    Solid tile 48 px above the feet (left, right or centre): Gex cannot stand up from a duck */
 int PlayerHasLowCeiling(GXPlayer *player)
 {
@@ -740,7 +740,7 @@ int PlayerHasLowCeiling(GXPlayer *player)
     return 1;
 }
 
-/* 0x4218A0
+/* 0x2C95C
    1 = Gex clings to a wall in a tile with TA_TIGHT (tight spaces): he cannot leap off,
    And his tongue and tail attacks are short */
 int PlayerAtNoLeapTile(GXPlayer *player)
@@ -754,7 +754,7 @@ int PlayerAtNoLeapTile(GXPlayer *player)
     return (uint)(attr == TA_TIGHT);
 }
 
-/* 0x421900
+/* 0x2C9E8
    Breaks breakable tiles at hotspot 0 and both hotspot-3 points (tail and tongue tips) */
 uint PlayerBreakTilesAtHotspots(GXPlayer *player)
 {
@@ -779,7 +779,7 @@ uint PlayerBreakTilesAtHotspots(GXPlayer *player)
     return broken;
 }
 
-/* 0x4219C0
+/* 0x2CBC8
    Y tile callback: a hit while falling sets bLandedOnTile; yVel = 0 unless a bounce is pending */
 int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block)
 {
@@ -792,7 +792,7 @@ int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block)
     return 1;
 }
 
-/* 0x421A00
+/* 0x2CC38
    From a jump or fall: grabs a climbable wall Gex pushes into, or a climbable ceiling with up held ->
    AirToSideCrawl; 1 = grabbed */
 int PlayerTryGrabWall(GXPlayer *player)
@@ -859,17 +859,16 @@ int PlayerTryGrabWall(GXPlayer *player)
     return 1;
 }
 
-/* 0x421CC0
+/* 0x2CFE4
    FLIRT false positive unknown_libname_1 inside game code
-   TILES_CheckOneXPoint callback: sets bWallAhead
-   */
+   TILES_CheckOneXPoint callback: sets bWallAhead */
 int PlayerFlagWallAhead(GXPlayer *player, M1Block *block)
 {
     bWallAhead = 1;
     return 0;
 }
 
-/* 0x421CD0
+/* 0x2D0C8
    Once a frame: moves Gex with pClimbObject (tile collision checked) */
 void PlayerFollowClimbObject(GXPlayer *player)
 {
@@ -887,7 +886,7 @@ void PlayerFollowClimbObject(GXPlayer *player)
     }
 }
 
-/* 0x421D50
+/* 0x2D19C
    Climbable object collision (side 0 left, 1 right, 2 bottom): with the matching direction held Gex sticks to
    it -> PlatAirToSideCrawl */
 void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side)
@@ -960,13 +959,13 @@ void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side)
     InitPlayerPlatAirToSideCrawl(pPlayer);
 }
 
-/* 0x421F10
+/* 0x2D428
    Empty; called when Gex touches a solid object above its top edge */
 void PlayerTouchSolidTop(void)
 {
 }
 
-/* 0x421F20
+/* 0x2D438
    Tile callback while crawling: records the blocked side in gob_leftEdge, gob_rightEdge, gob_topEdge or
    gob_bottomEdge for the crush test */
 int PlayerRecordCrushSide(GXPlayer *player)
@@ -1036,7 +1035,7 @@ static int PlayerIsOnClimbObject(GXPlayer *player, int orient)
     return 0;
 }
 
-/* 0x421F90
+/* 0x2D4C0
    While side-crawling: still on pClimbObject or the climbable tiles (3 probes); rides conveyors and suction; 0
    = fell off */
 int PlayerCheckStillOnWall(GXPlayer *player)
@@ -1090,7 +1089,7 @@ int PlayerCheckStillOnWall(GXPlayer *player)
     return 1;
 }
 
-/* 0x422360
+/* 0x2D9B4
    Starts the activation effect of an eaten power-up and freezes the game for it */
 void PlayerStartPowerUpAnim(void)
 {
@@ -1103,7 +1102,7 @@ void PlayerStartPowerUpAnim(void)
     }
 }
 
-/* 0x422390
+/* 0x2DA28
    Switches off every active power-up: speed, breath, super jump and invincibility.
    Called by PlayerTakeHit, PlayerKill and PlayerResetHealth. The breath type (iBreathPowerUp) and the
    Stored stack are kept, so a hit can restore a stored power-up afterwards. */
@@ -1121,7 +1120,7 @@ void PlayerClearActivePowerUps(GXPlayer *player)
     }
 }
 
-/* 0x4223D0
+/* 0x2DA9C
    Called by PlayerDisplay just before a new breath power-up (type 4, 5 or 6) replaces the current one.
    Pushes the current breath onto the 3-deep aiStoredPowerUp stack; the oldest entry ([2]) is lost.
    When Gex is hit, PlayerDoit pops aiStoredPowerUp[0] back into activation (bRestoreStoredPowerUp). */
@@ -1140,7 +1139,7 @@ void PlayerStorePowerUp(void)
     }
 }
 
-/* 0x422410
+/* 0x2DB00
    Swallows pEatenObject: power-up objects start the power-up animation with iActivatingPowerUp = number of the
    power-up */
 void PlayerSwallowEatenObject(void)
@@ -1160,7 +1159,7 @@ void PlayerSwallowEatenObject(void)
     }
 }
 
-/* 0x422470
+/* 0x2DBCC
    Swallowed object: a power-up starts its effect, OBT_PU_HEALTH gives a health point */
 void PlayerEatObject(GXObject *obj)
 {
@@ -1188,7 +1187,7 @@ void PlayerEatObject(GXObject *obj)
     }
 }
 
-/* 0x422500
+/* 0x2DCCC
    Breath shot: velocity * aBreathSpeed[iBreathElement] (24.8); spat object: velocity * 8 */
 void PlayerScaleProjectileSpeed(GXObject *proj)
 {
@@ -1201,7 +1200,7 @@ void PlayerScaleProjectileSpeed(GXObject *proj)
     proj->gob_yVel = FIXED8(FIXED(8)) * FIXED8(proj->gob_yVel);
 }
 
-/* 0x422580
+/* 0x2DD64
    Sets the velocity and angle of a breath shot or spat object for the current state (up, face wall angle, side
    crawl tables) */
 void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
@@ -1258,7 +1257,7 @@ void PlayerAimProjectile(GXPlayer *player, GXObject *proj)
     }
 }
 
-/* 0x422790
+/* 0x2DFA4
    Breath button: fires the current breath (3 shots for element 1; element 3 is single use) or spits
    pMouthObject; once per state (gob_work2) */
 void PlayerBreatheOrSpit(GXPlayer *player)
@@ -1368,14 +1367,14 @@ void PlayerBreatheOrSpit(GXPlayer *player)
     }
 }
 
-/* 0x423120
+/* 0x2F558
    bMouthFull = 0 */
 void PlayerClearMouthFull(void)
 {
     bMouthFull = 0;
 }
 
-/* 0x423130
+/* 0x2F578
    Keeps pEatenObject on hotspot 1 (tongue tip) */
 void PlayerHoldEatenObject(GXPlayer *player)
 {
@@ -1390,7 +1389,7 @@ void PlayerHoldEatenObject(GXPlayer *player)
     }
 }
 
-/* 0x423190
+/* 0x2F604
    Tail pressed (not tongue) -> JumpTailWhack */
 int PlayerCheckAirTail(GXPlayer *player)
 {
@@ -1401,7 +1400,7 @@ int PlayerCheckAirTail(GXPlayer *player)
     return 1;
 }
 
-/* 0x4231C0
+/* 0x2F66C
    Tongue pressed (not tail) -> JumpTongueLashUp with up held, else JumpTongueLash */
 int PlayerCheckAirTongue(GXPlayer *player)
 {
@@ -1416,7 +1415,7 @@ int PlayerCheckAirTongue(GXPlayer *player)
     return 1;
 }
 
-/* 0x423200
+/* 0x2F6EC
    Like PlayerScanFaceTiles for a solid object Gex touches */
 void PlayerScanFaceObject(GXPlayer *player, GXObject *obj)
 {
@@ -1521,7 +1520,7 @@ static bool PlayerCanHoldAt(int x, int y)
     return (aTileAttributes[block->blk_attributeID].til_flags & (TIL_FACE_BR << quarter)) != 0;
 }
 
-/* 0x423350
+/* 0x2F900
    Samples the face-climbable bits (attribute flags 16-19, one per 16 px quarter) along the four edges of Gex */
 void PlayerScanFaceTiles(GXPlayer *player)
 {
@@ -1579,7 +1578,7 @@ void PlayerScanFaceTiles(GXPlayer *player)
     }
 }
 
-/* 0x423760
+/* 0x301D8
    Clears abFaceTop/Bottom/Left/Right */
 void PlayerClearFaceScan(void)
 {
@@ -1601,7 +1600,7 @@ void PlayerClearFaceScan(void)
     abFaceTop[3] = 0;
 }
 
-/* 0x423780
+/* 0x30234
    Fresh face scan of tiles and both solid contacts */
 void PlayerScanFaceWall(GXPlayer *player)
 {
@@ -1615,7 +1614,7 @@ void PlayerScanFaceWall(GXPlayer *player)
     }
 }
 
-/* 0x4237C0
+/* 0x3029C
    Number of face-climbable samples found */
 int PlayerCountFaceScan(void)
 {
@@ -1629,7 +1628,7 @@ int PlayerCountFaceScan(void)
     return count;
 }
 
-/* 0x423800
+/* 0x30304
    Once a frame: on a face wall that is a moving solid object (more coverage than tiles), moves Gex with it */
 void PlayerFollowFacePlatform(GXPlayer *player)
 {
@@ -1686,7 +1685,7 @@ void PlayerFollowFacePlatform(GXPlayer *player)
     }
 }
 
-/* 0x423910
+/* 0x30488
    Scan, then all left-edge samples are climbable */
 int PlayerFaceLeftCovered(GXPlayer *player)
 {
@@ -1703,7 +1702,7 @@ int PlayerFaceLeftCovered(GXPlayer *player)
     return 1;
 }
 
-/* 0x423960
+/* 0x30508
    Scan, then all right-edge samples are climbable */
 int PlayerFaceRightCovered(GXPlayer *player)
 {
@@ -1720,7 +1719,7 @@ int PlayerFaceRightCovered(GXPlayer *player)
     return 1;
 }
 
-/* 0x4239B0
+/* 0x30588
    Scan, then all top-edge samples are climbable */
 int PlayerFaceTopCovered(GXPlayer *player)
 {
@@ -1737,7 +1736,7 @@ int PlayerFaceTopCovered(GXPlayer *player)
     return 1;
 }
 
-/* 0x423A00
+/* 0x30608
    Scan, then all bottom-edge samples are climbable */
 int PlayerFaceBottomCovered(GXPlayer *player)
 {
@@ -1754,7 +1753,7 @@ int PlayerFaceBottomCovered(GXPlayer *player)
     return 1;
 }
 
-/* 0x423A50
+/* 0x30688
    All four edges of Gex are on face-climbable surface */
 int PlayerOnFaceWall(GXPlayer *player)
 {
@@ -1770,14 +1769,14 @@ int PlayerOnFaceWall(GXPlayer *player)
     return 0;
 }
 
-/* 0x423AA0
+/* 0x306F4
    PlayerOnFaceWall */
 int PlayerCanGrabFaceWall(GXPlayer *player)
 {
     return PlayerOnFaceWall(player);
 }
 
-/* 0x423AB0
+/* 0x3071C
    Up held without jump over a face wall -> AirToFaceCrawl; 1 = grabbed */
 int PlayerTryGrabFaceWall(GXPlayer *player)
 {
@@ -1792,7 +1791,7 @@ int PlayerTryGrabFaceWall(GXPlayer *player)
     return 0;
 }
 
-/* 0x423B00
+/* 0x30794
    In the air: grab a face wall (unless bNoFaceGrab), tail whack or tongue; 1 = state changed
    bNoFaceGrab = 1 works (tested), but no code sets it */
 int PlayerCheckAirActions(GXPlayer *player)
@@ -1806,7 +1805,7 @@ int PlayerCheckAirActions(GXPlayer *player)
     return 1;
 }
 
-/* 0x423B40
+/* 0x30804
    With bBouncePowerUp (power-up 7): down in the air -> BounceFall */
 int PlayerCheckBounceDive(GXPlayer *player)
 {
@@ -1817,7 +1816,7 @@ int PlayerCheckBounceDive(GXPlayer *player)
     return 1;
 }
 
-/* 0x423B80
+/* 0x30888
    Turns gob_angle back to 0 by up to 45 degrees a frame (GOB_KeepOutOfTiles) and eases the scale to 1.0 while
    bResetPlayerScale */
 void PlayerEaseUpright(GXPlayer *player)
@@ -1855,7 +1854,7 @@ void PlayerEaseUpright(GXPlayer *player)
     }
 }
 
-/* 0x423C80
+/* 0x30A3C
    Gob_angle = 0; scale 1.0 while bResetPlayerScale */
 void PlayerResetAngleAndScale(GXPlayer *player)
 {

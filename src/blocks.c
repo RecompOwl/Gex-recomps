@@ -3,7 +3,7 @@
 /* Breakable tiles: 8 around the centre and 4 kinds of centre */
 #define NUM_BREAKABLE_TILES 12
 
-/* 0x41B0E0
+/* 0x61894
    Replaces the block at (x,y) by its alternate block (blk_alternateID). For this level visit only: the map is loaded
    again with the level */
 void M1_SwapToAlternateBlock(int x, int y)
@@ -29,7 +29,7 @@ void M1_SwapToAlternateBlock(int x, int y)
     }
 }
 
-/* 0x41B140
+/* 0x61954
    Breaks the 3x3 block at (x,y); 0 = nothing breakable there */
 int M1_BreakTilesAt(int x, int y)
 {
@@ -106,7 +106,7 @@ int M1_BreakTilesAt(int x, int y)
     return 1;
 }
 
-/* 0x41B3B0
+/* 0x61C78
    Forgets the graphics registered by SharedLoadDataInit */
 void GOB_ClearSharedLoadData(void)
 {
@@ -122,7 +122,7 @@ void GOB_ClearSharedLoadData(void)
     pSandLoadData = NULL;
 }
 
-/* 0x41B3E0
+/* 0x61CF8
    Object init: registers its graphics for splash, sand, message boxes or breakable tiles, then removes itself */
 void SharedLoadDataInit(SharedDataObj *obj, int bRemoved)
 {
@@ -153,7 +153,7 @@ void SharedLoadDataInit(SharedDataObj *obj, int bRemoved)
     GOB_RemoveObject((GXObject *)obj);
 }
 
-/* 0x41B4D0
+/* 0x51F18
    Puts the flash on the tile corner */
 void BumperFlashInit(BumperFlash *obj, int bRemove)
 {
@@ -163,7 +163,7 @@ void BumperFlashInit(BumperFlash *obj, int bRemove)
     }
 }
 
-/* 0x41B500
+/* 0x51F5C
    Bumper flash (type 284): swaps the tiles of the bumper to their lit blocks and back */
 void BumperFlashDoit(BumperFlash *obj)
 {
@@ -191,7 +191,7 @@ void BumperFlashDoit(BumperFlash *obj)
     }
 }
 
-/* 0x41B600
+/* 0x51E14
    Swaps the 4 or 8 tiles of a bumper */
 void BumperFlashSwapBlocks(int x, int y, int side, int bBig, int step)
 {
@@ -215,7 +215,7 @@ void BumperFlashSwapBlocks(int x, int y, int side, int bBig, int step)
     }
 }
 
-/* 0x41B6D0
+/* 0x51DD4
    N steps along the chain of alternate blocks */
 void BumperSwapBlockTimes(int x, int y, int n)
 {
@@ -224,7 +224,7 @@ void BumperSwapBlockTimes(int x, int y, int n)
     }
 }
 
-/* 0x41B700
+/* 0x520C4
    Runs the flash to its end at once */
 void BumperFlashFinish(BumperFlash *flash)
 {

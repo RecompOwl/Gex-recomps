@@ -2,7 +2,7 @@
 
 #define MIDDLE(a, b) ((a) + (((b) - (a)) >> 1))
 
-/* 0x42E2B0
+/* 0x2473C
    Draw function of the particles, which have no doit */
 void ParticleDraw(Particle *obj)
 {
@@ -74,11 +74,8 @@ void ParticleDraw(Particle *obj)
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
-/* 0x42E480
-   Dust puff at Gex. direction = OB_FLIPX or 0
-   [OFFICIAL_ALPHA] name verified against alpha 0x1e6cc (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1E6CC
-   3DO retail (LaunchMe) address: 0x24914 */
+/* 0x24914
+   Dust puff at Gex. direction = OB_FLIPX or 0 */
 void EFECT_AddPuff(int x, int y, int direction, int angle, int priority)
 {
     Particle *node;
@@ -103,61 +100,61 @@ void EFECT_AddPuff(int x, int y, int direction, int angle, int priority)
     }
 }
 
-/* 0x42E550
+/* 0x24A68
    Type 288: all functions are empty */
 void Obj288Init(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x42E560
+/* 0x24A78
    Type 288: empty */
 void Obj288Doit(GXObject *obj)
 {
 }
 
-/* 0x42E570
+/* 0x24A88
    Type 288: empty */
 void Obj288Draw(GXObject *obj)
 {
 }
 
-/* 0x42E580
+/* 0x24A98
    Type 289: all functions are empty */
 void Obj289Init(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x42E590
+/* 0x24AA8
    Type 289: empty */
 void Obj289Doit(GXObject *obj)
 {
 }
 
-/* 0x42E5A0
+/* 0x24AB8
    Type 289: empty */
 void Obj289Draw(GXObject *obj)
 {
 }
 
-/* 0x42E5B0
+/* 0x24AC8
    Type 290: all functions are empty */
 void Obj290Init(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x42E5C0
+/* 0x24AD8
    Type 290: empty */
 void Obj290Doit(GXObject *obj)
 {
 }
 
-/* 0x42E5D0
+/* 0x24AE8
    Type 290: empty */
 void Obj290Draw(GXObject *obj)
 {
 }
 
-/* 0x42E5E0
+/* 0x24AF8
    Star of a hit that shrinks */
 void EFECT_AddWhackStar(GXObject *obj, int x, int y)
 {
@@ -177,7 +174,7 @@ void EFECT_AddWhackStar(GXObject *obj, int x, int y)
     }
 }
 
-/* 0x42E660
+/* 0x24B9C
    Whack star in the middle between two collision rects (or on the object when clid is NULL); used by bounces and
    SCRIPT_WhackWhack */
 void EFECT_AddWhackBetween(GXObject *obj, CollideInfo *clid)

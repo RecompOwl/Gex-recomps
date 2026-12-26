@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x4373C0
+/* 0x50D30
    Bend of the neck at a distance from the body, one formula for each path */
 int TurtleGetNeckCurve(int along)
 {
@@ -18,7 +18,7 @@ int TurtleGetNeckCurve(int along)
     }
 }
 
-/* 0x4374A0
+/* 0x50E60
    Scales a vector so that the larger side is from 4 to 8 pixels long, the range of UTL_TableAngle */
 void TurtleScaleForAngleTable(int *dx, int *dy)
 {
@@ -80,7 +80,7 @@ static void TurtleTurnPart(GXObject *obj, bool bOpposite)
     }
 }
 
-/* 0x437500
+/* 0x50F78
    Moves the head along the path of the neck and turns it */
 void TurtleHeadUpdate(GXObject *headObj)
 {
@@ -108,7 +108,7 @@ void TurtleHeadUpdate(GXObject *headObj)
     GOB_ResetPlatformHit(headObj);
 }
 
-/* 0x437790
+/* 0x51290
    Puts one of the neck parts between body and head: part n is n/10 of the way */
 void TurtleNeckSegmentUpdate(TurtleNeck *obj)
 {
@@ -141,7 +141,7 @@ void TurtleNeckSegmentUpdate(TurtleNeck *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x4379D0
+/* 0x5151C
    Chooses the path of the neck: aims at Gex, but every 4th attack takes the paths in turn */
 void TurtleChooseAttackDirection(GXObject *obj)
 {
@@ -186,7 +186,7 @@ void TurtleChooseAttackDirection(GXObject *obj)
     }
 }
 
-/* 0x437B20
+/* 0x5172C
    Head and neck hurt Gex */
 void TurtleHeadClid(GXObject *obj, CollideInfo *clid)
 {
@@ -246,7 +246,7 @@ static void TurtleRemoveHeadAndNeck(void)
     }
 }
 
-/* 0x437B70
+/* 0x517A4
    CUT ATTACK of Toxic Turtle: the head shoots out on a long neck and comes back. Call it every tick; returns 1
    at the end.
    No level script calls it, but it works (tested) when the body shows animation 9.

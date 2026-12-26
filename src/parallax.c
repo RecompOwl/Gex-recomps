@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x41FDD0
+/* 0x14DFC
    Init of the parallax object: loads part pob_part of the level file, or shares it if already loaded */
 void PAR_InitObject(ParallaxObject *obj, int phase)
 {
@@ -39,13 +39,13 @@ void PAR_InitObject(ParallaxObject *obj, int phase)
     obj->pob_list = slot->pls_list;
 }
 
-/* 0x41FEB0
+/* 0x14FC0
    Empty init of the second parallax object type */
 void PAR_InitNothing(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x41FEC0
+/* 0x14FD0
    Types 4 and 5 draw: draws the parallax background */
 void PAR_DrawObject(ParallaxObject *obj)
 {
@@ -54,12 +54,9 @@ void PAR_DrawObject(ParallaxObject *obj)
     }
 }
 
-/* 0x41FEF0
+/* 0x15024
    Draws every strip of a parallax set: scrolls each strip by its speed against the camera movement, wraps it
-   vertically, and draws its objects from left to right
-   [OFFICIAL_ALPHA] name verified against alpha 0x11510 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x11510
-   3DO retail (LaunchMe) address: 0x15024 */
+   vertically, and draws its objects from left to right */
 void PAR_DrawParallax(Parallax *par, int camX, int camY)
 {
     ParaStrip *strip;
@@ -167,11 +164,8 @@ static ParaObject *PAR_ConvertObject(LevelPart *part, uint pos)
     return object;
 }
 
-/* 0x420190
-   Resolves one parallax: strips, their objects and the graphics
-   [OFFICIAL_ALPHA] name verified against alpha 0x11888 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x11888
-   3DO retail (LaunchMe) address: 0x153EC */
+/* 0x153EC
+   Resolves one parallax: strips, their objects and the graphics */
 static Parallax *PAR_ResolveParallax(LevelPart *part, uint pos)
 {
     Parallax *par;
@@ -221,11 +215,8 @@ static Parallax *PAR_ResolveParallax(LevelPart *part, uint pos)
     return par;
 }
 
-/* 0x420210
-   Loads a parallax part of the level file; returns its null-terminated list
-   [OFFICIAL_ALPHA] name verified against alpha 0x1197c (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1197C
-   3DO retail (LaunchMe) address: 0x154E0 */
+/* 0x154E0
+   Loads a parallax part of the level file; returns its null-terminated list */
 Parallax **PAR_LoadParallaxs(LevelPart *part)
 {
     Parallax **list;
@@ -240,11 +231,8 @@ Parallax **PAR_LoadParallaxs(LevelPart *part)
     return list;
 }
 
-/* 0x4202D0
-   Frees all loaded parallax parts
-   [OFFICIAL_ALPHA] name verified against alpha 0x11ab0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x11AB0
-   3DO retail (LaunchMe) address: 0x15618 */
+/* 0x15618
+   Frees all loaded parallax parts */
 void PAR_ClearParallaxs(void)
 {
     int i;

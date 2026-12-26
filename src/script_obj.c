@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x433590
+/* 0x48DCC
    Runs a script (SCRIPT_Interpret), with a debug trace for one object type. event: number of the event, 0 =
    first script, -1 = second script */
 byte *SCRIPT_RunForObject(GXObject *obj, GXAniScript *ctx, byte *script, int event)
@@ -12,7 +12,7 @@ byte *SCRIPT_RunForObject(GXObject *obj, GXAniScript *ctx, byte *script, int eve
     return SCRIPT_Interpret(obj, ctx, script);
 }
 
-/* 0x4335F0
+/* 0x48E64
    Script object init, used by most object types; with bRemoved it runs the event SEV_REMOVED */
 void ScriptObjInit(GXObject *obj, int bRemoved)
 {
@@ -31,7 +31,7 @@ void ScriptObjInit(GXObject *obj, int bRemoved)
     obj->gob_oldContourDist = GEX_POS(1) / 256;
 }
 
-/* 0x433670
+/* 0x48F48
    ScriptObjInit for objects that follow a path */
 void ScriptPathObjInit(GXObject *obj, int bRemoved)
 {
@@ -51,7 +51,7 @@ static void ScriptObjRunEvent(GXObject *obj, E_SEVENT event)
     }
 }
 
-/* 0x433690
+/* 0x48F7C
    Script object collision: hurts Gex and runs the events SEV_GXHIT, SEV_HITGX, SEV_HITPLAT, SEV_WHACKED and
    SEV_HITMONSTER */
 void ScriptObjClid(GXObject *obj, CollideInfo *clid)
@@ -112,7 +112,7 @@ void ScriptObjClid(GXObject *obj, CollideInfo *clid)
     }
 }
 
-/* 0x4338D0
+/* 0x492B8
    Platform with script events */
 void ScriptPlatformClid(GXObject *obj, CollideInfo *clid)
 {
@@ -120,7 +120,7 @@ void ScriptPlatformClid(GXObject *obj, CollideInfo *clid)
     PlatformClid((Platform *)obj, clid);
 }
 
-/* 0x433900
+/* 0x492F0
    Runs both scripts of an object, then tests its 12 events with apfnScriptEvents */
 void SCRIPT_RunObjectScripts(GXObject *obj)
 {
@@ -153,7 +153,7 @@ void SCRIPT_RunObjectScripts(GXObject *obj)
     }
 }
 
-/* 0x4339C0
+/* 0x49410
    Script object doit: runs both scripts and the events */
 void ScriptObjDoit(GXObject *obj)
 {
@@ -164,7 +164,7 @@ void ScriptObjDoit(GXObject *obj)
     }
 }
 
-/* 0x433A70
+/* 0x494C8
    Script object that also moves along a path */
 void ScriptPathObjDoit(GXObject *obj)
 {
@@ -190,7 +190,7 @@ static void ScriptObjDisplay(GXObject *obj, ObjectFunc *displayFunc)
     }
 }
 
-/* 0x433B20
+/* 0x49588
    Script object draw: parent offset, flashing, scaling */
 void ScriptObjDraw(GXObject *obj)
 {

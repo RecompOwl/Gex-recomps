@@ -11,8 +11,7 @@
 static GameFile oBigFile;
 
 /* 0x68D14
-   Reads the table of a directory
-   [OFFICIAL_STRING] function prints its own name in the 3DO build */
+   Reads the table of a directory */
 static void CDIO_ReadFileTables(CDIO_Directory *dir, uint pos)
 {
     byte buffer[ENTRY_SIZE];
@@ -50,8 +49,7 @@ void CDIO_OpenFileSystem(void)
 }
 
 /* 0x68F28
-   Closes a directory
-   [OFFICIAL_STRING] function prints its own name in the 3DO build */
+   Closes a directory */
 void CDIO_CloseDirectory(CDIO_Directory *dir)
 {
     free(dir->cdd_entries);
@@ -59,8 +57,7 @@ void CDIO_CloseDirectory(CDIO_Directory *dir)
 }
 
 /* 0x68FA8
-   Opens entry fileNo of another directory as a directory
-   [OFFICIAL_STRING] function prints its own name in the 3DO build */
+   Opens entry fileNo of another directory as a directory */
 void CDIO_OpenDirectory(CDIO_Directory *root, CDIO_Directory *dir, int fileNo)
 {
     CDIO_CloseDirectory(dir);

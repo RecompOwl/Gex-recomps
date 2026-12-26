@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x423CB0
+/* 0x30A74
    OldMan: runs the idle animation script until it ends, then back to Stand; falls if the ground goes */
 void PlayerOldMan(GXPlayer *player)
 {
@@ -23,7 +23,7 @@ void PlayerOldMan(GXPlayer *player)
     }
 }
 
-/* 0x423D20
+/* 0x30B20
    Begin of OldMan: plays an idle animation: runs script 0 of pIdleAnims ('ERROR: Idle object has no
    script') */
 void InitPlayerOldMan(GXPlayer *player)
@@ -43,7 +43,7 @@ void InitPlayerOldMan(GXPlayer *player)
     PlayerOldMan(player);
 }
 
-/* 0x423D80
+/* 0x30C04
    GOB_GetNearestContourDist as if Gex stood at (x,y) */
 int PlayerContourDistAt(M1Level *lev, GXPlayer *player, int x, int y)
 {
@@ -61,7 +61,7 @@ int PlayerContourDistAt(M1Level *lev, GXPlayer *player, int x, int y)
     return dist;
 }
 
-/* 0x423DC0
+/* 0x30C5C
    Stand: reads the pad once a frame (down Ducking, left/right Walk, tail TailSlash, jump
    StandJumpStart, tongue TongueLash, up Lookup), slides on slopes, falls off edges, balances on ledges and
    starts idle animations */
@@ -163,7 +163,7 @@ void PlayerStand(GXPlayer *player)
     player->gob_currentFrameIndex++;
 }
 
-/* 0x424090
+/* 0x31044
    Begin of Stand: stand animation, all motion stopped; idle counter gob_work4 starts at
    100 after an idle animation or with iIdleAnimsOverride */
 void InitPlayerStand(GXPlayer *player)
@@ -189,7 +189,7 @@ void InitPlayerStand(GXPlayer *player)
     PlayerStand(player);
 }
 
-/* 0x424110
+/* 0x310EC
    Slide45: slides down 45-degree slopes (tiles and platforms); run+direction runs off, jump Slide45Jump */
 void PlayerSlide45(GXPlayer *player)
 {
@@ -261,7 +261,7 @@ void PlayerSlide45(GXPlayer *player)
     }
 }
 
-/* 0x424290
+/* 0x31308
    Begin of Slide45: slope slide, max 8 px */
 void InitPlayerSlide45(GXPlayer *player)
 {
@@ -276,7 +276,7 @@ void InitPlayerSlide45(GXPlayer *player)
     PlayerSlide45(player);
 }
 
-/* 0x4242E0
+/* 0x3136C
    Slide45Jump: two take-off frames, then StandJump */
 void PlayerSlide45Jump(GXPlayer *player)
 {
@@ -291,7 +291,7 @@ void PlayerSlide45Jump(GXPlayer *player)
     }
 }
 
-/* 0x424320
+/* 0x313D0
    Begin of Slide45Jump: jump take-off from a slope */
 void InitPlayerSlide45Jump(GXPlayer *player)
 {
@@ -304,7 +304,7 @@ void InitPlayerSlide45Jump(GXPlayer *player)
     PlayerSlide45Jump(player);
 }
 
-/* 0x424360
+/* 0x3142C
    Push: pushes while the direction into the wall is held; walks on when the wall goes */
 void PlayerPush(GXPlayer *player)
 {
@@ -355,7 +355,7 @@ void PlayerPush(GXPlayer *player)
     }
 }
 
-/* 0x4244A0
+/* 0x31620
    Begin of Push: push animation against a wall */
 void InitPlayerPush(GXPlayer *player)
 {
@@ -369,7 +369,7 @@ void InitPlayerPush(GXPlayer *player)
     PlayerPush(player);
 }
 
-/* 0x4244E0
+/* 0x3167C
    Left/right in the air: xAccl = +-accel and facing; releasing both brakes by 0.25 px */
 void PlayerAirSteer(GXPlayer *player, int accel)
 {
@@ -408,7 +408,7 @@ void PlayerAirSteer(GXPlayer *player, int accel)
     player->gob_xAccl = 0;
 }
 
-/* 0x4245B0
+/* 0x31794
    Shared Walk/Run doit: stop, switch walk<->run (run button), turn, move, fall off edges, Push on a wall
    ahead; 1 = keep going */
 int PlayerWalkOrRun(GXPlayer *player, int accel)
@@ -484,7 +484,7 @@ int PlayerWalkOrRun(GXPlayer *player, int accel)
     return 1;
 }
 
-/* 0x4247B0
+/* 0x31A78
    Walk: walk (accel 3/16 px, max 6 px): slopes slide, pressing the other way turns, tail/jump/tongue;
    animation advances every 9 px */
 void PlayerWalk(GXPlayer *player)
@@ -535,7 +535,7 @@ void PlayerWalk(GXPlayer *player)
     PlayerWalkOrRun(player, GEX_POS(0.1875));
 }
 
-/* 0x4248E0
+/* 0x31C40
    Enters Walk (max speed 6 px) */
 void StartPlayerWalk(GXPlayer *player)
 {
@@ -552,7 +552,7 @@ void StartPlayerWalk(GXPlayer *player)
     PlayerWalk(player);
 }
 
-/* 0x424940
+/* 0x31CB0
    Begin of Walk: starts walking with xVel +-3 px towards the held direction */
 void InitPlayerWalk(GXPlayer *player)
 {
@@ -561,7 +561,7 @@ void InitPlayerWalk(GXPlayer *player)
     StartPlayerWalk(player);
 }
 
-/* 0x424980
+/* 0x31D08
    Tail -> TailSlash, jump -> StandJumpStart, tongue -> TongueLash; 1 = state changed */
 int PlayerCheckGroundActions(GXPlayer *player)
 {
@@ -580,7 +580,7 @@ int PlayerCheckGroundActions(GXPlayer *player)
     return 1;
 }
 
-/* 0x4249E0
+/* 0x31DA4
    Run: run (accel 0.5 px): jump RunJumpStart, tongue TongueLash, tail TailSlash; animation advances
    every 11 px */
 void PlayerRun(GXPlayer *player)
@@ -609,7 +609,7 @@ void PlayerRun(GXPlayer *player)
     PlayerWalkOrRun(player, GEX_POS(0.5));
 }
 
-/* 0x424AA0
+/* 0x31ECC
    Begin of Run: run animation, max speed 9 px */
 void InitPlayerRun(GXPlayer *player)
 {
@@ -622,7 +622,7 @@ void InitPlayerRun(GXPlayer *player)
     PlayerRun(player);
 }
 
-/* 0x424AE0
+/* 0x31F24
    StandJumpStart: 2 crouch frames barely moving, then StandJump */
 void PlayerStandJumpStart(GXPlayer *player)
 {
@@ -650,7 +650,7 @@ void PlayerStandJumpStart(GXPlayer *player)
     }
 }
 
-/* 0x424B80
+/* 0x32004
    Begin of StandJumpStart: jump crouch, air speed limit iAirMaxXVel */
 void InitPlayerStandJumpStart(GXPlayer *player)
 {
@@ -664,7 +664,7 @@ void InitPlayerStandJumpStart(GXPlayer *player)
     PlayerStandJumpStart(player);
 }
 
-/* 0x424BD0
+/* 0x32068
    StandJump: rising: holding jump keeps yVel at gob_work1 for gob_work0 frames; air tail/tongue, bounce
    dive, water re-jump; falls (Fall) once yVel passes -2 px (-4 in water); wall grab, tile breaking, landing */
 void PlayerStandJump(GXPlayer *player)
@@ -723,7 +723,7 @@ void PlayerStandJump(GXPlayer *player)
     }
 }
 
-/* 0x424D80
+/* 0x3229C
    Enters StandJump: yVel -12.2 px (-14 with bJumpPowerUp), takes the platform speed */
 void StartPlayerStandJump(GXPlayer *player)
 {
@@ -751,7 +751,7 @@ void StartPlayerStandJump(GXPlayer *player)
     abPadPressed.jump = 0;
 }
 
-/* 0x424E50
+/* 0x3239C
    Begin of StandJump: standing jump: StartPlayerStandJump */
 void InitPlayerStandJump(GXPlayer *player)
 {
@@ -760,7 +760,7 @@ void InitPlayerStandJump(GXPlayer *player)
     PlayerStandJump(player);
 }
 
-/* 0x424E80
+/* 0x323D0
    Fall: falling: air steering, air actions, bounce dive, wall grab; gob_work1 counts down to the
    falling frame; lands in StopFall */
 void PlayerFall(GXPlayer *player)
@@ -813,7 +813,7 @@ void PlayerFall(GXPlayer *player)
     }
 }
 
-/* 0x425030
+/* 0x325CC
    Enters Fall (gravity 1.25 px, max fall 14 px) */
 void StartPlayerFall(GXPlayer *player)
 {
@@ -834,7 +834,7 @@ void StartPlayerFall(GXPlayer *player)
     PlayerFall(player);
 }
 
-/* 0x4250B0
+/* 0x32654
    Begin of Fall: short fall: StartPlayerFall */
 void InitPlayerFall(GXPlayer *player)
 {
@@ -843,7 +843,7 @@ void InitPlayerFall(GXPlayer *player)
     StartPlayerFall(player);
 }
 
-/* 0x4250D0
+/* 0x32688
    Falling: long fall with the falling animation; gob_work1 counts down to the scream (voice VS_LONG_FALL); a
    hard landing (gob_work1 < 0) is StopFalling */
 void PlayerFalling(GXPlayer *player)
@@ -894,7 +894,7 @@ void PlayerFalling(GXPlayer *player)
     }
 }
 
-/* 0x425250
+/* 0x32850
    Enters Falling (long fall, gravity 1.25 px) */
 void StartPlayerFalling(GXPlayer *player)
 {
@@ -914,7 +914,7 @@ void StartPlayerFalling(GXPlayer *player)
     GOB_KeepOutOfTiles((GXObject *)player);
 }
 
-/* 0x4252B0
+/* 0x328CC
    Begin of Falling: long fall: StartPlayerFalling */
 void InitPlayerFalling(GXPlayer *player)
 {
@@ -923,7 +923,7 @@ void InitPlayerFalling(GXPlayer *player)
     PlayerFalling(player);
 }
 
-/* 0x4252E0
+/* 0x32900
    JumpSwallow: air swallow; starts the pending power-up animation when it ends, lands or bounces */
 void PlayerJumpSwallow(GXPlayer *player)
 {
@@ -970,7 +970,7 @@ void PlayerJumpSwallow(GXPlayer *player)
     }
 }
 
-/* 0x425460
+/* 0x32AF0
    Begin of JumpSwallow: air swallow: PlayerSwallowEatenObject */
 void InitPlayerJumpSwallow(GXPlayer *player)
 {
@@ -984,7 +984,7 @@ void InitPlayerJumpSwallow(GXPlayer *player)
     PlayerJumpSwallow(player);
 }
 
-/* 0x4254B0
+/* 0x32B4C
    JumpTongueLash: air tongue: breath or spit, holds an eaten object; 5 frames then JumpSwallow or Fall;
    landing or bouncing swallows at once */
 void PlayerJumpTongueLash(GXPlayer *player)
@@ -1047,7 +1047,7 @@ void PlayerJumpTongueLash(GXPlayer *player)
     PlayerHoldEatenObject(player);
 }
 
-/* 0x425690
+/* 0x32DA8
    Begin of JumpTongueLash: air tongue */
 void InitPlayerJumpTongueLash(GXPlayer *player)
 {
@@ -1062,7 +1062,7 @@ void InitPlayerJumpTongueLash(GXPlayer *player)
     PlayerJumpTongueLash(player);
 }
 
-/* 0x4256E0
+/* 0x32E04
    JumpTongueLashUp: upward air tongue: stops when the tip hits a solid ceiling; frames 2-10, then
    JumpSwallow or Fall */
 void PlayerJumpTongueLashUp(GXPlayer *player)
@@ -1139,7 +1139,7 @@ void PlayerJumpTongueLashUp(GXPlayer *player)
     PlayerHoldEatenObject(player);
 }
 
-/* 0x425930
+/* 0x330D8
    Begin of JumpTongueLashUp: air tongue straight up */
 void InitPlayerJumpTongueLashUp(GXPlayer *player)
 {
@@ -1154,7 +1154,7 @@ void InitPlayerJumpTongueLashUp(GXPlayer *player)
     PlayerJumpTongueLashUp(player);
 }
 
-/* 0x425980
+/* 0x33134
    JumpTailWhack: air tail whip: tail hitboxes on, breaks tiles, face-wall grab, air tongue, bounce
    dive; 5 frames then Fall; landing goes on as TailSlash */
 void PlayerJumpTailWhack(GXPlayer *player)
@@ -1194,7 +1194,7 @@ void PlayerJumpTailWhack(GXPlayer *player)
     }
 }
 
-/* 0x425AF0
+/* 0x33314
    Begin of JumpTailWhack: air tail whip: voice VS_TAIL_ATTACK or whip sound */
 void InitPlayerJumpTailWhack(GXPlayer *player)
 {
@@ -1212,7 +1212,7 @@ void InitPlayerJumpTailWhack(GXPlayer *player)
     PlayerJumpTailWhack(player);
 }
 
-/* 0x425B60
+/* 0x3339C
    StopFall: landing frames; any input walks on (InitPlayerWalk sorts it out), else Stand */
 void PlayerStopFall(GXPlayer *player)
 {
@@ -1237,7 +1237,7 @@ void PlayerStopFall(GXPlayer *player)
     PlayerFollowGround(pLevData, player);
 }
 
-/* 0x425C10
+/* 0x3348C
    Begin of StopFall: landing: stops, upright, dust puffs after a jump,
    bPlayerLanded */
 void InitPlayerStopFall(GXPlayer *player)
@@ -1263,7 +1263,7 @@ void InitPlayerStopFall(GXPlayer *player)
     PlayerStopFall(player);
 }
 
-/* 0x425CF0
+/* 0x33598
    StopFalling: hard landing, 4 half-speed frames; any input walks on, else Stand */
 void PlayerStopFalling(GXPlayer *player)
 {
@@ -1286,7 +1286,7 @@ void PlayerStopFalling(GXPlayer *player)
     PlayerFollowGround(pLevData, player);
 }
 
-/* 0x425DA0
+/* 0x3368C
    Begin of StopFalling: hard landing after a long fall: stops, dust puffs, voice VS_HARD_LANDING,
    bPlayerLanded */
 void InitPlayerStopFalling(GXPlayer *player)
@@ -1311,7 +1311,7 @@ void InitPlayerStopFalling(GXPlayer *player)
     PlayerStopFalling(player);
 }
 
-/* 0x425E80
+/* 0x33790
    RunJumpStart: 2 crouch frames at running speed, then RunJump */
 void PlayerRunJumpStart(GXPlayer *player)
 {
@@ -1333,7 +1333,7 @@ void PlayerRunJumpStart(GXPlayer *player)
     }
 }
 
-/* 0x425EF0
+/* 0x33834
    Begin of RunJumpStart: running jump crouch, max xVel 9 px */
 void InitPlayerRunJumpStart(GXPlayer *player)
 {
@@ -1347,7 +1347,7 @@ void InitPlayerRunJumpStart(GXPlayer *player)
     PlayerRunJumpStart(player);
 }
 
-/* 0x425F40
+/* 0x33898
    RunJump: running-jump rise; as PlayerStandJump but falls into RunFall and lands in RunStopFall */
 void PlayerRunJump(GXPlayer *player)
 {
@@ -1409,7 +1409,7 @@ void PlayerRunJump(GXPlayer *player)
     }
 }
 
-/* 0x4260C0
+/* 0x33A8C
    Begin of RunJump: running jump: yVel -12.5 px (-14 with bJumpPowerUp), held for 7 frames (10 with the
    power-up); adds the speed of the platform left behind */
 void InitPlayerRunJump(GXPlayer *player)
@@ -1439,7 +1439,7 @@ void InitPlayerRunJump(GXPlayer *player)
     PlayerRunJump(player);
 }
 
-/* 0x426180
+/* 0x33B90
    RunFall: running-jump fall; lands in RunStopFall */
 void PlayerRunFall(GXPlayer *player)
 {
@@ -1478,7 +1478,7 @@ void PlayerRunFall(GXPlayer *player)
     }
 }
 
-/* 0x4262C0
+/* 0x33D0C
    Begin of RunFall: fall after a running jump, keeps iRunAirMaxXVel */
 void InitPlayerRunFall(GXPlayer *player)
 {
@@ -1498,7 +1498,7 @@ void InitPlayerRunFall(GXPlayer *player)
     PlayerRunFall(player);
 }
 
-/* 0x426330
+/* 0x33D90
    RunStopFall: running landing frames 5-7; any input runs on, else Stand */
 void PlayerRunStopFall(GXPlayer *player)
 {
@@ -1521,7 +1521,7 @@ void PlayerRunStopFall(GXPlayer *player)
     PlayerFollowGround(pLevData, player);
 }
 
-/* 0x4263B0
+/* 0x33E64
    Begin of RunStopFall: running landing: keeps speed while a direction is held,
    dust puffs, bPlayerLanded */
 void InitPlayerRunStopFall(GXPlayer *player)
@@ -1547,19 +1547,19 @@ void InitPlayerRunStopFall(GXPlayer *player)
     PlayerRunStopFall(player);
 }
 
-/* 0x4264A0
+/* 0x33F84
    FaceSkew: unused (empty) */
 void PlayerFaceSkew(GXPlayer *player)
 {
 }
 
-/* 0x4264B0
+/* 0x33F94
    Begin of FaceSkew: unused (empty) */
 void InitPlayerFaceSkew(GXPlayer *player)
 {
 }
 
-/* 0x4264C0
+/* 0x33FA4
    FaceTurn: rotates towards the held direction by up to 22.5 degrees a frame, keeping on the wall; done ->
    FaceStick */
 void PlayerFaceTurn(GXPlayer *player)
@@ -1615,7 +1615,7 @@ void PlayerFaceTurn(GXPlayer *player)
     bDrawFaceShadow = 1;
 }
 
-/* 0x426620
+/* 0x34198
    Begin of FaceTurn: turn on a face wall; without a direction held turns 45 degrees */
 void InitPlayerFaceTurn(GXPlayer *player)
 {
@@ -1628,7 +1628,7 @@ void InitPlayerFaceTurn(GXPlayer *player)
     PlayerFaceTurn(player);
 }
 
-/* 0x426690
+/* 0x34234
    FaceStick: face-wall crawl: the facing angle decides which direction is forward (diagonals at 2/3
    speed); crawl 5 px, 7 px with run; other directions turn (FaceTurn); jump leaves, tongue FaceTongueLash,
    tail FaceSpin; idle animation GXA_FACE_WIGGLE */
@@ -1821,7 +1821,7 @@ void PlayerFaceStick(GXPlayer *player)
     bDrawFaceShadow = 1;
 }
 
-/* 0x426CA0
+/* 0x34AF8
    Begin of FaceStick: on a face wall, motion stopped; bumper chain reset */
 void InitPlayerFaceStick(GXPlayer *player)
 {
@@ -1836,14 +1836,14 @@ void InitPlayerFaceStick(GXPlayer *player)
     PlayerFaceStick(player);
 }
 
-/* 0x426CF0
+/* 0x34B64
    Skid: unused skid state: InitPlayerStand */
 void PlayerSkid(GXPlayer *player)
 {
     InitPlayerStand(player);
 }
 
-/* 0x426D00
+/* 0x34B88
    Begin of Skid: skid: goes straight to Stand in this build */
 void InitPlayerSkid(GXPlayer *player)
 {
@@ -1851,7 +1851,7 @@ void InitPlayerSkid(GXPlayer *player)
     PlayerSkid(player);
 }
 
-/* 0x426D20
+/* 0x34BB4
    RunSkidStop: skid recovery frames 3-5, then Stand */
 void PlayerRunSkidStop(GXPlayer *player)
 {
@@ -1873,7 +1873,7 @@ void PlayerRunSkidStop(GXPlayer *player)
     }
 }
 
-/* 0x426DA0
+/* 0x34C6C
    Begin of RunSkidStop: skid recovery, motion stopped */
 void InitPlayerRunSkidStop(GXPlayer *player)
 {
@@ -1887,7 +1887,7 @@ void InitPlayerRunSkidStop(GXPlayer *player)
     PlayerRunSkidStop(player);
 }
 
-/* 0x426DF0
+/* 0x34CC8
    RunSkidding: skids with dust puffs until slow (RunSkidStop); pressing the other way turns (RunTurn) */
 void PlayerRunSkidding(GXPlayer *player)
 {
@@ -1931,7 +1931,7 @@ void PlayerRunSkidding(GXPlayer *player)
     }
 }
 
-/* 0x426F60
+/* 0x34EC4
    Begin of RunSkidding: skidding, braking xAccl +-3 px */
 void InitPlayerRunSkidding(GXPlayer *player)
 {
@@ -1950,7 +1950,7 @@ void InitPlayerRunSkidding(GXPlayer *player)
     PlayerRunSkidding(player);
 }
 
-/* 0x426FC0
+/* 0x34F38
    RunSkid: releasing the run: two skid frames, then RunSkidding; holding the direction resumes the run */
 void PlayerRunSkid(GXPlayer *player)
 {
@@ -1985,7 +1985,7 @@ void PlayerRunSkid(GXPlayer *player)
     }
 }
 
-/* 0x4270B0
+/* 0x35070
    Begin of RunSkid: start of a run skid; gob_work1 = direction of travel */
 void InitPlayerRunSkid(GXPlayer *player)
 {
@@ -2000,7 +2000,7 @@ void InitPlayerRunSkid(GXPlayer *player)
     PlayerRunSkid(player);
 }
 
-/* 0x427110
+/* 0x350FC
    RunTurnStop: finishes the running turn and runs off the other way */
 void PlayerRunTurnStop(GXPlayer *player)
 {
@@ -2023,7 +2023,7 @@ void PlayerRunTurnStop(GXPlayer *player)
     }
 }
 
-/* 0x4271A0
+/* 0x351BC
    Begin of RunTurnStop: end of the running turn */
 void InitPlayerRunTurnStop(GXPlayer *player)
 {
@@ -2037,7 +2037,7 @@ void InitPlayerRunTurnStop(GXPlayer *player)
     PlayerRunTurnStop(player);
 }
 
-/* 0x4271F0
+/* 0x35218
    RunTurn: running turn: dust puffs while braking; stops (RunTurnStop) when slow, reversed or at a wall */
 void PlayerRunTurn(GXPlayer *player)
 {
@@ -2080,7 +2080,7 @@ void PlayerRunTurn(GXPlayer *player)
     }
 }
 
-/* 0x427340
+/* 0x353EC
    Begin of RunTurn: turning while running: brakes with xAccl +-2.5 px against the facing */
 void InitPlayerRunTurn(GXPlayer *player)
 {
@@ -2093,10 +2093,9 @@ void InitPlayerRunTurn(GXPlayer *player)
     PlayerRunTurn(player);
 }
 
-/* 0x427390
+/* 0x35460
    Turn: standing turn; the facing flips at frame 3. Jump, down, tail and tongue cancel it with the
-   right facing. A bad gob_work1 hangs with 'Error: PlayerTurn()...'
-   [OFFICIAL_STRING] */
+   right facing. A bad gob_work1 hangs with 'Error: PlayerTurn()...' */
 void PlayerTurn(GXPlayer *player)
 {
     int value;
@@ -2173,7 +2172,7 @@ void PlayerTurn(GXPlayer *player)
     }
 }
 
-/* 0x427550
+/* 0x356F0
    Begin of Turn: standing turn: 6 frames counted down in gob_work1 */
 void InitPlayerTurn(GXPlayer *player)
 {
@@ -2189,7 +2188,7 @@ void InitPlayerTurn(GXPlayer *player)
     PlayerTurn(player);
 }
 
-/* 0x4275A0
+/* 0x35754
    TailSlash: xAccl = +-accel from left/right */
 void PlayerTailSlashSteer(GXPlayer *player, int accel)
 {
@@ -2202,7 +2201,7 @@ void PlayerTailSlashSteer(GXPlayer *player, int accel)
     }
 }
 
-/* 0x4275E0
+/* 0x35794
    TailSlash: tail whip: tail hitboxes on, breaks tiles, steerable (0.5 px); 10 frames then Stand (or
    Run); walking off the edge early -> JumpTailWhack */
 void PlayerTailSlash(GXPlayer *player)
@@ -2242,7 +2241,7 @@ void PlayerTailSlash(GXPlayer *player)
     }
 }
 
-/* 0x4276E0
+/* 0x358F8
    Enters TailSlash: voice VS_TAIL_ATTACK (or sound SFX_TAIL_WHIP when speech is off); gob_work3 = 1 when it started from a run
    (it ends in Run) */
 void StartPlayerTailSlash(GXPlayer *player)
@@ -2268,7 +2267,7 @@ void StartPlayerTailSlash(GXPlayer *player)
     PlayerTailSlash(player);
 }
 
-/* 0x427760
+/* 0x3599C
    Begin of TailSlash: tail whip on the ground: StartPlayerTailSlash from frame 0 */
 void InitPlayerTailSlash(GXPlayer *player)
 {
@@ -2276,7 +2275,7 @@ void InitPlayerTailSlash(GXPlayer *player)
     StartPlayerTailSlash(player);
 }
 
-/* 0x427780
+/* 0x359C8
    Duck: crouched: left/right only turn; tail DuckSpin, tongue DuckTongueLash, jump unless the ceiling
    is low; up again UnDucking */
 void PlayerDuck(GXPlayer *player)
@@ -2314,7 +2313,7 @@ void PlayerDuck(GXPlayer *player)
     PlayerCheckWalls(pLevData, player);
 }
 
-/* 0x427850
+/* 0x35AF0
    Begin of Duck: crouched, angle 0 */
 void InitPlayerDuck(GXPlayer *player)
 {
@@ -2328,7 +2327,7 @@ void InitPlayerDuck(GXPlayer *player)
     PlayerDuck(player);
 }
 
-/* 0x4278A0
+/* 0x35B4C
    UnDucking: 3 frames of standing up, then Stand; down alone ducks again */
 void PlayerUnDucking(GXPlayer *player)
 {
@@ -2353,7 +2352,7 @@ void PlayerUnDucking(GXPlayer *player)
     InitPlayerStand(player);
 }
 
-/* 0x427940
+/* 0x35C2C
    Begin of UnDucking: standing up */
 void InitPlayerUnDucking(GXPlayer *player)
 {
@@ -2365,7 +2364,7 @@ void InitPlayerUnDucking(GXPlayer *player)
     PlayerUnDucking(player);
 }
 
-/* 0x427980
+/* 0x35C78
    Ducking: 3 frames of crouching, then Duck; jump StandJumpStart, releasing down Stand */
 void PlayerDucking(GXPlayer *player)
 {
@@ -2390,7 +2389,7 @@ void PlayerDucking(GXPlayer *player)
     InitPlayerDuck(player);
 }
 
-/* 0x427A10
+/* 0x35D38
    Begin of Ducking: crouching down, motion stopped */
 void InitPlayerDucking(GXPlayer *player)
 {
@@ -2404,7 +2403,7 @@ void InitPlayerDucking(GXPlayer *player)
     PlayerDucking(player);
 }
 
-/* 0x427A50
+/* 0x35D94
    TongueLash: tongue: breath or spit, holds an eaten object on the tip; 14 frames then Swallow (with an
    object), Stand or Run; tail/jump cancel */
 void PlayerTongueLash(GXPlayer *player)
@@ -2455,7 +2454,7 @@ void PlayerTongueLash(GXPlayer *player)
     InitPlayerStandJumpStart(player);
 }
 
-/* 0x427B80
+/* 0x35F2C
    Begin of TongueLash: tongue attack; with up held TongueUp; gob_work3 = 1 from a run */
 void InitPlayerTongueLash(GXPlayer *player)
 {
@@ -2481,7 +2480,7 @@ void InitPlayerTongueLash(GXPlayer *player)
     PlayerTongueLash(player);
 }
 
-/* 0x427C00
+/* 0x35FCC
    Swallow: swallow, 4 frames; then starts a pending power-up animation and returns to Stand or Run */
 void PlayerSwallow(GXPlayer *player)
 {
@@ -2516,7 +2515,7 @@ void PlayerSwallow(GXPlayer *player)
     }
 }
 
-/* 0x427CE0
+/* 0x36104
    Begin of Swallow: swallow animation: PlayerSwallowEatenObject */
 void InitPlayerSwallow(GXPlayer *player)
 {

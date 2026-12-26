@@ -7,7 +7,7 @@
 #define PSH_WAS_BELOW 0x8
 #define PSH_WIDE 0x10
 
-/* 0x434080
+/* 0x49A44
    Draw function: adds the positions of the parents, OB2_REZZIFY and OB2_PULSE_RED, always with scale and
    angle. Used by the Turtle and other script objects */
 void GOB_DrawWithParentOffset(GXObject *obj)
@@ -47,7 +47,7 @@ static PathPoint *PlatformPathStart(Platform *plat)
     return plat->plt_path->pth_lastPoint;
 }
 
-/* 0x434190
+/* 0x414E8
    Jumps nPoints along the path without changing the speed */
 void PlatformPathSkip(Platform *plat, int nPoints)
 {
@@ -82,7 +82,7 @@ void PlatformPathSkip(Platform *plat, int nPoints)
     plat->plt_pos = pos;
 }
 
-/* 0x434260
+/* 0x415EC
    Moves a platform along its path (ObjPath: list of small steps). plt_speed = steps per tick in 16.16 */
 void PlatformPathMove(Platform *plat)
 {
@@ -170,13 +170,13 @@ void PlatformPathMove(Platform *plat)
     plat->plt_pos = pos;
 }
 
-/* 0x4344A0
+/* 0x418DC
    Platform state PST_ON_PATH: follow the path (nothing to do here, PlatformDoit moves it) */
 void PlatformInitPathState(Platform *plat)
 {
 }
 
-/* 0x4344B0
+/* 0x418EC
    Platform state PST_FALLS */
 void PlatformFallState(Platform *plat)
 {
@@ -184,7 +184,7 @@ void PlatformFallState(Platform *plat)
     GOB_MoveY((GXObject *)plat);
 }
 
-/* 0x4344D0
+/* 0x41918
    Start of platform state PST_FALLS: with PLAT_FALL_AT_END it falls off the path, otherwise it stops */
 void PlatformInitFallState(Platform *plat)
 {
@@ -202,13 +202,13 @@ void PlatformInitFallState(Platform *plat)
     PlatformFallState(plat);
 }
 
-/* 0x434540
+/* 0x419CC
    Platform state PST_STOPPED: nothing */
 void PlatformStopState(Platform *plat)
 {
 }
 
-/* 0x434550
+/* 0x419DC
    Start of platform state PST_STOPPED */
 void PlatformInitStopState(Platform *plat)
 {
@@ -216,7 +216,7 @@ void PlatformInitStopState(Platform *plat)
     PlatformStopState(plat);
 }
 
-/* 0x434570
+/* 0x41A08
    Platform (type 3 and others): state machine (E_PLATSTATE) and animation. gob_yVel is also the frame clock: plt_frameSpeed is added every tick */
 void PlatformDoit(Platform *plat)
 {
@@ -238,7 +238,7 @@ void PlatformDoit(Platform *plat)
     GOB_ResetPlatformHit((GXObject *)plat);
 }
 
-/* 0x434670
+/* 0x41B58
    Draws a platform. All of them spin and change their size while the tongue button of pad 2 is held */
 void PlatformDraw(Platform *obj)
 {
@@ -259,7 +259,7 @@ void PlatformDraw(Platform *obj)
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
-/* 0x434A20
+/* 0x4262C
    Puts an object to the start of its path, direction forwards */
 void GOB_InitPath(Platform *obj)
 {
@@ -269,14 +269,14 @@ void GOB_InitPath(Platform *obj)
     }
 }
 
-/* 0x434A50
+/* 0x42660
    Sets the platform to the start of its path */
 void PlatformInit(Platform *plat, int bRemoved)
 {
     GOB_InitPath(plat);
 }
 
-/* 0x434A60
+/* 0x42684
    PLAT_PUSH_ASIDE: moves the object next to the platform, to the side where it already is */
 void PlatformPushAside(Platform *plat, GXObject *obj)
 {
@@ -294,7 +294,7 @@ void PlatformPushAside(Platform *plat, GXObject *obj)
     }
 }
 
-/* 0x434AD0
+/* 0x42718
    Gex is between a platform and a wall */
 void PlatformCrushPlayer(Platform *plat, GXObject *player)
 {
@@ -417,7 +417,7 @@ static void PlatformUseContourEnd(FrameInfo *fi, bool last)
     }
 }
 
-/* 0x434B10
+/* 0x42764
    Moves Gex or an object out of or along with a platform; flags in plt_flags (E_PLAT) */
 void PlatformCollide(Platform *plat, CollideInfo *clid)
 {
@@ -616,7 +616,7 @@ void PlatformCollide(Platform *plat, CollideInfo *clid)
     }
 }
 
-/* 0x4355D0
+/* 0x436E4
    Collision of platforms (object type 3 and others) */
 void PlatformClid(Platform *plat, CollideInfo *clid)
 {

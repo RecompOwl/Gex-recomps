@@ -6,7 +6,7 @@
 #define ICE_BLOCK_SHAKE_TICKS 20
 #define NUM_ICE_SHARDS 15
 
-/* 0x431820
+/* 0x261B4
    Tile callback of BreathCheckWallAt */
 int BreathWallHit(GXObject *obj, M1Block *block)
 {
@@ -14,7 +14,7 @@ int BreathWallHit(GXObject *obj, M1Block *block)
     return 0;
 }
 
-/* 0x431830
+/* 0x261E0
    Sets bBreathHitWall if the breath would be in a wall at (x,y) */
 void BreathCheckWallAt(Breath *obj, int x, int y)
 {
@@ -46,7 +46,7 @@ void BreathCheckWallAt(Breath *obj, int x, int y)
     }
 }
 
-/* 0x431900
+/* 0x262C4
    1 = the breath hit the ground or a wall; the first frames also test points behind it */
 int BreathCheckWalls(Breath *obj)
 {
@@ -66,7 +66,7 @@ int BreathCheckWalls(Breath *obj)
     return (uint)(bBreathHitWall != 0);
 }
 
-/* 0x431990
+/* 0x26394
    6 small puffs when the breath hits something */
 void BreathSpawnPuffs(Breath *obj, int bIce)
 {
@@ -107,7 +107,7 @@ void BreathSpawnPuffs(Breath *obj, int bIce)
     }
 }
 
-/* 0x431DC0
+/* 0x26C70
    Fire breath (type 93): frame group, random timers */
 void FireBreathInit(Breath *obj, int bRemoved)
 {
@@ -121,7 +121,7 @@ void FireBreathInit(Breath *obj, int bRemoved)
     obj->brt_puffTimer = random + 1;
 }
 
-/* 0x431E00
+/* 0x26CCC
    Fire breath: flies on, disappears at a wall or on the ground */
 void FireBreathDoit(Breath *obj)
 {
@@ -162,14 +162,14 @@ void FireBreathDoit(Breath *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x431F90
+/* 0x26EA0
    Draws the fire breath */
 void FireBreathDraw(Breath *obj)
 {
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
-/* 0x431FA0
+/* 0x26EC4
    Burning object: shrinks, throws embers and replaces its palette from a colour table until it is gone */
 int BurningObjUpdate(BurningObj *obj, int paletteSet)
 {
@@ -251,14 +251,14 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
     return 0;
 }
 
-/* 0x4322A0
+/* 0x271C4
    Draws a burning object */
 void BurningObjDraw(BurningObj *obj)
 {
     BurningObjUpdate(obj, 0);
 }
 
-/* 0x4322B0
+/* 0x271EC
    Burning: the object, its children and siblings lose collision and logic and only draw flames */
 void BurnObjectTree(BurningObj *obj, int direction)
 {
@@ -357,7 +357,7 @@ static void FireBreathAddFlames(BurningObj *victim, GXHitArea *area)
     }
 }
 
-/* 0x432390
+/* 0x2736C
    Fire breath hits something: burns it if it has OB_BREATH_KILLS */
 void FireBreathClid(Breath *obj, CollideInfo *clid)
 {
@@ -398,7 +398,7 @@ void FireBreathClid(Breath *obj, CollideInfo *clid)
     GOB_RemoveObject((GXObject *)obj);
 }
 
-/* 0x432650
+/* 0x2769C
    Electric breath (type 94): frame group, random timers */
 void ElectricBreathInit(Breath *obj, int bRemoved)
 {
@@ -408,7 +408,7 @@ void ElectricBreathInit(Breath *obj, int bRemoved)
     obj->brt_nLookBack = 2;
 }
 
-/* 0x432680
+/* 0x276D0
    Electric breath: flies on, disappears at a wall or on the ground */
 void ElectricBreathDoit(Breath *obj)
 {
@@ -442,14 +442,14 @@ void ElectricBreathDoit(Breath *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x4327E0
+/* 0x27858
    Draws the electric breath */
 void ElectricBreathDraw(Breath *obj)
 {
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
-/* 0x4327F0
+/* 0x2787C
    Draws an object with a flickering palette and a spark; after 30 frames it is destroyed */
 void ShockedObjDraw(ShockedObj *obj)
 {
@@ -498,7 +498,7 @@ void ShockedObjDraw(ShockedObj *obj)
     }
 }
 
-/* 0x432930
+/* 0x279D4
    Electric shock for 30 frames, then the object is destroyed */
 void ShockObjectTree(ShockedObj *obj)
 {
@@ -534,7 +534,7 @@ void ShockObjectTree(ShockedObj *obj)
     obj->shk_sparkY = ((bottom - top + 1) >> 1) + top;
 }
 
-/* 0x4329F0
+/* 0x27AD0
    Electric breath hits something: shocks it if it has OB_BREATH_KILLS */
 void ElectricBreathClid(Breath *obj, CollideInfo *clid)
 {
@@ -557,7 +557,7 @@ void ElectricBreathClid(Breath *obj, CollideInfo *clid)
     }
 }
 
-/* 0x432A70
+/* 0x27B6C
    Ice breath (type 95): frame group, random timers */
 void IceBreathInit(Breath *obj, int bRemoved)
 {
@@ -571,7 +571,7 @@ void IceBreathInit(Breath *obj, int bRemoved)
     obj->brt_puffTimer = random + 2;
 }
 
-/* 0x432AB0
+/* 0x27BC8
    Ice breath: flies on, disappears at a wall or on the ground */
 void IceBreathDoit(Breath *obj)
 {
@@ -617,14 +617,14 @@ void IceBreathDoit(Breath *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x432C80
+/* 0x27E04
    Draws the ice breath */
 void IceBreathDraw(Breath *obj)
 {
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
-/* 0x432C90
+/* 0x27F2C
    Undoes FreezeObjectTree */
 void UnfreezeObjectTree(FrozenObj *obj)
 {
@@ -642,7 +642,7 @@ void UnfreezeObjectTree(FrozenObj *obj)
     CLD_AddObjectCollision((GXObject *)obj, obj->gob_ClidPriority, CLD_TYPE(obj->frz_flags), obj->gob_pCheckClidFunc);
 }
 
-/* 0x432D10
+/* 0x27FB4
    Undoes FreezeWholeObject */
 void UnfreezeWholeObject(GXObject *obj)
 {
@@ -655,7 +655,7 @@ void UnfreezeWholeObject(GXObject *obj)
     UnfreezeObjectTree((FrozenObj *)obj);
 }
 
-/* 0x432D40
+/* 0x27FF0
    Ice block: thaws after 120 frames, shakes for the last 20 */
 void IceBlockDoit(IceBlock *obj)
 {
@@ -682,7 +682,7 @@ void IceBlockDoit(IceBlock *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x432E60
+/* 0x27E28
    Shards of the ice block */
 void IceBlockSpawnShards(IceBlock *obj)
 {
@@ -714,14 +714,14 @@ void IceBlockSpawnShards(IceBlock *obj)
     }
 }
 
-/* 0x432F30
+/* 0x28138
    Draws the ice block */
 void IceBlockDraw(IceBlock *obj)
 {
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x432F40
+/* 0x2815C
    Breaks the ice block and destroys the frozen object */
 void IceBlockBreak(IceBlock *obj)
 {
@@ -738,7 +738,7 @@ void IceBlockBreak(IceBlock *obj)
     }
 }
 
-/* 0x432FA0
+/* 0x281C4
    Ice block: a tail whip (hit area 1) or Gex under a ceiling breaks it, otherwise it is a platform */
 void IceBlockClid(IceBlock *obj, CollideInfo *clid)
 {
@@ -772,7 +772,7 @@ void IceBlockClid(IceBlock *obj, CollideInfo *clid)
     }
 }
 
-/* 0x433070
+/* 0x282A8
    Draws a frozen object: normal, then again with a second palette */
 void FrozenObjDraw(FrozenObj *obj)
 {
@@ -789,7 +789,7 @@ void FrozenObjDraw(FrozenObj *obj)
     obj->gob_plut = plut;
 }
 
-/* 0x4330C0
+/* 0x282FC
    Saves doit, draw, collision and flags in gob_sWork0-3 and switches the object off */
 void FreezeObjectTree(FrozenObj *obj)
 {
@@ -810,7 +810,7 @@ void FreezeObjectTree(FrozenObj *obj)
     CLD_RemoveObjectCollision((GXObject *)obj);
 }
 
-/* 0x433140
+/* 0x2838C
    Freezes the object with its parents, children and siblings */
 void FreezeWholeObject(GXObject *obj)
 {
@@ -823,7 +823,7 @@ void FreezeWholeObject(GXObject *obj)
     FreezeObjectTree((FrozenObj *)obj);
 }
 
-/* 0x433170
+/* 0x283C8
    Ice breath hits something: with OB_BREATH_KILLS the target freezes and the breath object becomes the ice
    block */
 void IceBreathClid(IceBlock *obj, CollideInfo *clid)
@@ -895,13 +895,13 @@ void IceBreathClid(IceBlock *obj, CollideInfo *clid)
     }
 }
 
-/* 0x433370
+/* 0x2865C
    Empty on PC; called when breath type 369 hits something */
 void Breath369OnHit(void)
 {
 }
 
-/* 0x433380
+/* 0x2866C
    Breath type 369: frame group, random timers */
 void Breath369Init(Breath *obj, int bRemoved)
 {
@@ -914,7 +914,7 @@ void Breath369Init(Breath *obj, int bRemoved)
     obj->brt_puffTimer = random + 1;
 }
 
-/* 0x4333C0
+/* 0x286BC
    Breath type 369: flies on, disappears at a wall or on the ground */
 void Breath369Doit(Breath *obj)
 {
@@ -936,7 +936,7 @@ void Breath369Doit(Breath *obj)
     GOB_ResetPlatformHit((GXObject *)obj);
 }
 
-/* 0x4334C0
+/* 0x287EC
    Draws the breath type 369 */
 void Breath369Draw(Breath *obj)
 {
@@ -958,7 +958,7 @@ void Breath369Draw(Breath *obj)
     obj->gob_yScale = yScale;
 }
 
-/* 0x433520
+/* 0x28840
    Breath type 369: sends the flamed event, does no damage itself */
 void Breath369Clid(Breath *obj, CollideInfo *clid)
 {

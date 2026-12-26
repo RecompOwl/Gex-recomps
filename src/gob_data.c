@@ -261,7 +261,7 @@ static void GOB_ConvertScripts(LevelPart *part, GXLoadObject *data, uint pos)
     }
 }
 
-/* 0x40EB70
+/* 0x1A5E4
    Makes the structures of one object graphic from a part: scripts, animations, frames, images */
 GXLoadObject *GOB_ResolveObjectData(LevelPart *part, uint pos)
 {
@@ -319,7 +319,7 @@ static void GOB_FreeObject(GXObject *obj)
     nActiveObjects--;
 }
 
-/* 0x40EF40
+/* 0x19A64
    Runs the doit function of every object of one layer; objects marked OB_REMOVED go back to the free list */
 void GOB_DoitObjectList(GXObject *obj)
 {
@@ -340,7 +340,7 @@ void GOB_DoitObjectList(GXObject *obj)
     }
 }
 
-/* 0x40EFA0
+/* 0x19B6C
    Runs the draw function of every object of one layer; objects marked OB_REMOVED go back to the free list */
 void GOB_DrawObjectList(GXObject *obj)
 {

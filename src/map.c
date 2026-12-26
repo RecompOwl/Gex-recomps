@@ -18,7 +18,7 @@ static const char *const apszMapCodes[] = {
 };
 static InputCodes oMapCodes = {.icd_codes = apszMapCodes}; /* 0x7C954 */
 
-/* 0x429A00
+/* 0x5CB90
    Level TV on the map (type 220) for level mtv_level. With MTV_ONLY_WHEN_OPEN only when the level is open */
 void MapTvInit(MapTv *obj, int bRemoved)
 {
@@ -48,7 +48,7 @@ void MapTvInit(MapTv *obj, int bRemoved)
     }
 }
 
-/* 0x429AC0
+/* 0x5CCA4
    Level TV: appears when its level opens */
 void MapTvDoit(MapTv *obj)
 {
@@ -69,7 +69,7 @@ void MapTvDoit(MapTv *obj)
     }
 }
 
-/* 0x429B30
+/* 0x5CD48
    Normal draw */
 void MapTvDraw(MapTv *obj)
 {
@@ -92,7 +92,7 @@ static MapTv *M1_GetTv(int tvId)
     return tv;
 }
 
-/* 0x429B40
+/* 0x5CD6C
    Map TV that leads to this level */
 MapTv *M1_FindTvForLevel(int level)
 {
@@ -110,7 +110,7 @@ MapTv *M1_FindTvForLevel(int level)
     return NULL;
 }
 
-/* 0x429B80
+/* 0x5CDEC
    Map TV that leads to another world */
 MapTv *M1_FindOtherWorldTv(void)
 {
@@ -132,7 +132,7 @@ MapTv *M1_FindOtherWorldTv(void)
     return NULL;
 }
 
-/* 0x429BD0
+/* 0x5CE88
    Map TV with the flag MTV_MARKED */
 MapTv *M1_FindMarkedTv(void)
 {
@@ -150,7 +150,7 @@ MapTv *M1_FindMarkedTv(void)
     return NULL;
 }
 
-/* 0x429C10
+/* 0x5CF00
    Picture (type 270) of the map TV that leads to this level, NULL if there is none */
 MapTvPicture *M1_FindTvPictureForLevel(int level)
 {
@@ -169,7 +169,7 @@ MapTvPicture *M1_FindTvPictureForLevel(int level)
     return NULL;
 }
 
-/* 0x429C60
+/* 0x5CF88
    First active object of this type */
 GXObject *M1_FindObjectByType(E_OBJTYPE type)
 {
@@ -187,7 +187,7 @@ GXObject *M1_FindObjectByType(E_OBJTYPE type)
     return NULL;
 }
 
-/* 0x429C90
+/* 0x5CFF8
    Number of remotes in the bar */
 int M1_CountBarRemotes(void)
 {
@@ -203,7 +203,7 @@ int M1_CountBarRemotes(void)
     return count;
 }
 
-/* 0x429CB0
+/* 0x5D048
    Level of the n-th remote after this level in the bar, goes round at the end. Hangs if the bar is empty */
 int M1_NthBarRemoteLevel(int level, int n)
 {
@@ -423,7 +423,7 @@ static void RemoteBarOpenLevel(RemoteBar *bar)
     bRemoteBarBusy = 0;
 }
 
-/* 0x429CE0
+/* 0x5D26C
    Remote bar of the maps: new remotes fly in; opens to choose a remote, shoot at its TV and open the level */
 void RemoteBarDoit(RemoteBar *bar)
 {
@@ -499,7 +499,7 @@ void RemoteBarDoit(RemoteBar *bar)
     }
 }
 
-/* 0x42A560
+/* 0x5D090
    Screen x of the remote for this level in the bar, 0 = not in the bar */
 int RemoteBarSlotX(RemoteBar *bar, int level)
 {
@@ -517,7 +517,7 @@ int RemoteBarSlotX(RemoteBar *bar, int level)
     return 0;
 }
 
-/* 0x42A5D0
+/* 0x5D134
    Place of the remote for this level in the bar from 1 on, 0 = not in the bar */
 int RemoteBarSlotOf(RemoteBar *bar, int level)
 {
@@ -534,7 +534,7 @@ int RemoteBarSlotOf(RemoteBar *bar, int level)
     return 0;
 }
 
-/* 0x42A630
+/* 0x5D1B8
    Moves the bar 4 pixels towards its target height; 1 = there */
 int RemoteBarSlide(RemoteBar *bar)
 {
@@ -547,7 +547,7 @@ int RemoteBarSlide(RemoteBar *bar)
     return bar->rba_y == bar->rba_targetY;
 }
 
-/* 0x42A690
+/* 0x5DD08
    Draws the bar, its remotes and the laser from the remote to the TV */
 void RemoteBarDraw(RemoteBar *bar)
 {
@@ -694,14 +694,14 @@ void RemoteBarDraw(RemoteBar *bar)
     }
 }
 
-/* 0x42AB90
+/* 0x5E314
    Map scenery (type 262) that belongs to a level TV */
 void MapSceneryInit(MapScenery *obj, int bRemoved)
 {
     obj->msc_state |= MSC_NEW;
 }
 
-/* 0x42ABA0
+/* 0x5E330
    Map scenery: appears (or disappears) when the level of its TV opens */
 void MapSceneryDoit(MapScenery *obj)
 {
@@ -739,7 +739,7 @@ void MapSceneryDoit(MapScenery *obj)
     obj->msc_state &= ~MSC_NEW;
 }
 
-/* 0x42ACB0
+/* 0x5E4AC
    Normal draw, then the next animation frame */
 void MapSceneryDraw(MapScenery *obj)
 {
@@ -756,7 +756,7 @@ void MapSceneryDraw(MapScenery *obj)
     }
 }
 
-/* 0x42AD00
+/* 0x5E514
    Picture on a level TV (type 270). mtp_bBig = 1 big, else small; mtp_frameClock = frame (16.16), mtp_frameSpeed =
    frames per tick; mtp_burstTime = time to the next burst of static */
 void MapTvPictureInit(MapTvPicture *obj, int bRemoved)
@@ -823,7 +823,7 @@ static void MapTvPictureSetup(MapTvPicture *obj)
     obj->mtp_frameClock = FIXED(obj->gob_currentFrameIndex);
 }
 
-/* 0x42AD40
+/* 0x5E55C
    Sets up the picture and changes its state when the level opens or is done */
 void MapTvPictureDoit(MapTvPicture *obj)
 {
@@ -910,7 +910,7 @@ static void MapTvPictureAnimEnd(MapTvPicture *obj)
     }
 }
 
-/* 0x42B180
+/* 0x5EA80
    Draws and animates the picture, with a burst of static now and then */
 void MapTvPictureDraw(MapTvPicture *obj)
 {
@@ -1004,7 +1004,7 @@ static void MapPlayerSpeak(MapPlayer *player)
     SND_VoicePlay(voice);
 }
 
-/* 0x42B530
+/* 0x5F068
    Gex on the world map (type 223). mpl_steps = steps since the start of the path, mpl_tvId = the TV where he
    stands or goes to, mpl_nextPath = path that he takes after it without a stop, mpl_nFrames = number of
    frames, mpl_move = E_MAPMOVE, mpl_frameClock = frame (16.16), mpl_dir / mpl_wantedDir = direction now /
@@ -1066,7 +1066,7 @@ void MapPlayerInit(MapPlayer *player, int bRemoved)
     MNU_SaveAndResetPadMap();
 }
 
-/* 0x42B760
+/* 0x5F9A8
    Spinning spark while Gex warps */
 void MapPlayerDrawWarp(int x, int y)
 {
@@ -1158,7 +1158,7 @@ static void MapPlayerEnterTv(MapPlayer *obj)
     MapPlayerChooseTurn(obj);
 }
 
-/* 0x42B7F0
+/* 0x5FA54
    Walks from TV to TV on the map and enters levels */
 void MapPlayerDoit(MapPlayer *obj)
 {
@@ -1309,7 +1309,7 @@ void MapPlayerDoit(MapPlayer *obj)
     }
 }
 
-/* 0x42BFE0
+/* 0x5EF44
    Puts Gex at a TV; tvId 0 = the TV of the level he comes from. Returns the TV id */
 int MapPlayerPlaceAtTv(MapPlayer *player, int tvId)
 {
@@ -1357,7 +1357,7 @@ int MapPlayerPlaceAtTv(MapPlayer *player, int tvId)
     return tv->mtv_id;
 }
 
-/* 0x42C0A0
+/* 0x5F3B8
    Corner without a stop: if only one other way leads on, Gex takes it by himself */
 void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId)
 {
@@ -1405,7 +1405,7 @@ void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId)
     player->mpl_nextPath = onlyPath;
 }
 
-/* 0x42C1A0
+/* 0x5F768
    Sets the turn step to the shorter way round */
 void MapPlayerChooseTurn(MapPlayer *player)
 {
@@ -1440,7 +1440,7 @@ static void MapTrailPush(int nOld)
     aMapTrail[0].y = oMapPath.gob_ypos;
 }
 
-/* 0x42C230
+/* 0x60534
    Draws Gex on the map and moves him: jump in and out of a TV, warp, walk */
 void MapPlayerDraw(MapPlayer *obj)
 {
@@ -1627,7 +1627,7 @@ static void MapPlayerSetWalk(MapPlayer *player, E_MAPANIM anim, bool bMirrored)
     player->gob_xScale = bMirrored ? -oMapPath.gob_xScale : oMapPath.gob_xScale;
 }
 
-/* 0x42C860
+/* 0x5F518
    Picks the animation and the wanted direction from the movement */
 void MapPlayerFaceDirection(MapPlayer *player, int dx, int dy)
 {
@@ -1678,7 +1678,7 @@ void MapPlayerFaceDirection(MapPlayer *player, int dx, int dy)
     }
 }
 
-/* 0x42CA40
+/* 0x5F820
    One step from the current to the wanted direction */
 void MapPlayerTurnStep(MapPlayer *player)
 {
@@ -1718,7 +1718,7 @@ void MapPlayerTurnStep(MapPlayer *player)
     }
 }
 
-/* 0x42CBA0
+/* 0x60CEC
    Gex on the world map: empty */
 void MapPlayerClid(GXObject *obj, CollideInfo *info)
 {

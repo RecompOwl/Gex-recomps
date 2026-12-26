@@ -1,10 +1,7 @@
 #include "gex.h"
 
-/* 0x41CA10
-   Makes the pool of collision nodes and empties all lists. Once per level
-   [OFFICIAL_ALPHA] name verified against alpha 0x188f0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x188F0
-   3DO retail (LaunchMe) address: 0x1E450 */
+/* 0x1E450
+   Makes the pool of collision nodes and empties all lists. Once per level */
 void CLD_InitCollides(void)
 {
     CollideObject *clo;
@@ -76,11 +73,8 @@ static void CLD_TurnBox(FrameInfo *fi, int x1, int y1, int x2, int y2, int *left
     }
 }
 
-/* 0x41CA70
-   Box of a frame in the world from fi_frame, fi_angle, flips and position; the angle is rounded to 90 degrees
-   [OFFICIAL_ALPHA] name verified against alpha 0x18a14 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x18A14
-   3DO retail (LaunchMe) address: 0x1E580 */
+/* 0x1E580
+   Box of a frame in the world from fi_frame, fi_angle, flips and position; the angle is rounded to 90 degrees */
 int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
 {
     GXObFrame *frame;
@@ -99,11 +93,8 @@ int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi)
     return 1;
 }
 
-/* 0x41CB80
-   Fills a FrameInfo for the current frame of obj; 0 = no frame or an empty box
-   [OFFICIAL_ALPHA] name verified against alpha 0x18bf8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x18BF8
-   3DO retail (LaunchMe) address: 0x1E774 */
+/* 0x1E774
+   Fills a FrameInfo for the current frame of obj; 0 = no frame or an empty box */
 int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
 {
     GXObFrame *frame;
@@ -124,11 +115,8 @@ int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi)
     return CLD_ComputeAngleEdgesWithFrame(fi);
 }
 
-/* 0x41CC70
-   Rotated/scaled test: makes both sets of 4 corners from the corners in ap_rect
-   [OFFICIAL_ALPHA] name verified against alpha 0x18d84 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x18D84
-   3DO retail (LaunchMe) address: 0x1E8C0 */
+/* 0x1E8C0
+   Rotated/scaled test: makes both sets of 4 corners from the corners in ap_rect */
 void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale,
                             int yScale)
 {
@@ -173,11 +161,8 @@ static void CLD_SetCorners(IntPoint *corners, E_OB flags, int left, int top, int
     }
 }
 
-/* 0x41D010
-   Corners of one hit area for the rotated/scaled test
-   [OFFICIAL_ALPHA] name verified against alpha 0x19674 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x19674
-   3DO retail (LaunchMe) address: 0x1F1B0 */
+/* 0x1F1B0
+   Corners of one hit area for the rotated/scaled test */
 void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRotated, int yRotated, int angle,
                                        AnglePoints *pts)
 {
@@ -187,11 +172,8 @@ void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRota
                            obj->gob_yScale);
 }
 
-/* 0x41D0E0
-   Corners of the frame box for the rotated/scaled test; 0 = no box
-   [OFFICIAL_ALPHA] name verified against alpha 0x19b08 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x19B08
-   3DO retail (LaunchMe) address: 0x1F644 */
+/* 0x1F644
+   Corners of the frame box for the rotated/scaled test; 0 = no box */
 int CLD_ComputeAnglePointsWithFrame(GXObject *obj, int xRotated, int yRotated, int angle, AnglePoints *pts)
 {
     GXObFrame *frame;
@@ -229,12 +211,9 @@ static bool CLD_IsCornerInside(AnglePoints *a, AnglePoints *b)
     return false;
 }
 
-/* 0x41D250
+/* 0x1FB74
    1 = a corner of one box is inside the other box. BUG (tested): boxes that cross like a plus sign have no corner
-   inside each other, result 0
-   [OFFICIAL_ALPHA] name verified against alpha 0x1a058 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1A058
-   3DO retail (LaunchMe) address: 0x1FB74 */
+   inside each other, result 0 */
 int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b)
 {
     return CLD_IsCornerInside(a, b) || CLD_IsCornerInside(b, a);
@@ -267,11 +246,8 @@ static void CLD_ReportHit(GXObject *obj, GXObject *other, GXHitArea *area, GXHit
     }
 }
 
-/* 0x41D310
-   Pair test for scaled objects and odd angles. cld_type is 1 and the boxes in CollideInfo are 0
-   [OFFICIAL_ALPHA] collision-check table PC 0x458cc0[2] == alpha 0x5811c[2]
-   3DO alpha (gex_alpha) address: 0x1A160
-   3DO retail (LaunchMe) address: 0x1FC7C */
+/* 0x1FC7C
+   Pair test for scaled objects and odd angles. cld_type is 1 and the boxes in CollideInfo are 0 */
 int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
 {
     GXHitArea *area;
@@ -389,21 +365,15 @@ static int CLD_CheckFrames(GXObject *obj, GXObject *other)
     return 1;
 }
 
-/* 0x41DD50
-   Pair test for objects turned by 90, 180 or 270 degrees
-   [OFFICIAL_ALPHA] name verified against alpha 0x1b5f8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1B5F8
-   3DO retail (LaunchMe) address: 0x21114 */
+/* 0x21114
+   Pair test for objects turned by 90, 180 or 270 degrees */
 int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other)
 {
     return CLD_CheckFrames(obj, other);
 }
 
-/* 0x41E190
-   Normal pair test. Calls gob_clidFunc of both objects when they touch; 1 = touched
-   [OFFICIAL_ALPHA] name verified against alpha 0x1bc58 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1BC58
-   3DO retail (LaunchMe) address: 0x21774 */
+/* 0x21774
+   Normal pair test. Calls gob_clidFunc of both objects when they touch; 1 = touched */
 int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other)
 {
     /* Other angles than 0, 90, 180 and 270 degrees, or scaled */
@@ -426,12 +396,9 @@ static void CLD_FreeNode(CollideObject *clo)
     LST_AddNode(&lstInactiveCollisionObjs, &clo->clo_node);
 }
 
-/* 0x41E5C0
+/* 0x21EB4
    Once per frame: tests all objects with a collision class against each other and frees nodes of removed
-   objects
-   [OFFICIAL_ALPHA] name verified against alpha 0x1c398 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1C398
-   3DO retail (LaunchMe) address: 0x21EB4 */
+   objects */
 void CLD_ProcessCollisions(void)
 {
     CollideObject *clo;
@@ -478,11 +445,8 @@ void CLD_ProcessCollisions(void)
     }
 }
 
-/* 0x41E720
-   One object against the rest of its class and all higher classes that aCldClassMask allows
-   [OFFICIAL_ALPHA] name verified against alpha 0x1c1ec (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1C1EC
-   3DO retail (LaunchMe) address: 0x21D08 */
+/* 0x21D08
+   One object against the rest of its class and all higher classes that aCldClassMask allows */
 void CLD_CollideWithRest(int cldType, CollideObject *clo)
 {
     CollideObject *otherClo;
@@ -524,11 +488,8 @@ void CLD_CollideWithRest(int cldType, CollideObject *clo)
     }
 }
 
-/* 0x41E7C0
-   Takes the object out of the collision system. Its node is freed later (CLD_ProcessCollisions)
-   [OFFICIAL_ALPHA] name verified against alpha 0x1c4e0 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1C4E0
-   3DO retail (LaunchMe) address: 0x22110 */
+/* 0x22110
+   Takes the object out of the collision system. Its node is freed later (CLD_ProcessCollisions) */
 void CLD_RemoveObjectCollision(GXObject *obj)
 {
     if (obj->gob_pclo != NULL) {
@@ -537,11 +498,8 @@ void CLD_RemoveObjectCollision(GXObject *obj)
     }
 }
 
-/* 0x41E7E0
-   Registers an object for collisions. It joins its class list at the next CLD_ProcessCollisions
-   [OFFICIAL_ALPHA] name verified against alpha 0x1c534 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1C534
-   3DO retail (LaunchMe) address: 0x22164 */
+/* 0x22164
+   Registers an object for collisions. It joins its class list at the next CLD_ProcessCollisions */
 void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairFunc *checkFunc)
 {
     CollideObject *clo;
@@ -565,21 +523,16 @@ void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairF
     }
 }
 
-/* 0x41E880
-   Changes the collision class (OB_CLD_*)
-   [OFFICIAL_ALPHA] name verified against alpha 0x1c5e8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1C5E8
-   3DO retail (LaunchMe) address: 0x22290 */
+/* 0x22290
+   Changes the collision class (OB_CLD_*) */
 void CLD_SetObjectCollisionType(GXObject *obj, int cldType)
 {
     CLD_RemoveObjectCollision(obj);
     CLD_AddObjectCollision(obj, obj->gob_ClidPriority, cldType, obj->gob_pCheckClidFunc);
 }
 
-/* 0x41E8B0
-   Frees the nodes of removed objects in one list
-   [OFFICIAL_RETAIL] retail tracer name; call context matches the PC function
-   3DO retail (LaunchMe) address: 0x222F4 */
+/* 0x222F4
+   Frees the nodes of removed objects in one list */
 void CLD_FreeAllRemovedCldObjectsFromList(ListType *list, int cldType)
 {
     CollideObject *clo;
@@ -601,10 +554,8 @@ void CLD_FreeAllRemovedCldObjectsFromList(ListType *list, int cldType)
     }
 }
 
-/* 0x41E930
-   Frees the nodes of all removed objects
-   [OFFICIAL_RETAIL] retail tracer name; call context matches the PC function
-   3DO retail (LaunchMe) address: 0x223DC */
+/* 0x223DC
+   Frees the nodes of all removed objects */
 void CLD_FreeAllRemovedCollisionObjects(void)
 {
     int cldType;
@@ -615,11 +566,8 @@ void CLD_FreeAllRemovedCollisionObjects(void)
     CLD_FreeAllRemovedCldObjectsFromList(&lstPendingClo, -1);
 }
 
-/* 0x41E970
-   Empties all lists (end of the level)
-   [OFFICIAL_ALPHA] name verified against alpha 0x1c64c (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1C64C
-   3DO retail (LaunchMe) address: 0x22520 */
+/* 0x22520
+   Empties all lists (end of the level) */
 void CLD_RemoveAllCollisionObjects(void)
 {
     int i;
@@ -630,10 +578,8 @@ void CLD_RemoveAllCollisionObjects(void)
     CLD_RemoveAllCldObjsFromList(&lstPendingClo);
 }
 
-/* 0x41E9A0
-   All nodes of a list back to the pool
-   [OFFICIAL_RETAIL] retail tracer name; call context matches the PC function
-   3DO retail (LaunchMe) address: 0x22460 */
+/* 0x22460
+   All nodes of a list back to the pool */
 void CLD_RemoveAllCldObjsFromList(ListType *list)
 {
     NodeType *node;
@@ -643,10 +589,8 @@ void CLD_RemoveAllCldObjsFromList(ListType *list)
     }
 }
 
-/* 0x41E9D0
-   1 = obj is still above the contour of the object it touched, so the hit does not count
-   [OFFICIAL_RETAIL] retail tracer name; call context matches the PC function
-   3DO retail (LaunchMe) address: 0x22598 */
+/* 0x22598
+   1 = obj is still above the contour of the object it touched, so the hit does not count */
 int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
 {
     GXObject *other;

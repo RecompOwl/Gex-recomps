@@ -17,7 +17,7 @@ static byte M1_GetContourColumn(M1Contour *contour, uint contourID, int x)
     return surface;
 }
 
-/* 0x40F030
+/* 0x1A9AC
    Distance from y down to the contour surface inside the block at (x,y); NO_CONTOUR when the block has none */
 int M1_GetContourDistAt(M1Level *lev, int x, int y)
 {
@@ -40,7 +40,7 @@ int M1_GetContourDistAt(M1Level *lev, int x, int y)
     return GEX_POS(surface - 1) - GEX_POS_WHOLE_IN_TILE(y);
 }
 
-/* 0x40F100
+/* 0x1ABB4
    Height (16.16) of contour contourID (with ID_FLIP_*) at column x of its block */
 int M1_GetContourHeight(M1Level *lev, uint contourID, int x)
 {
@@ -53,7 +53,7 @@ int M1_GetContourHeight(M1Level *lev, uint contourID, int x)
     return GEX_POS(M1_GetContourColumn(contour, contourID, x));
 }
 
-/* 0x40F170
+/* 0x1AC3C
    Attribute of the block at (x,y). Off the map: wall left and right, nothing above, deadly below */
 int M1_GetAttributeAt(M1Level *lev, int x, int y)
 {
@@ -75,7 +75,7 @@ int M1_GetAttributeAt(M1Level *lev, int x, int y)
     return RM_GetBlockAt(map, lev->lvl_blocks, x, y)->blk_attributeID;
 }
 
-/* 0x40F1D0
+/* 0x1ACBC
    Contour distance below the object, also trying the tiles above and below; returns the smallest */
 int GOB_GetNearestContourDist(M1Level *lev, GXObject *obj)
 {

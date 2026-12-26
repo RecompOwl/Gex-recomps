@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x42E720
+/* 0x4C9D4
    ZOOM_ApplyToObject backwards: screen x to world x */
 int ZOOM_UnscaleX(int x, int invZoom)
 {
@@ -13,8 +13,7 @@ int ZOOM_UnscaleX(int x, int invZoom)
     return scaled * 256 + iZoomCentreX;
 }
 
-/* 0x42E750
-   Screen y to world y */
+/* Screen y to world y */
 int ZOOM_UnscaleY(int y, int invZoom)
 {
     int scaled;
@@ -26,7 +25,7 @@ int ZOOM_UnscaleY(int y, int invZoom)
     return scaled * 256 + iZoomCentreY;
 }
 
-/* 0x42E780
+/* 0x4CA30
    Scales an object position and size about the zoom centre (iZoomCentreX/Y) by 1 / iZoom */
 void ZOOM_ApplyToObject(GXObject *obj)
 {
@@ -45,7 +44,7 @@ void ZOOM_ApplyToObject(GXObject *obj)
     obj->gob_ypos = ZOOM_SCALE(obj->gob_ypos, iZoomCentreY, invZoom);
 }
 
-/* 0x42E850
+/* 0x4CB04
    ZOOM_ApplyToObject plus the shift iZoomShiftX/Y */
 void ZOOM_ApplyToObjectShifted(GXObject *obj)
 {
@@ -54,7 +53,7 @@ void ZOOM_ApplyToObjectShifted(GXObject *obj)
     obj->gob_ypos += iZoomShiftY;
 }
 
-/* 0x42E8B0
+/* 0x4CB50
    Boss run by code (types 229 and 234): runs the script of one state. A new state loads its saved context
    first. Returns 1 when the script has ended, and loads the context again */
 int BOSS_RunStateScript(GXObject *boss, int state)
@@ -111,14 +110,14 @@ static void ZOOM_CentreCamera(int *pCamera, int a, int b, int c, int order, int 
     *pCamera = first - ((first - last + screenSize) >> 1);
 }
 
-/* 0x42E930
+/* 0x4CBFC
    Camera x centred between the outer two of three x values */
 void ZOOM_CentreCameraX(int a, int b, int c, int order)
 {
     ZOOM_CentreCamera(&iCameraX, a, b, c, order, GEX_POS(SCREEN_WIDTH));
 }
 
-/* 0x42EA10
+/* 0x4CCC8
    Camera y centred between the outer two of three y values */
 void ZOOM_CentreCameraY(int a, int b, int c, int order)
 {
@@ -249,7 +248,7 @@ static int ZOOM_GetShift(int camera, int screenSize, int start, int end, int til
     return FIXED_MUL(way, tileEnd - tileStart - screenSize) + tileStart - camera;
 }
 
-/* 0x42EAF0
+/* 0x4CD94
    Zoom camera: zoom so that up to three objects fit on the screen (between iZoomMin and iZoomMax, average of 16
    ticks), then puts the camera between them. a is the one that must stay visible */
 void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)

@@ -1,10 +1,7 @@
 #include "gex.h"
 
-/* 0x436CF0
-   Fills auRezPlut with new black and white noise, once per tick
-   [OFFICIAL_ALPHA] name verified against alpha 0x1ddb4 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1DDB4
-   3DO retail (LaunchMe) address: 0x23ED4 */
+/* 0x23ED4
+   Fills auRezPlut with new black and white noise, once per tick */
 void RezInit(GXObject *obj)
 {
     int i;
@@ -68,11 +65,8 @@ static void RezDrawLayers(GXObject *obj, uint picturePixc, uint staticPixc)
     }
 }
 
-/* 0x436D50
-   Appearing, part 2: the object fades in, the static fades out; then the normal draw function
-   [OFFICIAL_ALPHA] name verified against alpha 0x1de68 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1DE68
-   3DO retail (LaunchMe) address: 0x23F88 */
+/* 0x23F88
+   Appearing, part 2: the object fades in, the static fades out; then the normal draw function */
 void RezInDraw2(GXObject *obj)
 {
     bool bHasParent;
@@ -99,11 +93,8 @@ void RezInDraw2(GXObject *obj)
     RezRestorePos(obj, bHasParent, savedX, savedY);
 }
 
-/* 0x436ED0
-   Appearing, part 1: only static that fades in; then RezInDraw2
-   [OFFICIAL_ALPHA] name verified against alpha 0x1e024 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1E024
-   3DO retail (LaunchMe) address: 0x24140 */
+/* 0x24140
+   Appearing, part 1: only static that fades in; then RezInDraw2 */
 void RezInDraw(GXObject *obj)
 {
     bool bHasParent;
@@ -129,11 +120,8 @@ void RezInDraw(GXObject *obj)
     RezRestorePos(obj, bHasParent, savedX, savedY);
 }
 
-/* 0x437010
-   Dissolving, part 2: the static fades out, then the object is removed (not with OB2_REZ_KEEP)
-   [OFFICIAL_ALPHA] Rez module order identical in both builds (RezInit..RezOutAll)
-   3DO alpha (gex_alpha) address: 0x1E18C
-   3DO retail (LaunchMe) address: 0x242A8 */
+/* 0x242A8
+   Dissolving, part 2: the static fades out, then the object is removed (not with OB2_REZ_KEEP) */
 void RezOutDraw2(GXObject *obj)
 {
     bool bHasParent;
@@ -162,7 +150,7 @@ void RezOutDraw2(GXObject *obj)
     RezRestorePos(obj, bHasParent, savedX, savedY);
 }
 
-/* 0x437170
+/* 0x24444
    Dissolving, part 1: the object fades out while static fades in over it; then RezOutDraw2 */
 void RezOutDraw(GXObject *obj)
 {
@@ -189,33 +177,24 @@ void RezOutDraw(GXObject *obj)
     RezRestorePos(obj, bHasParent, savedX, savedY);
 }
 
-/* 0x4372F0
-   Starts the appearing effect
-   [OFFICIAL_ALPHA] name verified against alpha 0x1e4b8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x1E4B8
-   3DO retail (LaunchMe) address: 0x245D0 */
+/* 0x245D0
+   Starts the appearing effect */
 void RezInObject(GXObject *obj)
 {
     obj->gob_drawFunc = RezInDraw;
     obj->gob_flashTime = 0;
 }
 
-/* 0x437310
-   Starts the dissolving effect
-   [OFFICIAL_ALPHA] Rez module order; sets gob_drawFunc=RezOutDraw
-   3DO alpha (gex_alpha) address: 0x1E4F4
-   3DO retail (LaunchMe) address: 0x2460C */
+/* 0x2460C
+   Starts the dissolving effect */
 void RezOutObject(GXObject *obj)
 {
     obj->gob_drawFunc = RezOutDraw;
     obj->gob_flashTime = 0;
 }
 
-/* 0x437330
-   Object, children and siblings die at once and dissolve
-   [OFFICIAL_ALPHA] SCRIPT_RezOut calls it
-   3DO alpha (gex_alpha) address: 0x1E534
-   3DO retail (LaunchMe) address: 0x2464C */
+/* 0x2464C
+   Object, children and siblings die at once and dissolve */
 void RezOutAll(GXObject *rezObj)
 {
     if (rezObj->gob_sibling != NULL) {

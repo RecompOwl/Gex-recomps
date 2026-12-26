@@ -1,19 +1,19 @@
 #include "gex.h"
 
-/* 0x40D5C0
+/* 0x5B978
    Type 329: hidden */
 void Obj329Init(GXObject *obj, int bRemoved)
 {
     obj->gob_currentFrameIndex = -1;
 }
 
-/* 0x40D5D0
+/* 0x5B990
    Type 329: empty */
 void Obj329Doit(GXObject *obj)
 {
 }
 
-/* 0x40D5E0
+/* 0x5B9A0
    Type 329: empty */
 void Obj329Draw(GXObject *obj)
 {
@@ -32,7 +32,7 @@ static char *MsgBoxJoinLine(char *lineEnd)
     return lineEnd + 2;
 }
 
-/* 0x40D5F0
+/* 0x5B9B0
    Opens a hint box (type 352) with text and picture at (x, y), used by the guide hints */
 void MNU_InGameDialogBox(int x, int y, char *text, int iPicture)
 {
@@ -63,7 +63,7 @@ void MNU_InGameDialogBox(int x, int y, char *text, int iPicture)
     box->gob_clidFunc = NULL;
 }
 
-/* 0x40D6D0
+/* 0x5BB1C
    Object type 352 init: message box (text and optional picture) */
 void MsgBoxInit(MsgBox *obj, int bRemoved)
 {
@@ -83,7 +83,7 @@ void MsgBoxInit(MsgBox *obj, int bRemoved)
     }
 }
 
-/* 0x40D740
+/* 0x5BBC8
    Measures the text (or the picture in style MSGBOX_STYLE_PICTURE) and sets the size of the box */
 void MsgBoxOpen(MsgBox *obj)
 {
@@ -136,7 +136,7 @@ void MsgBoxOpen(MsgBox *obj)
     obj->mb_growH = GEX_POS(boxH) / nMsgBoxGrowTicks;
 }
 
-/* 0x40D890
+/* 0x5BA98
    Cuts the text at the next backslash and tells what kind of line it is (E_MSGBOXLINE) */
 char *MsgBoxSplitLine(char *text, uint *pFlags)
 {
@@ -152,7 +152,7 @@ char *MsgBoxSplitLine(char *text, uint *pFlags)
     return text;
 }
 
-/* 0x40D8E0
+/* 0x5BD58
    Object type 352 doit */
 void MsgBoxDoit(MsgBox *obj)
 {
@@ -161,7 +161,7 @@ void MsgBoxDoit(MsgBox *obj)
     }
 }
 
-/* 0x40D910
+/* 0x5BD98
    Object type 352 collision: opens the box when touched */
 void MsgBoxClid(MsgBox *obj, CollideInfo *clid)
 {
@@ -208,7 +208,7 @@ static void MsgBoxDrawText(MsgBox *obj, int boxX, int boxY)
     }
 }
 
-/* 0x40D980
+/* 0x5BE10
    Object type 352 draw: box grows from the screen centre, shows the text or the picture, waits for any button,
    shrinks and removes itself; may freeze the scene */
 void MsgBoxDraw(MsgBox *obj)

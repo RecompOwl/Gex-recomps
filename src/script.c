@@ -152,7 +152,7 @@ static bool SCRIPT_CommandCounts(int command, const byte *args, const byte *next
     }
 }
 
-/* 0x435D90
+/* 0x0B834
    Runs the script of one object until a command ends the tick. Returns where to go on next tick (0 = script
    ended).
    A command is one byte (E_SOP). Without SOP_COMMAND it is a MOVE: 7-bit signed x, then 7-bit signed y in pixels; bit 7
@@ -514,8 +514,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     return script;
 }
 
-/* 0x436C90
-   Prints a script error. The original also ends the program, here only the script stops */
+/* Prints a script error. The original also ends the program, here only the script stops */
 void SCRIPT_Error(char *message)
 {
     DEBUG_Printf("SCRIPT ERROR: %s\n", message);

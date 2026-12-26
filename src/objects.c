@@ -23,7 +23,7 @@ static GXObject *PerspBlockAddFace(PerspBlock *obj, GXObject *old, int frameNo, 
     return face;
 }
 
-/* 0x43A870
+/* 0x6EC64
    Object type 371 init: fake 3D block; adds a back face and a front face */
 void PerspBlockInit(PerspBlock *obj, int bRemoved)
 {
@@ -33,7 +33,7 @@ void PerspBlockInit(PerspBlock *obj, int bRemoved)
     obj->pbk_platFlags = PLAT_SOLID | PLAT_PUSH_ASIDE;
 }
 
-/* 0x43A910
+/* 0x6ED2C
    Object type 371 doit: places the back and front faces offset from the block by its distance from the screen
    centre: back by -d/2, front by +d (perspective) */
 void PerspBlockDoit(PerspBlock *obj)
@@ -82,7 +82,7 @@ static void PerspBlockGetFace(GXObject *face, FrameInfo *fi)
     }
 }
 
-/* 0x43AA40
+/* 0x6EE7C
    Object type 371 draw: side faces as quads (GOB_DisplayCelToQuad) on the side facing the screen centre */
 void PerspBlockDraw(PerspBlock *obj)
 {
@@ -119,14 +119,14 @@ void PerspBlockDraw(PerspBlock *obj)
                          front.fi_bottom - iCameraY, backX, back.fi_bottom - iCameraY);
 }
 
-/* 0x43ABC0
+/* 0x6F198
    Object type 371 collision (platform) */
 void PerspBlockClid(PerspBlock *obj, CollideInfo *clid)
 {
     PlatformClid((Platform *)obj, clid);
 }
 
-/* 0x43ABE0
+/* 0x6F1C4
    Type 372: sets the distance from the screen at which objects of this level are created */
 void IntroDistanceInit(IntroDistance *obj, int bRemoved)
 {
@@ -135,7 +135,7 @@ void IntroDistanceInit(IntroDistance *obj, int bRemoved)
     GOB_RemoveMapObject((GXObject *)obj);
 }
 
-/* 0x43AC10
+/* 0x254D8
    Bonus stage clock (type 321): starts with bcl_seconds */
 void BonusClockInit(BonusClock *obj, int bRemoved)
 {
@@ -151,7 +151,7 @@ void BonusClockInit(BonusClock *obj, int bRemoved)
     nBonusGoal = 0;
 }
 
-/* 0x43AC60
+/* 0x25550
    Bonus stage clock: counts the seconds down */
 void BonusClockDoit(BonusClock *obj)
 {
@@ -168,19 +168,19 @@ void BonusClockDoit(BonusClock *obj)
     }
 }
 
-/* 0x43ACB0
+/* 0x255C0
    Empty: the HUD draws the clock */
 void BonusClockDraw(GXObject *obj)
 {
 }
 
-/* 0x43ACC0
+/* 0x255D0
    Object type 321: empty */
 void BonusClockClid(GXObject *obj, CollideInfo *clid)
 {
 }
 
-/* 0x43ACD0
+/* 0x24C9C
    Resets the lightning and thunder times */
 void LightningInit(GXObject *obj, int bRemoved)
 {
@@ -193,7 +193,7 @@ void LightningInit(GXObject *obj, int bRemoved)
     }
 }
 
-/* 0x43AD00
+/* 0x24D00
    Lightning (type 305): lgt_chance of 1800 chance per tick of a white flash; the thunder follows a second later */
 void LightningDoit(Lightning *obj)
 {
@@ -225,13 +225,13 @@ void LightningDoit(Lightning *obj)
     }
 }
 
-/* 0x43AE10
+/* 0x24EAC
    Empty: the doit function changes the background */
 void LightningDraw(GXObject *obj)
 {
 }
 
-/* 0x43AE20
+/* 0x24EBC
    Flame (type 306): the first one stays loaded. Flames are not visible */
 void FlameInit(GXObject *obj, int bRemoved)
 {
@@ -248,20 +248,20 @@ void FlameInit(GXObject *obj, int bRemoved)
     }
 }
 
-/* 0x43AE70
+/* 0x24F28
    An unfinished effect, left out here: the original counts the flames on the screen, does nothing with the number, and
    starts fades of random length from normal to normal */
 void FlameDoit(GXObject *obj)
 {
 }
 
-/* 0x43AE80
+/* 0x2518C
    Empty */
 void FlameDraw(GXObject *obj)
 {
 }
 
-/* 0x43AE90
+/* 0x2519C
    Object type 307 init: first instance becomes the controller; on removal resets the screen colour */
 void RedPulseInit(RedPulse *obj, int bRemove)
 {
@@ -286,7 +286,7 @@ static bool RedPulseIsOnScreen(RedPulse *obj)
            obj->gob_ypos >= iCameraY && obj->gob_ypos <= iCameraY + GEX_POS(SCREEN_HEIGHT);
 }
 
-/* 0x43AF00
+/* 0x25240
    Object type 307 doit: counts instances on screen; the controller pulses the screen red (PAL_StartFade),
    stronger with more instances visible */
 void RedPulseDoit(RedPulse *obj)
@@ -313,31 +313,31 @@ void RedPulseDoit(RedPulse *obj)
     obj->rpl_bOnScreen = RedPulseIsOnScreen(obj);
 }
 
-/* 0x43B050
+/* 0x25498
    Empty: the doit function changes the palette */
 void RedPulseDraw(RedPulse *obj)
 {
 }
 
-/* 0x43B060
+/* 0x254A8
    Type 308: all functions are empty */
 void Obj308Init(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x43B070
+/* 0x254B8
    Type 308: empty */
 void Obj308Doit(GXObject *obj)
 {
 }
 
-/* 0x43B080
+/* 0x254C8
    Type 308: empty */
 void Obj308Draw(GXObject *obj)
 {
 }
 
-/* 0x43B090
+/* 0x255E0
    Type 287 init: no drops yet, sets the density */
 void RainInit(Rain *obj, int bRemoved)
 {
@@ -347,7 +347,7 @@ void RainInit(Rain *obj, int bRemoved)
     iRainDensity = obj->rai_density;
 }
 
-/* 0x43B0C0
+/* 0x2563C
    Type 287 doit: up to MAX_RAIN_DROPS drops. New ones start along the top and right screen edges and move down-left;
    they end outside the screen */
 void RainDoit(GXObject *obj)
@@ -394,7 +394,7 @@ void RainDoit(GXObject *obj)
     }
 }
 
-/* 0x43B210
+/* 0x2584C
    Object type 287 draw: draws each drop with this object */
 void RainDraw(Rain *obj)
 {
@@ -411,7 +411,7 @@ void RainDraw(Rain *obj)
     obj->gob_currentFrameIndex = 0;
 }
 
-/* 0x43B280
+/* 0x51BAC
    Suction tube (type 271) */
 void SuctionTubeInit(SuctionTube *obj, int bRemoved)
 {
@@ -423,14 +423,14 @@ void SuctionTubeInit(SuctionTube *obj, int bRemoved)
     SND_VoiceAddSituation(VS_SUCTION_TUBE);
 }
 
-/* 0x43B2D0
+/* 0x51C1C
    Only removed when far outside the screen */
 void SuctionTubeDoit(SuctionTube *obj)
 {
     OBI_CheckRemoveObject((GXObject *)obj);
 }
 
-/* 0x43B2E0
+/* 0x51C48
    Suction tube (type 271): pulls Gex in */
 void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid)
 {
@@ -451,7 +451,7 @@ void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid)
     }
 }
 
-/* 0x43B370
+/* 0x51D38
    Air stream: the direction of the animation shows push or pull */
 void SuctionTubeDraw(SuctionTube *obj)
 {

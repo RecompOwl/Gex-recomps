@@ -1,13 +1,13 @@
 #include "gex.h"
 
-/* 0x439110
+/* 0x49B60
    Length of a vector in 16.16 pixels from aiTableDistances. dx, dy are tiles between -8 and 8 */
 int UTL_TableDistance(int dx, int dy)
 {
     return FIXED(aiTableDistances[VECTOR_TABLE_INDEX(dx, dy)]);
 }
 
-/* 0x439130
+/* 0x49B94
    Direction of a vector plus a quarter turn, from aiTableAngles. dx, dy are 16.16 and must be between -8 and 8 */
 int UTL_TableAngle(int dx, int dy)
 {
@@ -20,7 +20,7 @@ int UTL_TableAngle(int dx, int dy)
     return FIXED(angle);
 }
 
-/* 0x439170
+/* 0x49BE8
    A quarter turn back */
 int UTL_AngleMinus64(int angle)
 {
@@ -31,7 +31,7 @@ int UTL_AngleMinus64(int angle)
     return angle;
 }
 
-/* 0x439190
+/* 0x49C14
    The opposite angle */
 int UTL_AngleMinus128(int angle)
 {
@@ -42,7 +42,7 @@ int UTL_AngleMinus128(int angle)
     return angle;
 }
 
-/* 0x4391B0
+/* 0x49C40
    A quarter turn further */
 int UTL_AnglePlus64(int angle)
 {

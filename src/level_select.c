@@ -64,7 +64,7 @@ static int LevelSelectHandlePad(LevelSelectEntry *entries, int nLevels)
     return 0;
 }
 
-/* 0x420300
+/* 0x14720
    Mode 0: hidden level select (iLevelSelectMenu picks the list) */
 void GAME_ModeLevelSelect(void)
 {

@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x40F260
+/* 0x1ADF8
    Speeds the object up and moves it, not faster than gob_maxxVel */
 void GOB_MoveX(GXObject *obj)
 {
@@ -14,7 +14,7 @@ void GOB_MoveX(GXObject *obj)
     obj->gob_xpos += obj->gob_xVel;
 }
 
-/* 0x40F2A0
+/* 0x1AE30
    Speeds the object up and moves it, not faster than gob_maxyVel */
 void GOB_MoveY(GXObject *obj)
 {
@@ -28,7 +28,7 @@ void GOB_MoveY(GXObject *obj)
     obj->gob_ypos += obj->gob_yVel;
 }
 
-/* 0x40F2E0
+/* 0x1AE68
    Calls the init function of the object type: isRemoving 0 = object was made, 1 = object goes away */
 void GOB_ExecInitFunc(GXObject *obj, int isRemoving)
 {

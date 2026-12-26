@@ -118,7 +118,7 @@ static void M1_RunPauseCode(void)
     bPauseScreenExit = 1;
 }
 
-/* 0x41BFC0
+/* 0x44308
    The pause screen, one frame: paw prints, text and cheat codes until the game goes on */
 void M1_PauseScreen(GXObject *player)
 {

@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x4206B0
+/* 0x2AE38
    SND_VoicePlay, but 0 with speech off */
 int SND_VoicePlayIfEnabled(int situation)
 {

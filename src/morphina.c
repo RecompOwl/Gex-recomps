@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x43B3C0
+/* 0x52120
    Morphina, boss of "Spin-N-Puke" (type 258). The placed object (MORPHINA_CONTROLLER) only controls; it adds the
    visible one, pMorphina.
    mor_screenX = x on the screen, mor_remoteKind = kind of the remote at the end */
@@ -54,7 +54,7 @@ void MorphinaInit(Morphina *obj, int bRemoved)
     }
 }
 
-/* 0x43B510
+/* 0x52344
    Smoke when Morphina burns: 10 frames, then gone */
 void MorphinaSmokeDoit(Morphina *smoke)
 {
@@ -68,7 +68,7 @@ void MorphinaSmokeDoit(Morphina *smoke)
     }
 }
 
-/* 0x43B550
+/* 0x523A0
    Burning Morphina */
 void MorphinaBurnDraw(Morphina *obj)
 {
@@ -76,7 +76,7 @@ void MorphinaBurnDraw(Morphina *obj)
     BurningObjDraw((BurningObj *)obj);
 }
 
-/* 0x43B570
+/* 0x523DC
    Smoke, the remote, and the item that shows the password on the map */
 void MorphinaDefeated(Morphina *obj)
 {
@@ -126,7 +126,7 @@ static void MorphinaRaiseSkulls(void)
     bSkullTiltGrows = 0;
 }
 
-/* 0x43B630
+/* 0x524D4
    Runs the script of Morphina and her orders (E_MORORDER). The answer comes in mor_answer */
 void MorphinaDoit(Morphina *obj)
 {
@@ -187,7 +187,7 @@ void MorphinaDoit(Morphina *obj)
     }
 }
 
-/* 0x43B890
+/* 0x52858
    Stays at the same place on the screen; flashes when hit */
 void MorphinaDraw(Morphina *obj)
 {
@@ -206,7 +206,7 @@ void MorphinaDraw(Morphina *obj)
     }
 }
 
-/* 0x43B900
+/* 0x528F4
    Like any script object */
 void MorphinaClid(Morphina *obj, CollideInfo *clid)
 {

@@ -3,7 +3,7 @@
 #define MAX_SCORE 9999999
 #define DIGIT_WIDTH GEX_POS(9)
 
-/* 0x41B750
+/* 0x48168
    Type 214: remembers the object as pHudObject and puts it in front */
 void GOB_InitHud(GXObject *obj, int bRemoved)
 {
@@ -23,7 +23,7 @@ static void HudDrawDigits(GXObject *obj, char *digits, int nDigits, int x)
     }
 }
 
-/* 0x41B770
+/* 0x4819C
    Object type 214 draw: score, flies, lives, health paws, stored power-ups, current breath, clock and points
    of a bonus level. Nothing at debug level 1 and higher */
 void GOB_DrawHud(GXObject *obj)
@@ -172,13 +172,13 @@ void GOB_DrawHud(GXObject *obj)
     }
 }
 
-/* 0x41BCE0
+/* 0x489B8
    Object type 215 init: empty */
 void ScorePopupInit(GXObject *obj, int bRemoved)
 {
 }
 
-/* 0x41BCF0
+/* 0x489C8
    Object type 215 draw: floating score ("250") or lives ("1UP") */
 void ScorePopupDraw(ScorePopup *obj)
 {
@@ -213,7 +213,7 @@ void ScorePopupDraw(ScorePopup *obj)
     }
 }
 
-/* 0x41BDE0
+/* 0x48ADC
    Adds score (or -score lives) and shows it floating at the object */
 void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy)
 {
@@ -242,14 +242,14 @@ void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy)
     iScore += score;
 }
 
-/* 0x41BE80
+/* 0x48BB8
    Adds the object type's own points (gdat_points) */
 void GOB_AddObjectScore(GXObject *obj, int dx, int dy)
 {
     GOB_AddScorePopup(obj, aObjectTypeTable[obj->gob_type].gdat_points, dx, dy);
 }
 
-/* 0x41BEB0
+/* 0x441B4
    Pause screen: the paw trail starts again at a random edge, walking into the screen */
 void M1_PawTrailRespawn(void)
 {

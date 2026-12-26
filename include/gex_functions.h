@@ -45,7 +45,6 @@ void M1_DrawBackground(void);
 void M1_StopLevelMusic(int bForce);
 void OBI_SetIntroDistance(int distance);
 void M1_ResetCameraAndPlayerState(M1Level *lev);
-void M1_HandleCheatCodes(void);
 int M1_PlayLevel(M1Level *levDataPtr);
 void M1_RotateAndScalePicture(int centreX, int centreY, int angle, int xScale, int yScale);
 void M1_ExitLevel(M1Level *lev);
@@ -900,7 +899,6 @@ void ScriptPathObjDoit(GXObject *obj);
 void ScriptObjDraw(GXObject *obj);
 
 /* portal.c */
-void PortalDraw(PortalDoor *obj);
 void DrawPulsingRed(GXObject *obj);
 
 /* platform.c */
@@ -1168,7 +1166,6 @@ void UTL_MoveCelList(int dx, int dy);
 
 /* gfx.c */
 void GFX_OpenGraphics(void);
-ushort *GFX_GetBackScreen(void);
 const uint *GFX_GetPicture(void);
 void GFX_SetScreenColours(const uint *colours, bool bBoth);
 void GFX_UpdateWindow(void);

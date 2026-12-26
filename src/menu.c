@@ -36,7 +36,7 @@ void MNU_RestorePadMap(void)
     }
 }
 
-/* 0x40BA50
+/* 0x57B70
    Object type 109 init: menu zoom transition, starts with a small picture */
 void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved)
 {
@@ -54,13 +54,13 @@ void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved)
     obj->mz_bLastPart = 0;
 }
 
-/* 0x40BAA0
+/* 0x57C3C
    Empty: the draw function does everything */
 void MnuZoomTransitionDoit(MnuZoom *obj)
 {
 }
 
-/* 0x40BAB0
+/* 0x57C4C
    Object type 109 draw: size grows up to the width of the screen, scale = screen width / size (5x down to 1x);
    in mode ZOOM_ENDS_MENU it then ends the game mode */
 void MnuZoomTransitionDraw(MnuZoom *obj)
@@ -102,7 +102,7 @@ void MnuZoomTransitionDraw(MnuZoom *obj)
     }
 }
 
-/* 0x40BC50
+/* 0x582AC
    Moves the colour cycle of the selected menu text on */
 void MNU_AdvanceTextColor(int amount)
 {
@@ -112,7 +112,7 @@ void MNU_AdvanceTextColor(int amount)
     }
 }
 
-/* 0x40BC70
+/* 0x582E8
    Draws a string with an object whose frames are glyphs (frame = char - ' '), with the scale of MIF_SCALE_MASK. fontId:
    FONT_*. wavePhase -1 = no wave */
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text,
@@ -203,7 +203,7 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     obj->gob_currentFrameIndex = savedFrame;
 }
 
-/* 0x40C110
+/* 0x58FFC
    First active object with this type and gob_work0; 0 if none */
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id)
 {
@@ -237,7 +237,7 @@ MenuItem *MNU_FindItem(int id)
     return item;
 }
 
-/* 0x40C1A0
+/* 0x5A034
    Works on a text of the title menu (E_MENUCOMMAND) */
 int MNU_TextCommand(int id, uint uCommands)
 {
@@ -265,7 +265,7 @@ int MNU_TextCommand(int id, uint uCommands)
     return 0;
 }
 
-/* 0x40C210
+/* 0x5A0D4
    Type 123 init: one line of a menu */
 void MenuItemInit(MenuItem *item, int bRemoved)
 {
@@ -298,13 +298,13 @@ void MenuItemInit(MenuItem *item, int bRemoved)
     }
 }
 
-/* 0x40C330
+/* 0x5A23C
    Object type 123 doit: empty */
 void MenuItemDoit(GXObject *obj)
 {
 }
 
-/* 0x40C340
+/* 0x5A24C
    Type 123 draw: one line of a menu with its value */
 void MNU_DrawTextObject(MenuItem *obj)
 {

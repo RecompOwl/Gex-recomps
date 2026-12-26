@@ -11,7 +11,7 @@ static void CAM_SetWindow(int *window, int start, int end)
     window[1] = end;
 }
 
-/* 0x40FE00
+/* 0x28D9C
    Object type 206 init: camera barrier. Saves the object offset from the camera and snaps the camera once
    (CAM_ApplyStop with snap) */
 void CamStopInit(CamStop *obj, int bRemoved)
@@ -24,7 +24,7 @@ void CamStopInit(CamStop *obj, int bRemoved)
     CAM_ApplyStop(obj, GEX_POS(320), 1);
 }
 
-/* 0x40FE80
+/* 0x28914
    Camera barrier. When the object is on the screen at the edge cst_side and the camera moves past it, the camera is held so that the object stays at the edge. snap = at once. Saves the result in cst_screenX/Y and cst_cameraX/Y */
 void CAM_ApplyStop(CamStop *obj, int unused, int snap)
 {
@@ -85,7 +85,7 @@ void CAM_ApplyStop(CamStop *obj, int unused, int snap)
     obj->cst_cameraY = iCameraY;
 }
 
-/* 0x4101D0
+/* 0x28E14
    Object type 206 doit: CAM_ApplyStop while the object is active */
 void CamStopDoit(GXObject *obj)
 {
@@ -94,7 +94,7 @@ void CamStopDoit(GXObject *obj)
     }
 }
 
-/* 0x410200
+/* 0x28E50
    Type 239 doit: while on the screen, sets the speed of the autoscroll camera */
 void AutoscrollTriggerDoit(AutoscrollTrigger *obj)
 {
@@ -109,7 +109,7 @@ void AutoscrollTriggerDoit(AutoscrollTrigger *obj)
     }
 }
 
-/* 0x410250
+/* 0x28EC0
    Takes back the shake: camera = position without shake */
 int CAM_ApplyBufferedPosition(void)
 {
@@ -312,7 +312,7 @@ static int CAM_LimitStep(int distance, int maxStep)
     return distance;
 }
 
-/* 0x410280
+/* 0x28F18
    Moves the camera after Gex. Gex may move freely in a window on the screen (aCamWindowX and the y window);
    the window depends on where he looks, on the camera mode and on up/down */
 void CAM_FollowPlayer(void)
@@ -370,7 +370,7 @@ void CAM_FollowPlayer(void)
     iCameraDeltaY = iCameraY - iPrevCameraY;
 }
 
-/* 0x410C60
+/* 0x29FC4
    Adds the shake and keeps the camera inside the map. The position without shake is kept in iBufferedCameraX/Y */
 void CAM_Clamp(void)
 {
@@ -381,7 +381,7 @@ void CAM_Clamp(void)
     CAM_StayInMap();
 }
 
-/* 0x410D10
+/* 0x2A0F8
    Side crawl camera window from flags (E_CAMSIDEWINDOW) */
 void CAM_SetSideCrawlWindow(uint flags)
 {
@@ -405,7 +405,7 @@ void CAM_SetSideCrawlWindow(uint flags)
     }
 }
 
-/* 0x410DC0
+/* 0x2A274
    PlayerDoit: sets the camera speeds, offsets, mode and windows for the current player state */
 void CAM_SetupForPlayerState(GXPlayer *player)
 {

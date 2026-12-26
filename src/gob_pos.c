@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x431730
+/* 0x260B4
    Child object: position from relative to the parent to the world */
 void GOB_MakePosAbsolute(GXObject *obj)
 {
@@ -12,7 +12,7 @@ void GOB_MakePosAbsolute(GXObject *obj)
     }
 }
 
-/* 0x4317B0
+/* 0x26124
    Child object: position from the world to relative to the parent */
 void GOB_MakePosRelative(GXObject *obj)
 {
@@ -25,7 +25,7 @@ void GOB_MakePosRelative(GXObject *obj)
     }
 }
 
-/* 0x4317E0
+/* 0x26168
    GOB_MakePosRelative for the object, its children and siblings */
 void GOB_MakeTreePosRelative(GXObject *obj)
 {

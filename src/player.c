@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x415BB0
+/* 0x3DC38
    Leaves the level: to the map of its world, from a bonus level back to the level before */
 void M1_ReturnToMap(void)
 {
@@ -69,12 +69,9 @@ static void PlayerRunState(GXPlayer *player)
     }
 }
 
-/* 0x415C10
+/* 0x3DD30
    Player state machine: clears per-frame guards, starts level exits (iScriptExit*), tube suction, then
-   begin[gob_newState] or doit[gob_state]; autoscroll kills, water voice, puffs, map bounds
-   [OFFICIAL_ALPHA] name verified against alpha 0x304f8 (also a retail tracer name)
-   3DO alpha (gex_alpha) address: 0x304F8
-   3DO retail (LaunchMe) address: 0x3DD30 */
+   begin[gob_newState] or doit[gob_state]; autoscroll kills, water voice, puffs, map bounds */
 void PlayerDoit2(GXPlayer *player)
 {
     int scriptExitType;
@@ -129,7 +126,7 @@ void PlayerDoit2(GXPlayer *player)
     }
 }
 
-/* 0x415E80
+/* 0x3E390
    Once a tick: activates a waiting power-up, runs the state functions (PlayerDoit2, twice with the speed
    power-up), then puts the attack hitboxes on the hot spots of the current picture */
 void PlayerDoit(GXObject *obj)
@@ -403,14 +400,12 @@ static void PlayerDrawBreath(GXObject *playerObj)
     playerObj->gob_pixc = origPixc;
 }
 
-/* 0x416320
+/* 0x3EA74
    Draws Gex with everything around him. Order: activation sphere (back half), invincibility swirl (behind),
    Gex in breath colours, jump sparkles, ghosts of the speed power-up, Gex, invincibility swirl (front),
    activation sphere (front half).
    Also switches the eaten power-up on and counts the time of speed and invincibility down, so both stand still
-   while Gex is not drawn
-   [OFFICIAL_RETAIL] retail tracer name; called by PlayerDraw in both builds
-   3DO retail (LaunchMe) address: 0x3EA74 */
+   while Gex is not drawn */
 void PlayerDisplay(GXObject *playerObj)
 {
     Particle *sparkle;
@@ -791,12 +786,9 @@ static void PlayerAddBubbles(GXObject *obj)
     }
 }
 
-/* 0x417500
+/* 0x40190
    Draw function of Gex: plays the waiting sound, draws him (with zoom if needed), counts the hurt freeze and
-   draws the breath sparkles
-   [OFFICIAL_ALPHA] object-type table: PC 0x45ca50[2] == alpha 0x590e4[2]
-   3DO alpha (gex_alpha) address: 0x30BDC
-   3DO retail (LaunchMe) address: 0x40190 */
+   draws the breath sparkles */
 void PlayerDraw(GXObject *obj)
 {
     int savedX;
@@ -839,7 +831,7 @@ void PlayerDraw(GXObject *obj)
     }
 }
 
-/* 0x417780
+/* 0x40504
    Init function of the player object (object type 1), run when Gex is placed in a level.
    Clears the per-life player state, then adopts obj as pPlayer and creates its four hitbox helper objects.
    A second Gex in the same level is reported and removed. */
@@ -896,7 +888,7 @@ void PlayerInit(GXObject *obj, int bRemoved)
     GOB_RemoveMapObject(obj);
 }
 
-/* 0x417920
+/* 0x4083C
    Unused collision handler for the hitbox helpers: their target becomes pEatenObject when edible */
 void HitboxClid(GXObject *hitbox, CollideInfo *clid)
 {
@@ -906,13 +898,13 @@ void HitboxClid(GXObject *hitbox, CollideInfo *clid)
     }
 }
 
-/* 0x417960
+/* 0x4089C
    Object type 303: empty */
 void AltHitboxClid(GXObject *obj, CollideInfo *clid)
 {
 }
 
-/* 0x417970
+/* 0x408AC
    Player collision handler (object type 1): the mouth hitbox (type 3) catches edible objects (OB_EDIBLE); in
    BounceFall the body landing on top of a solid object bounces off it (TailBounce) */
 void PlayerClid(GXPlayer *player, CollideInfo *clid)
@@ -1007,7 +999,7 @@ void PlayerClid(GXPlayer *player, CollideInfo *clid)
     }
 }
 
-/* 0x417B70
+/* 0x40B94
    Gex is hit: loses the power-up, else one health point, at the last one PlayerKill. Nothing while he flashes
    or is invincible. In a bonus level: thrown out */
 void PlayerTakeHit(void)
@@ -1046,7 +1038,7 @@ void PlayerTakeHit(void)
     }
 }
 
-/* 0x417CA0
+/* 0x40D5C
    Gex dies: freeze, voice, loses power-ups and the remotes he carries, then the death state */
 void PlayerKill(void)
 {
@@ -1086,7 +1078,7 @@ void PlayerKill(void)
     }
 }
 
-/* 0x417D90
+/* 0x41294
    Checks the pause button; also draws Gex last for states with flag 8 (in front of everything) */
 void M1_CheckPauseAndDrawPlayer(void)
 {
@@ -1106,7 +1098,7 @@ void M1_CheckPauseAndDrawPlayer(void)
     }
 }
 
-/* 0x417E70
+/* 0x413E0
    Fresh-life reset (PlayerInitData, M1_ResetCameraAndPlayerState): 3 health points in 3 paw containers,
    Clears script array 74, held remotes, stored and active power-ups. */
 void PlayerResetHealth(void)
@@ -1131,7 +1123,7 @@ void PlayerResetHealth(void)
     PlayerClearActivePowerUps(NULL);
 }
 
-/* 0x417EE0
+/* 0x414B0
    New game: 3 lives, no flies, no checkpoints, full health.
    BUG: the score of the last game stays */
 void PlayerInitData(void)

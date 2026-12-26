@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x41FCB0
+/* 0x1CFD8
    Requests part of the world directory with Gex idle animations */
 void GOB_StartLoadIdleAnims(int part)
 {
@@ -11,7 +11,7 @@ void GOB_StartLoadIdleAnims(int part)
     }
 }
 
-/* 0x41FD00
+/* 0x1D064
    Finishes GOB_StartLoadIdleAnims; 0 while still loading */
 int GOB_PollIdleAnimsLoad(void)
 {
@@ -27,7 +27,7 @@ int GOB_PollIdleAnimsLoad(void)
     return 1;
 }
 
-/* 0x41FD70
+/* 0x1D120
    Frees the idle animations */
 void GOB_FreeIdleAnims(void)
 {
@@ -39,7 +39,7 @@ void GOB_FreeIdleAnims(void)
     }
 }
 
-/* 0x41FDB0
+/* 0x1D178
    Switches to another set of idle animations; nothing if already loaded */
 void GOB_LoadIdleAnims(int part)
 {

@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x409970
+/* 0x00660
    Starts the next picture: with the background colour, TV static or, during the pause, with the picture of the game */
 void M1_DrawBackground(void)
 {
@@ -14,7 +14,7 @@ void M1_DrawBackground(void)
     GFX_DrawBackground(uBackgroundColor);
 }
 
-/* 0x4099B0
+/* 0x006CC
    Stops the music unless iCurrentLevel uses the same track and LVF_KEEP_MUSIC keeps it. bForce: always stop */
 void M1_StopLevelMusic(int bForce)
 {
@@ -27,7 +27,7 @@ void M1_StopLevelMusic(int bForce)
     }
 }
 
-/* 0x409A00
+/* 0x00768
    Sets the distance at which placed objects are created, in all object lists */
 void OBI_SetIntroDistance(int distance)
 {
@@ -38,7 +38,7 @@ void OBI_SetIntroDistance(int distance)
     }
 }
 
-/* 0x409A30
+/* 0x007AC
    Start of a level: resets everything scripts can change, then sets camera, object lists and Gex to the start
    or the last checkpoint */
 void M1_ResetCameraAndPlayerState(M1Level *lev)
@@ -276,7 +276,7 @@ static void M1_DrawObjectsAndTiles(void)
     M1_DrawLayers(8, LAYER_FRONT);
 }
 
-/* 0x40A010
+/* 0x0108C
    Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
 int M1_PlayLevel(M1Level *levDataPtr)
 {
@@ -377,7 +377,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
     return bQuitGame == 0 && (bInLevelSequence != 0 || iPlayingLevel == iCurrentLevel) && iGameMode == iLevelStartGameMode;
 }
 
-/* 0x40A660
+/* 0x04864
    After the main loop of a level: waits for open loads, frees the idle animations and picks the next level */
 void M1_ExitLevel(M1Level *lev)
 {
@@ -465,7 +465,7 @@ void M1_ExitLevel(M1Level *lev)
     }
 }
 
-/* 0x40A8C0
+/* 0x04C50
    Opens the directory of iCurrentLevel and that of its world in the bigfile. Some levels of the list were never made and
    have no directory. The original crashes, here the title comes instead */
 void M1_OpenLevelDirectories(void)
@@ -491,7 +491,7 @@ void M1_OpenLevelDirectories(void)
     }
 }
 
-/* 0x40A940
+/* 0x04D0C
    Closes both level directories */
 void M1_CloseLevelDirectories(void)
 {
@@ -505,7 +505,7 @@ void M1_CloseLevelDirectories(void)
     }
 }
 
-/* 0x40A990
+/* 0x04D74
    Starts loading iCurrentLevel if no level is loaded; returns at once */
 void M1_BeginLoadingLevel(void)
 {
@@ -520,7 +520,7 @@ void M1_BeginLoadingLevel(void)
     }
 }
 
-/* 0x40AA10
+/* 0x04E18
    Waits until the level is loaded, then fixes its pointers */
 void M1_FinishLoadingLevel(void)
 {
@@ -535,7 +535,7 @@ void M1_FinishLoadingLevel(void)
     }
 }
 
-/* 0x40AA60
+/* 0x04E80
    Frees the loaded level and everything that belongs to it */
 void M1_EndOfLevel(void)
 {
@@ -551,7 +551,7 @@ void M1_EndOfLevel(void)
     M1_CloseLevelDirectories();
 }
 
-/* 0x40AB00
+/* 0x04F4C
    Plays the level in pLevelBuffer from set-up to exit */
 void M1_RunLevel(void)
 {
@@ -565,7 +565,7 @@ void M1_RunLevel(void)
     M1_ExitLevel(pLevelBuffer);
 }
 
-/* 0x40AB60
+/* 0x04FAC
    Mode GM_PLAY_LEVEL: loads iCurrentLevel if needed, plays it and unloads it */
 void GAME_ModePlayLevel(void)
 {
@@ -581,7 +581,7 @@ void GAME_ModePlayLevel(void)
     }
 }
 
-/* 0x40ABD0
+/* 0x05024
    Mode GM_LOAD_SCENE: loads iCurrentLevel while its load scene plays; GM_PLAY_LEVEL then starts the level */
 void GAME_ModeLoadScene(void)
 {
@@ -634,7 +634,7 @@ static bool M1_IsPlanetXFinished(void)
     return true;
 }
 
-/* 0x40AD40
+/* 0x051D4
    After the end of the game: the gallery (abLevelSequence) if all levels of Planet X are done, otherwise the credits. While a
    screen of the gallery is shown, the next one is loaded */
 void M1_PlayLevelSequence(void)

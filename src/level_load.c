@@ -1,9 +1,7 @@
 #include "gex.h"
 
-/* 0x41EBE0
-   Starts loading a level and returns; call M1_LevelLoadStep until it returns 1, then M1_RelocateLevel
-   [OFFICIAL_ALPHA] name verified against alpha 0x8ff4
-   3DO alpha (gex_alpha) address: 0x08FF4 */
+/* 0x0A640
+   Starts loading a level and returns; call M1_LevelLoadStep until it returns 1, then M1_RelocateLevel */
 void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
 {
     /* Clear *lev */
@@ -16,7 +14,7 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
     DEBUG_Printf("Load Map\n");
 }
 
-/* 0x41ECD0
+/* 0x0A6E0
    One step of loading a level; call until it returns 1. Each step finishes one thing and starts the next one
    (E_LOADSTEP) */
 int M1_LevelLoadStep(M1Level *lev)
@@ -386,7 +384,7 @@ static void M1_ConvertObjects(LevelPart *part, RM_Map *map, uint pos)
     }
 }
 
-/* 0x41F2D0
+/* 0x0ACC8
    Makes the structures of a loaded map: screens, object lists, contours, blocks, tiles, animations, object graphics */
 void M1_RelocateLevel(M1Level *lev)
 {
@@ -446,10 +444,8 @@ GXObjecTableEntry *M1_GetObjectEntry(int number)
     return &pObjectMap->rmp_objects[number - 1];
 }
 
-/* 0x41F6F0
-   Frees the memory blocks of the level
-   [OFFICIAL_ALPHA] alpha 0x9820 = BLOC_FreeBlocks(+CDIO_CloseDirectory); same call slot in end-of-level code
-   3DO alpha (gex_alpha) address: 0x09820 */
+/* 0x0B48C
+   Frees the memory blocks of the level */
 void M1_UnloadLevel(M1Level *lev)
 {
     SND_FreeSfx();
@@ -457,10 +453,8 @@ void M1_UnloadLevel(M1Level *lev)
     lev->lvl_part = NULL;
 }
 
-/* 0x41F710
-   Animated map blocks: copies the next block of each animation over the block in the map
-   [OFFICIAL_ALPHA] evidence: call order in M1_PlayLevel and module order after M1_UnloadLevel
-   3DO alpha (gex_alpha) address: 0x09868 */
+/* 0x0B4B8
+   Animated map blocks: copies the next block of each animation over the block in the map */
 void M1_ProcessBlockAnims(M1Level *lev)
 {
     M1BlockAnim *anim;
@@ -481,10 +475,8 @@ void M1_ProcessBlockAnims(M1Level *lev)
     }
 }
 
-/* 0x41F7A0
-   Animated tiles: gives the tile the picture and palette of the next frame
-   [OFFICIAL_ALPHA] evidence: call order in M1_PlayLevel and module order after M1_UnloadLevel
-   3DO alpha (gex_alpha) address: 0x09948 */
+/* 0x0B574
+   Animated tiles: gives the tile the picture and palette of the next frame */
 void M1_ProcessTileAnims(M1Level *lev)
 {
     M1TileAnim *anim;

@@ -6,7 +6,7 @@ static void ScriptObjSetEvent(GXObject *obj, E_OB event)
     obj->gob_flags = (obj->gob_flags & ~OB_EVENTMASK) | event;
 }
 
-/* 0x437F40
+/* 0x1B844
    Moves a script object by dx: ground, conveyors, walls (TIL_OBJ_SOLID). Sets the hit events in gob_flags */
 void ScriptObjStepX(GXObject *obj, int dx)
 {
@@ -223,7 +223,7 @@ static void ScriptObjTestY(GXObject *obj, int dy)
     }
 }
 
-/* 0x438470
+/* 0x1BF1C
    Moves a script object by dy: landing, ceilings, ends of walls. Sets the hit events in gob_flags */
 void ScriptObjStepY(GXObject *obj, int dy)
 {
@@ -248,21 +248,21 @@ void ScriptObjStepY(GXObject *obj, int dy)
     }
 }
 
-/* 0x438980
+/* 0x1C564
    Always 0: this event comes from ScriptObjClid */
 int SCRIPT_EventGxHit(GXObject *obj)
 {
     return 0;
 }
 
-/* 0x438990
+/* 0x1C580
    Always 0: this event comes from ScriptObjClid */
 int SCRIPT_EventHitGx(GXObject *obj)
 {
     return 0;
 }
 
-/* 0x4389A0
+/* 0x1C59C
    Always 0: this event comes from ScriptObjClid */
 int SCRIPT_EventHitPlat(GXObject *obj)
 {
@@ -296,140 +296,140 @@ static int ScriptObjTakeEvent(GXObject *obj, E_OB2 event, char *name)
     return 1;
 }
 
-/* 0x4389B0
+/* 0x1C5B8
    Script event: 1 when the object touched a wall on its right */
 int SCRIPT_EventHitRight(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_HITRIGHT, "event_hitright\n");
 }
 
-/* 0x438A00
+/* 0x1C640
    Script event: 1 when the object touched a wall on its left */
 int SCRIPT_EventHitLeft(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_HITLEFT, "event_hitleft\n");
 }
 
-/* 0x438A50
+/* 0x1C6B0
    Script event: 1 when the object landed on the ground */
 int SCRIPT_EventHitGround(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_HITGROUND, "event_hitground\n");
 }
 
-/* 0x438AA0
+/* 0x1C724
    Script event: 1 when the object came to a slope going up */
 int SCRIPT_EventHit45Up(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_HIT45UP, "event_hit45up\n");
 }
 
-/* 0x438AF0
+/* 0x1C794
    Script event: 1 when the object came to a slope going down */
 int SCRIPT_EventHit45Down(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_HIT45DOWN, "event_hit45down\n");
 }
 
-/* 0x438B40
+/* 0x1C808
    Script event: 1 when the object reached a ledge on the right */
 int SCRIPT_EventLedgeRight(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_LEDGERIGHT, "event_ledgeright\n");
 }
 
-/* 0x438B90
+/* 0x1C87C
    Script event: 1 when the object reached a ledge on the left */
 int SCRIPT_EventLedgeLeft(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_LEDGELEFT, "event_ledgeleft\n");
 }
 
-/* 0x438BE0
+/* 0x1C8F0
    Script event: 1 when the ground ahead goes down on the right (TIL_SLOPE_UP_L) */
 int SCRIPT_Event45Right(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_45RIGHT, "event_45right\n");
 }
 
-/* 0x438C30
+/* 0x1C960
    Script event: 1 when the ground ahead goes down on the left (TIL_SLOPE_UP_R) */
 int SCRIPT_Event45Left(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_45LEFT, "event_45left\n");
 }
 
-/* 0x438C80
+/* 0x1C9D0
    Script event: 1 when the object was called by another script */
 int SCRIPT_EventPCall(GXObject *obj)
 {
     return (obj->gob_flags & OB_EVENT_PCALL) != 0 ? ScriptObjReportEvent(obj, "event_pCall\n") : 0;
 }
 
-/* 0x438CD0
+/* 0x1CA44
    Script event: 1 when the object touched the ceiling */
 int SCRIPT_EventHitCeiling(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENTMASK, "event_hitCeiling\n");
 }
 
-/* 0x438D20
+/* 0x1CAB8
    Script event: 1 when the object is at the upper end of a wall */
 int SCRIPT_EventTopWall(GXObject *obj)
 {
     return ScriptObjHasHitEvent(obj, OB_EVENT_TOPWALL, "event_topWall\n");
 }
 
-/* 0x438D70
+/* 0x1CB28
    Script event: 1 when the object was hit by something Gex spat */
 int SCRIPT_EventGotSpit(GXObject *obj)
 {
     return (obj->gob_flags2 & OB2_EVENT_SPIT) != 0 ? ScriptObjReportEvent(obj, "event_gotSpit\n") : 0;
 }
 
-/* 0x438DC0
+/* 0x1CB98
    Script event: 1 when the object reached the end of its path */
 int SCRIPT_EventEndPath(GXObject *obj)
 {
     return ScriptObjTakeEvent(obj, OB2_EVENT_ENDPATH, "event_endPath\n");
 }
 
-/* 0x438E20
+/* 0x1CC14
    Always 0: this event comes from ScriptObjClid */
 int SCRIPT_EventWhacked(GXObject *obj)
 {
     return 0;
 }
 
-/* 0x438E30
+/* 0x1CC30
    Always 0: this event comes from ScriptObjClid */
 int SCRIPT_EventHitMonster(GXObject *obj)
 {
     return 0;
 }
 
-/* 0x438E40
+/* 0x1CC4C
    Script event: 1 when the object landed on the contour of an object */
 int SCRIPT_EventHitContour(GXObject *obj)
 {
     return ScriptObjTakeEvent(obj, OB2_EVENT_HITCONTOUR, "event_hitContour\n");
 }
 
-/* 0x438EA0
+/* 0x1CCCC
    Script event: 1 when the contour under it is gone */
 int SCRIPT_EventContourGone(GXObject *obj)
 {
     return ScriptObjTakeEvent(obj, OB2_EVENT_CONTOURGONE, "event_contourGone\n");
 }
 
-/* 0x438F00
+/* 0x1CD4C
    Script event: 1 when the object was hit by fire breath */
 int SCRIPT_EventFlamed(GXObject *obj)
 {
     return ScriptObjTakeEvent(obj, OB2_EVENT_FLAMED, "event_flamed\n");
 }
 
-/* 0x438F60
+/* 0x1CDC8
    Script event: 1 when any direction, tail, jump or tongue is held */
 int SCRIPT_EventButtonPressed(GXObject *obj)
 {
@@ -441,21 +441,21 @@ int SCRIPT_EventButtonPressed(GXObject *obj)
     return ScriptObjReportEvent(obj, "event_buttonpressed\n");
 }
 
-/* 0x438FE0
+/* 0x1CEC8
    Script event: 1 when no voice line is playing */
 int SCRIPT_EventVoiceFinished(GXObject *obj)
 {
     return SND_VoiceIsIdle() != 0 ? ScriptObjReportEvent(obj, "event_voicefinished\n") : 0;
 }
 
-/* 0x439020
+/* 0x1CF3C
    Script event: 1 when a wall near it broke */
 int SCRIPT_EventWallBreak(GXObject *obj)
 {
     return ScriptObjTakeEvent(obj, OB2_EVENT_WALLBREAK, "event_wallBreak\n");
 }
 
-/* 0x439080
+/* 0x1CFBC
    Event 26 REMOVED: always 0, ScriptObjInit runs this event itself */
 int SCRIPT_EventRemoved(GXObject *obj)
 {
@@ -475,7 +475,7 @@ static int ScriptObjGetSpeed(int vel, int accl, int maxVel)
     return vel;
 }
 
-/* 0x439090
+/* 0x57940
    Velocity += acceleration, limited to gob_maxxVel, then ScriptObjStepX */
 void ScriptObjMoveX(GXObject *obj)
 {
@@ -483,7 +483,7 @@ void ScriptObjMoveX(GXObject *obj)
     ScriptObjStepX(obj, obj->gob_xVel);
 }
 
-/* 0x4390D0
+/* 0x5797C
    Velocity += acceleration, limited to gob_maxyVel, then ScriptObjStepY */
 void ScriptObjMoveY(GXObject *obj)
 {

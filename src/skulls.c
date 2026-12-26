@@ -1,6 +1,6 @@
 #include "gex.h"
 
-/* 0x43B920
+/* 0x52920
    Heap of skulls that rolls under Gex (type 259). The placed object (WHEEL_CONTROLLER) only controls; it adds
    the visible one, pSkullWheel */
 void SkullWheelInit(SkullWheel *obj, int bRemoved)
@@ -55,7 +55,7 @@ static void SkullWheelAnimate(void)
     }
 }
 
-/* 0x43B9E0
+/* 0x52A58
    Speed of the wheel = speed of the camera. It turns back at camera x = 320 and 1600 */
 void SkullWheelDoit(SkullWheel *obj)
 {
@@ -90,7 +90,7 @@ void SkullWheelDoit(SkullWheel *obj)
     iParallaxX += iWheelSpin;
 }
 
-/* 0x43BB70
+/* 0x52D34
    The wheel stays at the middle of the screen */
 void SkullWheelDraw(SkullWheel *obj)
 {
@@ -99,7 +99,7 @@ void SkullWheelDraw(SkullWheel *obj)
     GOB_DisplayObject((GXObject *)obj);
 }
 
-/* 0x43BBA0
+/* 0x52D80
    Skulls around Morphina (type 261). The placed object (SKULL_CONTROLLER) adds them.
    skl_angle = angle 0-255 (0-127 in front of her), skl_oldAngle = angle one tick before */
 void CyanSkullInit(CyanSkull *obj, int bRemoved)
@@ -286,7 +286,7 @@ static void SkullsStartShooting(int error)
     iSkullRadiusAccl = GEX_POS(0.25);
 }
 
-/* 0x43BC80
+/* 0x52EB4
    Moves all skulls: rise, circle and tilt, fly outwards, fall. Also sorts them in front of and behind Morphina */
 void CyanSkullDoit(CyanSkull *obj)
 {
@@ -334,7 +334,7 @@ void CyanSkullDoit(CyanSkull *obj)
     }
 }
 
-/* 0x43C490
+/* 0x53B78
    Place and size of a skull on the tilted circle */
 void CyanSkullDraw(CyanSkull *obj)
 {
@@ -382,7 +382,7 @@ void CyanSkullDraw(CyanSkull *obj)
     }
 }
 
-/* 0x43CBD0
+/* 0x54D4C
    Only the skulls in front hurt Gex; a hit makes one vanish until the next round */
 void CyanSkullClid(CyanSkull *obj, CollideInfo *clid)
 {

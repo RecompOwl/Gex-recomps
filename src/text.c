@@ -11,8 +11,7 @@
 #define GLYPH_CEL 20
 
 /* 0x6E78C
-   Loads a font
-   [OFFICIAL_ALPHA] name verified against alpha 0x50224 (also a retail tracer name) */
+   Loads a font */
 void TXT_LoadFont(FONTType *font, int fileNo)
 {
     FontGlyph *glyph;
@@ -64,8 +63,7 @@ static FontGlyph *TXT_GetGlyph(char character)
 }
 
 /* 0x6E884
-   Draws str at (iTxtDrawX, iTxtDrawY). pixc 0 = that of the letters
-   [OFFICIAL_ALPHA] name verified against alpha 0x5031c (also a retail tracer name) */
+   Draws str at (iTxtDrawX, iTxtDrawY). pixc 0 = that of the letters */
 void TXT_DrawPrint(const char *str, uint pixc)
 {
     FontGlyph *glyph;
@@ -87,8 +85,7 @@ void TXT_DrawPrint(const char *str, uint pixc)
 }
 
 /* 0x6EA28
-   Draws a text at a position in 16.16 pixels
-   [OFFICIAL_ALPHA] name verified against alpha 0x504c0 (also a retail tracer name) */
+   Draws a text at a position in 16.16 pixels */
 void TXT_DrawPrintP(int x, int y, const char *txt, uint pixc)
 {
     iTxtDrawX = x;
@@ -97,8 +94,7 @@ void TXT_DrawPrintP(int x, int y, const char *txt, uint pixc)
 }
 
 /* 0x6EAE8
-   Printf at a position in 16.16 pixels, at most 99 characters
-   [OFFICIAL_ALPHA] name verified against alpha 0x50580 (also a retail tracer name) */
+   Printf at a position in 16.16 pixels, at most 99 characters */
 void TXT_DrawPrintFP(int x, int y, const char *txt, ...)
 {
     va_list args;
@@ -111,8 +107,7 @@ void TXT_DrawPrintFP(int x, int y, const char *txt, ...)
 }
 
 /* 0x6EB4C
-   Width of a text in 16.16 pixels
-   [OFFICIAL_ALPHA] name verified against alpha 0x505e4 (also a retail tracer name) */
+   Width of a text in 16.16 pixels */
 int TXT_PixelLength(const char *text)
 {
     FontGlyph *glyph;

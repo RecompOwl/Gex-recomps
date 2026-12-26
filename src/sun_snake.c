@@ -1,13 +1,13 @@
 #include "gex.h"
 
-/* 0x4391D0
+/* 0x49C6C
    Half a sine wave: 0 at from and to, 1.0 in the middle. Height of the snake above the wall */
 int SunSnakeGetArc(int from, int to, int pos)
 {
     return UTL_Sin((pos - from) * DEGREES(180) / (to - from));
 }
 
-/* 0x439390
+/* 0x4A1E8
    Two different random holes that are on the screen; -1 when fewer than two are visible */
 void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
 {
@@ -43,7 +43,7 @@ void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY)
     *toY = aSunSnakeVisibleHoles[to].y;
 }
 
-/* 0x439460
+/* 0x4A36C
    Flies and animates, gone after 5 frames */
 void SunSnakeDebrisDoit(GXObject *debris)
 {
@@ -66,7 +66,7 @@ static int SunSnakeRandomOffset(int n)
     return sign * UTL_ReallyRandom(n);
 }
 
-/* 0x4394B0
+/* 0x4A3F0
    A splinter at a random place near obj */
 void SunSnakeAddDebris(SunSnake *obj)
 {
@@ -87,7 +87,7 @@ void SunSnakeAddDebris(SunSnake *obj)
     }
 }
 
-/* 0x4395B0
+/* 0x4A514
    All parts of the snake to one point, clears their history */
 void SunSnakeResetParts(int x, int y)
 {
@@ -113,7 +113,7 @@ void SunSnakeResetParts(int x, int y)
     }
 }
 
-/* 0x439640
+/* 0x4A630
    History of one part. The head flies; each other part does what the part before it did 2 ticks earlier */
 void SunSnakeUpdatePart(SunSnake *part)
 {
@@ -159,7 +159,7 @@ void SunSnakeUpdatePart(SunSnake *part)
     }
 }
 
-/* 0x4397C0
+/* 0x4A87C
    Starts a dive */
 void SunSnakeStartDive(void)
 {
@@ -268,7 +268,7 @@ static void SunSnakeFlapWings(SunSnake *wings)
     }
 }
 
-/* 0x4397F0
+/* 0x4A8C8
    One tick of a jump from hole to hole, or of the last fall. 1 = the tail has arrived */
 int SunSnakeUpdate(void)
 {
@@ -330,7 +330,7 @@ int SunSnakeUpdate(void)
     return 0;
 }
 
-/* 0x43A160
+/* 0x4BFE0
    Shadow of the snake: every part again, moved to the lower right and larger with the height above the wall */
 void SunSnakeShadowDraw(GXObject *obj)
 {
@@ -354,7 +354,7 @@ void SunSnakeShadowDraw(GXObject *obj)
     }
 }
 
-/* 0x43A1F0
+/* 0x4C0B0
    Holds the camera at the wall and lets Gex talk now and then */
 void SunSnakeCameraDoit(GXObject *obj)
 {
@@ -369,7 +369,7 @@ void SunSnakeCameraDoit(GXObject *obj)
     iCameraXFloored = GEX_POS(32);
 }
 
-/* 0x43A240
+/* 0x4C140
    Sun Snake (type 315). The placed object with snk_role = SNAKE_CONTROLLER only controls; it adds the parts, the
    shadow and the camera object */
 void SunSnakeInit(SunSnake *obj, int bRemoved)
@@ -443,7 +443,7 @@ static void SunSnakeStartJump(int fromX, int fromY, int toX, int toY)
     iSunSnakeState = SSS_JUMP;
 }
 
-/* 0x43A410
+/* 0x4C364
    Sun snake (type 315), a boss run by code. End of the fight: Gex touches the remote (iScriptVar1 = 1), the
    gorilla dances and hits the ground (script of G043_21, iScriptVar1 = 2), one boulder falls every 3 ticks
    (iScriptVar2), and at 14 the snake falls */
@@ -534,7 +534,7 @@ void SunSnakeDoit(SunSnake *obj)
     }
 }
 
-/* 0x43A780
+/* 0x4C8AC
    Object type 315 draw. Only head, wings and tail turn */
 void SunSnakeDraw(SunSnake *obj)
 {
@@ -544,7 +544,7 @@ void SunSnakeDraw(SunSnake *obj)
     GOB_DisplayObjectScaleAndRotate((GXObject *)obj);
 }
 
-/* 0x43A7C0
+/* 0x4C904
    Object type 315 collision */
 void SunSnakeClid(SunSnake *obj, CollideInfo *clid)
 {

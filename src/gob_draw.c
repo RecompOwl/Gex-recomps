@@ -88,16 +88,14 @@ void GOB_AddObjectCels(GXObject *obj)
 }
 
 /* 0x1E32C
-   Normal draw function
-   [OFFICIAL_RETAIL] retail tracer name */
+   Normal draw function */
 void GOB_DisplayObject(GXObject *obj)
 {
     GOB_AddObjectCels(obj);
 }
 
 /* 0x1D1B0
-   Draws the current frame with the scale and the angle of the object
-   [OFFICIAL_RETAIL] retail tracer name */
+   Draws the current frame with the scale and the angle of the object */
 void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
 {
     GXObFrame *frame;
@@ -154,8 +152,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
 
 /* 0x1DE4C
    Draws image imageIndex of the current frame stretched over four corners on the screen (16.16): top left, top right,
-   bottom right, bottom left
-   [OFFICIAL_RETAIL] retail tracer name */
+   bottom right, bottom left */
 void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3)
 {
     GXObFrame *frame;
@@ -221,8 +218,7 @@ void PAR_DrawParaObject(ParaObject *obj, int x, int y)
 
 /* 0x1E088
    TV static for a palette: fills it with the static palette, which moves on one step per tick (4 groups of 4
-   colours)
-   [OFFICIAL_RETAIL] retail tracer name */
+   colours) */
 void RezzifyPLUT(ushort *plut)
 {
     ushort *group;
@@ -242,8 +238,7 @@ void RezzifyPLUT(ushort *plut)
 }
 
 /* 0x1E280
-   TV static for the palettes of the current frame of an object
-   [OFFICIAL_RETAIL] retail tracer name */
+   TV static for the palettes of the current frame of an object */
 void GOB_RezzifyObject(GXObject *obj)
 {
     GXObFrame *frame;
@@ -269,8 +264,7 @@ void GOB_RezzifyObject(GXObject *obj)
 }
 
 /* 0x6C58
-   Filled rectangle: a cel with one pixel, made as large as needed
-   [OFFICIAL_ALPHA] name verified against alpha 0x5954 (also a retail tracer name) */
+   Filled rectangle: a cel with one pixel, made as large as needed */
 void DrawARect(int x, int y, int w, int h, uint rgb555, uint pixc)
 {
     GexCel *cel;
@@ -307,8 +301,7 @@ void UTL_RotateCelList(int cx, int cy, int xFromX, int xFromY, int yFromY, int y
 }
 
 /* 0x79D8
-   Moves all cels of the list
-   [OFFICIAL_RETAIL] retail tracer name */
+   Moves all cels of the list */
 void UTL_MoveCelList(int dx, int dy)
 {
     GexCel *cel;
