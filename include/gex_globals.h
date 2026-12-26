@@ -737,7 +737,7 @@ extern uint uJumpHeld; /* 0x72EA0: Jump button held. Script global 56: the sprin
 extern int iVoiceBufferSituation; /* 0x773F8 */
 extern int iBossTallyVariant; /* 0x72F64 */
 extern int iLevelVoiceSituation; /* 0x72F60 */
-extern M1Tile aLevelTiles[700]; /* 0x7FF54 */
+extern M1Tile aLevelTiles[NUM_LEVEL_TILES]; /* 0x7FF54 */
 extern int iScore; /* 0x7AC00 */
 extern int iBumperChain; /* 0x7C054 */
 extern BumperFlash *apBumperFlash[4]; /* 0x7C044 */

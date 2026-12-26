@@ -2884,7 +2884,7 @@ uint uJumpHeld; /* 0x72EA0 */
 int iVoiceBufferSituation; /* 0x773F8 */
 int iBossTallyVariant; /* 0x72F64 */
 int iLevelVoiceSituation; /* 0x72F60 */
-M1Tile aLevelTiles[700]; /* 0x7FF54 */
+M1Tile aLevelTiles[NUM_LEVEL_TILES]; /* 0x7FF54 */
 int iScore; /* 0x7AC00 */
 int iBumperChain; /* 0x7C054 */
 BumperFlash *apBumperFlash[4]; /* 0x7C044 */
