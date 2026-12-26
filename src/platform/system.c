@@ -347,11 +347,36 @@ static bool SYS_FindGameInFolder(const char *folder)
     return false;
 }
 
+/* Looks in the folder of the program. An AppImage runs in a hidden folder, so first in the one with its file */
+static bool SYS_FindGameNextToProgram(void)
+{
+    char folder[GAME_PATH_SIZE];
+    const char *appImage;
+    char *programFolder;
+    char *end;
+    bool bFound;
+
+    appImage = SDL_getenv("APPIMAGE");
+    if (appImage != NULL) {
+        snprintf(folder, sizeof(folder), "%s", appImage);
+        end = strrchr(folder, '/');
+        if (end != NULL) {
+            *end = '\0';
+            if (SYS_FindGameInFolder(folder)) {
+                return true;
+            }
+        }
+    }
+    programFolder = SDL_GetBasePath();
+    bFound = programFolder != NULL && SYS_FindGameInFolder(programFolder);
+    SDL_free(programFolder);
+    return bFound;
+}
+
 /* Looks for the game: the path from the command line or the settings, the current folder, that of the program */
 static void SYS_FindGame(const char *path)
 {
     char chosen[GAME_PATH_SIZE];
-    char *programFolder;
     bool bFound;
 
     if (path != NULL) {
@@ -364,9 +389,7 @@ static void SYS_FindGame(const char *path)
     if ((oSettings.set_game[0] != '\0' && SYS_FindGameInFolder(oSettings.set_game)) || SYS_FindGameInFolder(".")) {
         return;
     }
-    programFolder = SDL_GetBasePath();
-    bFound = programFolder != NULL && SYS_FindGameInFolder(programFolder);
-    SDL_free(programFolder);
+    bFound = SYS_FindGameNextToProgram();
     /* Not there: ask for it until it is right */
     while (!bFound && bTrace == 0) {
         if (!UI_ChooseGame(chosen, sizeof(chosen))) {
