@@ -312,7 +312,12 @@ static void PlayerDrawSwirl(GXObject *playerObj, int group)
     uint fit;
 
     /* One size for each camera mode */
-    fit = (auPlayerStateFlags[playerObj->gob_state] & PSF_CAM_MASK) / PSF_CAM_DUCK;
+    fit = PSF_CAM_MODE(auPlayerStateFlags[playerObj->gob_state]);
+    if (fit == CAM_TUBE) {
+        /* No swirl in a tube. The original has no size for it and reads the next table (aPowerUpAnim), where the width
+           is 0 */
+        return;
+    }
     effect = *playerObj;
     effect.gob_objectLoadData = pPlayerObjectLoadData;
     effect.gob_currentFrameGroup = group;
