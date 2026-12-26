@@ -6,107 +6,101 @@ static void ScriptObjSetEvent(GXObject *obj, E_OB event)
     obj->gob_flags = (obj->gob_flags & ~OB_EVENTMASK) | event;
 }
 
-/* 0x1B844
-   Moves a script object by dx: ground, conveyors, walls (TIL_OBJ_SOLID). Sets the hit events in gob_flags */
-void ScriptObjStepX(GXObject *obj, int dx)
+/* Is this point above the ground of its tile? Then the tile is not solid there. xInTile: column of the tile */
+static bool ScriptObjIsAboveGround(int x, int y, int xInTile)
+{
+    M1Block *block;
+
+    block = GOB_GetBlockAddress(pLevData, x, y);
+    return HAS_SURFACE(block->blk_contourID) &&
+           GEX_POS_IN_TILE(y) < M1_GetContourHeight(pLevData, block->blk_contourID, xInTile);
+}
+
+/* Walking: follows the ground. The event contourGone comes when it ends */
+static void ScriptObjFollowGround(GXObject *obj)
+{
+    int dist;
+
+    dist = GOB_GetNearestContourDist(pLevData, obj);
+    if (dist <= GEX_POS(-16) || dist >= GEX_POS(16)) {
+        obj->gob_oldContourDist = dist;
+        obj->gob_flags2 |= OB2_EVENT_CONTOURGONE;
+    }
+    else {
+        obj->gob_oldContourDist = 0;
+        obj->gob_ypos += dist;
+    }
+}
+
+/* Upper end of the front edge of the picture, from the position of the object. With a contour: its height there */
+static void ScriptObjGetFrontEdge(GXObject *obj, int dx, int *frontX, int *frontTop)
 {
     GXObFrame *frame;
     GXContour *contour;
-    M1Block *block;
-    E_TILE slope;
-    E_TILE tileFeet;
-    E_TILE tileTop;
-    ushort contourFeet;
-    ushort contourTop;
-    int dist;
-    int column;
-    int top;
-    int xEdge;
-    int xInTile;
     bool bFlipped;
+    bool bRightEnd;
+    int x;
+    int top;
+    int column;
 
-    obj->gob_xpos += dx;
-    if (obj->gob_oldContourDist == 0 && dx != 0) {
-        /* Walking: follow the ground, event contourGone if it ends */
-        dist = GOB_GetNearestContourDist(pLevData, obj);
-        if (dist <= GEX_POS(-16) || dist >= GEX_POS(16)) {
-            obj->gob_oldContourDist = dist;
-            obj->gob_flags2 |= OB2_EVENT_CONTOURGONE;
-        }
-        else {
-            obj->gob_oldContourDist = 0;
-            obj->gob_ypos += dist;
-        }
-    }
-    if ((obj->gob_flags2 & OB2_CONVEYOR) != 0) {
-        /* Conveyor belts */
-        PlayerApplyConveyors((GXPlayer *)obj);
-    }
-    if ((obj->gob_flags & OB_TILECLD_X) == 0 || (obj->gob_flags & OB_EVENTMASK) != 0 || dx == 0) {
-        return;
-    }
-    /* Front edge: one probe at the top of the frame, one at the feet */
-    bFlipped = (obj->gob_flags & OB_FLIPX) != 0;
     frame = GOB_GetFrame(obj);
+    bFlipped = (obj->gob_flags & OB_FLIPX) != 0;
+    bRightEnd = (dx < 0) == bFlipped;
     if ((frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
         top = (obj->gob_flags & OB_FLIPY) == 0 ? frame->gxfrm_top : -frame->gxfrm_bottom;
     }
     else {
-        /* With a contour: its height at the front end */
         contour = frame->gxfrm_contour;
-        column = (dx < 0) == bFlipped ? contour->gxcon_width - 1 : 0;
+        column = bRightEnd ? contour->gxcon_width - 1 : 0;
         top = GEX_POS(contour->gxcon_data[column] - 1) + contour->gxcon_yoffset;
     }
-    xEdge = (dx < 0) == bFlipped ? frame->gxfrm_right : frame->gxfrm_left;
+    x = bRightEnd ? frame->gxfrm_right : frame->gxfrm_left;
     if (bFlipped) {
-        xEdge = -xEdge;
+        x = -x;
     }
     if ((obj->gob_flags2 & OB2_SCALED_PROBES) != 0) {
         top = FIXED_MUL(obj->gob_yScale, top);
-        xEdge = FIXED_MUL(obj->gob_xScale, xEdge);
+        x = FIXED_MUL(obj->gob_xScale, x);
     }
-    tileTop = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos + top);
-    tileFeet = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos - GEX_POS(1));
-    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos + top);
-    contourTop = block->blk_contourID;
-    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos - GEX_POS(1));
-    contourFeet = block->blk_contourID;
-    /* Above the contour of a tile the tile is not solid */
-    xInTile = GEX_POS_IN_TILE(obj->gob_xpos + xEdge);
-    if (HAS_SURFACE(contourTop) &&
-        GEX_POS_IN_TILE(obj->gob_ypos + top) < M1_GetContourHeight(pLevData, contourTop, xInTile)) {
-        tileTop = 0;
+    *frontX = x;
+    *frontTop = top;
+}
+
+/* No wall in front of him: a slope down, or no ground? */
+static void ScriptObjTestGroundAhead(GXObject *obj, int dx, int x)
+{
+    M1Block *block;
+    E_TILE slope;
+
+    slope = M1_GetAttributeFlagsAt(x, obj->gob_ypos + GEX_POS(16)) & TIL_SLOPE_BITS;
+    if (slope == TIL_SLOPE_UP_R) {
+        ScriptObjSetEvent(obj, OB_EVENT_45LEFT);
+        return;
     }
-    if (HAS_SURFACE(contourFeet) &&
-        GEX_POS_IN_TILE(obj->gob_ypos - GEX_POS(1)) < M1_GetContourHeight(pLevData, contourFeet, xInTile)) {
-        tileFeet &= ~TIL_OBJ_SOLID;
+    if (slope == TIL_SLOPE_UP_L) {
+        ScriptObjSetEvent(obj, OB_EVENT_45RIGHT);
+        return;
     }
-    if (((tileFeet | tileTop) & TIL_OBJ_SOLID) == 0) {
-        /* No wall ahead: what about the ground 16 px lower? */
-        slope = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos + GEX_POS(16)) & TIL_SLOPE_BITS;
-        if (slope == TIL_SLOPE_UP_R) {
-            ScriptObjSetEvent(obj, OB_EVENT_45LEFT);
-            return;
-        }
-        if (slope == TIL_SLOPE_UP_L) {
-            ScriptObjSetEvent(obj, OB_EVENT_45RIGHT);
-            return;
-        }
-        block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos);
-        if (!HAS_SURFACE(block->blk_contourID) ||
-            M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_IN_TILE(obj->gob_xpos + xEdge)) == 0) {
-            /* No ground ahead */
-            slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
-            if (slope != TIL_SLOPE_UP_R && slope != TIL_SLOPE_UP_L) {
-                ScriptObjSetEvent(obj, dx < 0 ? OB_EVENT_LEDGELEFT : OB_EVENT_LEDGERIGHT);
-            }
-        }
+    block = GOB_GetBlockAddress(pLevData, x, obj->gob_ypos);
+    if (HAS_SURFACE(block->blk_contourID) &&
+        M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_IN_TILE(x)) != 0) {
         return;
     }
     slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
-    dist = GOB_GetNearestContourDist(pLevData, obj);
+    if (slope != TIL_SLOPE_UP_R && slope != TIL_SLOPE_UP_L) {
+        ScriptObjSetEvent(obj, dx < 0 ? OB_EVENT_LEDGELEFT : OB_EVENT_LEDGERIGHT);
+    }
+}
+
+/* Something solid at x: the slope he stands on, the start of a slope or a wall */
+static void ScriptObjHitSolid(GXObject *obj, int dx, int x, E_TILE tileFeet)
+{
+    E_TILE slope;
+    int dist;
+
+    slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
     if (slope == TIL_SLOPE_UP_R || slope == TIL_SLOPE_UP_L) {
-        /* Already on a slope */
+        dist = GOB_GetNearestContourDist(pLevData, obj);
         if (dist <= 0) {
             if ((obj->gob_flags2 & OB2_NO_SNAP) == 0) {
                 obj->gob_ypos += dist;
@@ -118,7 +112,107 @@ void ScriptObjStepX(GXObject *obj, int dx)
         /* Wall: out of the tile again */
         ScriptObjSetEvent(obj, dx < 0 ? OB_EVENT_HITLEFT : OB_EVENT_HITRIGHT);
         if ((obj->gob_flags2 & OB2_NO_SNAP) == 0) {
-            obj->gob_xpos += (dx < 0 ? GEX_POS(32) : 0) - GEX_POS_IN_TILE(obj->gob_xpos + xEdge);
+            obj->gob_xpos += (dx < 0 ? TILE_SIZE : 0) - GEX_POS_IN_TILE(x);
+        }
+    }
+}
+
+/* 0x1B844
+   Moves a script object by dx: ground, conveyors, walls (TIL_OBJ_SOLID). Sets the hit events in gob_flags */
+void ScriptObjStepX(GXObject *obj, int dx)
+{
+    E_TILE tileFeet;
+    E_TILE tileTop;
+    int x;
+    int yFeet;
+    int yTop;
+
+    obj->gob_xpos += dx;
+    if (obj->gob_oldContourDist == 0 && dx != 0) {
+        ScriptObjFollowGround(obj);
+    }
+    if ((obj->gob_flags2 & OB2_CONVEYOR) != 0) {
+        PlayerApplyConveyors((GXPlayer *)obj);
+    }
+    if ((obj->gob_flags & OB_TILECLD_X) == 0 || (obj->gob_flags & OB_EVENTMASK) != 0 || dx == 0) {
+        return;
+    }
+    /* Two points on the front edge: at the top and at the feet */
+    ScriptObjGetFrontEdge(obj, dx, &x, &yTop);
+    x += obj->gob_xpos;
+    yTop += obj->gob_ypos;
+    yFeet = obj->gob_ypos - GEX_POS(1);
+    tileTop = M1_GetAttributeFlagsAt(x, yTop);
+    if (ScriptObjIsAboveGround(x, yTop, GEX_POS_IN_TILE(x))) {
+        tileTop &= ~TIL_OBJ_SOLID;
+    }
+    tileFeet = M1_GetAttributeFlagsAt(x, yFeet);
+    if (ScriptObjIsAboveGround(x, yFeet, GEX_POS_IN_TILE(x))) {
+        tileFeet &= ~TIL_OBJ_SOLID;
+    }
+    if (((tileFeet | tileTop) & TIL_OBJ_SOLID) == 0) {
+        ScriptObjTestGroundAhead(obj, dx, x);
+    }
+    else {
+        ScriptObjHitSolid(obj, dx, x, tileFeet);
+    }
+}
+
+/* A solid tile 16 pixels to the left or right of the object, at height y? */
+static bool ScriptObjHasWallBeside(GXObject *obj, int y)
+{
+    return ((M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), y) |
+             M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), y)) &
+            TIL_OBJ_SOLID) != 0;
+}
+
+/* The same, but a tile counts only from its ground down */
+static bool ScriptObjHasWallBesideTop(GXObject *obj, int y)
+{
+    int xLeft;
+    int xRight;
+    int xInTile;
+
+    xLeft = obj->gob_xpos - GEX_POS(16);
+    xRight = obj->gob_xpos + GEX_POS(16);
+    /* BUG: the column in the tile of the right point is used for the left one too */
+    xInTile = GEX_POS_IN_TILE(xRight);
+    return ((M1_GetAttributeFlagsAt(xRight, y) & TIL_OBJ_SOLID) != 0 && !ScriptObjIsAboveGround(xRight, y, xInTile)) ||
+           ((M1_GetAttributeFlagsAt(xLeft, y) & TIL_OBJ_SOLID) != 0 && !ScriptObjIsAboveGround(xLeft, y, xInTile));
+}
+
+/* Landed on the ground of a tile or on a platform */
+static void ScriptObjLand(GXObject *obj)
+{
+    E_TILE slope;
+
+    if ((obj->gob_flags & OB_TILECLD_Y) == 0 || (obj->gob_flags & OB_EVENTMASK) != 0) {
+        return;
+    }
+    slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
+    if (slope == TIL_SLOPE_UP_R) {
+        ScriptObjSetEvent(obj, OB_EVENT_HIT45UP);
+    }
+    else if (slope == TIL_SLOPE_UP_L) {
+        ScriptObjSetEvent(obj, OB_EVENT_HIT45DOWN);
+    }
+    else {
+        ScriptObjSetEvent(obj, OB_EVENT_HITGROUND);
+    }
+}
+
+/* Solid tile over his head: out of it again */
+static void ScriptObjTestCeiling(GXObject *obj, int yTop)
+{
+    E_TILE tile;
+    E_TILE slope;
+
+    tile = M1_GetAttributeFlagsAt(obj->gob_xpos, yTop);
+    slope = tile & TIL_SLOPE_BITS;
+    if ((tile & TIL_OBJ_SOLID) != 0 && slope != TIL_SLOPE_UP_L && slope != TIL_SLOPE_UP_R) {
+        ScriptObjSetEvent(obj, OB_EVENT_HITCEILING);
+        if ((obj->gob_flags2 & OB2_NO_SNAP) == 0) {
+            obj->gob_ypos += TILE_SIZE + GEX_POS(2) - GEX_POS_IN_TILE(yTop);
         }
     }
 }
@@ -127,40 +221,14 @@ void ScriptObjStepX(GXObject *obj, int dx)
 static void ScriptObjTestY(GXObject *obj, int dy)
 {
     GXObFrame *frame;
-    M1Block *block;
-    E_TILE slope;
-    E_TILE tile;
-    E_TILE tileTopRight;
-    E_TILE tileTopLeft;
-    E_TILE tileFeetRight;
-    E_TILE tileFeetLeft;
-    ushort contourLeft;
-    ushort contourRight;
-    int xInTile;
     int top;
     int bottom;
 
-    GOB_GetFrame(obj);
-    tileFeetRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos);
-    tileFeetLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos);
-    if (((tileFeetRight | tileFeetLeft) & TIL_OBJ_SOLID) == 0) {
-        /* No wall 16 px left and right */
+    if (!ScriptObjHasWallBeside(obj, obj->gob_ypos)) {
         obj->gob_flags2 |= OB2_EVENT_WALLBREAK;
     }
     if (GOB_LandedOnContours(obj) != 0) {
-        /* Landed on a contour or platform */
-        if ((obj->gob_flags & OB_TILECLD_Y) != 0 && (obj->gob_flags & OB_EVENTMASK) == 0) {
-            slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
-            if (slope == TIL_SLOPE_UP_R) {
-                ScriptObjSetEvent(obj, OB_EVENT_HIT45UP);
-            }
-            else if (slope == TIL_SLOPE_UP_L) {
-                ScriptObjSetEvent(obj, OB_EVENT_HIT45DOWN);
-            }
-            else {
-                ScriptObjSetEvent(obj, OB_EVENT_HITGROUND);
-            }
-        }
+        ScriptObjLand(obj);
         return;
     }
     if (dy == 0) {
@@ -176,51 +244,21 @@ static void ScriptObjTestY(GXObject *obj, int dy)
         bottom = -frame->gxfrm_top;
     }
     if (dy > 0) {
-        /* Falling: the top end of a wall */
-        tileFeetRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos + bottom + GEX_POS(4));
-        tileFeetLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos + bottom + GEX_POS(4));
-        tileTopRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos + top);
-        tileTopLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
-        if (((tileFeetRight | tileFeetLeft) & TIL_OBJ_SOLID) == 0 &&
-            ((tileTopRight | tileTopLeft) & TIL_OBJ_SOLID) != 0) {
+        /* Falling past the lower end of a wall */
+        if (!ScriptObjHasWallBeside(obj, obj->gob_ypos + bottom + GEX_POS(4)) &&
+            ScriptObjHasWallBeside(obj, obj->gob_ypos + top)) {
             ScriptObjSetEvent(obj, OB_EVENT_TOPWALL);
         }
         return;
     }
-    /* Rising: the top end of a wall */
+    /* Rising past the upper end of a wall */
     if ((obj->gob_flags2 & OB2_SCALED_PROBES) != 0) {
         top = FIXED_MUL(obj->gob_yScale, top);
     }
-    tileTopRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos + top);
-    tileTopLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
-    tileFeetRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos);
-    tileFeetLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos);
-    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + GEX_POS(16), obj->gob_ypos + top);
-    contourRight = block->blk_contourID;
-    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
-    contourLeft = block->blk_contourID;
-    /* The column of the right probe; the game uses it for the left one too */
-    xInTile = GEX_POS_IN_TILE(obj->gob_xpos + GEX_POS(16));
-    if (HAS_SURFACE(contourRight) &&
-        GEX_POS_IN_TILE(obj->gob_ypos + top) < M1_GetContourHeight(pLevData, contourRight, xInTile)) {
-        tileTopRight = 0;
-    }
-    if (HAS_SURFACE(contourLeft) &&
-        GEX_POS_IN_TILE(obj->gob_ypos + top) < M1_GetContourHeight(pLevData, contourLeft, xInTile)) {
-        tileTopLeft = 0;
-    }
-    if (((tileTopRight | tileTopLeft) & TIL_OBJ_SOLID) == 0 && ((tileFeetRight | tileFeetLeft) & TIL_OBJ_SOLID) != 0) {
+    if (!ScriptObjHasWallBesideTop(obj, obj->gob_ypos + top) && ScriptObjHasWallBeside(obj, obj->gob_ypos)) {
         ScriptObjSetEvent(obj, OB_EVENT_TOPWALL);
     }
-    /* Ceiling */
-    tile = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos + top);
-    slope = tile & TIL_SLOPE_BITS;
-    if ((tile & TIL_OBJ_SOLID) != 0 && slope != TIL_SLOPE_UP_L && slope != TIL_SLOPE_UP_R) {
-        ScriptObjSetEvent(obj, OB_EVENTMASK);
-        if ((obj->gob_flags2 & OB2_NO_SNAP) == 0) {
-            obj->gob_ypos += GEX_POS(34) - GEX_POS_IN_TILE(obj->gob_ypos + top);
-        }
-    }
+    ScriptObjTestCeiling(obj, obj->gob_ypos + top);
 }
 
 /* 0x1BF1C
@@ -370,7 +408,7 @@ int SCRIPT_EventPCall(GXObject *obj)
    Script event: 1 when the object touched the ceiling */
 int SCRIPT_EventHitCeiling(GXObject *obj)
 {
-    return ScriptObjHasHitEvent(obj, OB_EVENTMASK, "event_hitCeiling\n");
+    return ScriptObjHasHitEvent(obj, OB_EVENT_HITCEILING, "event_hitCeiling\n");
 }
 
 /* 0x1CAB8

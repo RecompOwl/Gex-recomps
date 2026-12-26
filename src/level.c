@@ -313,20 +313,28 @@ static void M1_DrawObjectsAndTiles(void)
     M1_DrawLayers(8, LAYER_FRONT);
 }
 
-/* 0x0108C
-   Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
-int M1_PlayLevel(M1Level *levDataPtr)
+/* Position for drawing: whole pixels, inside the map */
+static void M1_FloorCamera(void)
 {
-    uint startVblank;
+    iCameraXFloored = max((int)GEX_POS_WHOLE(iCameraX), 0);
+    iCameraYFloored = max((int)GEX_POS_WHOLE(iCameraY), 0);
+    if (iCameraXFloored >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
+        iCameraXFloored = pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH + 1);
+    }
+    if (iCameraYFloored >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
+        iCameraYFloored = pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT + 1);
+    }
+    if (bParallaxFollowsCamera != 0) {
+        iParallaxX = iCameraXFloored;
+        iParallaxY = iCameraYFloored;
+    }
+}
+
+/* Objects, tiles and animations of one tick. Frozen: only the picture is drawn again */
+static void M1_UpdateAndDrawLevel(void)
+{
     int i;
 
-    startVblank = WIN_GetVblanks();
-    DEV_StartTick();
-    pLevData = levDataPtr;
-    GXINP_ReadPads();
-    if (bPlayingLoadScene == 0) {
-        SND_VoiceUpdate();
-    }
     if (iFreezeTime == 0 && bIntroducingObjectsDisabled == 0) {
         /* Spawn/remove objects around the camera, not the player */
         for (i = 0; i < nObjIntroListsCnt; i++) {
@@ -340,19 +348,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
     if (iFreezeTime == 0) {
         M1_UpdateObjects();
     }
-    /* Snap the camera to whole pixels inside the map */
-    iCameraXFloored = max((int)GEX_POS_WHOLE(iCameraX), 0);
-    iCameraYFloored = max((int)GEX_POS_WHOLE(iCameraY), 0);
-    if (iCameraXFloored >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
-        iCameraXFloored = pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH + 1);
-    }
-    if (iCameraYFloored >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
-        iCameraYFloored = pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT + 1);
-    }
-    if (bParallaxFollowsCamera != 0) {
-        iParallaxX = iCameraXFloored;
-        iParallaxY = iCameraYFloored;
-    }
+    M1_FloorCamera();
     if (bGameDrawingDisabled == 0) {
         M1_DrawObjectsAndTiles();
     }
@@ -361,13 +357,11 @@ int M1_PlayLevel(M1Level *levDataPtr)
     if (bPortalEffect != 0) {
         M1_ApplyPortalEffect();
     }
-    if (pPlayer != NULL && bWorldMapMode == 0) {
-        /* Pause button; also draws the player in some states */
-        M1_CheckPauseAndDrawPlayer();
-    }
-    if (iFreezeTime != 0 && bWorldMapMode == 0 && bGameDrawingDisabled != 0) {
-        M1_PauseScreen((GXObject *)pPlayer);
-    }
+}
+
+/* Draws the collected cels and shows the picture */
+static void M1_ShowFrame(void)
+{
     DEV_DrawTexts();
     pCelsForPause = pNextCel;
     if (bPauseAllowed == 0) {
@@ -383,6 +377,44 @@ int M1_PlayLevel(M1Level *levDataPtr)
     PAL_UpdateFade();
     GFX_PresentFrame();
     DEBUG_SaveScreenshot();
+}
+
+/* Real input ends the demo and the title comes. When the recording is over the videos start again */
+static void M1_CheckDemoEnd(void)
+{
+    if ((WIN_PollKeyboardAndJoystick() & (PADBIT_A | PADBIT_START)) != 0) {
+        iCurrentLevel = LV_TITLE;
+        eExitTransition = ET_FADE;
+    }
+    if (!IsInputPlaying()) {
+        iGameMode = GM_END;
+        iAppState = APP_LOGO_VIDEO;
+        eExitTransition = ET_FADE;
+    }
+}
+
+/* 0x0108C
+   Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
+int M1_PlayLevel(M1Level *levDataPtr)
+{
+    uint startVblank;
+
+    startVblank = WIN_GetVblanks();
+    DEV_StartTick();
+    pLevData = levDataPtr;
+    GXINP_ReadPads();
+    if (bPlayingLoadScene == 0) {
+        SND_VoiceUpdate();
+    }
+    M1_UpdateAndDrawLevel();
+    if (pPlayer != NULL && bWorldMapMode == 0) {
+        /* Pause button; also draws the player in some states */
+        M1_CheckPauseAndDrawPlayer();
+    }
+    if (iFreezeTime != 0 && bWorldMapMode == 0 && bGameDrawingDisabled != 0) {
+        M1_PauseScreen((GXObject *)pPlayer);
+    }
+    M1_ShowFrame();
     TRACE_Tick();
     GAME_WaitWhilePaused();
     if (iFreezeTime == 0) {
@@ -399,77 +431,60 @@ int M1_PlayLevel(M1Level *levDataPtr)
         }
     }
     if (bPlayingLoadScene == 0 && bPlayingDemo != 0) {
-        /* Real input ends the demo and the title comes. Without it the videos start again */
-        if ((WIN_PollKeyboardAndJoystick() & (PADBIT_A | PADBIT_START)) != 0) {
-            iCurrentLevel = LV_TITLE;
-            eExitTransition = ET_FADE;
-        }
-        if (!IsInputPlaying()) {
-            iGameMode = GM_END;
-            iAppState = APP_LOGO_VIDEO;
-            eExitTransition = ET_FADE;
-        }
+        M1_CheckDemoEnd();
     }
     /* Leave when the level or game mode changed */
-    return bQuitGame == 0 && (bInLevelSequence != 0 || iPlayingLevel == iCurrentLevel) && iGameMode == iLevelStartGameMode;
+    return bQuitGame == 0 && (bInLevelSequence != 0 || iPlayingLevel == iCurrentLevel) &&
+           iGameMode == iLevelStartGameMode;
 }
 
-/* 0x04864
-   After the main loop of a level: waits for open loads, frees the idle animations and picks the next level */
-void M1_ExitLevel(M1Level *lev)
+/* Waits until the speech is loaded and spoken */
+static void M1_FinishSpeech(void)
+{
+    while (SND_VoicePollLoad() == 0) {
+    }
+    while (SND_VoiceIsIdle() == 0) {
+        SYS_Wait();
+    }
+    SND_VoiceClearPool();
+    SND_VoiceClearSituation();
+    while (GOB_PollIdleAnimsLoad() == 0) {
+    }
+}
+
+/* After a demo the videos start again, or the title comes */
+static void M1_FinishDemo(void)
+{
+    bPlayingDemo = 0;
+    bVoiceEnabled = bSavedVoiceEnabled;
+    eExitTransition = ET_FADE;
+    FinishInputPlayback();
+    if (iCurrentLevel != LV_TITLE) {
+        iGameMode = GM_END;
+        iAppState = APP_LOGO_VIDEO;
+    }
+}
+
+/* A bonus level remembers the door where Gex came in, and ends there */
+static void M1_EnterOrLeaveBonusLevel(void)
+{
+    if (bInBonusLev != 0) {
+        iCurrentLevel = iBonusFallbackLev;
+        iDoorIdx = iBonusFallbackDoor;
+        bInBonusLev = 0;
+    }
+    else if ((aLevelInfo[iCurrentLevel].flags & LVF_BONUS) != 0) {
+        bInBonusLev = 1;
+        iBonusFallbackLev = iPlayingLevel;
+        iBonusFallbackDoor = iBonusReturnDoor;
+        abBonusEntered[iCurrentLevel - LV_BONUS_JUNGLE] = 1;
+    }
+}
+
+static void M1_RemoveObjects(void)
 {
     int i;
 
-    pLevData = lev;
-    if (bQuitGame != 0) {
-        return;
-    }
-    if (bPlayingLoadScene == 0) {
-        /* Really leaving: finish loading and playing the speech */
-        while (SND_VoicePollLoad() == 0) {
-        }
-        while (SND_VoiceIsIdle() == 0) {
-            SYS_Wait();
-        }
-        SND_VoiceClearPool();
-        SND_VoiceClearSituation();
-        while (GOB_PollIdleAnimsLoad() == 0) {
-        }
-        /* After a demo the videos start again, or the title comes */
-        if (bPlayingDemo != 0) {
-            bPlayingDemo = 0;
-            bVoiceEnabled = bSavedVoiceEnabled;
-            eExitTransition = ET_FADE;
-            FinishInputPlayback();
-            if (iCurrentLevel != LV_TITLE) {
-                iGameMode = GM_END;
-                iAppState = APP_LOGO_VIDEO;
-            }
-        }
-        /* Level select mode: go back to the menu */
-        if ((iDoorIdx <= 0 || iCurrentLevel != iLoadedLevel) && bLevelSelectMode != 0) {
-            iGameMode = GM_LEVEL_SELECT;
-            eExitTransition = ET_FADE;
-            iLoadedLevel = LV_FORCE_RELOAD;
-            iCurrentLevel = iPlayingLevel;
-        }
-        if (bInBonusLev == 0) {
-            /* Entering a bonus level: remember where to come back */
-            if ((aLevelInfo[iCurrentLevel].flags & LVF_BONUS) != 0) {
-                bInBonusLev = 1;
-                iBonusFallbackLev = iPlayingLevel;
-                iBonusFallbackDoor = iBonusReturnDoor;
-                abBonusEntered[iCurrentLevel - LV_BONUS_JUNGLE] = 1;
-            }
-        }
-        else {
-            /* Leaving a bonus level: back through the remembered door */
-            iCurrentLevel = iBonusFallbackLev;
-            iDoorIdx = iBonusFallbackDoor;
-            bInBonusLev = 0;
-        }
-    }
-    /* Removes every object and frees the spawn trackers */
     GOB_RemoveAllObjects();
     if (nObjIntroListsCnt != 0) {
         for (i = nObjIntroListsCnt - 1; i >= 0; i--) {
@@ -477,6 +492,31 @@ void M1_ExitLevel(M1Level *lev)
         }
         RIMP_Free(apObjIntroLists);
     }
+}
+
+/* 0x04864
+   After the main loop of a level: waits for open loads, frees the idle animations and picks the next level */
+void M1_ExitLevel(M1Level *lev)
+{
+    pLevData = lev;
+    if (bQuitGame != 0) {
+        return;
+    }
+    if (bPlayingLoadScene == 0) {
+        M1_FinishSpeech();
+        if (bPlayingDemo != 0) {
+            M1_FinishDemo();
+        }
+        if ((iDoorIdx <= 0 || iCurrentLevel != iLoadedLevel) && bLevelSelectMode != 0) {
+            /* Back to the level select menu */
+            iGameMode = GM_LEVEL_SELECT;
+            eExitTransition = ET_FADE;
+            iLoadedLevel = LV_FORCE_RELOAD;
+            iCurrentLevel = iPlayingLevel;
+        }
+        M1_EnterOrLeaveBonusLevel();
+    }
+    M1_RemoveObjects();
     if ((bPlayingLoadScene == 0 && iDoorIdx <= 0) || iCurrentLevel != iLoadedLevel) {
         M1_StopLevelMusic(0);
     }

@@ -14,13 +14,96 @@ void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo)
     DEBUG_Printf("Load Map\n");
 }
 
+/* The screens after a level sound like the world that was left */
+static int M1_ChooseMusic(void)
+{
+    switch (iLoadingLevel) {
+    case LV_GAME_OVER:
+        return aiGameOverMusicByWorld[LEVEL_WORLD(iPrevLevel)];
+    case LV_TALLY:
+        return aiTallyMusicByWorld[LEVEL_WORLD(iPrevLevel)];
+    default:
+        return aLevelInfo[iLoadingLevel].music;
+    }
+}
+
+/* What Gex says at the start. Tally screen: lines for the world that was left, after a boss one of 3 random sets */
+static int M1_ChooseVoice(void)
+{
+    if (iLoadingLevel != LV_TALLY) {
+        return aLevelInfo[iLoadingLevel].voiceSituation;
+    }
+    if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
+        return aiTallyVoiceByWorld[LEVEL_WORLD(iPrevLevel)];
+    }
+    iBossTallyVariant = UTL_ReallyRandom(3);
+    return aiBossTallyVoice[iBossTallyVariant];
+}
+
+/* The idle animations that belong to the level, on the tally screen to the lines above */
+static int M1_ChooseIdleAnims(void)
+{
+    if (iIdleAnimsOverride != 0) {
+        return iIdleAnimsOverride;
+    }
+    if (iLoadingLevel != LV_TALLY) {
+        return aLevelInfo[iLoadingLevel].idleAnims;
+    }
+    if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
+        return aiTallyIdleAnimsByWorld[LEVEL_WORLD(iPrevLevel)];
+    }
+    return aiBossTallyIdleAnims[iBossTallyVariant];
+}
+
+/* Music that still plays from the last level goes on */
+static void M1_LoadMusic(void)
+{
+    int track;
+
+    if (bLoadMapOnly != 0 || iMusicPlaying != 0) {
+        return;
+    }
+    track = M1_ChooseMusic();
+    if (track != 0) {
+        iLevelMusic = track;
+        SND_SetMusicTrack(track);
+        iLevelRespawnMusic = aLevelInfo[iLoadingLevel].respawnMusic;
+    }
+}
+
+/* Loads what Gex says, or a recording when the title screen was left alone for a while */
+static void M1_LoadSpeechOrDemo(void)
+{
+    if (bLoadMapOnly != 0) {
+        return;
+    }
+    if (bStartDemo != 0) {
+        PAD_LoadDemo(aiDemoFile[iDemoIndex]);
+        bStartDemo = 0;
+        bPlayingDemo = 1;
+        return;
+    }
+    iLevelVoiceSituation = M1_ChooseVoice();
+    if (iLevelVoiceSituation != 0) {
+        SND_VoiceSetSituation(iLevelVoiceSituation);
+        SND_VoiceUpdate();
+    }
+}
+
+static bool M1_IsSpeechLoaded(void)
+{
+    if (bPlayingDemo != 0 || iLevelVoiceSituation == 0) {
+        return true;
+    }
+    SND_VoiceUpdate();
+    return SND_VoiceSituationReady() != 0;
+}
+
 /* 0x0A6E0
    One step of loading a level; call until it returns 1. Each step finishes one thing and starts the next one
    (E_LOADSTEP) */
 int M1_LevelLoadStep(M1Level *lev)
 {
-    int bReady;
-    int track;
     int idleAnims;
 
     UTL_ReallyRandom(2);
@@ -30,63 +113,16 @@ int M1_LevelLoadStep(M1Level *lev)
         if (lev->lvl_part == NULL) {
             ERR_Fatal("Level %d has no map", iLoadingLevel);
         }
-        /* Keep the track still playing from the previous level; game over and tally screens use the previous level's
-           world */
-        if (bLoadMapOnly == 0 && iMusicPlaying == 0) {
-            if (iLoadingLevel == LV_GAME_OVER) {
-                track = aiGameOverMusicByWorld[LEVEL_WORLD(iPrevLevel)];
-            }
-            else if (iLoadingLevel == LV_TALLY) {
-                track = aiTallyMusicByWorld[LEVEL_WORLD(iPrevLevel)];
-            }
-            else {
-                track = aLevelInfo[iLoadingLevel].music;
-            }
-            if (track != 0) {
-                iLevelMusic = track;
-                SND_SetMusicTrack(track);
-                iLevelRespawnMusic = aLevelInfo[iLoadingLevel].respawnMusic;
-            }
-        }
+        M1_LoadMusic();
         break;
     case LLS_MUSIC:
         if (iLevelMusic != 0 && SND_IsMusicQueued() == 0) {
             return 0;
         }
-        if (bLoadMapOnly != 0) {
-            break;
-        }
-        if (bStartDemo != 0) {
-            /* The title screen idled: read a recording */
-            PAD_LoadDemo(aiDemoFile[iDemoIndex]);
-            bStartDemo = 0;
-            bPlayingDemo = 1;
-            break;
-        }
-        /* Tally screen: lines for the previous world, or one of 3 random sets after a boss */
-        if (iLoadingLevel != LV_TALLY) {
-            iLevelVoiceSituation = aLevelInfo[iLoadingLevel].voiceSituation;
-        }
-        else if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
-            iLevelVoiceSituation = aiTallyVoiceByWorld[LEVEL_WORLD(iPrevLevel)];
-        }
-        else {
-            iBossTallyVariant = UTL_ReallyRandom(3);
-            iLevelVoiceSituation = aiBossTallyVoice[iBossTallyVariant];
-        }
-        if (iLevelVoiceSituation != 0) {
-            SND_VoiceSetSituation(iLevelVoiceSituation);
-            SND_VoiceUpdate();
-        }
+        M1_LoadSpeechOrDemo();
         break;
     case LLS_SPEECH:
-        /* The speech or the demo */
-        bReady = 1;
-        if (bPlayingDemo == 0 && iLevelVoiceSituation != 0) {
-            SND_VoiceUpdate();
-            bReady = SND_VoiceSituationReady();
-        }
-        if (bReady == 0) {
+        if (!M1_IsSpeechLoaded()) {
             return 0;
         }
         iLevelVoiceSituation = 0;
@@ -99,18 +135,7 @@ int M1_LevelLoadStep(M1Level *lev)
             return 0;
         }
         if (bLoadMapOnly == 0) {
-            if (iIdleAnimsOverride != 0) {
-                idleAnims = iIdleAnimsOverride;
-            }
-            else if (iLoadingLevel != LV_TALLY) {
-                idleAnims = aLevelInfo[iLoadingLevel].idleAnims;
-            }
-            else if ((aLevelInfo[LV_TALLY].flags & LVF_BOSS) == 0) {
-                idleAnims = aiTallyIdleAnimsByWorld[LEVEL_WORLD(iPrevLevel)];
-            }
-            else {
-                idleAnims = aiBossTallyIdleAnims[iBossTallyVariant];
-            }
+            idleAnims = M1_ChooseIdleAnims();
             if (idleAnims != 0) {
                 GOB_LoadIdleAnims(idleAnims);
             }

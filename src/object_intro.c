@@ -41,120 +41,147 @@ static ObjectIntro *OBI_IntroByY(ObjectIntro *intros, int i)
     return &intros[OIN_INDEX_BY_Y(intros[i].oin_IndexByYNType)];
 }
 
+/* The map objects sorted along one axis, and the spawn window on both axes */
+typedef struct IntroAxis {
+    ObjectIntroTracker *iax_tracker;
+    bool iax_bVertical; /* sorted by y, otherwise by x */
+    int iax_min; /* window along this axis */
+    int iax_max;
+    int iax_otherMin; /* window along the other axis */
+    int iax_otherMax;
+} IntroAxis;
+
+/* Entry i in the order of the axis */
+static ObjectIntro *OBI_GetIntro(IntroAxis *axis, int i)
+{
+    ObjectIntro *intros;
+
+    intros = axis->iax_tracker->oit_rgOinFirst;
+    return axis->iax_bVertical ? OBI_IntroByY(intros, i) : &intros[i];
+}
+
+/* Position of entry i along the axis */
+static int OBI_GetIntroPos(IntroAxis *axis, int i)
+{
+    ObjectIntro *intro;
+
+    intro = OBI_GetIntro(axis, i);
+    return axis->iax_bVertical ? OBI_IntroY(intro) : OBI_IntroX(intro);
+}
+
+/* Entry i is in the window along the axis: creates it if it is in the window of the other axis too */
+static void OBI_SpawnIfInWindow(IntroAxis *axis, int i)
+{
+    ObjectIntro *intro;
+    int otherPos;
+
+    intro = OBI_GetIntro(axis, i);
+    otherPos = axis->iax_bVertical ? OBI_IntroX(intro) : OBI_IntroY(intro);
+    if (otherPos >= axis->iax_otherMin && otherPos <= axis->iax_otherMax) {
+        OBI_Spawn(axis->iax_tracker, intro);
+    }
+}
+
+/* Looks for the window in the whole list, after a level start or camera jump */
+static void OBI_FindWindow(IntroAxis *axis, int last, int *first, int *end)
+{
+    int i;
+
+    i = 0;
+    while (OBI_GetIntroPos(axis, i) < axis->iax_min && i != last) {
+        i++;
+    }
+    *first = i > 0 ? i - 1 : i;
+    *end = i;
+}
+
+/* The camera moved left or up: creates what comes into the window at its start. *first and *end are the entries just
+   outside of the window */
+static void OBI_MoveWindowBack(IntroAxis *axis, int last, int *first, int *end)
+{
+    int i;
+
+    for (i = *first; OBI_GetIntroPos(axis, i) >= axis->iax_min; i--) {
+        OBI_SpawnIfInWindow(axis, i);
+        if (i == 0) {
+            break;
+        }
+    }
+    *first = i;
+    i = *end;
+    while (OBI_GetIntroPos(axis, i) > axis->iax_max && i != 0) {
+        i--;
+    }
+    /* BUG: for y the game compares the index with itself instead of with last, so it never adds one and keeps one entry
+       less (harmless) */
+    if (!axis->iax_bVertical && OBI_GetIntroPos(axis, i) <= axis->iax_max && i < last) {
+        i++;
+    }
+    *end = i;
+}
+
+/* The camera moved right or down: creates what comes into the window at its end */
+static void OBI_MoveWindowForward(IntroAxis *axis, int last, int *first, int *end)
+{
+    int i;
+
+    for (i = *end; OBI_GetIntroPos(axis, i) <= axis->iax_max; i++) {
+        OBI_SpawnIfInWindow(axis, i);
+        if (i == last) {
+            break;
+        }
+    }
+    *end = i;
+    i = *first;
+    while (OBI_GetIntroPos(axis, i) < axis->iax_min && i != last) {
+        i++;
+    }
+    if (OBI_GetIntroPos(axis, i) >= axis->iax_min && i != 0) {
+        i--;
+    }
+    *first = i;
+}
+
+/* cameraMove: which way the camera went along the axis */
+static void OBI_UpdateAxis(IntroAxis *axis, int cameraMove, int isRefreshed, int *first, int *end)
+{
+    int last;
+
+    last = axis->iax_tracker->oit_cntOin - 1;
+    if (isRefreshed != 0) {
+        OBI_FindWindow(axis, last, first, end);
+        OBI_MoveWindowForward(axis, last, first, end);
+    }
+    else if (cameraMove < 0) {
+        OBI_MoveWindowBack(axis, last, first, end);
+    }
+    else if (cameraMove > 0) {
+        OBI_MoveWindowForward(axis, last, first, end);
+    }
+}
+
 /* 0x1AF94
    Every tick: creates the map objects that come into the spawn window around the screen. isRefreshed = look
    through the whole list */
 void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed)
 {
-    ObjectIntro *intros;
-    ObjectIntro *intro;
-    int xLeft;
-    int xRight;
-    int yTop;
-    int yBottom;
-    int dirX;
-    int dirY;
-    int last;
-    int i;
+    IntroAxis xAxis;
+    IntroAxis yAxis;
 
-    /* Map objects are sorted by x; OIN_INDEX_BY_Y lists them by y */
-    intros = oit->oit_rgOinFirst;
-    last = oit->oit_cntOin - 1;
-    xLeft = camX - oit->oit_dpixIntro;
-    xRight = camX + oit->oit_cxScreen + oit->oit_dpixIntro;
-    yTop = camY - oit->oit_dpixIntro;
-    yBottom = camY + oit->oit_cyScreen + oit->oit_dpixIntro;
-    dirX = camX - oit->oit_dxScreen;
-    dirY = camY - oit->oit_dyScreen;
-    /* Full scan after a level start or camera jump */
-    if (isRefreshed != 0) {
-        for (i = 0; OBI_IntroX(&intros[i]) < xLeft && i != last; i++) {
-        }
-        oit->oit_iXL = i > 0 ? i - 1 : i;
-        oit->oit_iXR = i;
-        dirX = 1;
-        for (i = 0; OBI_IntroY(OBI_IntroByY(intros, i)) < yTop && i != last; i++) {
-        }
-        oit->oit_iYT = i > 0 ? i - 1 : i;
-        oit->oit_iYB = i;
-        dirY = 1;
-    }
-
-    if (dirX < 0) {
-        /* Camera moved left: spawn at the left edge */
-        for (i = oit->oit_iXL; OBI_IntroX(&intros[i]) >= xLeft; i--) {
-            intro = &intros[i];
-            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom) {
-                OBI_Spawn(oit, intro);
-            }
-            if (i == 0) {
-                break;
-            }
-        }
-        oit->oit_iXL = i;
-        for (i = oit->oit_iXR; OBI_IntroX(&intros[i]) > xRight && i != 0; i--) {
-        }
-        if (OBI_IntroX(&intros[i]) <= xRight && i < last) {
-            i++;
-        }
-        oit->oit_iXR = i;
-    }
-    else if (dirX > 0) {
-        /* Camera moved right: spawn at the right edge */
-        for (i = oit->oit_iXR; OBI_IntroX(&intros[i]) <= xRight; i++) {
-            intro = &intros[i];
-            if (OBI_IntroY(intro) >= yTop && OBI_IntroY(intro) <= yBottom) {
-                OBI_Spawn(oit, intro);
-            }
-            if (i == last) {
-                break;
-            }
-        }
-        oit->oit_iXR = i;
-        for (i = oit->oit_iXL; OBI_IntroX(&intros[i]) < xLeft && i != last; i++) {
-        }
-        if (OBI_IntroX(&intros[i]) >= xLeft && i != 0) {
-            i--;
-        }
-        oit->oit_iXL = i;
-    }
-    if (dirY < 0) {
-        /* Camera moved up: spawn at the top edge */
-        for (i = oit->oit_iYT; OBI_IntroY(OBI_IntroByY(intros, i)) >= yTop; i--) {
-            intro = OBI_IntroByY(intros, i);
-            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight) {
-                OBI_Spawn(oit, intro);
-            }
-            if (i == 0) {
-                break;
-            }
-        }
-        oit->oit_iYT = i;
-        for (i = oit->oit_iYB; OBI_IntroY(OBI_IntroByY(intros, i)) > yBottom && i != 0; i--) {
-        }
-        /* Bug in the game: here it compares the index with itself instead of with last before it adds one, as the other
-           three cases do. Never true, so one entry less is kept (harmless) */
-        oit->oit_iYB = i;
-    }
-    else if (dirY > 0) {
-        /* Camera moved down: spawn at the bottom edge */
-        for (i = oit->oit_iYB; OBI_IntroY(OBI_IntroByY(intros, i)) <= yBottom; i++) {
-            intro = OBI_IntroByY(intros, i);
-            if (OBI_IntroX(intro) >= xLeft && OBI_IntroX(intro) <= xRight) {
-                OBI_Spawn(oit, intro);
-            }
-            if (i == last) {
-                break;
-            }
-        }
-        oit->oit_iYB = i;
-        for (i = oit->oit_iYT; OBI_IntroY(OBI_IntroByY(intros, i)) < yTop && i != last; i++) {
-        }
-        if (OBI_IntroY(OBI_IntroByY(intros, i)) >= yTop && i != 0) {
-            i--;
-        }
-        oit->oit_iYT = i;
-    }
+    xAxis.iax_tracker = oit;
+    xAxis.iax_bVertical = false;
+    xAxis.iax_min = camX - oit->oit_dpixIntro;
+    xAxis.iax_max = camX + oit->oit_cxScreen + oit->oit_dpixIntro;
+    yAxis.iax_tracker = oit;
+    yAxis.iax_bVertical = true;
+    yAxis.iax_min = camY - oit->oit_dpixIntro;
+    yAxis.iax_max = camY + oit->oit_cyScreen + oit->oit_dpixIntro;
+    xAxis.iax_otherMin = yAxis.iax_min;
+    xAxis.iax_otherMax = yAxis.iax_max;
+    yAxis.iax_otherMin = xAxis.iax_min;
+    yAxis.iax_otherMax = xAxis.iax_max;
+    OBI_UpdateAxis(&xAxis, camX - oit->oit_dxScreen, isRefreshed, &oit->oit_iXL, &oit->oit_iXR);
+    OBI_UpdateAxis(&yAxis, camY - oit->oit_dyScreen, isRefreshed, &oit->oit_iYT, &oit->oit_iYB);
     oit->oit_dxScreen = camX;
     oit->oit_dyScreen = camY;
 }
