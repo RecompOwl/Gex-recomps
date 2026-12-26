@@ -897,7 +897,8 @@ byte *SCRIPT_PrintNumWithFont(byte *script, GXObject *obj)
     text[1] = tens != 0 || text[0] != ' ' ? tens + '0' : ' ';
     text[2] = iScriptFuncValue % 10 + '0';
     text[3] = '\0';
-    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, script[0], 0, OBT_SCENERY, -1, text, (MenuItem *)obj, TEXT_COLOUR_NORMAL);
+    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, script[0], 0, OBT_SCENERY, -1, text, (MenuItem *)obj,
+                             TEXT_COLOUR_NORMAL);
     return script + 1;
 }
 

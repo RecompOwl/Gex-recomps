@@ -309,7 +309,8 @@ void SaveScreenPanelDoit(SavePanel *panel)
 
 static void SaveScreenDrawText(int x, int y, char *text)
 {
-    TXT_DrawObjectFontString(x, y, FONT_SMALL, FONT_SMALL, OBT_MENU_FONT, uMenuTextColorPhase, text, NULL, TEXT_COLOUR_NORMAL);
+    TXT_DrawObjectFontString(x, y, FONT_SMALL, FONT_SMALL, OBT_MENU_FONT, uMenuTextColorPhase, text, NULL,
+                             TEXT_COLOUR_NORMAL);
 }
 
 /* 0x59BCC
