@@ -21,9 +21,10 @@ enum E_BINDING {
 };
 #define FIRST_PAD_BINDING BIND_A
 
-/* A sound in memory: samples with 8 bits, signed */
+/* A sound in memory: signed samples with 8 bits, the ones of the videos with 16 bits */
 typedef struct SoundData {
     const signed char *snd_samples;
+    const short *snd_wideSamples;
     uint snd_nSamples;
     int snd_rate; /* samples per second */
     int snd_loopStart; /* -1 = no loop */
@@ -100,7 +101,7 @@ bool AUD_IsPlaying(int channel);
 void AUD_Pause(bool bPause);
 
 /* video_player.c */
-void VID_PlayVideo(const char *fileName);
+void VID_PlayVideo(const char *name);
 
 /* 1: a comparison with the reference program is running (trace.c) */
 extern int bTrace;
