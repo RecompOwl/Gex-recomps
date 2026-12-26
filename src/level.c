@@ -261,6 +261,9 @@ int M1_PlayLevel(M1Level *levDataPtr)
     int bSkipDrawing;
     int i;
 
+    /* 30 fps; a late frame is updated but not drawn. The original waits after the update, just before the picture is
+       shown, so the player sees each key press a frame later */
+    bSkipDrawing = WIN_FrameLimiter();
     pLevData = levDataPtr;
     if (bSceneUninitialized != 0) {
         bSceneUninitialized = 0;
@@ -384,8 +387,6 @@ int M1_PlayLevel(M1Level *levDataPtr)
         TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength(pszPressJump) / 2, GEX_POS(100), pszPressJump);
     }
     PAL_StepFade();
-    /* 30 fps; a late frame is updated but not drawn */
-    bSkipDrawing = WIN_FrameLimiter();
     bSkipDrawing |= iPaused;
     GFX_RenderFrame(bSkipDrawing);
     TRACE_Tick();
@@ -395,6 +396,9 @@ int M1_PlayLevel(M1Level *levDataPtr)
         iPaused = PAUSE_ACTIVE;
     }
     GFX_PresentFrame(bSkipDrawing);
+    if (bSkipDrawing != 0) {
+        VID_FollowScreen();
+    }
     GAME_WaitWhilePaused();
     if (bPauseAllowed == 0) {
         GFX_CloseBackgroundCelList();

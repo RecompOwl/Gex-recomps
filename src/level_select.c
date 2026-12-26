@@ -94,6 +94,7 @@ void GAME_ModeLevelSelect(void)
         GXINP_ReadPads();
     } while (abPadHeld.pause != 0);
     GFX_ClearFrame();
+    bSkipDraw = 1;
     do {
         row = iLevelSelectRow - VISIBLE_ROWS / 2;
         if (row < 0) {
@@ -124,7 +125,6 @@ void GAME_ModeLevelSelect(void)
             TXT_DrawPrintFP(GEX_POS(90), GEX_POS(32), "Press 'JUMP' to Start");
             TXT_DrawPrintFP(GEX_POS(90), GEX_POS(40), "Press 'TAIL WHIP' to Exit");
         }
-        bSkipDraw = WIN_FrameLimiter();
         bSkipDraw |= iPaused;
         GFX_RenderFrame(bSkipDraw);
         if (iPaused == PAUSE_REQUESTED) {
@@ -132,7 +132,9 @@ void GAME_ModeLevelSelect(void)
             iPaused = PAUSE_ACTIVE;
         }
         GFX_PresentFrame(bSkipDraw);
+        VID_FollowScreen();
         GAME_WaitWhilePaused();
+        bSkipDraw = WIN_FrameLimiter();
         GXINP_ReadPads();
         bDone = LevelSelectHandlePad(entries, nLevels);
     } while (bDone == 0 && bQuitGame == 0);

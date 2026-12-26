@@ -12,6 +12,8 @@
 #endif
 
 static bool bShowDebugText;
+/* Begin of the next frame, in units of SDL_GetPerformanceCounter */
+static Sint64 iNextFrameTime;
 
 /* F2: ask, unless only a demo runs. Not during a load scene and on the title */
 static void WIN_NewGameCommand(void)
@@ -282,34 +284,48 @@ void WIN_WaitVblank(void)
 }
 
 /* 0x405120
-   30 frames per second. 0 = this frame is late, do not draw it */
+   Waits until the next frame begins, 30 per second. 0 = this frame is late, do not draw it. The original counts in whole
+   milliseconds, 33 for each frame, which does not fit a screen with 60 Hz */
 int WIN_FrameLimiter(void)
 {
-    Uint32 now;
-    int late;
+    Sint64 frequency;
+    Sint64 frameTime;
+    Sint64 now;
+    Sint64 late;
 
     if (bTrace != 0) {
         return 1;
     }
-    now = SDL_GetTicks();
-    if (uNextFrameTime == 0) {
-        uNextFrameTime = now;
+    frequency = (Sint64)SDL_GetPerformanceFrequency();
+    frameTime = frequency / TICKS_PER_SECOND;
+    now = (Sint64)SDL_GetPerformanceCounter();
+    if (iNextFrameTime == 0) {
+        iNextFrameTime = now;
         return 1;
     }
-    uNextFrameTime += FRAME_TIME_MS;
-    late = (int)(now - uNextFrameTime);
+    iNextFrameTime += frameTime;
+    late = now - iNextFrameTime;
     /* More than 10 frames late: start counting again */
-    if (late > 10 * FRAME_TIME_MS) {
-        uNextFrameTime = now;
+    if (late > 10 * frameTime) {
+        iNextFrameTime = now;
         return 1;
     }
     /* More than one frame late: skip drawing */
     if (late >= 0) {
-        return late < FRAME_TIME_MS;
+        return late < frameTime;
     }
     /* Too early: wait */
-    SDL_Delay((Uint32)-late);
+    while (late < 0) {
+        SDL_Delay(max((Uint32)(-late * 1000 / frequency), 1));
+        late = (Sint64)SDL_GetPerformanceCounter() - iNextFrameTime;
+    }
     return 1;
+}
+
+/* All frames from now on come later by that many units of SDL_GetPerformanceCounter, or earlier if it is negative */
+void SYS_ShiftClock(int time)
+{
+    iNextFrameTime += time;
 }
 
 bool WIN_IsPaused(void)

@@ -9,7 +9,6 @@ extern int anSfxSize[281]; /* 0x451048 */
 extern int nSoundE7Skipped; /* 0x4514AC */
 extern int nSound7ASkipped; /* 0x4514B0 */
 extern MusicTrack aMusicTracks[39]; /* 0x451530 */
-extern uint uNextFrameTime; /* 0x4517E8 */
 extern ushort aPausedImage[3726]; /* 0x4517F0 */
 extern ushort aBannerImage[3360]; /* 0x453510 */
 extern int bVideoPlaying;

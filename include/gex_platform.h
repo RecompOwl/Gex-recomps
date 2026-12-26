@@ -29,7 +29,6 @@ enum E_BINDING { BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT, BIND_JUMP, BIND_WHIP
 #define FIRST_PAD_BINDING BIND_JUMP
 
 /* 30 frames per second, 60 ticks of the timer per second */
-#define FRAME_TIME_MS 33
 #define TIMER_TICK_MS 17
 
 /* Samples per second in the sound files */
@@ -71,6 +70,7 @@ void SYS_Wait(void);
 void SYS_RunCommand(int command);
 void WIN_WaitVblank(void);
 int WIN_FrameLimiter(void);
+void SYS_ShiftClock(int time);
 void WIN_PauseGame(void);
 void WIN_ResumeGame(void);
 bool WIN_IsPaused(void);
@@ -102,6 +102,8 @@ void VID_RememberWindow(void);
 void VID_Show(const ushort *pixels, int width, int height, int lineLength);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
+/* refresh.c */
+void VID_FollowScreen(void);
 void VID_ShowOptions(int page);
 void VID_ShowAbout(void);
 void VID_SetIcon(const uint *pixels, int size);
