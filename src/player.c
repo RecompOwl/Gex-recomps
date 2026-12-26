@@ -329,8 +329,9 @@ static void PlayerDrawSwirl(GXObject *playerObj, int group)
         effect.gob_ypos -= aSwirlFit[fit].swf_yOffset;
     }
     else {
-        effect.gob_xpos = (bounds.fi_right + bounds.fi_left) >> 1;
-        effect.gob_ypos = (bounds.fi_bottom + bounds.fi_top) >> 1;
+        /* BUG: more than 16384 pixels from the start of the level the sums do not fit into 32 bits, no swirl there */
+        effect.gob_xpos = WRAP_ADD(bounds.fi_right, bounds.fi_left) >> 1;
+        effect.gob_ypos = WRAP_ADD(bounds.fi_bottom, bounds.fi_top) >> 1;
     }
     effect.gob_xScale = FIXED_MUL(aSwirlFit[fit].swf_xScale, effect.gob_xScale);
     effect.gob_yScale = FIXED_MUL(aSwirlFit[fit].swf_yScale, effect.gob_yScale);

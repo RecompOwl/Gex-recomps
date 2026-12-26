@@ -1,10 +1,11 @@
 #include "gex.h"
 
 /* 0x49C6C
-   Half a sine wave: 0 at from and to, 1.0 in the middle. Height of the snake above the wall */
+   Half a sine wave: 0 at from and to, 1.0 in the middle. Height of the snake above the wall.
+   BUG: more than 256 pixels after from the product does not fit into 32 bits and the arc goes the wrong way */
 int SunSnakeGetArc(int from, int to, int pos)
 {
-    return UTL_Sin((pos - from) * DEGREES(180) / (to - from));
+    return UTL_Sin(WRAP_MUL(pos - from, DEGREES(180)) / (to - from));
 }
 
 /* 0x4A1E8
