@@ -1643,6 +1643,60 @@ void InitPlayerFaceTurn(GXPlayer *player)
     PlayerFaceTurn(player);
 }
 
+/* Hangs on the wall and does not move */
+static void PlayerFaceWiggle(GXPlayer *player)
+{
+    if (player->gob_currentFrameGroup != GXA_FACE_WIGGLE) {
+        player->gob_currentFrameGroup = GXA_FACE_WIGGLE;
+        player->gob_currentFrameIndex = 0;
+        player->gob_work0 = 0;
+    }
+    player->gob_work0 += FIXED(0.25);
+    if (player->gob_work0 > FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
+        player->gob_currentFrameIndex++;
+    }
+}
+
+/* Crawls by (dx,dy), but not over the edge of the wall. frameStep = -1: the animation runs backwards */
+static void PlayerFaceCrawl(GXPlayer *player, int dx, int dy, int frameRate, int frameStep)
+{
+    int xOld;
+    int yOld;
+
+    xOld = player->gob_xpos;
+    yOld = player->gob_ypos;
+    if (player->gob_currentFrameGroup != GXA_FACE_CRAWL) {
+        player->gob_currentFrameGroup = GXA_FACE_CRAWL;
+        player->gob_currentFrameIndex = 0;
+        player->gob_work0 = 0;
+    }
+    /* Move, but undo each axis that would leave the wall */
+    if (dx != 0) {
+        player->gob_xpos += dx;
+        if ((dx > 0 ? PlayerFaceRightCovered(player) : PlayerFaceLeftCovered(player)) == 0) {
+            player->gob_xpos = xOld;
+        }
+    }
+    if (dy != 0) {
+        player->gob_ypos += dy;
+        if ((dy > 0 ? PlayerFaceBottomCovered(player) : PlayerFaceTopCovered(player)) == 0) {
+            player->gob_ypos = yOld;
+        }
+    }
+    if (player->gob_xpos == xOld && player->gob_ypos == yOld) {
+        return;
+    }
+    player->gob_work0 += frameRate;
+    if (player->gob_work0 > FIXED(1)) {
+        player->gob_work0 -= FIXED(1);
+        player->gob_currentFrameIndex += frameStep;
+        if (player->gob_currentFrameIndex < 0) {
+            player->gob_currentFrameIndex = 7;
+        }
+    }
+}
+
 /* 0x34234
    FaceStick: face-wall crawl: the facing angle decides which direction is forward (diagonals at 2/3
    speed); crawl 5 px, 7 px with run; other directions turn (FaceTurn); jump leaves, tongue FaceTongueLash,
@@ -1654,11 +1708,6 @@ void PlayerFaceStick(GXPlayer *player)
     int sideX;
     int sideY;
     int frameRate;
-    int frameStep;
-    int dx;
-    int dy;
-    int xOld;
-    int yOld;
 
     PlayerFollowFacePlatform(player);
     if (PlayerOnFaceWall(player) == 0 || (abPadPressed.jump != 0 && abPadHeld.up == 0)) {
@@ -1699,17 +1748,12 @@ void PlayerFaceStick(GXPlayer *player)
     }
     speed = abPadHeld.run == 0 ? GEX_POS(5) : GEX_POS(7);
     frameRate = abPadHeld.run == 0 ? FIXED(0.6875) : FIXED(0.8125);
-    dx = 0;
-    dy = 0;
-    frameStep = 0;
     if (PAD_IsHeldTowards(head->x, head->y)) {
         /* Forward, also diagonally */
-        frameStep = 1;
         if (sideX != 0 || sideY != 0) {
             speed = speed * 2 / 3;
         }
-        dx = (head->x + sideX) * speed;
-        dy = (head->y + sideY) * speed;
+        PlayerFaceCrawl(player, (head->x + sideX) * speed, (head->y + sideY) * speed, frameRate, 1);
     }
     else if (sideX != 0 || sideY != 0) {
         InitPlayerFaceTurn(player);
@@ -1717,54 +1761,10 @@ void PlayerFaceStick(GXPlayer *player)
     }
     else if (PAD_IsHeldTowards(-head->x, -head->y)) {
         /* Backwards, without turning */
-        frameStep = -1;
-        dx = -head->x * speed;
-        dy = -head->y * speed;
+        PlayerFaceCrawl(player, -head->x * speed, -head->y * speed, frameRate, -1);
     }
-    if (dx == 0 && dy == 0) {
-        /* Not moving: idle animation */
-        if (player->gob_currentFrameGroup != GXA_FACE_WIGGLE) {
-            player->gob_currentFrameGroup = GXA_FACE_WIGGLE;
-            player->gob_currentFrameIndex = 0;
-            player->gob_work0 = 0;
-        }
-        player->gob_work0 += FIXED(0.25);
-        if (player->gob_work0 > FIXED(1)) {
-            player->gob_work0 -= FIXED(1);
-            player->gob_currentFrameIndex++;
-        }
-        bDrawFaceShadow = 1;
-        return;
-    }
-    xOld = player->gob_xpos;
-    yOld = player->gob_ypos;
-    if (player->gob_currentFrameGroup != GXA_FACE_CRAWL) {
-        player->gob_currentFrameGroup = GXA_FACE_CRAWL;
-        player->gob_currentFrameIndex = 0;
-        player->gob_work0 = 0;
-    }
-    /* Move, but undo each axis that would leave the wall */
-    if (dx != 0) {
-        player->gob_xpos += dx;
-        if ((dx > 0 ? PlayerFaceRightCovered(player) : PlayerFaceLeftCovered(player)) == 0) {
-            player->gob_xpos = xOld;
-        }
-    }
-    if (dy != 0) {
-        player->gob_ypos += dy;
-        if ((dy > 0 ? PlayerFaceBottomCovered(player) : PlayerFaceTopCovered(player)) == 0) {
-            player->gob_ypos = yOld;
-        }
-    }
-    if (player->gob_xpos != xOld || player->gob_ypos != yOld) {
-        player->gob_work0 += frameRate;
-        if (player->gob_work0 > FIXED(1)) {
-            player->gob_work0 -= FIXED(1);
-            player->gob_currentFrameIndex += frameStep;
-            if (player->gob_currentFrameIndex < 0) {
-                player->gob_currentFrameIndex = 7;
-            }
-        }
+    else {
+        PlayerFaceWiggle(player);
     }
     bDrawFaceShadow = 1;
 }

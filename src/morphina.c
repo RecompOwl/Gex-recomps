@@ -1,5 +1,9 @@
 #include "gex.h"
 
+#define MORPHINA_SMOKE_GROUP 8
+#define SMOKE_FRAMES 10
+#define SMOKE_TICKS_PER_FRAME 3
+
 /* 0x52120
    Morphina, boss of "Spin-N-Puke" (type 258). The placed object (MORPHINA_CONTROLLER) only controls; it adds the
    visible one, pMorphina.
@@ -60,9 +64,9 @@ void MorphinaSmokeDoit(Morphina *smoke)
 {
     smoke->mor_smokeTicks--;
     if (smoke->mor_smokeTicks <= 0) {
-        smoke->mor_smokeTicks = 3;
+        smoke->mor_smokeTicks = SMOKE_TICKS_PER_FRAME;
         smoke->gob_currentFrameIndex++;
-        if (smoke->gob_currentFrameIndex >= 10) {
+        if (smoke->gob_currentFrameIndex >= SMOKE_FRAMES) {
             GOB_RemoveMapObject((GXObject *)smoke);
         }
     }
@@ -81,26 +85,27 @@ void MorphinaBurnDraw(Morphina *obj)
 void MorphinaDefeated(Morphina *obj)
 {
     Morphina *smoke;
-    GXObject *remote;
+    Remote *remote;
 
     smoke = (Morphina *)GOB_AddObject(OBT_MORPHINA, pMorphina->gob_xpos, pMorphina->gob_ypos,
                                       pMorphina->gob_objectLoadData);
     if (smoke != NULL) {
-        smoke->gob_currentFrameGroup = 8;
+        smoke->gob_currentFrameGroup = MORPHINA_SMOKE_GROUP;
         smoke->gob_currentFrameIndex = 0;
         smoke->gob_doitFunc = (ObjectFunc *)MorphinaSmokeDoit;
         smoke->gob_clidFunc = NULL;
         smoke->mor_screenX = pMorphina->mor_screenX;
         /* BUG (seen in the game): meant the new smoke object. Its first frame lasts 1 tick and it stays behind
            Gex */
-        obj->mor_smokeTicks = 3;
+        obj->mor_smokeTicks = SMOKE_TICKS_PER_FRAME;
         GOB_PutObjectInfrontOfObject((GXObject *)obj, (GXObject *)pPlayer);
     }
-    remote = GOB_AddObjectByIndex(OBT_REMOTE, pMorphina->gob_xpos, pMorphina->gob_ypos, (ushort)obj->mor_remoteKind);
+    remote = (Remote *)GOB_AddObjectByIndex(OBT_REMOTE, pMorphina->gob_xpos, pMorphina->gob_ypos,
+                                            (ushort)obj->mor_remoteKind);
     if (remote != NULL) {
-        pMorphinaRemote = remote;
-        remote->gob_work5 = 3;
-        GOB_PutObjectInfrontOfObject(remote, (GXObject *)pMorphina);
+        pMorphinaRemote = (GXObject *)remote;
+        remote->rem_dropState = RDS_REZZES_IN;
+        GOB_PutObjectInfrontOfObject((GXObject *)remote, (GXObject *)pMorphina);
     }
     PlayerAddHeldRemote(RK_VIDEO_TAPE);
 }

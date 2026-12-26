@@ -246,6 +246,18 @@ static void CLD_ReportHit(GXObject *obj, GXObject *other, GXHitArea *area, GXHit
     }
 }
 
+/* Position (dx,dy) from a centre, turned back by the angle of the object there */
+static void CLD_RotateBack(int centreX, int centreY, int angle, int dx, int dy, int *x, int *y)
+{
+    int sine;
+    int cosine;
+
+    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-angle))));
+    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-angle))));
+    *x = centreX + cosine * dx - sine * dy;
+    *y = centreY + sine * dx + cosine * dy;
+}
+
 /* 0x1FC7C
    Pair test for scaled objects and odd angles. cld_type is 1 and the boxes in CollideInfo are 0 */
 int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
@@ -267,24 +279,15 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
     int otherAngle;
     int dx;
     int dy;
-    int sine;
-    int cosine;
 
     CLD_GetWorldPos(obj, &objX, &objY);
     CLD_GetWorldPos(other, &otherX, &otherY);
     dx = FIXED8(objX - otherX);
     dy = FIXED8(objY - otherY);
-    /* obj seen from the other object as if that was not rotated */
-    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
-    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-other->gob_angle))));
-    objXRotated = otherX + cosine * dx - sine * dy;
-    objYRotated = otherY + sine * dx + cosine * dy;
+    /* Each one seen from the other as if that was not rotated */
+    CLD_RotateBack(otherX, otherY, other->gob_angle, dx, dy, &objXRotated, &objYRotated);
+    CLD_RotateBack(objX, objY, obj->gob_angle, -dx, -dy, &otherXRotated, &otherYRotated);
     angle = GEX_ANGLE_WRAP(obj->gob_angle - other->gob_angle);
-    /* And the other way round */
-    sine = FIXED8(UTL_Sin(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
-    cosine = FIXED8(UTL_Cos(GEX_ANGLE_STEP(GEX_ANGLE_WRAP(-obj->gob_angle))));
-    otherXRotated = objX - cosine * dx + sine * dy;
-    otherYRotated = objY - sine * dx - cosine * dy;
     otherAngle = GEX_ANGLE_WRAP(other->gob_angle - obj->gob_angle);
     /* Frame boxes first */
     if (CLD_ComputeAnglePointsWithFrame(obj, objXRotated, objYRotated, angle, &pts) == 0 ||
@@ -294,6 +297,8 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
     if (CLD_CheckRotatedRects(&pts, &otherPts) == 0) {
         return 0;
     }
+    /* No FrameInfo for rotated objects: the callback must compute it */
+    memset(&info, 0, sizeof(info));
     /* Every hit area against every hit area */
     area = pts.ap_frame->gxfrm_hitAreas;
     if (area != NULL && otherPts.ap_frame->gxfrm_hitAreas != NULL) {
@@ -303,9 +308,6 @@ int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other)
                 CLD_ComputeAnglePointsWithHitArea(other, otherArea, otherXRotated, otherYRotated, otherAngle,
                                                   &otherPts);
                 if (CLD_CheckRotatedRects(&pts, &otherPts) != 0) {
-                    /* No FrameInfo for rotated objects: the callback must compute it. (Not even zeros below) */
-                    memset(&info.cld_g, 0, sizeof(info.cld_g));
-                    memset(&info.cld_o, 0, sizeof(info.cld_o));
                     CLD_ReportHit(obj, other, area, otherArea, &info, 1);
                     return 1;
                 }
@@ -589,11 +591,16 @@ void CLD_RemoveAllCldObjsFromList(ListType *list)
     }
 }
 
+/* Are feet at this height above the surface in a column of the contour? */
+static bool CLD_IsAboveColumn(const GXContour *contour, int column, int feetY)
+{
+    return feetY < GEX_POS(contour->gxcon_data[column]);
+}
+
 /* 0x22598
    1 = obj is still above the contour of the object it touched, so the hit does not count */
 int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
 {
-    GXObject *other;
     GXContour *contour;
     FrameInfo fi;
     FrameInfo fiOther;
@@ -608,10 +615,9 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
     int firstColumn;
     int lastColumn;
 
-    other = obj->gob_pgobClidWith;
     if (clid->cld_type == 1) {
         /* Rotated: clid has no boxes, compute them */
-        if (CLD_ComputeAngleEdges(obj, &fi) == 0 || CLD_ComputeAngleEdges(other, &fiOther) == 0) {
+        if (CLD_ComputeAngleEdges(obj, &fi) == 0 || CLD_ComputeAngleEdges(obj->gob_pgobClidWith, &fiOther) == 0) {
             /* No picture or an empty box. The original goes on with values that were never set */
             return 0;
         }
@@ -620,19 +626,12 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
         fi = clid->cld_g;
         fiOther = clid->cld_o;
     }
-    /* gxfrm_left bit 1: the frame has a contour */
     if ((fiOther.fi_frame->gxfrm_left & FRM_HAS_CONTOUR) == 0) {
         return 0;
     }
     contour = fiOther.fi_frame->gxfrm_contour;
-    if ((obj->gob_flags & OB_FLIPX) == 0) {
-        frontX = fi.fi_left;
-        backX = fi.fi_right;
-    }
-    else {
-        frontX = fi.fi_right;
-        backX = fi.fi_left;
-    }
+    frontX = (obj->gob_flags & OB_FLIPX) == 0 ? fi.fi_left : fi.fi_right;
+    backX = (obj->gob_flags & OB_FLIPX) == 0 ? fi.fi_right : fi.fi_left;
     /* Contour in world x; column 0 is on the right when mirrored */
     if (fiOther.fi_xflip == 0) {
         frameLeft = fiOther.fi_left;
@@ -655,20 +654,20 @@ int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid)
     feetY = fi.fi_bottom - contour->gxcon_yoffset - fiOther.fi_ypos;
     /* One of the lower corners above the surface */
     if (frontX > contourLeft && frontX < contourRight &&
-        feetY < GEX_POS(contour->gxcon_data[GEX_POS_PIXEL(frontX - xColumn0)])) {
+        CLD_IsAboveColumn(contour, GEX_POS_PIXEL(frontX - xColumn0), feetY)) {
         return 1;
     }
     if (backX > contourLeft && backX < contourRight &&
-        feetY < GEX_POS(contour->gxcon_data[GEX_POS_PIXEL(backX - xColumn0)])) {
+        CLD_IsAboveColumn(contour, GEX_POS_PIXEL(backX - xColumn0), feetY)) {
         return 1;
     }
     /* Beside the contour but still in the frame: use the column at this end (reads 1 byte too far for the last one). On
        the right side only the front corner counts */
     if ((frontX >= frameLeft && frontX < contourLeft) || (backX >= frameLeft && backX < contourLeft)) {
-        return feetY < GEX_POS(contour->gxcon_data[firstColumn]);
+        return CLD_IsAboveColumn(contour, firstColumn, feetY);
     }
     if (frontX >= contourRight && frontX < frameRight) {
-        return feetY < GEX_POS(contour->gxcon_data[lastColumn]);
+        return CLD_IsAboveColumn(contour, lastColumn, feetY);
     }
     return 0;
 }

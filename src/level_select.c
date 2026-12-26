@@ -64,18 +64,60 @@ static int LevelSelectHandlePad(LevelSelectEntry *entries, int nLevels)
     return 0;
 }
 
+static LevelPart *LevelSelectLoadBackground(GXObject *background)
+{
+    CDIO_Directory dir;
+    LevelPart *part;
+
+    memset(background, 0, sizeof(*background));
+    memset(&dir, 0, sizeof(dir));
+    CDIO_OpenDirectory(pRootDirectory, &dir, GFILE_LEVEL_SELECT);
+    part = PART_Load(&dir, 1);
+    CDIO_CloseDirectory(&dir);
+    if (part != NULL) {
+        background->gob_objectLoadData = GOB_ResolveObjectData(part, PART_Follow(part, part->lpt_root));
+    }
+    return part;
+}
+
+/* The list goes round, with the selected row under the bar in the middle */
+static void LevelSelectDraw(LevelSelectEntry *entries, int nLevels, GXObject *background)
+{
+    int row;
+    int i;
+
+    row = iLevelSelectRow - VISIBLE_ROWS / 2;
+    if (row < 0) {
+        row += nLevels;
+    }
+    GFX_DrawBackground(0);
+    GOB_DisplayObject(background);
+    if (iLevelSelectRow >= nLevels) {
+        iLevelSelectRow -= nLevels;
+    }
+    DrawRect(LIST_X, LIST_Y + VISIBLE_ROWS / 2 * ROW_HEIGHT + GEX_POS(iBarTop - 1), GEX_POS(96 + iBarExtraWidth),
+             ROW_HEIGHT + GEX_POS(1 + iBarExtraHeight), MAKE_RECT_COLOUR(31, 24, 0), PIXC_NORMAL);
+    for (i = 0; i < VISIBLE_ROWS; i++) {
+        TXT_DrawPrintFP(LIST_X, LIST_Y + i * ROW_HEIGHT, "%3d:%s", row, entries[row].lse_name);
+        row++;
+        if (entries[row].lse_name == NULL) {
+            row = 0;
+        }
+    }
+    TXT_DrawPrintFP(GEX_POS(170), GEX_POS(180), "Press START to Start");
+    CEL_DrawCels();
+    GFX_PresentFrame();
+}
+
 /* 0x14720
    Mode 0: hidden level select (iLevelSelectMenu picks the list) */
 void GAME_ModeLevelSelect(void)
 {
     LevelSelectEntry *entries;
-    CDIO_Directory backDir;
-    LevelPart *backPart;
-    GXObject backObj;
+    LevelPart *backgroundPart;
+    GXObject background;
     int nLevels;
-    int row;
     int bDone;
-    int i;
 
     entries = apLevelSelectLists[iLevelSelectMenu];
     /* Without the row that ends the list */
@@ -87,45 +129,17 @@ void GAME_ModeLevelSelect(void)
     iCameraY = 0;
     iCameraXFloored = 0;
     iCameraYFloored = 0;
-    memset(&backObj, 0, sizeof(backObj));
     GOB_LoadGXData();
     while (GOB_ResolveLoadObject() == 0) {
     }
-    /* Background picture */
-    memset(&backDir, 0, sizeof(backDir));
-    CDIO_OpenDirectory(pRootDirectory, &backDir, GFILE_LEVEL_SELECT);
-    backPart = PART_Load(&backDir, 1);
-    CDIO_CloseDirectory(&backDir);
-    if (backPart != NULL) {
-        backObj.gob_objectLoadData = GOB_ResolveObjectData(backPart, PART_Follow(backPart, backPart->lpt_root));
-    }
+    backgroundPart = LevelSelectLoadBackground(&background);
     GFX_FadeFromBlack(2);
     do {
         WIN_WaitVblanks(1);
         GXINP_ReadPads();
     } while (abPadHeld.pause != 0 && bQuitGame == 0);
     do {
-        row = iLevelSelectRow - VISIBLE_ROWS / 2;
-        if (row < 0) {
-            row += nLevels;
-        }
-        GFX_DrawBackground(0);
-        GOB_DisplayObject(&backObj);
-        if (iLevelSelectRow >= nLevels) {
-            iLevelSelectRow -= nLevels;
-        }
-        DrawRect(LIST_X, LIST_Y + VISIBLE_ROWS / 2 * ROW_HEIGHT + GEX_POS(iBarTop - 1), GEX_POS(96 + iBarExtraWidth),
-                 ROW_HEIGHT + GEX_POS(1 + iBarExtraHeight), MAKE_RECT_COLOUR(31, 24, 0), PIXC_NORMAL);
-        for (i = 0; i < VISIBLE_ROWS; i++) {
-            TXT_DrawPrintFP(LIST_X, LIST_Y + i * ROW_HEIGHT, "%3d:%s", row, entries[row].lse_name);
-            row++;
-            if (entries[row].lse_name == NULL) {
-                row = 0;
-            }
-        }
-        TXT_DrawPrintFP(GEX_POS(170), GEX_POS(180), "Press START to Start");
-        CEL_DrawCels();
-        GFX_PresentFrame();
+        LevelSelectDraw(entries, nLevels, &background);
         GAME_WaitWhilePaused();
         WIN_WaitVblanks(VBLANKS_PER_TICK);
         GXINP_ReadPads();
@@ -133,7 +147,7 @@ void GAME_ModeLevelSelect(void)
     } while (bDone == 0 && bQuitGame == 0);
     GFX_FadeToBlack(2);
     PAL_StartFade(0, FADE_TO_BLACK);
-    PART_Free(backPart);
+    PART_Free(backgroundPart);
     iHealthPoints = 3;
     nPawContainers = 3;
     iCurrentLevel = entries[iLevelSelectRow].lse_levelPlus1 - 1;

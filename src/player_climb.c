@@ -454,20 +454,18 @@ void StartPlayerSideInside90TransOnObject(GXPlayer *player, int alongX, int alon
     FrameInfo box;
 
     PlayerBeginState(player);
-    if (pClimbObject != NULL) {
-        if (CLD_ComputeAngleEdges(pClimbObject, &box) != 0) {
-            if (alongX != 0) {
-                player->gob_xpos = PlayerGetOrientation(player) == (ORIENT_FLIPPED | ORIENT(270))
-                                       ? box.fi_right + GEX_POS(24)
-                                       : box.fi_left - GEX_POS(24);
-            }
-            if (alongY != 0) {
-                player->gob_ypos = box.fi_bottom + GEX_POS(24);
-            }
-            StartPlayerSideInside90Trans(player, alongX != 0 ? SNAP_TO_OBJECT : SNAP_NOT,
-                                         alongY != 0 ? SNAP_TO_OBJECT : SNAP_NOT);
-        }
+    if (pClimbObject == NULL || CLD_ComputeAngleEdges(pClimbObject, &box) == 0) {
+        return;
     }
+    if (alongX != 0) {
+        player->gob_xpos = PlayerGetOrientation(player) == (ORIENT_FLIPPED | ORIENT(270)) ? box.fi_right + GEX_POS(24)
+                                                                                          : box.fi_left - GEX_POS(24);
+    }
+    if (alongY != 0) {
+        player->gob_ypos = box.fi_bottom + GEX_POS(24);
+    }
+    StartPlayerSideInside90Trans(player, alongX != 0 ? SNAP_TO_OBJECT : SNAP_NOT,
+                                 alongY != 0 ? SNAP_TO_OBJECT : SNAP_NOT);
 }
 
 /* 0x38F20

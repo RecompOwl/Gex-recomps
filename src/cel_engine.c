@@ -358,16 +358,66 @@ static void CEL_DrawStraightRow(const CelDrawing *drawing, const CelRow *row, in
     }
 }
 
+/* Reads the pixels of one row. pos = where a row of a picture file starts; returns the start of the next one */
+static uint CEL_ReadRow(const CelDrawing *drawing, CelRow *row, int rowNo, uint pos)
+{
+    const GexCel *cel;
+    int column;
+
+    cel = drawing->cel;
+    if (cel->source == NULL) {
+        /* One pixel in one colour, stretched to a rectangle */
+        row->nPixels = 1;
+        CEL_DecodePixel(drawing, row, 0, cel->colour);
+        return pos;
+    }
+    if (cel->source->cso_screen != NULL) {
+        /* A piece of a screen */
+        row->nPixels = PRE1_COLUMNS(cel->source->cso_pre1);
+        for (column = 0; column < row->nPixels; column++) {
+            CEL_DecodePixel(drawing, row, column, cel->source->cso_screen[rowNo * SCREEN_WIDTH + column]);
+        }
+        return pos;
+    }
+    return cel->source->cso_bPacked ? CEL_ReadPackedRow(drawing, row, pos) : CEL_ReadPlainRow(drawing, row, pos);
+}
+
+/* A row of a cel that is rotated or distorted: every pixel is a small quadrangle */
+static void CEL_DrawSlantedRow(const CelDrawing *drawing, const CelRow *row, int x, int y, int hdx, int hdy)
+{
+    const GexCel *cel;
+    CelCorner corners[4];
+    int nextX;
+    int nextY;
+    int nextHdx;
+    int nextHdy;
+    int column;
+
+    cel = drawing->cel;
+    nextX = x + cel->vdx;
+    nextY = y + cel->vdy;
+    nextHdx = hdx + cel->hddx;
+    nextHdy = hdy + cel->hddy;
+    for (column = 0; column < row->nPixels; column++) {
+        if (!row->bVisible[column]) {
+            continue;
+        }
+        corners[0] = CEL_ProjectCorner(x, y, hdx, hdy, column);
+        corners[1] = CEL_ProjectCorner(x, y, hdx, hdy, column + 1);
+        corners[2] = CEL_ProjectCorner(nextX, nextY, nextHdx, nextHdy, column + 1);
+        corners[3] = CEL_ProjectCorner(nextX, nextY, nextHdx, nextHdy, column);
+        CEL_DrawQuad(drawing, corners, row->colours[column], row->multipliers[column]);
+    }
+}
+
 /* Draws one cel */
 void CEL_DrawToScreen(const GexCel *cel, ushort *screen)
 {
     static CelRow row;
     CelDrawing drawing;
-    CelCorner corners[4];
     uint pos;
     int nRows;
     int rowNo;
-    int column;
     int x;
     int y;
     int hdx;
@@ -398,37 +448,12 @@ void CEL_DrawToScreen(const GexCel *cel, ushort *screen)
     hdy = cel->hdy;
     pos = 0;
     for (rowNo = 0; rowNo < nRows; rowNo++) {
-        if (cel->source == NULL) {
-            row.nPixels = 1;
-            CEL_DecodePixel(&drawing, &row, 0, cel->colour);
-        }
-        else if (cel->source->cso_screen != NULL) {
-            row.nPixels = PRE1_COLUMNS(cel->source->cso_pre1);
-            for (column = 0; column < row.nPixels; column++) {
-                CEL_DecodePixel(&drawing, &row, column, cel->source->cso_screen[rowNo * SCREEN_WIDTH + column]);
-            }
-        }
-        else if (cel->source->cso_bPacked) {
-            pos = CEL_ReadPackedRow(&drawing, &row, pos);
-        }
-        else {
-            pos = CEL_ReadPlainRow(&drawing, &row, pos);
-        }
+        pos = CEL_ReadRow(&drawing, &row, rowNo, pos);
         if (bStraight) {
             CEL_DrawStraightRow(&drawing, &row, x, y);
         }
         else {
-            for (column = 0; column < row.nPixels; column++) {
-                if (!row.bVisible[column]) {
-                    continue;
-                }
-                corners[0] = CEL_ProjectCorner(x, y, hdx, hdy, column);
-                corners[1] = CEL_ProjectCorner(x, y, hdx, hdy, column + 1);
-                corners[2] =
-                    CEL_ProjectCorner(x + cel->vdx, y + cel->vdy, hdx + cel->hddx, hdy + cel->hddy, column + 1);
-                corners[3] = CEL_ProjectCorner(x + cel->vdx, y + cel->vdy, hdx + cel->hddx, hdy + cel->hddy, column);
-                CEL_DrawQuad(&drawing, corners, row.colours[column], row.multipliers[column]);
-            }
+            CEL_DrawSlantedRow(&drawing, &row, x, y, hdx, hdy);
         }
         x += cel->vdx;
         y += cel->vdy;
