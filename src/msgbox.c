@@ -199,7 +199,7 @@ static void MsgBoxDrawText(MsgBox *obj, int boxX, int boxY)
         if ((lineFlags & MBL_CENTRED) != 0) {
             x = boxX + ((int)(GEX_POS(PACKED_X(obj->mb_fullSize)) - TXT_PixelLength(text)) >> 1);
         }
-        TXT_DrawPrintFP(x, y, text);
+        TXT_DrawPrintP(x, y, text, 0);
         if ((lineFlags & MBL_LAST) == 0) {
             nextLine = MsgBoxJoinLine(nextLine);
             y += GEX_POS(PACKED_Y(obj->mb_state));

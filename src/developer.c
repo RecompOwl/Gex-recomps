@@ -12,6 +12,8 @@
 #include "gex.h"
 
 #define FLY_SPEED_STEP GEX_POS(1)
+#define MAX_FLY_SPEED GEX_POS(256)
+#define HIGHEST_FLY_Y GEX_POS(-1024)
 #define CAMERA_FLY_SPEED GEX_POS(16)
 #define GEX_SCALE_STEP (FIXED(1) / 64)
 #define PICTURE_SCALE_STEP (FIXED(1) / 256)
@@ -109,6 +111,7 @@ bool DEV_FlyPlayer(GXPlayer *player)
     if (abPad2Held.right != 0) {
         iSkewStep += FLY_SPEED_STEP;
     }
+    iSkewStep = min(max(iSkewStep, -MAX_FLY_SPEED), MAX_FLY_SPEED);
     iCamMaxXSpeed = iSkewStep;
     iCamMaxYSpeed = iSkewStep;
     if (abPadHeld.left != 0) {
@@ -117,13 +120,14 @@ bool DEV_FlyPlayer(GXPlayer *player)
     if (abPadHeld.right != 0) {
         player->gob_xpos += iSkewStep;
     }
-    /* The limits of the map are checked after this, but not the upper one */
     if (abPadHeld.up != 0) {
         player->gob_ypos -= iSkewStep;
     }
     if (abPadHeld.down != 0) {
         player->gob_ypos += iSkewStep;
     }
+    /* The other limits of the map are checked after this. The original has no upper one: the position overflows */
+    player->gob_ypos = max(player->gob_ypos, HIGHEST_FLY_Y);
     TXT_DrawPrintFP(DEBUG_COLUMN_1, GEX_POS(100), "adder = %08x", (uint)iSkewStep);
     return true;
 }
