@@ -6,7 +6,7 @@ Linux and in web browsers.
 No game files are included. You need your own copy of the game to play.
 
 The 3DO version is in [`3do`](../3do), the reference decompilation of the original executable, including its bugs, in
-[`pure`](../pure).
+[`pc-pure`](../pc-pure).
 
 ## Building
 

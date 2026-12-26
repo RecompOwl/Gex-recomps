@@ -5,7 +5,7 @@ web browsers.
 
 No game files are included. You need an image of your own 3DO disc to play.
 
-The port of the Windows 95 version (GOG release) is in [`pc`](../pc).
+The port of the Windows 95 version (GOG release) is in [`pc-sdl`](../pc-sdl).
 
 ## Building
 
