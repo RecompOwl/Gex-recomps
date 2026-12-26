@@ -68,8 +68,9 @@ gex [--folder <path to Gex>] [--skip-videos] [--level <number>] [--debug]
 | F5 / F6 | | | Small / large window |
 | Esc | | | Back or quit |
 
-Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in
-the menu bar). If the game does not find its files, it asks for their folder.
+Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in the menu bar). There you
+can also choose whether the buttons have the names of an Xbox (default) or PlayStation controller. If the game does not find its
+files, it asks for their folder.
 
 ## Differences from the original
 

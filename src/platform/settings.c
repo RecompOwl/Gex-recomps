@@ -24,6 +24,7 @@ Settings oSettings = {
     .set_nVoiceVolume = DEFAULT_VOICE_VOLUME,
     .set_nMusicVolume = DEFAULT_MUSIC_VOLUME,
     .set_bGamepad = 1,
+    .set_eButtonLayout = LAYOUT_XBOX,
     .set_aKeys = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_X,
                   SDL_SCANCODE_Z, SDL_SCANCODE_C, SDL_SCANCODE_V},
     .set_aPadButtons = {[BIND_JUMP] = SDL_CONTROLLER_BUTTON_A,
@@ -77,9 +78,19 @@ static FILE *SYS_OpenSettings(const char *mode)
     return file;
 }
 
+static const char *const apszLayoutSettings[NUM_BUTTON_LAYOUTS] = {"playstation", "xbox"};
+
 /* For the options window */
-const char *const apszBindingLabels[NUM_BINDINGS] = {
-    "Up", "Down", "Left", "Right", "Jump / enter TV", "Tail whip / menu", "Tongue lash", "Run"};
+const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS] = {"PlayStation", "Xbox"};
+
+/* What a key or button does */
+const char *PAD_GetBindingLabel(int binding)
+{
+    static const char *const apszLabels[NUM_BINDINGS] = {
+        "Up", "Down", "Left", "Right", "Jump / enter TV", "Tail whip / menu", "Tongue lash", "Run"};
+
+    return apszLabels[binding];
+}
 
 /* Path of the game in the settings */
 char *SYS_GetGamePath(void)
@@ -104,6 +115,7 @@ void SYS_ResetSettings(int page)
         break;
     case PAGE_CONTROLLER:
         oSettings.set_bGamepad = oDefaultSettings.set_bGamepad;
+        oSettings.set_eButtonLayout = oDefaultSettings.set_eButtonLayout;
         memcpy(oSettings.set_aPadButtons, oDefaultSettings.set_aPadButtons, sizeof(oSettings.set_aPadButtons));
         break;
     case PAGE_KEYBOARD:
@@ -141,6 +153,12 @@ static void SYS_ApplySetting(const char *name, const char *value)
         if (strcmp(name, setting->nse_name) == 0) {
             number = atoi(value);
             *setting->nse_value = min(max(number, setting->nse_min), setting->nse_max);
+            return;
+        }
+    }
+    for (i = 0; i < NUM_BUTTON_LAYOUTS; i++) {
+        if (strcmp(name, "button_layout") == 0 && strcmp(value, apszLayoutSettings[i]) == 0) {
+            oSettings.set_eButtonLayout = (int)i;
             return;
         }
     }
@@ -215,6 +233,7 @@ void SYS_SaveSettings(void)
     for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
         fprintf(file, "%s = %d\n", aNumberSettings[i].nse_name, *aNumberSettings[i].nse_value);
     }
+    fprintf(file, "button_layout = %s\n", apszLayoutSettings[oSettings.set_eButtonLayout]);
     for (i = 0; i < NUM_BINDINGS; i++) {
         fprintf(file, "key_%s = %s\n", apszBindingNames[i], SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[i]));
     }

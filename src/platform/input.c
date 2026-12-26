@@ -152,8 +152,8 @@ static const ButtonName aButtonNames[] = {
     {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle", "#"},
     {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1", "L1"},
     {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1", "R1"},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "Left stick", "L3", "L3"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "Right stick", "R3", "R3"},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", "L3", "L3"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", "R3", "R3"},
     {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share", "Share"},
     {SDL_CONTROLLER_BUTTON_START, "Start", "Options", "Options"},
 };
@@ -170,38 +170,30 @@ static const ButtonName *PAD_FindButtonName(int button)
     return NULL;
 }
 
-/* The name of a button on the controller of the Xbox or the PlayStation. Other buttons have the name that SDL gives them */
-const char *PAD_GetButtonName(int button, bool bPlayStation)
+/* The name of a button in the chosen layout. Buttons that are not in the list have the name that SDL gives them */
+const char *PAD_GetButtonName(int button)
 {
     const ButtonName *entry;
     const char *name;
 
     entry = PAD_FindButtonName(button);
     if (entry != NULL) {
-        return bPlayStation ? entry->bna_playStation : entry->bna_xbox;
+        return oSettings.set_eButtonLayout == LAYOUT_PLAYSTATION ? entry->bna_playStation : entry->bna_xbox;
     }
     name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
     return name != NULL ? name : "?";
 }
 
-static bool PAD_IsPlayStation(void)
-{
-    SDL_GameControllerType type;
-
-    type = SDL_GameControllerGetType(pGamepad);
-    return type == SDL_CONTROLLER_TYPE_PS3 || type == SDL_CONTROLLER_TYPE_PS4 || type == SDL_CONTROLLER_TYPE_PS5;
-}
-
-/* The name in the options screen of the game. PlayStation controllers have the shapes of the original screen */
+/* The name in the options screen of the game. The PlayStation layout has the shapes of the original screen */
 static const char *PAD_GetButtonNameInGame(int button)
 {
     const ButtonName *entry;
 
     entry = PAD_FindButtonName(button);
-    if (entry != NULL && PAD_IsPlayStation()) {
+    if (entry != NULL && oSettings.set_eButtonLayout == LAYOUT_PLAYSTATION) {
         return entry->bna_playStationInGame;
     }
-    return PAD_GetButtonName(button, false);
+    return PAD_GetButtonName(button);
 }
 
 /* Name of the key or button for the options screen, which has little room: "LShift" */

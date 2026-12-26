@@ -124,7 +124,8 @@ bool PAD_CanBindKey(int scancode);
 void PAD_BindKey(int binding, int scancode);
 void PAD_BindButton(int binding, int button);
 int PAD_GetHeldButton(void);
-const char *PAD_GetButtonName(int button, bool bPlayStation);
+const char *PAD_GetButtonName(int button);
+const char *PAD_GetBindingLabel(int binding);
 
 /* options_window.cpp: the window with the options, the menu bar on Windows. options_none.c without wxWidgets */
 enum E_OPTIONSPAGE { PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLLER, PAGE_KEYBOARD, PAGE_GAME, NUM_OPTIONS_PAGES };
@@ -178,6 +179,9 @@ void VID_PlayVideo(const char *fileName);
 /* 1: a comparison with the reference program is running (trace.c) */
 extern int bTrace;
 
+/* set_eButtonLayout: the controller whose names the buttons have in the options */
+enum E_BUTTONLAYOUT { LAYOUT_PLAYSTATION, LAYOUT_XBOX, NUM_BUTTON_LAYOUTS };
+
 /* Settings (settings.c) */
 #define GAME_PATH_SIZE 1024
 typedef struct Settings {
@@ -195,12 +199,13 @@ typedef struct Settings {
     int set_nVoiceVolume;
     int set_nMusicVolume;
     int set_bGamepad;
+    int set_eButtonLayout;
     int set_aKeys[NUM_BINDINGS]; /* SDL_Scancode */
     int set_aPadButtons[NUM_BINDINGS]; /* SDL_GameControllerButton */
 } Settings;
 
 extern Settings oSettings;
-extern const char *const apszBindingLabels[NUM_BINDINGS];
+extern const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS];
 
 /* The installed game is a folder, the 3DO version has a file here */
 #define GAME_IS_FOLDER 1

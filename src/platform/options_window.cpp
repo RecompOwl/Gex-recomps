@@ -201,6 +201,7 @@ class OptionsDialog : public wxDialog {
     void MakeDisplayPage();
     void MakeSoundPage();
     void MakeBindingPage(int page);
+    void AddLayoutChoice(wxPanel *panel, wxSizer *sizer);
     void MakeGamePage();
     wxCheckBox *AddCheckBox(wxPanel *panel, wxSizer *sizer, const wxString &label, int *value);
     void ShowSettings();
@@ -230,7 +231,9 @@ class OptionsDialog : public wxDialog {
     std::vector<Volume> volumes;
     wxChoice *sizeChoice;
     wxStaticText *gamepadName;
-    wxButton *aBindButtons[2][NUM_BINDINGS]; /* gamepad, keyboard */
+    wxChoice *layoutChoice;
+    wxStaticText *aBindLabels[2][NUM_BINDINGS]; /* gamepad, keyboard */
+    wxButton *aBindButtons[2][NUM_BINDINGS];
     int iListenPage; /* the page that waits for a key or a button, -1 = none */
     int iListenBinding;
     bool bButtonsReleased; /* the button that is held at the start does not count */
@@ -251,6 +254,7 @@ OptionsDialog::OptionsDialog(void *pSdlWindow, int page)
 {
     wxBoxSizer *sizer;
 
+    memset(aBindLabels, 0, sizeof(aBindLabels));
     memset(aBindButtons, 0, sizeof(aBindButtons));
     SetIcon(UI_GetIcon());
     sizer = new wxBoxSizer(wxVERTICAL);
@@ -294,6 +298,7 @@ wxPanel *OptionsDialog::AddPage(const wxString &title, wxSizer **pContent, int p
         StopListening();
         SYS_ResetSettings(page);
         ShowSettings();
+        Fit();
         VID_Repaint();
         SND_ApplySettings();
     });
@@ -394,6 +399,29 @@ void OptionsDialog::MakeSoundPage()
     content->Add(grid, 0, wxEXPAND);
 }
 
+/* The controller whose names the buttons have */
+void OptionsDialog::AddLayoutChoice(wxPanel *panel, wxSizer *sizer)
+{
+    wxBoxSizer *row;
+
+    row = new wxBoxSizer(wxHORIZONTAL);
+    row->Add(new wxStaticText(panel, wxID_ANY, "Button layout:"), 0, wxALIGN_CENTRE_VERTICAL | wxRIGHT,
+             FromDIP(BORDER));
+    layoutChoice = new wxChoice(panel, wxID_ANY);
+    for (int i = 0; i < NUM_BUTTON_LAYOUTS; i++) {
+        layoutChoice->Append(apszButtonLayouts[i]);
+    }
+    layoutChoice->SetToolTip("Names of the buttons, here and in the options screen of the game");
+    layoutChoice->Bind(wxEVT_CHOICE, [this](wxCommandEvent &event) {
+        oSettings.set_eButtonLayout = event.GetSelection();
+        StopListening();
+        /* The new names can need more room */
+        Fit();
+    });
+    row->Add(layoutChoice, 1);
+    sizer->Add(row, 0, wxEXPAND | wxALL, FromDIP(BORDER / 2));
+}
+
 /* Keyboard and gamepad: a click on a button, then the next key belongs to the action */
 void OptionsDialog::MakeBindingPage(int page)
 {
@@ -409,17 +437,18 @@ void OptionsDialog::MakeBindingPage(int page)
         AddCheckBox(panel, content, "&Enable controller", &oSettings.set_bGamepad);
         gamepadName = new wxStaticText(panel, wxID_ANY, "");
         content->Add(gamepadName, 0, wxALL, FromDIP(BORDER / 2));
+        AddLayoutChoice(panel, content);
     }
     content->Add(new wxStaticText(panel, wxID_ANY,
                                   bKeyboard ? "Click on a button, then press a key for the action. Esc cancels."
-                                            : "Click on a button, then press one of the controller. Esc cancels.\n"
-                                              "The names are those of Xbox / PlayStation controllers."),
+                                            : "Click on a button, then press one of the controller. Esc cancels."),
                  0, wxALL, FromDIP(BORDER / 2));
     grid = new wxFlexGridSizer(4, FromDIP(BORDER / 2), FromDIP(BORDER));
     grid->AddGrowableCol(1);
     grid->AddGrowableCol(3);
     for (int i = bKeyboard ? 0 : FIRST_PAD_BINDING; i < NUM_BINDINGS; i++) {
-        grid->Add(new wxStaticText(panel, wxID_ANY, apszBindingLabels[i]), 0, wxALIGN_CENTRE_VERTICAL);
+        aBindLabels[bKeyboard][i] = new wxStaticText(panel, wxID_ANY, PAD_GetBindingLabel(i));
+        grid->Add(aBindLabels[bKeyboard][i], 0, wxALIGN_CENTRE_VERTICAL);
         button = new wxButton(panel, wxID_ANY, "", wxDefaultPosition, FromDIP(wxSize(120, -1)));
         button->Bind(wxEVT_BUTTON, [this, page, i](wxCommandEvent &) { Listen(page, i); });
         grid->Add(button, 1, wxEXPAND);
@@ -469,21 +498,19 @@ void OptionsDialog::ShowSettings()
         volume.slider->SetValue(*volume.value);
         volume.number->SetLabel(wxString::Format("%d %%", *volume.value));
     }
+    layoutChoice->SetSelection(oSettings.set_eButtonLayout);
     ShowBindings();
 }
 
 void OptionsDialog::ShowBindings()
 {
-    wxString xboxName;
-    wxString playStationName;
-
     for (int i = 0; i < NUM_BINDINGS; i++) {
+        aBindLabels[1][i]->SetLabel(PAD_GetBindingLabel(i));
         aBindButtons[1][i]->SetLabel(
             wxControl::EscapeMnemonics(wxString::FromUTF8(SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[i]))));
         if (i >= FIRST_PAD_BINDING) {
-            xboxName = PAD_GetButtonName(oSettings.set_aPadButtons[i], false);
-            playStationName = PAD_GetButtonName(oSettings.set_aPadButtons[i], true);
-            aBindButtons[0][i]->SetLabel(xboxName == playStationName ? xboxName : xboxName + " / " + playStationName);
+            aBindLabels[0][i]->SetLabel(PAD_GetBindingLabel(i));
+            aBindButtons[0][i]->SetLabel(PAD_GetButtonName(oSettings.set_aPadButtons[i]));
         }
     }
 }
