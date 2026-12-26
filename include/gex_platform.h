@@ -213,7 +213,7 @@ typedef struct Settings {
     int set_bIntegerScale; /* only whole multiples of the picture size */
     int set_bPauseInBackground;
     int set_bVideos;
-    int set_bSmoothFall; /* Gex falls at once, as in the 3DO version */
+    int set_bAllLines; /* 240 lines in full screen, not 224 */
     int set_bSfx;
     int set_bVoice;
     int set_bMusic;

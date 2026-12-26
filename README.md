@@ -74,9 +74,9 @@ PlayStation or Nintendo); if it takes it for the wrong kind, choose the button l
 the same time, and the game shows the keys or the buttons, whichever you used last. If the game does not find its files, it asks
 for their folder.
 
-The Extra page of the options has changes that make the game different from the original. They are off at the start:
+The Extra page of the options has changes that can be switched off:
 
-- Smooth falling, as in the 3DO version: in the PC version Gex and the camera stop for one frame when he starts to fall.
+- Draw all 240 lines in full screen: the original draws only 224 and has black bars at the top and bottom.
 
 ## Differences from the original
 
@@ -88,7 +88,7 @@ changes are:
 - Enemies in 16 unused levels work again.
 - Screen transitions and fades run at a fixed speed instead of depending on the CPU.
 - The unused options screen has been restored.
-- Full screen has no black bars at the top and bottom; the original leaves 8 lines empty there.
+- Gex and the camera no longer stop for one frame when he starts to fall. The 3DO version does not stop either.
 - Videos can be skipped with any key or button.
 
 ## Tests

@@ -29,6 +29,14 @@ void GFX_CloseBackgroundCelList(void)
     pBgCelTailB->next = NULL;
 }
 
+/* The original draws only the lines that a window shows, so full screen has black bars at the top and at the bottom */
+static void GFX_SetDrawnLines(void)
+{
+    clipRect.cr_y0 = oSettings.set_bAllLines != 0 ? 0 : PICTURE_TOP;
+    clipRect.cr_y1 = oSettings.set_bAllLines != 0 ? SCREEN_HEIGHT : PICTURE_BOTTOM;
+    clipRect.cr_h = clipRect.cr_y1 - clipRect.cr_y0;
+}
+
 /* 0x43DB70
    Uploads the waiting textures, closes the cel lists of this frame, draws cel list A of it and starts the next frame.
    The original draws list B and never list A: there everything is half a step behind its real place, so Gex seems to
@@ -50,6 +58,7 @@ void GFX_RenderFrame(int bDraw)
     if (bFramePresented != 0) {
         pDrawnCelList = &aCelListA[bCelListBuffer];
         if (bDraw != 0) {
+            GFX_SetDrawnLines();
             GFX_DrawCelList(pDrawnCelList);
         }
         bCelListBuffer ^= 1;

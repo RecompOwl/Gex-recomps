@@ -505,15 +505,15 @@ void OptionsDialog::MakeGamePage()
     content->Add(picker, 0, wxEXPAND | wxALL, FromDIP(BORDER / 2));
 }
 
-/* Changes of the game itself. The defaults are as in the original */
+/* Changes of the game itself */
 void OptionsDialog::MakeExtraPage()
 {
     wxPanel *panel;
     wxSizer *content;
 
     panel = AddPage("Extra", &content, PAGE_EXTRA);
-    AddCheckBox(panel, content, "&Smooth falling, as in the 3DO version", &oSettings.set_bSmoothFall)
-        ->SetToolTip("In the PC version Gex and the camera stop for a moment when he starts to fall");
+    AddCheckBox(panel, content, "&Draw all 240 lines in full screen", &oSettings.set_bAllLines)
+        ->SetToolTip("The original draws only 224 and has black bars at the top and at the bottom");
 }
 
 /* oSettings -> what the window shows */

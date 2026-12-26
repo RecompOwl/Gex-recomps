@@ -1,8 +1,7 @@
 /* All variables of the game with their start values, in the order of the original program */
 #include "gex.h"
 
-/* The original draws only the lines 8 to 231, so full screen has black bars at the top and at the bottom */
-ClipRect clipRect = {0, 320, 0, 240, 320, 240}; /* 0x450008 */
+ClipRect clipRect = {0, 320, 8, 232, 320, 224}; /* 0x450008 */
 int anSfxSize[281] = {
     0, 2452, 2648, 3341, 3373, 396, 3782, 1297, 7197, 6424, 18142, 6784, 7168, 14017, 11359, 3680, 1224, 10960,
     3514, 5064, 12278, 15601, 8256, 6584, 6416, 6064, 5232, 6526, 14478, 7230, 3373, 8104, 7608, 6128, 2911, 3424,

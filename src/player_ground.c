@@ -831,10 +831,9 @@ void StartPlayerFall(GXPlayer *player)
     player->gob_maxyVel = GEX_POS(14);
     GOB_KeepOutOfTiles((GXObject *)player);
     abPadPressed.jump = 0;
-    /* The original moves him in this tick only in demos. In the game he and the camera stand still */
-    if (bPlayingDemo != 0 || oSettings.set_bSmoothFall != 0) {
-        PlayerFall(player);
-    }
+    /* The original moves him in this tick only in demos. In the game he and the camera stand still, which looks like
+       stuttering. The 3DO version always moves him */
+    PlayerFall(player);
 }
 
 /* 0x4250B0
