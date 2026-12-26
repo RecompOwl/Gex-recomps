@@ -1644,7 +1644,7 @@ void InitPlayerFaceTurn(GXPlayer *player)
 }
 
 /* Hangs on the wall and does not move */
-static void PlayerFaceWiggle(GXPlayer *player)
+static void PlayerFaceHangStill(GXPlayer *player)
 {
     if (player->gob_currentFrameGroup != GXA_FACE_WIGGLE) {
         player->gob_currentFrameGroup = GXA_FACE_WIGGLE;
@@ -1764,7 +1764,7 @@ void PlayerFaceStick(GXPlayer *player)
         PlayerFaceCrawl(player, -head->x * speed, -head->y * speed, frameRate, -1);
     }
     else {
-        PlayerFaceWiggle(player);
+        PlayerFaceHangStill(player);
     }
     bDrawFaceShadow = 1;
 }
