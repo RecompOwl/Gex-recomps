@@ -87,7 +87,7 @@ void GAME_ModeLevelSelect(void)
     CDIO_CloseDirectory(&backDir);
     backObj.gob_flags2 |= OB2_NO_INTERPOLATION;
     if (backPart != NULL) {
-        backObj.gob_objectLoadData = GOB_ResolveObjectData(backPart, PART_Follow(backPart, backPart->lpt_root));
+        backObj.gob_objectLoadData = GOB_ResolveObjectData(backPart, backPart->lpt_root);
     }
     PAL_ResetFade();
     do {
