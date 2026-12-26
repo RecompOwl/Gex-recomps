@@ -21,7 +21,7 @@ static int LevelSelectHandlePad(LevelSelectEntry *entries, int nLevels)
         iGameMode = GM_LOAD_SCENE;
         return 1;
     }
-    if (abPadHeld.stop != 0) {
+    if (abPadHeld.stop != 0 || bNewGameRequested) {
         iGameMode = GM_END;
         return 1;
     }

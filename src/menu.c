@@ -1,5 +1,8 @@
 #include "gex.h"
 
+/* The menu has its own button assignment, that of the player is in abSavedPadMap */
+static bool bPadMapSaved;
+
 /* The buttons that the options can change */
 static const byte abAssignableButtons[NUM_ASSIGNABLE_BUTTONS] = {PADI_TONGUE, PADI_TAIL, PADI_JUMP, PADI_RUN,
                                                                  PADI_RIGHT_SHIFT};
@@ -23,6 +26,7 @@ void MNU_SaveAndResetPadMap(void)
         abSavedPadMap[i] = abPadMap[abAssignableButtons[i]];
     }
     MNU_ResetPadMap();
+    bPadMapSaved = true;
 }
 
 /* 0x57B10
@@ -33,6 +37,15 @@ void MNU_RestorePadMap(void)
 
     for (i = 0; i < COUNT_OF(abAssignableButtons); i++) {
         abPadMap[abAssignableButtons[i]] = abSavedPadMap[i];
+    }
+    bPadMapSaved = false;
+}
+
+/* "New game" of the menu bar: the game can be in a menu then */
+void MNU_LeaveMenu(void)
+{
+    if (bPadMapSaved) {
+        MNU_RestorePadMap();
     }
 }
 

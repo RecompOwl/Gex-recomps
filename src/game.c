@@ -87,7 +87,7 @@ static void SPLASH_ShowAll(void)
     int i;
 
     GFX_OpenGraphics();
-    for (i = 0; aiSplashFiles[i] >= 0 && bQuitGame == 0; i++) {
+    for (i = 0; aiSplashFiles[i] >= 0 && bQuitGame == 0 && !bNewGameRequested; i++) {
         image = SPLASH_FadeInImage(aiSplashFiles[i]);
         WIN_WaitVblanks(3 * VBLANKS_PER_SECOND);
         GFX_FadeToBlack(15);

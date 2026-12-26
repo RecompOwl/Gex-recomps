@@ -3005,6 +3005,8 @@ E_LEVEL iPrevLevel = LV_GRAVE1; /* 0x72B0C */
 ObjectIntroTracker **apObjIntroLists; /* 0x7295C */
 E_EXITTRANS eExitTransition = ET_TV_STATIC; /* 0x72B4C */
 int bQuitGame;
+/* "New game" of the menu bar: stays set until the title is there */
+bool bNewGameRequested;
 int iLevelRespawnMusic; /* 0x72960 */
 int iCameraShakeX; /* 0x729C8 */
 E_LEVEL iPlayingLevel = LV_GRAVE1; /* 0x72B08 */

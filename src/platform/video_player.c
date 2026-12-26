@@ -371,7 +371,7 @@ static bool VID_IsSkipped(bool *pbReleased)
     if (bits == 0) {
         *pbReleased = true;
     }
-    return bQuitGame != 0 || (bits != 0 && *pbReleased);
+    return bQuitGame != 0 || bNewGameRequested || (bits != 0 && *pbReleased);
 }
 
 static void VID_RunVideo(Video *video)

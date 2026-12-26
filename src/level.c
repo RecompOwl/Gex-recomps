@@ -393,6 +393,36 @@ static void M1_CheckDemoEnd(void)
     }
 }
 
+/* "New game" of the menu bar: this level ends and the title comes. Other modes can come between them, so the wish stays
+   until the title is there */
+static void M1_CheckNewGame(void)
+{
+    if (!bNewGameRequested) {
+        return;
+    }
+    if (iPlayingLevel == LV_TITLE && bPlayingLoadScene == 0) {
+        bNewGameRequested = false;
+        return;
+    }
+    if (bPlayingLoadScene != 0) {
+        /* First the level that is being loaded */
+        return;
+    }
+    if (bInLevelSequence != 0) {
+        iGameMode = GM_END;
+    }
+    iCurrentLevel = LV_TITLE;
+    iDoorIdx = -1;
+    eExitTransition = ET_FADE;
+    iScore = 0;
+    bInBonusLev = 0;
+    bLevelSelectMode = 0;
+    /* The game can be on the pause screen or in a menu */
+    bPauseScreenFirstFrame = 1;
+    bPauseScreenExit = 0;
+    MNU_LeaveMenu();
+}
+
 /* 0x0108C
    Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
 int M1_PlayLevel(M1Level *levDataPtr)
@@ -433,6 +463,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
     if (bPlayingLoadScene == 0 && bPlayingDemo != 0) {
         M1_CheckDemoEnd();
     }
+    M1_CheckNewGame();
     /* Leave when the level or game mode changed */
     return bQuitGame == 0 && (bInLevelSequence != 0 || iPlayingLevel == iCurrentLevel) &&
            iGameMode == iLevelStartGameMode;
@@ -683,7 +714,7 @@ void GAME_ModeLoadScene(void)
         eExitTransition = ET_FADE;
         /* Play until it ends or tongue, jump or tail is pressed; one load step per frame */
         while (M1_PlayLevel(pLevel) != 0 && abPadPressed.tongue == 0 && abPadPressed.jump == 0 &&
-               abPadPressed.tail == 0) {
+               abPadPressed.tail == 0 && !bNewGameRequested) {
             M1_LevelLoadStep(pLevelBuffer);
         }
         M1_ExitLevel(pLevel);
@@ -775,9 +806,9 @@ void M1_PlayLevelSequence(void)
             next = swap;
         }
         i++;
-    } while (abLevelSequence[i - 1] != 0 && bQuitGame == 0);
+    } while (abLevelSequence[i - 1] != 0 && bQuitGame == 0 && !bNewGameRequested);
     bInLevelSequence = 0;
     iMusicVolume = savedVolume;
     iGameMode = GM_END;
-    iAppState = APP_LOGO_VIDEO;
+    iAppState = bNewGameRequested ? APP_GAME : APP_LOGO_VIDEO;
 }

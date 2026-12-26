@@ -29,6 +29,27 @@ void WIN_RequestClose(void)
     WIN_ResumeGame();
 }
 
+/* F2: back to the title, where a new game begins. Asks first if a game would be lost, but not in a video, a demo or on
+   a screen of the menus */
+static void SYS_NewGame(void)
+{
+    bool bGameRuns;
+
+    bGameRuns = iAppState == APP_GAME && bPlayingDemo == 0;
+    if (bGameRuns && iPlayingLevel == LV_TITLE) {
+        return;
+    }
+    if (bGameRuns && (bPlayingLoadScene != 0 || (aLevelInfo[iPlayingLevel].flags & LVF_SCREEN) == 0)) {
+        WIN_PauseGame();
+        if (VID_AskUser("Do you want to end this game and start a new one?")) {
+            bNewGameRequested = true;
+        }
+        WIN_ResumeGame();
+        return;
+    }
+    bNewGameRequested = true;
+}
+
 /* A window of the program is open: the game waits, then goes on as before */
 static void SYS_ShowWindow(int command)
 {
@@ -61,6 +82,9 @@ void SYS_RunCommand(int command)
     switch (command) {
     case CMD_NONE:
         break;
+    case CMD_NEW_GAME:
+        SYS_NewGame();
+        break;
     case CMD_PAUSE:
         PAD_PressStart();
         break;
@@ -80,7 +104,7 @@ void SYS_RunCommand(int command)
     }
 }
 
-/* F1 options, F4 or Alt+Enter fullscreen, F5 window 320 x 240, F6 window 640 x 480, Esc quit */
+/* F1 options, F2 new game, F4 or Alt+Enter fullscreen, F5 window 320 x 240, F6 window 640 x 480, Esc quit */
 static void SYS_KeyDown(const SDL_KeyboardEvent *event)
 {
     if (event->repeat != 0) {
@@ -90,6 +114,9 @@ static void SYS_KeyDown(const SDL_KeyboardEvent *event)
     switch (event->keysym.sym) {
     case SDLK_F1:
         SYS_RunCommand(CMD_OPTIONS);
+        break;
+    case SDLK_F2:
+        SYS_RunCommand(CMD_NEW_GAME);
         break;
     case SDLK_F4:
         VID_SetFullscreen(oSettings.set_bFullscreen == 0);

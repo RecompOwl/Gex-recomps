@@ -67,6 +67,7 @@ The game remembers the path. It also finds a file named `gex.iso` or `gex.bin` n
 | Enter, F3 or Pause | P | Start | Options | Plus | Start, pause |
 | Backspace | X | Back | Share | Minus | Back, in some menus |
 | F1 | | | | | Options |
+| F2 | | | | | New game |
 | F4 or Alt+Enter | | | | | Toggle fullscreen |
 | F5 / F6 | | | | | Small / large window |
 | Esc | | | | | Quit |

@@ -68,6 +68,7 @@ void GAME_WaitWhilePaused(void);
 void MNU_ResetPadMap(void);
 void MNU_SaveAndResetPadMap(void);
 void MNU_RestorePadMap(void);
+void MNU_LeaveMenu(void);
 void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved);
 void MnuZoomTransitionDoit(MnuZoom *obj);
 void MnuZoomTransitionDraw(MnuZoom *obj);

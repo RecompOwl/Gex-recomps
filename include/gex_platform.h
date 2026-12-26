@@ -222,7 +222,7 @@ extern const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS];
 
 /* The disc: a file. The PC version: the folder with the installed game */
 #define GAME_IS_FOLDER 0
-#define HAS_NEW_GAME_COMMAND 0
+#define HAS_NEW_GAME_COMMAND 1
 #define WINDOW_HEIGHT SCREEN_HEIGHT
 
 

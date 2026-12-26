@@ -857,6 +857,7 @@ extern E_LEVEL iPrevLevel; /* 0x72B0C */
 extern ObjectIntroTracker **apObjIntroLists; /* 0x7295C */
 extern E_EXITTRANS eExitTransition; /* 0x72B4C */
 extern int bQuitGame;
+extern bool bNewGameRequested;
 extern int iLevelRespawnMusic; /* 0x72960 */
 extern int iCameraShakeX; /* 0x729C8 */
 extern E_LEVEL iPlayingLevel; /* 0x72B08 */
