@@ -1,0 +1,215 @@
+#include "gex.h"
+
+/* Menu texts of the tally screen that show a number */
+#define TALLY_TEXT_HEALTH 1
+#define TALLY_TEXT_POWERUPS 2
+#define TALLY_TEXT_LIVES 3
+
+/* 0x5B188
+   Object type 256 init: tally screen after a level (LV_TALLY) */
+void TallyInit(Tally *obj, int bRemoved)
+{
+    bPlayerAutoWalk = 1;
+    eExitTransition = ET_FADE;
+    bBackgroundStatic = 0;
+    bCameraFollowEnabled = 0;
+    obj->tal_points = 0;
+    obj->tal_delay = 0;
+    obj->tal_step = TLS_HEALTH;
+    obj->tal_count = iHealthPoints;
+    obj->gob_ypos = iTallyTopOffset + iCameraY + GEX_POS(32);
+    obj->gob_xpos = iCameraX + GEX_POS(198);
+    obj->tal_unused6 = GEX_POS(100);
+    obj->gob_currentFrameIndex = -1;
+    obj->tal_remoteFrame = 0;
+    GOB_SetObjectDisplayPriority((GXObject *)obj, LAYER_PLAYER);
+    obj->tal_unused4 = 0;
+    iTallyStepSpeed = FIXED(0.1);
+    GOB_AddObject(OBT_PLAYER, GEX_POS(100), iTallyGexY, pPlayerObjectLoadData);
+    pPlayer->gob_flags |= OB_FLIPX;
+}
+
+/* Next step: the power-ups. firstCount: start of tal_count there */
+static void TallyFinishHealth(Tally *obj, int firstCount)
+{
+    obj->tal_step = TLS_POWERUPS;
+    obj->tal_points = 0;
+    obj->tal_count = firstCount;
+}
+
+/* One health point: 250 points, then doubled for each one left. After a boss 25000 once */
+static void TallyCountHealth(Tally *obj, bool bBoss)
+{
+    if (obj->tal_count == 0) {
+        TallyFinishHealth(obj, COUNT_OF(aiStoredPowerUp) - 1);
+        return;
+    }
+    if (bBoss) {
+        obj->tal_points = 25000;
+    }
+    else {
+        obj->tal_points = obj->tal_points == 0 ? 250 : obj->tal_points * 2;
+    }
+    GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+    SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
+    obj->gob_xpos += GEX_POS(14);
+    TallyPrintNumber(TALLY_TEXT_HEALTH, obj->tal_points);
+    if (bBoss) {
+        TallyFinishHealth(obj, 0);
+    }
+    else {
+        iHealthPoints--;
+        obj->tal_count--;
+    }
+}
+
+/* After a boss: one life for each health point left */
+static void TallyCountLives(Tally *obj)
+{
+    if (obj->tal_count == iHealthPoints) {
+        obj->tal_step = TLS_GEX_REACTS;
+        return;
+    }
+    nLives++;
+    obj->tal_count++;
+    SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
+    TallyPrintNumber(TALLY_TEXT_LIVES, obj->tal_count);
+}
+
+/* Points for the stored power-ups (all together, only once), then for each extra paw: 2000, doubled up to 8000,
+   which then goes to the text below */
+static void TallyCountPowerUps(Tally *obj)
+{
+    int line;
+    bool bHasBonus;
+
+    bHasBonus = false;
+    for (; obj->tal_count >= 0; obj->tal_count--) {
+        if (aiStoredPowerUp[obj->tal_count] > PU_NONE) {
+            bHasBonus = true;
+        }
+    }
+    if (!bHasBonus && nPawContainers > 3) {
+        nPawContainers--;
+        bHasBonus = true;
+    }
+    if (!bHasBonus) {
+        obj->tal_step = TLS_GEX_REACTS;
+        obj->gob_xpos = GEX_POS(100);
+        obj->gob_ypos = iTallyGexY;
+        obj->tal_unused4 = 0;
+        return;
+    }
+    line = TALLY_TEXT_LIVES;
+    if (obj->tal_points < 8000) {
+        line = TALLY_TEXT_POWERUPS;
+        obj->tal_points = obj->tal_points == 0 ? 2000 : obj->tal_points * 2;
+    }
+    GOB_AddScorePopup((GXObject *)obj, obj->tal_points, obj->gob_xpos, obj->gob_ypos);
+    SND_PlaySound2D(SFX_TALLY_COUNT, SFX_2D_FULL_VOLUME);
+    TallyPrintNumber(line, obj->tal_points);
+    obj->gob_xpos -= GEX_POS(14);
+}
+
+/* 0x5B37C
+   Type 256 doit: the tally after a level, one step every 12 ticks */
+void TallyDoit(Tally *obj)
+{
+    bool bBoss;
+
+    if (FIXED_INT(obj->tal_delay) == 0) {
+        obj->tal_delay += iTallyStepSpeed;
+        return;
+    }
+    bBoss = (aLevelInfo[iPrevLevel].flags & LVF_BOSS) != 0;
+    switch (obj->tal_step) {
+    case TLS_HEALTH:
+        TallyCountHealth(obj, bBoss);
+        break;
+    case TLS_POWERUPS:
+        if (bBoss) {
+            TallyCountLives(obj);
+        }
+        else {
+            TallyCountPowerUps(obj);
+        }
+        break;
+    case TLS_GEX_REACTS:
+        pPlayer->gob_newState = PS_OldMan;
+        obj->tal_step = TLS_WAIT_FOR_GEX;
+        break;
+    case TLS_WAIT_FOR_GEX:
+        if (pPlayer->gob_state != PS_OldMan) {
+            obj->tal_step = TLS_GEX_LEAVES;
+            InitPlayerRun(pPlayer);
+        }
+        break;
+    case TLS_GEX_LEAVES:
+        if ((iMusicPlaying == 0 || SND_MusicFinished() != 0) && pPlayer->gob_xpos >= GEX_POS(SCREEN_WIDTH + 20)) {
+            bPlayerAutoWalk = 0;
+            iGameMode = GM_PLAY_LEVEL;
+            eExitTransition = ET_FADE;
+        }
+        break;
+    }
+    obj->tal_delay = 0;
+}
+
+/* 0x5B2D4
+   Writes value right-aligned with leading zeros into the text of menu item id */
+void TallyPrintNumber(int id, int value)
+{
+    char *text;
+    char digits[8];
+    int nDigits;
+    int i;
+
+    text = MNU_FindItem(id)->mi_text;
+    sprintf(digits, szFormatInt, value);
+    nDigits = (int)strlen(digits);
+    for (i = (int)strlen(text) - 1; i >= 0; i--) {
+        if (nDigits == 0) {
+            text[i] = '0';
+        }
+        else {
+            nDigits--;
+            text[i] = digits[nDigits];
+        }
+    }
+}
+
+/* 0x5B7C0
+   Object type 256 draw: the remotes won in the level */
+void TallyDraw(Tally *obj)
+{
+    /* Animation of the remote per world and colour */
+    static const byte abRemoteAnim[7][3] = {{0, 0, 0},   {2, 8, 14}, {1, 7, 13}, {4, 10, 16},
+                                            {5, 11, 17}, {3, 9, 15}, {0, 6, 12}};
+    uint remote;
+    int savedX;
+    int savedY;
+    int anim;
+    int slot;
+
+    savedX = obj->gob_xpos;
+    savedY = obj->gob_ypos;
+    obj->gob_xpos = iTallyRemoteX;
+    obj->gob_ypos = iTallyRemoteY;
+    for (slot = 0; slot < MAX_HELD_REMOTES; slot++) {
+        remote = auHeldRemotes[slot];
+        if (remote != RK_NONE && remote != RK_VIDEO_TAPE) {
+            anim = abRemoteAnim[LEVEL_WORLD(REMOTE_LEVEL(remote))][REMOTE_COLOUR(remote)];
+            /* Every remote is one frame ahead of the last */
+            obj->gob_currentFrameIndex = anim * REMOTE_TURN_FRAMES + (obj->tal_remoteFrame + slot) % REMOTE_TURN_FRAMES;
+            GOB_DisplayObject((GXObject *)obj);
+            obj->gob_xpos += iTallyRemoteStep;
+        }
+    }
+    obj->gob_currentFrameIndex = -1;
+    obj->tal_remoteFrame++;
+    if (obj->tal_remoteFrame >= REMOTE_TURN_FRAMES) {
+        obj->tal_remoteFrame = 0;
+    }
+    obj->gob_xpos = savedX;
+    obj->gob_ypos = savedY;
+}

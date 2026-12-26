@@ -1,0 +1,190 @@
+#include "gex.h"
+
+/* 0x258C8
+   Forgets all candidates and the loaded clip */
+void SND_VoiceClearPool(void)
+{
+    nVoiceCandidates = 0;
+    nVoiceCooldown = 0;
+    iVoiceBufferSituation = 0;
+}
+
+/* 0x25900
+   Ring of the newest clips that may be loaded next, each with its situation */
+void SND_VoiceAddCandidate(int fileNo, int vsit)
+{
+    aiVoiceCandidateFile[iVoiceCandidateHead] = fileNo;
+    aiVoiceCandidateSituation[iVoiceCandidateHead] = vsit;
+    iVoiceCandidateHead++;
+    if (iVoiceCandidateHead >= (int)COUNT_OF(aiVoiceCandidateFile)) {
+        iVoiceCandidateHead = 0;
+    }
+    if (nVoiceCandidates < (int)COUNT_OF(aiVoiceCandidateFile)) {
+        nVoiceCandidates++;
+    }
+}
+
+/* 0x2599C
+   Makes all clips of a voice situation candidates */
+void SND_VoiceAddSituation(int vsit)
+{
+    ushort *clips;
+    int situation;
+    int i;
+
+    /* Only the forced situation, if there is a new one */
+    if (bVoiceSituationChanged != 0 && vsit != iVoiceSituation) {
+        return;
+    }
+    situation = iVoiceSituationOverride != 0 ? iVoiceSituationOverride : vsit;
+    if (situation <= 0 || situation >= (int)COUNT_OF(apVoiceSituationClips)) {
+        DEBUG_Printf("ERROR: vsit #%d out of range!!!\n", situation);
+        return;
+    }
+    clips = apVoiceSituationClips[situation];
+    if (clips == NULL) {
+        return;
+    }
+    for (i = 0; clips[i] != 0; i++) {
+        if (clips[i] < FIRST_VOICE_CLIP || clips[i] > LAST_VOICE_CLIP) {
+            DEBUG_Printf("ERROR: voicefx #%d out of range!!!\n", clips[i]);
+        }
+        else {
+            SND_VoiceAddCandidate(clips[i], vsit);
+        }
+    }
+}
+
+/* 0x25B2C
+   Chooses one of the candidates and loads it */
+void SND_VoicePreloadRandom(void)
+{
+    int slot;
+    int fileNo;
+
+    if (nVoiceCandidates == 0 || bWorldDirOpen == 0) {
+        return;
+    }
+    slot = iVoiceCandidateHead - UTL_ReallyRandom(nVoiceCandidates) - 1;
+    if (slot < 0) {
+        slot += COUNT_OF(aiVoiceCandidateFile);
+    }
+    fileNo = aiVoiceCandidateFile[slot];
+    iVoiceLoadingSituation = aiVoiceCandidateSituation[slot];
+    if (fileNo == 0) {
+        DEBUG_Printf("ERROR: Bad Voice Index!!!\n");
+        return;
+    }
+    SND_LoadVoice(pWorldDirectory, fileNo);
+    bVoiceLoading = 1;
+    iVoiceBufferSituation = 0;
+}
+
+/* 0x25C50
+   Marks a loaded clip as ready; 1 when nothing is loading */
+int SND_VoicePollLoad(void)
+{
+    if (bVoiceLoading != 0) {
+        bVoiceLoading = 0;
+        iVoiceBufferSituation = iVoiceLoadingSituation;
+        nVoiceCooldown = nVoiceCooldownReset;
+        if (bVoiceSituationChanged != 0 && SND_VoiceSituationReady() != 0) {
+            bVoiceSituationChanged = 0;
+        }
+    }
+    return 1;
+}
+
+/* 0x25D44
+   Plays the loaded clip if it belongs to situation vsit; 1 = started */
+int SND_VoicePlay(int vsit)
+{
+    if (iVoiceBufferSituation != vsit) {
+        return 0;
+    }
+    SND_StartVoice();
+    iVoiceBufferSituation = 0;
+    nVoiceCooldown = 0;
+    bVoicePlaying = 90; /* only tested for 0 */
+    return 1;
+}
+
+/* 0x25DE4
+   Every frame: loads the next clip when Gex is not talking */
+void SND_VoiceUpdate(void)
+{
+    SND_VoicePollLoad();
+    SND_VoiceIsIdle();
+    if (bVoiceLoading == 0 && bVoicePlaying == 0) {
+        if (bVoiceSituationChanged != 0) {
+            SND_VoiceClearPool();
+            SND_VoiceAddSituation(iVoiceSituation);
+            SND_VoicePreloadRandom();
+            return;
+        }
+        if (nVoiceCooldown <= 0) {
+            SND_VoicePreloadRandom();
+            return;
+        }
+        if (iVoiceSituation == 0) {
+            nVoiceCooldown--;
+        }
+    }
+}
+
+/* 0x25E88
+   1 when no clip is playing */
+int SND_VoiceIsIdle(void)
+{
+    if (bVoicePlaying != 0) {
+        bVoicePlaying = SND_VoiceFinished() == 0;
+        if (bVoicePlaying == 0) {
+            iVoiceBufferSituation = 0;
+        }
+    }
+    return bVoicePlaying == 0;
+}
+
+/* 0x25F7C
+   Forces a situation: only its clips are loaded until SND_VoiceClearSituation */
+void SND_VoiceSetSituation(int vsit)
+{
+    iVoiceSituation = vsit;
+    if (iVoiceBufferSituation != vsit) {
+        bVoiceSituationChanged = 1;
+    }
+}
+
+/* 0x25FF0
+   1 when a clip of the forced situation is loaded */
+int SND_VoiceSituationReady(void)
+{
+    return iVoiceBufferSituation == iVoiceSituation;
+}
+
+/* 0x26028
+   Ends the forced situation */
+void SND_VoiceClearSituation(void)
+{
+    iVoiceSituation = 0;
+    bVoiceSituationChanged = 0;
+}
+
+/* 0x26050
+   Type 370 init: tells the voice system what to do: add a situation, force one, clear the pool or end the
+   forced one */
+void VoiceControlInit(VoiceControl *obj, int bRemoved)
+{
+    if (obj->vct_addSituation != 0) {
+        SND_VoiceAddSituation(obj->vct_addSituation);
+    }
+    if (obj->vct_forceSituation != 0) {
+        SND_VoiceSetSituation(obj->vct_forceSituation);
+    }
+    if (obj->vct_bClearPool != 0) {
+        SND_VoiceClearPool();
+    }
+    if (obj->vct_bEndForced != 0) {
+        SND_VoiceClearSituation();
+    }
+}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gex</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 16px/1.5 system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #start { max-width: 34em; padding: 1.5em; }
+  #canvas { display: none; outline: none; image-rendering: pixelated; }
+  kbd { border: 1px solid #666; border-radius: 3px; padding: 0 .35em; }
+  input, button { font: inherit; }
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Gex</h1>
+  <p>Choose the image of your 3DO disc (<code>.iso</code> or <code>.bin</code>). It stays on your computer; this page only
+     reads it.</p>
+  <p><input type="file" id="image" aria-label="Image of the disc"></p>
+  <p><button id="play" disabled>Play</button> <span id="status" role="status"></span></p>
+  <p>Arrows move, <kbd>X</kbd> jump, <kbd>Z</kbd> tail, <kbd>C</kbd> tongue, <kbd>V</kbd> run, <kbd>Enter</kbd> pause,
+     <kbd>F4</kbd> fullscreen. Gamepads work too.</p>
+</div>
+<canvas id="canvas" tabindex="0"></canvas>
+<script>
+const image = document.getElementById("image"), play = document.getElementById("play");
+const start = document.getElementById("start"), canvas = document.getElementById("canvas");
+const say = text => { document.getElementById("status").textContent = text; };
+const SETTINGS = "/libsdl/GexDecomp";
+const DISC = "/disc";
+let ready = false;
+
+function update() { play.disabled = !(ready && image.files.length > 0); }
+
+function stopped(text) {
+  canvas.style.display = "none";
+  start.style.display = "block";
+  image.disabled = play.disabled = true;
+  say(text + " Reload the page to play again.");
+}
+
+var Module = {
+  canvas,
+  noInitialRun: true,
+  print: text => console.log(text),
+  printErr: text => console.warn(text),
+  onRuntimeInitialized() {
+    /* The settings are kept in the browser */
+    FS.mkdirTree(SETTINGS);
+    FS.mount(IDBFS, {}, SETTINGS);
+    FS.syncfs(true, () => { ready = true; update(); });
+  },
+  onExit() { stopped("The game has ended."); },
+  onAbort() { stopped("The game has crashed; the console of the browser has the details."); },
+};
+
+image.addEventListener("change", update);
+
+/* The sound of a page may only start after a click */
+play.addEventListener("click", () => {
+  start.style.display = "none";
+  canvas.style.display = "block";
+  canvas.focus();
+  const level = new URLSearchParams(location.search).get("level");
+  /* The program reads the image piece by piece; the empty file only stands for it */
+  Module.discImage = image.files[0];
+  FS.writeFile(DISC, "");
+  callMain([DISC, ...(level ? ["--level", level] : [])]);
+});
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

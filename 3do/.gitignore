@@ -1,0 +1,9 @@
+build*/
+out/
+.vs/
+.vscode/
+*.user
+__pycache__/
+
+# Made from your own copy of the game by the tools of the branch pure
+resources/

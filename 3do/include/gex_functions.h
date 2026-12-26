@@ -1,0 +1,1211 @@
+/* All functions of the game, by source file */
+#ifndef GEX_FUNCTIONS_H
+#define GEX_FUNCTIONS_H
+
+#include "gex_types.h"
+
+/* sound.c */
+void SND_LoadVoice(CDIO_Directory *dir, int fileNo);
+void SND_FreeVoice(void);
+void SND_StartVoice(void);
+int SND_VoiceFinished(void);
+void SND_ConnectSfx(LevelPart *part, uint listPos);
+void SND_FreeSfx(void);
+void SND_PlaySound(int snd, int left, int right, int volume, int priority, int loopId);
+void SND_Init(void);
+void SND_Shutdown(void);
+
+/* music.c */
+void SND_FreeMusic(void);
+void SND_SetMusicTrack(int track);
+int SND_MusicFinished(void);
+int SND_IsMusicQueued(void);
+#define MUSIC_FULL_VOLUME 256
+void SND_SetMusicVolume(int volume);
+void SND_ResumeMusic(void);
+void SND_StartLevelMusic(void);
+void SND_StopMusic(void);
+
+/* memory.c */
+void *RIMP_Malloc(size_t size);
+void RIMP_Free(void *mem);
+void RIMP_FreeAll(void);
+
+/* codes.c */
+int CheckInputCodes(uint bits, InputCodes *codes);
+void ClearInputCodes(InputCodes *codes);
+
+/* gxdata.c */
+void GOB_LoadGXData(void);
+int GOB_ResolveLoadObject(void);
+void GOB_FreeGXData(void);
+
+/* level.c */
+void M1_DrawBackground(void);
+void M1_StopLevelMusic(int bForce);
+void OBI_SetIntroDistance(int distance);
+void M1_ResetCameraAndPlayerState(M1Level *lev);
+int M1_PlayLevel(M1Level *levDataPtr);
+void M1_RotateAndScalePicture(int centreX, int centreY, int angle, int xScale, int yScale);
+void M1_ExitLevel(M1Level *lev);
+void M1_OpenLevelDirectories(void);
+void M1_CloseLevelDirectories(void);
+void M1_BeginLoadingLevel(void);
+void M1_FinishLoadingLevel(void);
+void M1_EndOfLevel(void);
+void M1_RunLevel(void);
+void GAME_ModePlayLevel(void);
+void GAME_ModeLoadScene(void);
+void M1_PlayLevelSequence(void);
+
+/* game.c */
+void GAME_RunLevelLoop(void);
+void GAME_Run(void);
+int GAME_Main(bool bSkipIntro, E_LEVEL startLevel);
+void GAME_WaitWhilePaused(void);
+
+/* menu.c */
+void MNU_ResetPadMap(void);
+void MNU_SaveAndResetPadMap(void);
+void MNU_RestorePadMap(void);
+void MNU_LeaveMenu(void);
+void MnuZoomTransitionInit(MnuZoom *obj, int bRemoved);
+void MnuZoomTransitionDoit(MnuZoom *obj);
+void MnuZoomTransitionDraw(MnuZoom *obj);
+void MNU_AdvanceTextColor(int amount);
+void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, const char *text,
+                              MenuItem *obj, uint colour);
+GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
+MenuItem *MNU_FindItem(int id);
+int MNU_TextCommand(int id, uint uCommands);
+void MenuItemInit(MenuItem *item, int bRemoved);
+void MenuItemDoit(GXObject *obj);
+void MNU_DrawTextObject(MenuItem *obj);
+
+/* options.c */
+void MenuItemInitButton(MenuItem *item);
+const char *OptionsGetButtonText(const MenuItem *item);
+uint OptionsGetButtonColour(const MenuItem *item);
+void OptionsScreenInit(OptionsScreen *obj, int bRemoved);
+void OptionsScreenDoit(OptionsScreen *obj);
+void OptionsSelectItem(OptionsScreen *obj, int id);
+void OptionsPickGexAnim(OptionsScreen *obj);
+void OptionsScreenDraw(OptionsScreen *obj);
+
+/* tally.c */
+void TallyInit(Tally *obj, int bRemoved);
+void TallyDoit(Tally *obj);
+void TallyPrintNumber(int id, int value);
+void TallyDraw(Tally *obj);
+
+/* msgbox.c */
+void Obj329Init(GXObject *obj, int bRemoved);
+void Obj329Doit(GXObject *obj);
+void Obj329Draw(GXObject *obj);
+void MNU_InGameDialogBox(int x, int y, char *text, int iPicture);
+void MsgBoxInit(MsgBox *obj, int bRemoved);
+void MsgBoxOpen(MsgBox *obj);
+char *MsgBoxSplitLine(char *text, uint *pFlags);
+void MsgBoxDoit(MsgBox *obj);
+void MsgBoxClid(MsgBox *obj, CollideInfo *clid);
+void MsgBoxDraw(MsgBox *obj);
+
+/* title.c */
+void MNU_PrintMainMenu(TitleScreen *obj, int bRemoved);
+void MNU_UnimpMenu(GXObject *obj);
+void MNU_PrintPassScreen(TitleScreen *obj);
+void MNU_TitleDrawGex(TitleScreen *obj);
+void MNU_TitleDrawLogo(TitleScreen *obj);
+void MNU_StirRandom(TitleScreen *obj);
+void StaticPanelInit(StaticPanel *obj, int bRemoved);
+void StaticPanelDoit(StaticPanel *obj);
+void StaticPanelDraw(StaticPanel *obj);
+
+/* gob_data.c */
+ObjPath *PART_ConvertPath(LevelPart *part, uint pos);
+ushort *PART_ConvertPalette(LevelPart *part, uint pos);
+CD_UIMAGE *PART_ConvertImage(LevelPart *part, uint pos);
+GXLoadObject *GOB_ResolveObjectData(LevelPart *part, uint pos);
+void GOB_DoitObjectList(GXObject *obj);
+void GOB_DrawObjectList(GXObject *obj);
+
+/* contour.c */
+int M1_GetContourDistAt(M1Level *lev, int x, int y);
+int M1_GetContourHeight(M1Level *lev, uint contourID, int x);
+int M1_GetAttributeAt(M1Level *lev, int x, int y);
+int GOB_GetNearestContourDist(M1Level *lev, GXObject *obj);
+
+/* gob_move.c */
+void GOB_MoveX(GXObject *obj);
+void GOB_MoveY(GXObject *obj);
+void GOB_ExecInitFunc(GXObject *obj, int isRemoving);
+
+/* controller.c */
+void StartInputPlayback(const byte *data, uint size);
+void FinishInputPlayback(void);
+bool IsInputPlaying(void);
+void PAD_LoadDemo(int fileNo);
+void GXINP_ReadPads(void);
+
+/* object_intro.c */
+void OBI_IntroduceAllImmediate(ObjectIntroTracker *objIntroTracker);
+void OBI_IntroduceObjects(ObjectIntroTracker *oit, int camX, int camY, int isRefreshed);
+int OBI_CheckRemoveObject(GXObject *obj);
+void OBI_InitializeObjectIntroTracker(ObjectIntroTracker *obj, ObjectIntroFunc *pAddFunc, int cxScreen, int cyScreen,
+                                      int dxWrap, int dyWrap, int dpixIntro, int dpixRemove);
+ObjectIntroTracker *OBI_NewObjectIntroTracker(ObjectIntro *firstObjIntro, int nObjIntros, ObjectIntroFunc *pAddFunc,
+                                              int cxScreen, int cyScreen, int dxWrap, int dyWrap, int dpixIntro,
+                                              int dpixRemove);
+
+/* camera.c */
+void CamStopInit(CamStop *obj, int bRemoved);
+void CAM_ApplyStop(CamStop *obj, int unused, int snap);
+void CamStopDoit(GXObject *obj);
+void AutoscrollTriggerDoit(AutoscrollTrigger *obj);
+void CAM_ApplyBufferedPosition(void);
+void CAM_FollowPlayer(void);
+void CAM_Clamp(void);
+void CAM_SetSideCrawlWindow(uint flags);
+void CAM_SetupForPlayerState(GXPlayer *player);
+
+/* player_climb.c */
+void InitPlayerSideCrawl(GXPlayer *player);
+int PlayerGetClimbObjectTop(GXObject *unused, FrameInfo *fi, int *yLeft, int *yRight);
+void PlayerSnapToPlatformCorner(GXPlayer *player, uint corner);
+void PlayerPlatSideCrawl(GXPlayer *player);
+void InitPlayerPlatSideCrawl(GXPlayer *player);
+void PlayerSideInside45Trans(GXPlayer *player);
+void InitPlayerSideInside45Trans(GXPlayer *player);
+void PlayerSideInside45TransBackward(GXPlayer *player);
+void InitPlayerSideInside45TransBackward(GXPlayer *player);
+void PlayerSideOutside45Trans(GXPlayer *player);
+void InitPlayerSideOutside45Trans(GXPlayer *player);
+void PlayerSideOutside45TransBackward(GXPlayer *player);
+void InitPlayerSideOutside45TransBackward(GXPlayer *player);
+void PlayerSideInside90Trans(GXPlayer *player);
+void InitPlayerSideInside90Trans(GXPlayer *player);
+void StartPlayerSideInside90Trans(GXPlayer *player, int snapX, int snapY);
+void StartPlayerSideInside90TransFromFloor(GXPlayer *player);
+void StartPlayerSideInside90TransOnObject(GXPlayer *player, int alongX, int alongY);
+void PlayerSideInside90TransBackward(GXPlayer *player);
+void InitPlayerSideInside90TransBackward(GXPlayer *player);
+void PlayerSideOutside90Trans(GXPlayer *player);
+void InitPlayerSideOutside90Trans(GXPlayer *player);
+void PlayerSideOutside90TransBackward(GXPlayer *player);
+void InitPlayerSideOutside90TransBackward(GXPlayer *player);
+void PlayerSideGetup(GXPlayer *player);
+void InitPlayerSideGetup(GXPlayer *player);
+void PlayerSideUTurn(GXPlayer *player);
+void InitPlayerSideUTurn(GXPlayer *player);
+void PlayerPlatSideGetup(GXPlayer *player);
+void InitPlayerPlatSideGetup(GXPlayer *player);
+void PlayerPlatSideOutside90Trans(GXPlayer *player);
+void InitPlayerPlatSideOutside90Trans(GXPlayer *player);
+void PlayerPlatSideOutside90TransBackward(GXPlayer *player);
+void InitPlayerPlatSideOutside90TransBackward(GXPlayer *player);
+void PlayerSideTongueLash(GXPlayer *player);
+void InitPlayerSideTongueLash(GXPlayer *player);
+int PlayerFaceInputAngle(GXPlayer *player);
+void PlayerFaceSpin(GXPlayer *player);
+void InitPlayerFaceSpin(GXPlayer *player);
+void PlayerFaceWiggle(GXPlayer *player);
+void InitPlayerFaceWiggle(GXPlayer *player);
+void PlayerFaceSpinAround(GXPlayer *player);
+void InitPlayerFaceSpinAround(GXPlayer *player);
+void PlayerFaceUnspin(GXPlayer *player);
+void InitPlayerFaceUnspin(GXPlayer *player);
+void PlayerSideTongueLash90(GXPlayer *player);
+void InitPlayerSideTongueLash90(GXPlayer *player);
+void PlayerSideSpin(GXPlayer *player);
+void InitPlayerSideSpin(GXPlayer *player);
+void PlayerSideSpinAround(GXPlayer *player);
+void InitPlayerSideSpinAround(GXPlayer *player);
+void PlayerSideUnspin(GXPlayer *player);
+void InitPlayerSideUnspin(GXPlayer *player);
+void PlayerSideSlap(GXPlayer *player);
+void InitPlayerSideSlap(GXPlayer *player);
+void PlayerSideTailWhap(GXPlayer *player);
+void InitPlayerSideTailWhap(GXPlayer *player);
+void PlayerSideJump(GXPlayer *player);
+void InitPlayerSideJump(GXPlayer *player);
+void PlayerFaceTongueLash(GXPlayer *player);
+void InitPlayerFaceTongueLash(GXPlayer *player);
+void PlayerTailBounce(GXPlayer *player);
+void InitPlayerTailBounce(GXPlayer *player);
+void PlayerBounceFall(GXPlayer *player);
+void InitPlayerBounceFall(GXPlayer *player);
+void PlayerBounceUnFall(GXPlayer *player);
+void InitPlayerBounceUnFall(GXPlayer *player);
+void PlayerBounceRise(GXPlayer *player);
+void InitPlayerBounceRise(GXPlayer *player);
+void PlayerAirToSideCrawl(GXPlayer *player);
+void InitPlayerAirToSideCrawl(GXPlayer *player);
+void PlayerPlatAirToSideCrawl(GXPlayer *player);
+void InitPlayerPlatAirToSideCrawl(GXPlayer *player);
+void PlayerAirToFaceCrawl(GXPlayer *player);
+void InitPlayerAirToFaceCrawl(GXPlayer *player);
+void PlayerFaceCrawlToAir(GXPlayer *player);
+void InitPlayerFaceCrawlToAir(GXPlayer *player);
+
+/* player_moves.c */
+void PlayerLookup(GXPlayer *player);
+void InitPlayerLookup(GXPlayer *player);
+void PlayerTongueUp(GXPlayer *player);
+void InitPlayerTongueUp(GXPlayer *player);
+void PlayerDuckTongueLash(GXPlayer *player);
+void InitPlayerDuckTongueLash(GXPlayer *player);
+void PlayerDuckSwallow(GXPlayer *player);
+void InitPlayerDuckSwallow(GXPlayer *player);
+void PlayerDuckSpin(GXPlayer *player);
+void InitPlayerDuckSpin(GXPlayer *player);
+void PlayerDuckSpinAround(GXPlayer *player);
+void InitPlayerDuckSpinAround(GXPlayer *player);
+void PlayerDuckUnspin(GXPlayer *player);
+void InitPlayerDuckUnspin(GXPlayer *player);
+void PlayerFaceSwallow(GXPlayer *player);
+void InitPlayerFaceSwallow(GXPlayer *player);
+void PlayerSideSwallow(GXPlayer *player);
+void InitPlayerSideSwallow(GXPlayer *player);
+void PlayerRezPortal(GXPlayer *player);
+void InitPlayerRezPortal(GXPlayer *player);
+void PlayerRezInFromPortal(GXPlayer *player);
+void InitPlayerRezInFromPortal(GXPlayer *player);
+void PlayerStartFromCamera(GXPlayer *player);
+void InitPlayerStartFromCamera(GXPlayer *player);
+void PlayerLaunch(GXPlayer *player);
+void InitPlayerLaunch(GXPlayer *player);
+void PlayerLaunchTailBounce(GXPlayer *player);
+void InitPlayerLaunchTailBounce(GXPlayer *player);
+void PlayerShrinkToTube(GXPlayer *player);
+void InitPlayerShrinkToTube(GXPlayer *player);
+void PlayerGoThruTube(GXPlayer *player);
+void InitPlayerGoThruTube(GXPlayer *player);
+void PlayerComeOutTube(GXPlayer *player);
+void InitPlayerComeOutTube(GXPlayer *player);
+
+/* player.c */
+void M1_ReturnToMap(void);
+void PlayerDoit2(GXPlayer *player);
+void PlayerDoit(GXObject *obj);
+void PlayerDisplay(GXObject *playerObj);
+void PlayerDraw(GXObject *obj);
+void PlayerInit(GXObject *obj, int bRemoved);
+void HitboxClid(GXObject *hitbox, CollideInfo *clid);
+void AltHitboxClid(GXObject *obj, CollideInfo *clid);
+void PlayerClid(GXPlayer *player, CollideInfo *clid);
+void PlayerTakeHit(void);
+void PlayerKill(void);
+void M1_CheckPauseAndDrawPlayer(void);
+void PlayerResetHealth(void);
+void PlayerInitData(void);
+
+/* script_funcs.c */
+int SCRIPT_ReadInt32(byte **ppScript);
+int SCRIPT_ReadUInt16(byte **ppScript);
+byte *SCRIPT_CheckTileAtPos(byte *script, GXObject *obj);
+byte *SCRIPT_MoveToHotSpot(byte *script, GXObject *obj);
+byte *SCRIPT_SetLoadObject(byte *script, GXObject *obj);
+byte *SCRIPT_GetFieldFromParent(byte *script, GXObject *obj);
+byte *SCRIPT_LookupObjectData(byte *script, GXObject *obj);
+byte *SCRIPT_InitObject(byte *script, GXObject *obj);
+byte *SCRIPT_RemoveObject(byte *script, GXObject *obj);
+byte *SCRIPT_MoveToParentHotSpot(byte *script, GXObject *obj);
+byte *SCRIPT_TrackGXPositionX(byte *script, GXObject *obj);
+byte *SCRIPT_Random(byte *script, GXObject *obj);
+byte *SCRIPT_TrackGXPositionY(byte *script, GXObject *obj);
+byte *SCRIPT_CopyFieldToChildren(byte *script, GXObject *obj);
+byte *SCRIPT_LinkObject(byte *script, GXObject *obj);
+byte *SCRIPT_CopyFieldToRoot(byte *script, GXObject *obj);
+byte *SCRIPT_CopyFieldToParent(byte *script, GXObject *obj);
+byte *SCRIPT_UnlinkObject(byte *script, GXObject *obj);
+byte *SCRIPT_RezOut(byte *script, GXObject *obj);
+byte *SCRIPT_SetDoitRoutine(byte *script, GXObject *obj);
+byte *SCRIPT_SetClidRoutine(byte *script, GXObject *obj);
+byte *SCRIPT_SetDrawRoutine(byte *script, GXObject *obj);
+byte *SCRIPT_SwitchBlocks(byte *script, GXObject *obj);
+byte *SCRIPT_TrackGXDiag(byte *script, GXObject *obj);
+byte *SCRIPT_SetDisplayPriority(byte *script, GXObject *obj);
+byte *SCRIPT_SetCollisionType(byte *script, GXObject *obj);
+byte *SCRIPT_GetXDir(byte *script, GXObject *obj);
+byte *SCRIPT_GetCLIDObjType(byte *script, GXObject *obj);
+byte *SCRIPT_GetCLIDObjField(byte *script, GXObject *obj);
+byte *SCRIPT_DisplayBehindParent(byte *script, GXObject *obj);
+byte *SCRIPT_PrintWorkRegister(byte *script, GXObject *obj);
+byte *SCRIPT_AddVisualScore(byte *script, GXObject *obj);
+byte *SCRIPT_AddScoreFromTable(byte *script, GXObject *obj);
+byte *SCRIPT_InitPath(byte *script, GXObject *obj);
+byte *SCRIPT_RezIn(byte *script, GXObject *obj);
+byte *SCRIPT_SetCLIDCheckRoutine(byte *script, GXObject *obj);
+byte *SCRIPT_SnapToContour(byte *script, GXObject *obj);
+byte *SCRIPT_SubFields(byte *script, GXObject *obj);
+byte *SCRIPT_TurtleHeadAttack(byte *script, GXObject *obj);
+byte *SCRIPT_BreakTiles(byte *script, GXObject *obj);
+byte *SCRIPT_AdjustPlut(byte *script, GXObject *obj);
+byte *SCRIPT_ShiftRight(byte *script, GXObject *obj);
+byte *SCRIPT_GetTileAttribute(byte *script, GXObject *obj);
+byte *SCRIPT_GetLevelStatus(byte *script, GXObject *obj);
+byte *SCRIPT_MakeSplash(byte *script, GXObject *obj);
+byte *SCRIPT_PlaySound(byte *script, GXObject *obj);
+byte *SCRIPT_PlaySoundWithVolume(byte *script, GXObject *obj);
+byte *SCRIPT_PlaySoundNoPosition(byte *script, GXObject *obj);
+byte *SCRIPT_LinkObject2(byte *script, GXObject *obj);
+byte *SCRIPT_DrawObject(byte *script, GXObject *obj);
+byte *SCRIPT_WhackWhack(byte *script, GXObject *obj);
+byte *SCRIPT_ModWorkField(byte *script, GXObject *obj);
+byte *SCRIPT_AddWorkField(byte *script, GXObject *obj);
+byte *SCRIPT_SubWorkField(byte *script, GXObject *obj);
+byte *SCRIPT_GetObjectLoadData(byte *script, GXObject *obj);
+byte *SCRIPT_notImplemented(byte *script, GXObject *obj);
+byte *SCRIPT_AddVoiceEntries(byte *script, GXObject *obj);
+byte *SCRIPT_PlayVoice(byte *script, GXObject *obj);
+byte *SCRIPT_ForceVoiceSituation(byte *script, GXObject *obj);
+byte *SCRIPT_ForcedVoiceSituationReady(byte *script, GXObject *obj);
+byte *SCRIPT_VoiceFinished(byte *script, GXObject *obj);
+byte *SCRIPT_PlayVoiceIfGexSeesMe(byte *script, GXObject *obj);
+byte *SCRIPT_ClearMidPoint(byte *script, GXObject *obj);
+byte *SCRIPT_UnforceVoiceSituation(byte *script, GXObject *obj);
+byte *SCRIPT_AdjustScreenPalette(byte *script, GXObject *obj);
+byte *SCRIPT_GetGlobalArrayValue(byte *script, GXObject *obj);
+byte *SCRIPT_SetFrameGroup(byte *script, GXObject *obj);
+byte *SCRIPT_SetFrameIndex(byte *script, GXObject *obj);
+byte *SCRIPT_SetLinkField(byte *script, GXObject *obj);
+byte *SCRIPT_GetLinkField(byte *script, GXObject *obj);
+byte *SCRIPT_PutLinkField(byte *script, GXObject *obj);
+byte *SCRIPT_PrintWithFont(byte *script, GXObject *obj);
+byte *SCRIPT_KillPlayer(byte *script, GXObject *obj);
+byte *SCRIPT_CollectAnItem(byte *script, GXObject *obj);
+byte *SCRIPT_ClearController(byte *script, GXObject *obj);
+byte *SCRIPT_PrintNumWithFont(byte *script, GXObject *obj);
+byte *SCRIPT_GetRemoteStatus(byte *script, GXObject *obj);
+byte *SCRIPT_CelToQuad(byte *script, GXObject *obj);
+byte *SCRIPT_GetParentGroup(byte *script, GXObject *obj);
+byte *SCRIPT_GetParentIndex(byte *script, GXObject *obj);
+byte *SCRIPT_CheckContour(byte *script, GXObject *obj);
+
+/* gob.c */
+void GOB_InitObjects(void);
+void GOB_RemoveObject(GXObject *obj);
+int GOB_GetField(GXObject *obj, uint field);
+void GOB_SetField(GXObject *obj, uint field, int value);
+GXLoadObject *GOB_GetTableGraphics(int number);
+GXObject *GOB_AddObject(E_OBJTYPE type, int x, int y, GXLoadObject *objLoadData);
+GXObject *GOB_AddObjectByIndex(E_OBJTYPE type, int x, int y, ushort id);
+void GOB_RemoveMapObject(GXObject *obj);
+void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker);
+void GOB_RemoveAnyObject(GXObject *obj);
+void GOB_RemoveAllObjects(void);
+void GOB_FreeAllRemovedObjects(void);
+void GOB_SetObjectDisplayPriority(GXObject *obj, int layer);
+void GOB_PutObjectBehindObject(GXObject *obj, GXObject *other);
+void GOB_PutObjectInfrontOfObject(GXObject *obj, GXObject *other);
+int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY);
+M1Block *GOB_GetBlockAddress(M1Level *lev, int x, int y);
+void GOB_DisplayObjectAtPos(GXObject *obj, int group, int index, int x, int y);
+int GOB_LandedOnContours(GXObject *obj);
+int GOB_LandedOnContoursWithOffset(GXObject *obj, int yOffset);
+int GOB_GlueToContour(M1Level *lev, GXObject *obj);
+void GOB_MakeSound(GXObject *obj, int snd, int volume, int priority);
+void GOB_MakeSoundHalfVolume(GXObject *obj, int snd, int volume);
+void GOB_MakeSoundDefault(GXObject *obj, int snd);
+void SND_PlaySound2D(int snd, int volume);
+GXObFrame *GOB_GetAnimFrame(GXLoadObject *loadData, int group, int index);
+byte *GOB_GetScript(GXLoadObject *loadData, int number);
+GXObFrame *GOB_GetFrame(GXObject *obj);
+GXObFrame *GOB_GetOldFrame(GXObject *obj);
+GXObFrame *GOB_GetFrameNoFallback(GXObject *obj);
+GXObFrame *GOB_GetCurrentFrame(GXObject *obj);
+
+/* remote.c */
+int M1_GetLevelRemoteState(int level);
+void M1_ClearPlayingLevelCheckpoint(void);
+void M1_ClearReachedCheckpoints(void);
+void PlayerAddHeldRemote(uint remote);
+void PlayerClearHeldRemotes(void);
+uint PlayerTakeHeldRemote(void);
+void CameraDoorInit(CameraDoor *obj, int bRemoved);
+void CameraFlashDraw(CameraFlash *flash);
+void CameraDoorDoit(CameraDoor *obj);
+void CameraDoorDraw(CameraDoor *obj);
+void CameraDoorClid(CameraDoor *obj, CollideInfo *clid);
+void RemoteInit(Remote *obj, int bRemoved);
+void RemoteDoit(Remote *obj);
+void RemoteClid(Remote *obj, CollideInfo *clid);
+void RemoteDraw(Remote *obj);
+void VideoTapeInit(VideoTape *obj, int bRemoved);
+void VideoTapeDoit(VideoTape *obj);
+void HeldRemoteClid(GXObject *obj, CollideInfo *clid);
+void VideoTapeDraw(VideoTape *obj);
+
+/* blocks.c */
+void M1_SwapToAlternateBlock(int x, int y);
+int M1_BreakTilesAt(int x, int y);
+void GOB_ClearSharedLoadData(void);
+void SharedLoadDataInit(SharedDataObj *obj, int bRemoved);
+void BumperFlashInit(BumperFlash *obj, int bRemove);
+void BumperFlashDoit(BumperFlash *obj);
+void BumperFlashSwapBlocks(int x, int y, int side, int bBig, int step);
+void BumperSwapBlockTimes(int x, int y, int n);
+void BumperFlashFinish(BumperFlash *flash);
+
+/* hud.c */
+void GOB_InitHud(GXObject *obj, int bRemoved);
+void GOB_DrawHud(GXObject *obj);
+void ScorePopupInit(GXObject *obj, int bRemoved);
+void ScorePopupDraw(ScorePopup *obj);
+void GOB_AddScorePopup(GXObject *obj, int score, int dx, int dy);
+void GOB_AddObjectScore(GXObject *obj, int dx, int dy);
+void M1_PawTrailRespawn(void);
+
+/* pause.c */
+void M1_PauseScreen(GXObject *player);
+
+/* collision.c */
+void CLD_InitCollides(void);
+int CLD_ComputeAngleEdgesWithFrame(FrameInfo *fi);
+int CLD_ComputeAngleEdges(GXObject *obj, FrameInfo *fi);
+void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, int yRotated, int angle, int xScale,
+                            int yScale);
+void CLD_ComputeAnglePointsWithHitArea(GXObject *obj, GXHitArea *area, int xRotated, int yRotated, int angle,
+                                       AnglePoints *pts);
+int CLD_ComputeAnglePointsWithFrame(GXObject *obj, int xRotated, int yRotated, int angle, AnglePoints *pts);
+int CLD_CheckRotatedRects(AnglePoints *a, AnglePoints *b);
+int CLD_CheckCollisionFunkyAngle(GXObject *obj, GXObject *other);
+int CLD_CheckCollisionAngle(GXObject *obj, GXObject *other);
+int CLD_CheckCollisionNormal(GXObject *obj, GXObject *other);
+void CLD_ProcessCollisions(void);
+void CLD_CollideWithRest(int cldType, CollideObject *clo);
+void CLD_RemoveObjectCollision(GXObject *obj);
+void CLD_AddObjectCollision(GXObject *obj, int cldPrio, int cldType, ObjectPairFunc *checkFunc);
+void CLD_SetObjectCollisionType(GXObject *obj, int cldType);
+void CLD_FreeAllRemovedCldObjectsFromList(ListType *list, int cldType);
+void CLD_FreeAllRemovedCollisionObjects(void);
+void CLD_RemoveAllCollisionObjects(void);
+void CLD_RemoveAllCldObjsFromList(ListType *list);
+int CLD_CheckAboveContour(GXObject *obj, CollideInfo *clid);
+
+/* level_load.c */
+void M1_LoadLevel(CDIO_Directory *dir, M1Level *lev, int mapFileNo);
+int M1_LevelLoadStep(M1Level *lev);
+void M1_RelocateLevel(M1Level *lev);
+GXObjecTableEntry *M1_GetObjectEntry(int number);
+void M1_UnloadLevel(M1Level *lev);
+void M1_ProcessBlockAnims(M1Level *lev);
+void M1_ProcessTileAnims(M1Level *lev);
+
+/* voice.c */
+void SND_VoiceClearPool(void);
+void SND_VoiceAddCandidate(int fileNo, int vsit);
+void SND_VoiceAddSituation(int vsit);
+void SND_VoicePreloadRandom(void);
+int SND_VoicePollLoad(void);
+int SND_VoicePlay(int vsit);
+void SND_VoiceUpdate(void);
+int SND_VoiceIsIdle(void);
+void SND_VoiceSetSituation(int vsit);
+int SND_VoiceSituationReady(void);
+void SND_VoiceClearSituation(void);
+void VoiceControlInit(VoiceControl *obj, int bRemoved);
+
+/* parallax.c */
+void PAR_InitObject(ParallaxObject *obj, int phase);
+void PAR_InitNothing(GXObject *obj, int bRemoved);
+void PAR_DrawObject(ParallaxObject *obj);
+void PAR_DrawParallax(Parallax *par, int camX, int camY);
+Parallax **PAR_LoadParallaxs(LevelPart *part);
+void PAR_ClearParallaxs(void);
+
+/* level_select.c */
+void GAME_ModeLevelSelect(void);
+
+/* voice_play.c */
+int SND_VoicePlayIfEnabled(int situation);
+
+/* player_util.c */
+uint CAM_GetPlayerDirection(void);
+void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit);
+int M1_IsSolidAt(int x, int y);
+int M1_IsInsideSolidAt(int x, int y);
+void GOB_PushOutRight(GXObject *obj, FrameInfo *fi);
+void GOB_PushOutLeft(GXObject *obj, FrameInfo *fi);
+void GOB_PushOutDown(GXObject *obj, FrameInfo *fi);
+void GOB_PushOutUp(GXObject *obj, FrameInfo *fi);
+void GOB_KeepOutOfTiles(GXObject *obj);
+void PlayerBeginState(GXPlayer *player);
+E_TILE M1_GetAttributeFlagsAt(int x, int y);
+E_TILE M1_GetSolidFlagsAt(M1Level *lev, int x, int y);
+int PlayerInWater(GXPlayer *player);
+int PlayerGetWaterSlowdown(GXPlayer *player);
+void PlayerBubbleInit(GXObject *bubble, int bRemoved);
+void BubbleDraw(Bubble *obj);
+void SandDraw(SandGrain *obj);
+void PlayerSpawnSand(GXPlayer *player);
+int PlayerApplyConveyors(GXPlayer *player);
+void PlayerApplySuctionX(GXPlayer *player);
+void PlayerApplySuctionY(GXPlayer *player);
+int PlayerCheckBounceRequest(GXPlayer *player);
+int PlayerHitWallLeft(GXPlayer *player, M1Block *block);
+int PlayerHitWallRight(GXPlayer *player, M1Block *block);
+void PlayerCheckWalls(M1Level *lev, GXPlayer *player);
+void PlayerMoveX(GXPlayer *player);
+void PlayerMoveY(GXPlayer *player);
+int PlayerFollowGround(M1Level *lev, GXPlayer *player);
+int PlayerCheckLanding(GXPlayer *player);
+void GOB_MakeSplash(GXObject *obj);
+void PlayerCheckSplash(GXPlayer *player);
+void PlayerNudgeOffLedge(GXPlayer *player);
+int PlayerHasLowCeiling(GXPlayer *player);
+int PlayerAtNoLeapTile(GXPlayer *player);
+uint PlayerBreakTilesAtHotspots(GXPlayer *player);
+int PlayerHitFloorOrCeiling(GXPlayer *player, M1Block *block);
+int PlayerTryGrabWall(GXPlayer *player);
+int PlayerFlagWallAhead(GXPlayer *player, M1Block *block);
+void PlayerFollowClimbObject(GXPlayer *player);
+void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, E_PLATSIDE side);
+void PlayerTouchSolidTop(void);
+void PlayerRecordCrushSide(GXPlayer *player);
+int PlayerCheckStillOnWall(GXPlayer *player);
+void PlayerStartPowerUpAnim(void);
+void PlayerClearActivePowerUps(GXPlayer *player);
+void PlayerStorePowerUp(void);
+void PlayerSwallowEatenObject(void);
+void PlayerEatObject(GXObject *obj);
+void PlayerScaleProjectileSpeed(GXObject *proj);
+void PlayerAimProjectile(GXPlayer *player, GXObject *proj);
+void PlayerBreatheOrSpit(GXPlayer *player);
+void PlayerClearMouthFull(void);
+void PlayerHoldEatenObject(GXPlayer *player);
+int PlayerCheckAirTail(GXPlayer *player);
+int PlayerCheckAirTongue(GXPlayer *player);
+void PlayerScanFaceObject(GXPlayer *player, GXObject *obj);
+void PlayerScanFaceTiles(GXPlayer *player);
+void PlayerClearFaceScan(void);
+void PlayerScanFaceWall(GXPlayer *player);
+int PlayerCountFaceScan(void);
+void PlayerFollowFacePlatform(GXPlayer *player);
+int PlayerFaceLeftCovered(GXPlayer *player);
+int PlayerFaceRightCovered(GXPlayer *player);
+int PlayerFaceTopCovered(GXPlayer *player);
+int PlayerFaceBottomCovered(GXPlayer *player);
+int PlayerOnFaceWall(GXPlayer *player);
+int PlayerCanGrabFaceWall(GXPlayer *player);
+int PlayerTryGrabFaceWall(GXPlayer *player);
+int PlayerCheckAirActions(GXPlayer *player);
+int PlayerCheckBounceDive(GXPlayer *player);
+void PlayerEaseUpright(GXPlayer *player);
+void PlayerResetAngleAndScale(GXPlayer *player);
+
+/* player_ground.c */
+void PlayerOldMan(GXPlayer *player);
+void InitPlayerOldMan(GXPlayer *player);
+int PlayerContourDistAt(M1Level *lev, GXPlayer *player, int x, int y);
+void PlayerStand(GXPlayer *player);
+void InitPlayerStand(GXPlayer *player);
+void PlayerSlide45(GXPlayer *player);
+void InitPlayerSlide45(GXPlayer *player);
+void PlayerSlide45Jump(GXPlayer *player);
+void InitPlayerSlide45Jump(GXPlayer *player);
+void PlayerPush(GXPlayer *player);
+void InitPlayerPush(GXPlayer *player);
+void PlayerAirSteer(GXPlayer *player, int accel);
+int PlayerWalkOrRun(GXPlayer *player, int accel);
+void PlayerWalk(GXPlayer *player);
+void StartPlayerWalk(GXPlayer *player);
+void InitPlayerWalk(GXPlayer *player);
+int PlayerCheckGroundActions(GXPlayer *player);
+void PlayerRun(GXPlayer *player);
+void InitPlayerRun(GXPlayer *player);
+void PlayerStandJumpStart(GXPlayer *player);
+void InitPlayerStandJumpStart(GXPlayer *player);
+void PlayerStandJump(GXPlayer *player);
+void StartPlayerStandJump(GXPlayer *player);
+void InitPlayerStandJump(GXPlayer *player);
+void PlayerFall(GXPlayer *player);
+void StartPlayerFall(GXPlayer *player);
+void InitPlayerFall(GXPlayer *player);
+void PlayerFalling(GXPlayer *player);
+void StartPlayerFalling(GXPlayer *player);
+void InitPlayerFalling(GXPlayer *player);
+void PlayerJumpSwallow(GXPlayer *player);
+void InitPlayerJumpSwallow(GXPlayer *player);
+void PlayerJumpTongueLash(GXPlayer *player);
+void InitPlayerJumpTongueLash(GXPlayer *player);
+void PlayerJumpTongueLashUp(GXPlayer *player);
+void InitPlayerJumpTongueLashUp(GXPlayer *player);
+void PlayerJumpTailWhack(GXPlayer *player);
+void InitPlayerJumpTailWhack(GXPlayer *player);
+void PlayerStopFall(GXPlayer *player);
+void InitPlayerStopFall(GXPlayer *player);
+void PlayerStopFalling(GXPlayer *player);
+void InitPlayerStopFalling(GXPlayer *player);
+void PlayerRunJumpStart(GXPlayer *player);
+void InitPlayerRunJumpStart(GXPlayer *player);
+void PlayerRunJump(GXPlayer *player);
+void InitPlayerRunJump(GXPlayer *player);
+void PlayerRunFall(GXPlayer *player);
+void InitPlayerRunFall(GXPlayer *player);
+void PlayerRunStopFall(GXPlayer *player);
+void InitPlayerRunStopFall(GXPlayer *player);
+void PlayerFaceSkew(GXPlayer *player);
+void InitPlayerFaceSkew(GXPlayer *player);
+void PlayerFaceTurn(GXPlayer *player);
+void InitPlayerFaceTurn(GXPlayer *player);
+void PlayerFaceStick(GXPlayer *player);
+void InitPlayerFaceStick(GXPlayer *player);
+void PlayerSkid(GXPlayer *player);
+void InitPlayerSkid(GXPlayer *player);
+void PlayerRunSkidStop(GXPlayer *player);
+void InitPlayerRunSkidStop(GXPlayer *player);
+void PlayerRunSkidding(GXPlayer *player);
+void InitPlayerRunSkidding(GXPlayer *player);
+void PlayerRunSkid(GXPlayer *player);
+void InitPlayerRunSkid(GXPlayer *player);
+void PlayerRunTurnStop(GXPlayer *player);
+void InitPlayerRunTurnStop(GXPlayer *player);
+void PlayerRunTurn(GXPlayer *player);
+void InitPlayerRunTurn(GXPlayer *player);
+void PlayerTurn(GXPlayer *player);
+void InitPlayerTurn(GXPlayer *player);
+void PlayerTailSlashSteer(GXPlayer *player, int accel);
+void PlayerTailSlash(GXPlayer *player);
+void StartPlayerTailSlash(GXPlayer *player);
+void InitPlayerTailSlash(GXPlayer *player);
+void PlayerDuck(GXPlayer *player);
+void InitPlayerDuck(GXPlayer *player);
+void PlayerUnDucking(GXPlayer *player);
+void InitPlayerUnDucking(GXPlayer *player);
+void PlayerDucking(GXPlayer *player);
+void InitPlayerDucking(GXPlayer *player);
+void PlayerTongueLash(GXPlayer *player);
+void InitPlayerTongueLash(GXPlayer *player);
+void PlayerSwallow(GXPlayer *player);
+void InitPlayerSwallow(GXPlayer *player);
+
+/* player_crawl.c */
+void PlayerSideCrawl(GXPlayer *player);
+
+/* util.c */
+int UTL_ReallyRandom32(void);
+int UTL_ReallyRandom(int range);
+void DrawRect(int x, int y, int w, int h, uint rgb555, uint pixc);
+void PAL_RgbToHsv(int *color);
+void PAL_HsvToRgb(int *color);
+void UTL_AdjustPLUT(ushort *src, ushort *dst, int hue, int saturation, int value);
+int UTL_CoarseAngle(int x1, int y1, int x2, int y2);
+int UTL_FixMul(int a, int b);
+ushort UTL_ReadU16(const byte *data);
+uint UTL_ReadU32(const byte *data);
+void UTL_WriteU32(byte *data, uint value);
+int UTL_Rand(void);
+void UTL_SeedAllRandom(uint seed);
+
+/* save.c */
+void SAVE_Load(void);
+void SAVE_Store(int bCurrentGame);
+void SAVE_GetRemoteCounts(int *counts);
+void SAVE_CopySlot(int from, int to);
+void SAVE_ClearSlot(int slot);
+void SAVE_UseSlot(int slot);
+
+/* save_screen.c */
+void SaveScreenItemInit(SaveItem *item, int bRemoved);
+void SaveScreenItemDoit(SaveItem *item);
+void SaveScreenItemDraw(SaveItem *item);
+void SaveScreenPanelInit(SavePanel *panel, int bRemoved);
+void SaveScreenPanelDoit(SavePanel *panel);
+void SaveScreenPanelDraw(SavePanel *panel);
+
+/* map.c */
+void MapTvInit(MapTv *obj, int bRemoved);
+void MapTvDoit(MapTv *obj);
+void MapTvDraw(MapTv *obj);
+MapTv *M1_FindTvForLevel(int level);
+MapTv *M1_FindOtherWorldTv(void);
+MapTv *M1_FindMarkedTv(void);
+MapTvPicture *M1_FindTvPictureForLevel(int level);
+GXObject *M1_FindObjectByType(E_OBJTYPE type);
+int M1_CountBarRemotes(void);
+int M1_NthBarRemoteLevel(int level, int n);
+void RemoteBarDoit(RemoteBar *bar);
+int RemoteBarSlotX(RemoteBar *bar, int level);
+int RemoteBarSlotOf(RemoteBar *bar, int level);
+int RemoteBarSlide(RemoteBar *bar);
+void RemoteBarDraw(RemoteBar *bar);
+void MapSceneryInit(MapScenery *obj, int bRemoved);
+void MapSceneryDoit(MapScenery *obj);
+void MapSceneryDraw(MapScenery *obj);
+void MapTvPictureInit(MapTvPicture *obj, int bRemoved);
+void MapTvPictureDoit(MapTvPicture *obj);
+void MapTvPictureDraw(MapTvPicture *obj);
+void MapPlayerInit(MapPlayer *player, int bRemoved);
+void MapPlayerDrawWarp(int x, int y);
+void MapPlayerDoit(MapPlayer *obj);
+int MapPlayerPlaceAtTv(MapPlayer *player, int tvId);
+void MapPlayerFindNextPath(MapPlayer *player, MapTv *tv, int fromTvId);
+void MapPlayerChooseTurn(MapPlayer *player);
+void MapPlayerDraw(MapPlayer *obj);
+void MapPlayerFaceDirection(MapPlayer *player, int dx, int dy);
+void MapPlayerTurnStep(MapPlayer *player);
+void MapPlayerClid(GXObject *obj, CollideInfo *info);
+
+/* list.c */
+void LST_InsertNodeBefore(NodeType *node, NodeType *objToPut);
+void LST_InsertNodeAfter(NodeType *currentNode, NodeType *nodeToInsert);
+void LST_DetachNode(NodeType *node);
+void LST_AddNode(ListType *list, NodeType *obj);
+NodeType *LST_PopNode(ListType *list);
+void LST_Init(ListType *list);
+
+/* tiles.c */
+void TILE_KillPlayer(int unused, GXObject *obj);
+void TILES_CheckHorizForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
+void TILES_CheckVertForcedScroll(GXObject *obj, TileHitFunc *pfnHit);
+M1Block *TILES_GetBlockAddress(RM_Map *map, M1Block **blocks, int x, int y);
+int TILES_CheckOneXPoint(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit, int yOffset);
+void TILES_CheckXTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
+void TILES_CheckYTileClid(M1Level *lev, GXObject *obj, TileHitFunc *pfnHit);
+int TILE_PushRight(GXObject *obj, M1Block *block);
+int TILE_PushLeft(GXObject *obj, M1Block *block);
+int TILE_PushDown(GXObject *obj, M1Block *block);
+int TILE_PushUp(GXObject *obj, M1Block *block);
+int TILE_SolidGround(GXObject *obj, M1Block *block);
+int TILE_PushPlayerRight(GXObject *obj, M1Block *block);
+int TILE_PushPlayerLeft(GXObject *obj, M1Block *block);
+int TILE_PushPlayerDown(GXObject *obj, M1Block *block);
+int TILE_PushPlayerUp(GXObject *obj, M1Block *block);
+int TILE_PlayerSolidGround(GXObject *obj, M1Block *block);
+int TILE_SlopeLeft(GXObject *obj, M1Block *block);
+int TILE_SlopeRight(GXObject *obj, M1Block *block);
+int TILE_SlopeCeiling(GXObject *obj, M1Block *block);
+int TILE_SlopeGround(GXObject *obj, M1Block *block);
+int TILE_Deadly(GXObject *obj, M1Block *block);
+int TILE_DeadlyLeft(GXObject *obj, M1Block *block);
+int TILE_DeadlyRight(GXObject *obj, M1Block *block);
+int TILE_DeadlyUp(GXObject *obj, M1Block *block);
+int TILE_DeadlyDown(GXObject *obj, M1Block *block);
+int TILE_DeadlyGround(GXObject *obj, M1Block *block);
+int TILE_DeadlyLowerHalf(GXObject *obj, M1Block *block);
+int TILE_Hurt(GXObject *obj, M1Block *block);
+int TILE_HurtLeft(GXObject *obj, M1Block *block);
+int TILE_HurtRight(GXObject *obj, M1Block *block);
+int TILE_HurtUp(GXObject *obj, M1Block *block);
+int TILE_HurtDown(GXObject *obj, M1Block *block);
+int TILE_HurtGround(GXObject *obj, M1Block *block);
+int TILE_ReportRemove(GXObject *obj, M1Block *block);
+int TILE_BounceUp(GXObject *obj, M1Block *block);
+int TILE_BounceDown(GXObject *obj, M1Block *block);
+int TILE_BounceRight(GXObject *obj, M1Block *block);
+int TILE_BounceLeft(GXObject *obj, M1Block *block);
+
+/* effects.c */
+void ParticleDraw(Particle *obj);
+void EFECT_AddPuff(int x, int y, int direction, int angle, int priority);
+void Obj288Init(GXObject *obj, int bRemoved);
+void Obj288Doit(GXObject *obj);
+void Obj288Draw(GXObject *obj);
+void Obj289Init(GXObject *obj, int bRemoved);
+void Obj289Doit(GXObject *obj);
+void Obj289Draw(GXObject *obj);
+void Obj290Init(GXObject *obj, int bRemoved);
+void Obj290Doit(GXObject *obj);
+void Obj290Draw(GXObject *obj);
+void EFECT_AddWhackStar(GXObject *obj, int x, int y);
+void EFECT_AddWhackBetween(GXObject *obj, CollideInfo *clid);
+
+/* zoom.c */
+int ZOOM_UnscaleX(int x, int invZoom);
+int ZOOM_UnscaleY(int y, int invZoom);
+void ZOOM_ApplyToObject(GXObject *obj);
+void ZOOM_ApplyToObjectShifted(GXObject *obj);
+void ZOOM_BeginDraw(GXObject *obj, UnzoomedPlace *saved);
+void ZOOM_EndDraw(GXObject *obj, UnzoomedPlace *saved);
+void ZOOM_DisplayObject(GXObject *obj);
+int BOSS_RunStateScript(GXObject *boss, int state);
+void ZOOM_CentreCameraX(int a, int b, int c, int order);
+void ZOOM_CentreCameraY(int a, int b, int c, int order);
+void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c);
+
+/* rez_boss.c */
+void GOB_AddSpark(GXObject *obj, int bStill);
+void RezThrownRemoteDoit(GXObject *obj);
+void RezBossThrowRemote(RezBoss *rez);
+void RezBossDropBomb(RezBoss *rez, int x, int y);
+void RezBossShoot(RezBoss *rez);
+void RezBossDrawBeam(RezBoss *rez, int angle);
+void RezBossInit(RezBoss *obj, int bRemove);
+int BOSS_ReadWord(byte **seq);
+void RezBossDoit(RezBoss *rez);
+void RezBossDraw(RezBoss *obj);
+int GOB_LineHitsBox(GXObject *obj, int top, int bottom, int left, int right, int x0, int y0, int x1, int y1);
+int RezBossBeamHitsGex(void);
+void RezBossClid(RezBoss *obj, CollideInfo *clid);
+void RezArenaPartDraw(GXObject *obj);
+void RezArenaMonitorInit(RezMonitor *obj, int bRemoved);
+void RezArenaMonitorDoit(RezMonitor *obj);
+void RezArenaMonitorDraw(RezMonitor *obj);
+void RezArenaTvDoit(RezTv *obj);
+void RezArenaTvDraw(RezTv *obj);
+void ZoomCamInit(GXObject *obj, int bRemoved);
+void ZoomCamDoit(GXObject *obj);
+void RezArenaTurretInit(RezTurret *obj, int bRemoved);
+void RezArenaTurretDoit(RezTurret *obj);
+void RezArenaTurretClid(RezTurret *obj, CollideInfo *clid);
+void Obj240Init(GXObject *obj, int bRemoved);
+void Obj240Doit(GXObject *obj);
+void Obj240Draw(GXObject *obj);
+void Obj291Init(GXObject *obj, int bRemoved);
+void Obj291Doit(GXObject *obj);
+void Obj291Draw(GXObject *obj);
+
+/* gob_pos.c */
+void GOB_MakePosAbsolute(GXObject *obj);
+void GOB_MakePosRelative(GXObject *obj);
+void GOB_MakeTreePosRelative(GXObject *obj);
+
+/* breath.c */
+int BreathWallHit(GXObject *obj, M1Block *block);
+void BreathCheckWallAt(Breath *obj, int x, int y);
+int BreathCheckWalls(Breath *obj);
+void BreathSpawnPuffs(Breath *obj, int bIce);
+void FireBreathInit(Breath *obj, int bRemoved);
+void FireBreathDoit(Breath *obj);
+void FireBreathDraw(Breath *obj);
+int BurningObjUpdate(BurningObj *obj, int paletteSet);
+void BurningObjDraw(BurningObj *obj);
+void BurnObjectTree(BurningObj *obj, int direction);
+void FireBreathClid(Breath *obj, CollideInfo *clid);
+void ElectricBreathInit(Breath *obj, int bRemoved);
+void ElectricBreathDoit(Breath *obj);
+void ElectricBreathDraw(Breath *obj);
+void ShockedObjDraw(ShockedObj *obj);
+void ShockObjectTree(ShockedObj *obj);
+void ElectricBreathClid(Breath *obj, CollideInfo *clid);
+void IceBreathInit(Breath *obj, int bRemoved);
+void IceBreathDoit(Breath *obj);
+void IceBreathDraw(Breath *obj);
+void UnfreezeObjectTree(FrozenObj *obj);
+void UnfreezeWholeObject(GXObject *obj);
+void IceBlockDoit(IceBlock *obj);
+void IceBlockSpawnShards(IceBlock *obj);
+void IceBlockDraw(IceBlock *obj);
+void IceBlockBreak(IceBlock *obj);
+void IceBlockClid(IceBlock *obj, CollideInfo *clid);
+void FrozenObjDraw(FrozenObj *obj);
+void FreezeObjectTree(FrozenObj *obj);
+void FreezeWholeObject(GXObject *obj);
+void IceBreathClid(IceBlock *obj, CollideInfo *clid);
+void Breath369OnHit(void);
+void Breath369Init(Breath *obj, int bRemoved);
+void Breath369Doit(Breath *obj);
+void Breath369Draw(Breath *obj);
+void Breath369Clid(Breath *obj, CollideInfo *clid);
+
+/* script_obj.c */
+byte *SCRIPT_RunForObject(GXObject *obj, GXAniScript *ctx, byte *script, int event);
+void ScriptObjInit(GXObject *obj, int bRemoved);
+void ScriptPathObjInit(GXObject *obj, int bRemoved);
+void ScriptObjClid(GXObject *obj, CollideInfo *clid);
+void ScriptPlatformClid(GXObject *obj, CollideInfo *clid);
+void SCRIPT_RunObjectScripts(GXObject *obj);
+void ScriptObjDoit(GXObject *obj);
+void ScriptPathObjDoit(GXObject *obj);
+void ScriptObjDraw(GXObject *obj);
+
+/* portal.c */
+void DrawPulsingRed(GXObject *obj);
+
+/* platform.c */
+void GOB_DrawWithParentOffset(GXObject *obj);
+void PlatformPathSkip(Platform *plat, int nPoints);
+void PlatformPathMove(Platform *plat);
+void PlatformInitPathState(Platform *plat);
+void PlatformFallState(Platform *plat);
+void PlatformInitFallState(Platform *plat);
+void PlatformStopState(Platform *plat);
+void PlatformInitStopState(Platform *plat);
+void PlatformDoit(Platform *plat);
+void PlatformDraw(Platform *obj);
+void GOB_InitPath(Platform *obj);
+void PlatformInit(Platform *plat, int bRemoved);
+void PlatformPushAside(Platform *plat, GXObject *obj);
+void PlatformCrushPlayer(Platform *plat, GXObject *player);
+void PlatformCollide(Platform *plat, CollideInfo *clid);
+void PlatformClid(Platform *plat, CollideInfo *clid);
+
+/* powerup.c */
+void PowerUpClid(PowerUp *obj, CollideInfo *pClid);
+void PowerUpDoit(PowerUp *obj);
+void PowerUpDraw(PowerUp *obj);
+void PowerUpDrawShell(PowerUp *obj);
+void PowerUpInit(PowerUp *obj, int bRemoved);
+void GoldenFlyInit(GoldenFly *obj, int bRemoved);
+void GoldenFlyDoit(GoldenFly *obj);
+void GoldenFlyDraw(GoldenFly *obj);
+void CollectFlyClid(GoldenFly *obj, CollideInfo *clid);
+
+/* script.c */
+int SCRIPT_NumberOfObject(GXObject *obj);
+GXObject *SCRIPT_ObjectWithNumber(int number);
+int SCRIPT_NumberOfGraphics(GXLoadObject *loadData);
+GXLoadObject *SCRIPT_GraphicsWithNumber(int number);
+void SCRIPT_ForgetGraphics(void);
+int SCRIPT_GetGlobal(uint number);
+int SCRIPT_GetArrayElement(uint number, int index);
+byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script);
+void SCRIPT_Error(char *message);
+
+/* rez_effect.c */
+void RezInit(GXObject *obj);
+void RezInDraw2(GXObject *obj);
+void RezInDraw(GXObject *obj);
+void RezOutDraw2(GXObject *obj);
+void RezOutDraw(GXObject *obj);
+void RezInObject(GXObject *obj);
+void RezOutObject(GXObject *obj);
+void RezOutAll(GXObject *rezObj);
+
+/* turtle.c */
+int TurtleGetNeckCurve(int along);
+void TurtleScaleForAngleTable(int *dx, int *dy);
+void TurtleHeadUpdate(GXObject *headObj);
+void TurtleNeckSegmentUpdate(TurtleNeck *obj);
+void TurtleChooseAttackDirection(GXObject *obj);
+void TurtleHeadClid(GXObject *obj, CollideInfo *clid);
+int TurtleHeadAttack(GXObject *turtle);
+
+/* script_events.c */
+void ScriptObjStepX(GXObject *obj, int dx);
+void ScriptObjStepY(GXObject *obj, int dy);
+int SCRIPT_EventGxHit(GXObject *obj);
+int SCRIPT_EventHitGx(GXObject *obj);
+int SCRIPT_EventHitPlat(GXObject *obj);
+int SCRIPT_EventHitRight(GXObject *obj);
+int SCRIPT_EventHitLeft(GXObject *obj);
+int SCRIPT_EventHitGround(GXObject *obj);
+int SCRIPT_EventHit45Up(GXObject *obj);
+int SCRIPT_EventHit45Down(GXObject *obj);
+int SCRIPT_EventLedgeRight(GXObject *obj);
+int SCRIPT_EventLedgeLeft(GXObject *obj);
+int SCRIPT_Event45Right(GXObject *obj);
+int SCRIPT_Event45Left(GXObject *obj);
+int SCRIPT_EventPCall(GXObject *obj);
+int SCRIPT_EventHitCeiling(GXObject *obj);
+int SCRIPT_EventTopWall(GXObject *obj);
+int SCRIPT_EventGotSpit(GXObject *obj);
+int SCRIPT_EventEndPath(GXObject *obj);
+int SCRIPT_EventWhacked(GXObject *obj);
+int SCRIPT_EventHitMonster(GXObject *obj);
+int SCRIPT_EventHitContour(GXObject *obj);
+int SCRIPT_EventContourGone(GXObject *obj);
+int SCRIPT_EventFlamed(GXObject *obj);
+int SCRIPT_EventButtonPressed(GXObject *obj);
+int SCRIPT_EventVoiceFinished(GXObject *obj);
+int SCRIPT_EventWallBreak(GXObject *obj);
+int SCRIPT_EventRemoved(GXObject *obj);
+void ScriptObjMoveX(GXObject *obj);
+void ScriptObjMoveY(GXObject *obj);
+
+/* util_angle.c */
+int UTL_TableDistance(int dx, int dy);
+int UTL_TableAngle(int dx, int dy);
+int UTL_AngleMinus64(int angle);
+int UTL_AngleMinus128(int angle);
+int UTL_AnglePlus64(int angle);
+
+/* sun_snake.c */
+int SunSnakeGetArc(int from, int to, int pos);
+void SunSnakeChooseHoles(int *fromX, int *fromY, int *toX, int *toY);
+void SunSnakeDebrisDoit(GXObject *debris);
+void SunSnakeAddDebris(SunSnake *obj);
+void SunSnakeResetParts(int x, int y);
+void SunSnakeUpdatePart(SunSnake *part);
+void SunSnakeStartDive(void);
+int SunSnakeUpdate(void);
+void SunSnakeShadowDraw(GXObject *obj);
+void SunSnakeCameraDoit(GXObject *obj);
+void SunSnakeInit(SunSnake *obj, int bRemoved);
+void SunSnakeDoit(SunSnake *obj);
+void SunSnakeDraw(SunSnake *obj);
+void SunSnakeClid(SunSnake *obj, CollideInfo *clid);
+
+/* objects.c */
+void PerspBlockInit(PerspBlock *obj, int bRemoved);
+void PerspBlockDoit(PerspBlock *obj);
+void PerspBlockDraw(PerspBlock *obj);
+void PerspBlockClid(PerspBlock *obj, CollideInfo *clid);
+void IntroDistanceInit(IntroDistance *obj, int bRemoved);
+void BonusClockInit(BonusClock *obj, int bRemoved);
+void BonusClockDoit(BonusClock *obj);
+void BonusClockDraw(GXObject *obj);
+void BonusClockClid(GXObject *obj, CollideInfo *clid);
+void LightningInit(GXObject *obj, int bRemoved);
+void LightningDoit(Lightning *obj);
+void LightningDraw(GXObject *obj);
+void FlameInit(GXObject *obj, int bRemoved);
+void FlameDoit(GXObject *obj);
+void FlameDraw(GXObject *obj);
+void RedPulseInit(RedPulse *obj, int bRemove);
+void RedPulseDoit(RedPulse *obj);
+void RedPulseDraw(RedPulse *obj);
+void Obj308Init(GXObject *obj, int bRemoved);
+void Obj308Doit(GXObject *obj);
+void Obj308Draw(GXObject *obj);
+void RainInit(Rain *obj, int bRemoved);
+void RainDoit(GXObject *obj);
+void RainDraw(Rain *obj);
+void SuctionTubeInit(SuctionTube *obj, int bRemoved);
+void SuctionTubeDoit(SuctionTube *obj);
+void SuctionTubeClid(SuctionTube *obj, CollideInfo *clid);
+void SuctionTubeDraw(SuctionTube *obj);
+
+/* morphina.c */
+void MorphinaInit(Morphina *obj, int bRemoved);
+void MorphinaSmokeDoit(Morphina *smoke);
+void MorphinaBurnDraw(Morphina *obj);
+void MorphinaDefeated(Morphina *obj);
+void MorphinaDoit(Morphina *obj);
+void MorphinaDraw(Morphina *obj);
+void MorphinaClid(Morphina *obj, CollideInfo *clid);
+
+/* skulls.c */
+void SkullWheelInit(SkullWheel *obj, int bRemoved);
+void SkullWheelDoit(SkullWheel *obj);
+void SkullWheelDraw(SkullWheel *obj);
+void CyanSkullInit(CyanSkull *obj, int bRemoved);
+void CyanSkullDoit(CyanSkull *obj);
+void CyanSkullDraw(CyanSkull *obj);
+void CyanSkullClid(CyanSkull *obj, CollideInfo *clid);
+
+/* scripted_objects.c */
+void SceneryInit(Scenery *obj, int bRemoved);
+void SceneryDoit(Scenery *obj);
+void SceneryDraw(Scenery *obj);
+void SceneryClid(Scenery *obj, CollideInfo *clid);
+void PlatformScriptedInit(Platform *obj, int bRemoved);
+void PlatformScriptedDoit(Platform *obj);
+void PlatformScriptedDraw(Platform *obj);
+void PlatformScriptedClid(Platform *obj, CollideInfo *clid);
+void HazardScriptedInit(Platform *obj, int bRemoved);
+void HazardScriptedDoit(Platform *obj);
+void HazardScriptedDraw(Platform *obj);
+void HazardScriptedClid(Platform *obj, CollideInfo *clid);
+void PlatformPathInit(Platform *obj, int bRemoved);
+void PlatformPathDoit(Platform *obj);
+void PlatformPathDraw(Platform *obj);
+void PlatformPathClid(Platform *obj, CollideInfo *clid);
+void HazardPathInit(Platform *obj, int bRemoved);
+void HazardPathDoit(Platform *obj);
+void HazardPathDraw(Platform *obj);
+void HazardPathClid(Platform *obj, CollideInfo *clid);
+void PortalDoorInit(PortalDoor *obj, int bRemoved);
+void SineMoveDoit(SineMover *obj);
+void SineMoveInit(SineMover *obj, int bRemoved);
+
+/* tilemap.c */
+void RM_DrawVisibleScreens(RM_Map *map, M1Tile *tiles, int camX, int camY);
+M1Block *RM_GetBlockAt(RM_Map *map, M1Block **blocks, int x, int y);
+ushort *RM_GetCellAt(RM_Map *map, uint x, uint y);
+void RM_LinkLoPriCels(void);
+void RM_LinkHiPriCels(void);
+
+/* transition.c */
+void GFX_TilesFlyApart(void);
+void M1_LevelTransition(void);
+void M1_TransitionWipe(void);
+void M1_TransitionGexAnim(void);
+
+/* level_part.c */
+byte *PART_GetBytes(LevelPart *part, uint pos, uint size);
+ushort PART_GetU16(LevelPart *part, uint pos);
+uint PART_GetU32(LevelPart *part, uint pos);
+uint PART_Follow(LevelPart *part, uint pos);
+char *PART_GetText(LevelPart *part, uint pos);
+int PART_CountPointers(LevelPart *part, uint pos);
+void *PART_Alloc(LevelPart *part, size_t size);
+void *PART_Find(LevelPart *part, E_PARTSTRUCT kind, uint pos);
+void *PART_AllocShared(LevelPart *part, E_PARTSTRUCT kind, uint pos, size_t size);
+LevelPart *PART_Load(CDIO_Directory *dir, int partNo);
+void PART_Free(LevelPart *part);
+
+/* developer.c */
+void DEV_Enable(void);
+void DEV_EnableScreenshots(void);
+bool DEV_FlyPlayer(GXPlayer *player);
+void DEV_UpdatePlayer(GXPlayer *player);
+void DEV_GivePowerUp(void);
+void DEV_SetCameraSpeed(void);
+void DEV_RotatePicture(void);
+void DEV_StartTick(void);
+void DEV_StartCels(void);
+void DEV_EndCels(void);
+void DEV_DrawTexts(void);
+void DEV_DrawOverlays(void);
+void DEBUG_SaveScreenshot(void);
+
+/* trace.c */
+void TRACE_Start(int seed, int nTicks, const char *fileName);
+void TRACE_Sound(int snd, int pan, int volume);
+void TRACE_StartLevel(void);
+uint TRACE_GetPad(int pad);
+void TRACE_Tick(void);
+
+/* idle_anims.c */
+void GOB_StartLoadIdleAnims(int part);
+int GOB_PollIdleAnimsLoad(void);
+void GOB_FreeIdleAnims(void);
+void GOB_LoadIdleAnims(int part);
+
+/* cdio.c */
+void CDIO_OpenFileSystem(void);
+void CDIO_CloseDirectory(CDIO_Directory *dir);
+void CDIO_OpenDirectory(CDIO_Directory *root, CDIO_Directory *dir, int fileNo);
+uint CDIO_GetPartSize(CDIO_Directory *dir, int partNo);
+bool CDIO_ReadPart(CDIO_Directory *dir, int partNo, uint pos, byte *buffer, uint size);
+byte *CDIO_LoadPart(CDIO_Directory *dir, int partNo, uint *pSize);
+
+/* gob_draw.c */
+GexCel *CEL_Add(int x, int y);
+void GOB_AddObjectCels(GXObject *obj);
+void GOB_DisplayObject(GXObject *obj);
+void GOB_DisplayObjectScaleAndRotate(GXObject *obj);
+void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3,
+                          int y3);
+void GOB_AddImageCel(GXObject *obj, int group, int index, int image, int x, int y, uint pixc);
+void PAR_DrawParaObject(ParaObject *obj, int x, int y);
+void RezzifyPLUT(ushort *plut);
+void GOB_RezzifyObject(GXObject *obj);
+void DrawARect(int x, int y, int w, int h, uint rgb555, uint pixc);
+void UTL_RotateCelList(int cx, int cy, int xFromX, int xFromY, int yFromY, int yFromX);
+void UTL_MoveCelList(int dx, int dy);
+
+/* gfx.c */
+void GFX_OpenGraphics(void);
+const uint *GFX_GetPicture(void);
+void GFX_SetScreenColours(const uint *colours, bool bBoth);
+void GFX_UpdateWindow(void);
+void GFX_ShowScreen(int screen);
+void GFX_PresentFrame(void);
+void GFX_PutPixel(int x, int y, ushort rgb555);
+void CEL_DrawCels(void);
+void GFX_InitStaticNoise(void);
+void GFX_DrawBackground(uint rgb555);
+void GFX_StartScreenCopy(void);
+byte *GFX_LoadBackImage(CDIO_Directory *dir, int fileNo);
+void GFX_CopyImageToScreen(const byte *image);
+void GFX_FadeToBlack(int nVblanks);
+void GFX_FadeFromBlack(int nVblanks);
+
+/* fade.c */
+void PAL_SetIdentity(void);
+void PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int minB, int maxB);
+void PAL_StartHsvFade(int fadeInTime, int hue, int saturation, int value);
+void PAL_UpdateFade(void);
+void PAL_WaitForFade(void);
+
+/* text.c */
+void TXT_LoadFont(FONTType *font, int fileNo);
+void TXT_DrawPrint(const char *str, uint pixc);
+void TXT_DrawPrintP(int x, int y, const char *txt, uint pixc);
+void TXT_DrawPrintFP(int x, int y, const char *txt, ...) PRINTF_LIKE(3, 4);
+int TXT_PixelLength(const char *text);
+
+#endif
