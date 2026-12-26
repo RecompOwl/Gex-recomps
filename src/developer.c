@@ -279,7 +279,7 @@ static void DEBUG_DrawPlayerInfo(void)
     }
     height = GEX_POS(-1);
     if (cell != NULL) {
-        block = M1_GetBlockAt(pLevData, x, y);
+        block = GOB_GetBlockAddress(pLevData, x, y);
         if (HAS_SURFACE(block->blk_contourID)) {
             height = M1_GetContourHeight(pLevData, block->blk_contourID, x);
         }
@@ -343,7 +343,7 @@ static void DEBUG_DrawAttributes(M1Level *lev, int x, int y)
 
     for (i = 0; i < GEX_POS(SCREEN_HEIGHT + TILE_PIXELS); i += TILE_SIZE) {
         for (j = 0; j < GEX_POS(SCREEN_WIDTH + TILE_PIXELS); j += TILE_SIZE) {
-            block = M1_GetBlockAt(lev, x + j, y + i);
+            block = GOB_GetBlockAddress(lev, x + j, y + i);
             if (block->blk_attributeID == 0) {
                 continue;
             }
@@ -390,7 +390,7 @@ static void DEBUG_DrawContours(M1Level *lev, int x, int y)
     for (i = 0; i < GEX_POS(SCREEN_HEIGHT + TILE_PIXELS); i += TILE_SIZE) {
         tileTop = GEX_POS_PIXEL((int)GEX_POS_TILE_START(y + i) - iCameraYFloored);
         for (column = 0; column < SCREEN_WIDTH; column++) {
-            block = M1_GetBlockAt(lev, x + GEX_POS(column), y + i);
+            block = GOB_GetBlockAddress(lev, x + GEX_POS(column), y + i);
             bSolid = iContourDrawPhase == CONTOURS_AND_SOLID_TILES &&
                      (aTileAttributes[block->blk_attributeID].til_flags & TIL_SOLID) != 0;
             if (!HAS_SURFACE(block->blk_contourID)) {

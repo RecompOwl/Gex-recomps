@@ -882,7 +882,7 @@ extern int iStaticPalette; /* 0x731EC: palette of the TV static background: 0, 1
 /* Drawing */
 extern GexCel aCels[MAX_CELS]; /* 0x86E08: the picture of this tick */
 extern GexCel *pNextCel; /* 0x7D150: end of this list */
-extern GexCel *pCelsForPause; /* 0x72A18: end of the list in the last tick, for a new picture of the same cels */
+extern GexCel *pCelsForPause; /* 0x728F0: end of the list in the last tick, for a new picture of the same cels */
 extern int iBackScreen; /* 0x7D1DC: number of the screen that the next picture is drawn into: 0 or 1 */
 extern int iFrontScreen; /* 0x7D1E0: number of the screen that is shown */
 extern uint uLastClearColour; /* 0x7D1D0: colour of the background, NO_CLEAR_COLOUR = TV static */

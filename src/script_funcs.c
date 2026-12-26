@@ -987,7 +987,7 @@ byte *SCRIPT_CheckContour(byte *script, GXObject *obj)
 
     x = obj->gob_xpos + GEX_POS(SCRIPT_ReadInt32(&script));
     y = obj->gob_ypos + GEX_POS(SCRIPT_ReadInt32(&script));
-    block = M1_GetBlockAt(pLevData, x, y);
+    block = GOB_GetBlockAddress(pLevData, x, y);
     iScriptFuncValue = HAS_SURFACE(block->blk_contourID) &&
                        M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_IN_TILE(x)) != 0;
     return script;

@@ -481,7 +481,7 @@ int GOB_GetHotSpot(GXObject *obj, int table, int index, int *outX, int *outY)
 
 /* 0x193E4
    Bounds-checked RM_GetBlockAt on the level map; outside the map returns blocks[0] */
-M1Block *M1_GetBlockAt(M1Level *lev, int x, int y)
+M1Block *GOB_GetBlockAddress(M1Level *lev, int x, int y)
 {
     if (x < 0 || x >= pLevData->lvl_map->rmp_width || y < 0 || y >= pLevData->lvl_map->rmp_height) {
         return lev->lvl_blocks[0];
@@ -491,7 +491,7 @@ M1Block *M1_GetBlockAt(M1Level *lev, int x, int y)
 
 /* 0x19474
    Draws another frame of the object at another position */
-void GOB_DisplayFrameAt(GXObject *obj, int group, int index, int x, int y)
+void GOB_DisplayObjectAtPos(GXObject *obj, int group, int index, int x, int y)
 {
     int origGroup;
     int origIndex;
@@ -514,16 +514,16 @@ void GOB_DisplayFrameAt(GXObject *obj, int group, int index, int x, int y)
 }
 
 /* 0x194DC
-   GOB_CheckLanding with the feet at the object position */
-int GOB_CheckLandingHere(GXObject *obj)
+   GOB_LandedOnContoursWithOffset with the feet at the object position */
+int GOB_LandedOnContours(GXObject *obj)
 {
-    return GOB_CheckLanding(obj, 0);
+    return GOB_LandedOnContoursWithOffset(obj, 0);
 }
 
 /* 0x19508
    Landing test with the object yOffset lower ('landeddist' debug print): snaps it onto a
    Contour from 16 px above to 1.5 px below its feet; 1 = landed or standing on a platform */
-int GOB_CheckLanding(GXObject *obj, int yOffset)
+int GOB_LandedOnContoursWithOffset(GXObject *obj, int yOffset)
 {
     int dist;
 

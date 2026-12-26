@@ -298,7 +298,7 @@ void RemoteDoit(Remote *obj)
             /* Full size from 3 pixels per tick on */
             obj->gob_xScale = FIXED(1) - max((GEX_POS(3) - obj->gob_yVel) >> 4, 0);
             obj->gob_yScale = obj->gob_xScale;
-            if (GOB_CheckLanding((GXObject *)obj, GEX_POS(12)) != 0) {
+            if (GOB_LandedOnContoursWithOffset((GXObject *)obj, GEX_POS(12)) != 0) {
                 obj->gob_yVel = 0;
                 obj->gob_yAccl = 0;
                 obj->rem_dropState = RDS_LANDED;

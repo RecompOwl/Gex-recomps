@@ -56,7 +56,7 @@ void PowerUpDoit(PowerUp *obj)
         if ((obj->pup_moveFlags & PMF_BOUNCES) != 0) {
             GOB_MoveX((GXObject *)obj);
             GOB_MoveY((GXObject *)obj);
-            if (GOB_CheckLanding((GXObject *)obj, iPowerUpFeetOffset) != 0) {
+            if (GOB_LandedOnContoursWithOffset((GXObject *)obj, iPowerUpFeetOffset) != 0) {
                 obj->gob_yVel = min(iPowerUpBounce - obj->gob_yVel, iPowerUpMinBounce);
                 GOB_GlueToContour(pLevData, (GXObject *)obj);
                 obj->gob_ypos -= iPowerUpFeetOffset;

@@ -68,7 +68,7 @@ void MnuZoomTransitionDraw(MnuZoom *obj)
     int frame;
 
     frame = obj->mz_mode == ZOOM_ENDS_MENU ? FIXED_INT(obj->mz_frame) : 0;
-    GOB_DisplayFrameAt((GXObject *)obj, 0, frame, obj->gob_xpos, obj->gob_ypos);
+    GOB_DisplayObjectAtPos((GXObject *)obj, 0, frame, obj->gob_xpos, obj->gob_ypos);
     /* 4 px wider and higher per tick. Scale in steps of 1/1024 */
     if (obj->mz_width != SCREEN_WIDTH) {
         obj->mz_width = min(obj->mz_width + 4, SCREEN_WIDTH);

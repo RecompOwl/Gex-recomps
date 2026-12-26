@@ -50,7 +50,7 @@ void BreathCheckWallAt(Breath *obj, int x, int y)
    1 = the breath hit the ground or a wall; the first frames also test points behind it */
 int BreathCheckWalls(Breath *obj)
 {
-    if (GOB_CheckLandingHere((GXObject *)obj) != 0) {
+    if (GOB_LandedOnContours((GXObject *)obj) != 0) {
         return 1;
     }
     /* Young breath: also a point behind it, so it cannot start inside a wall */

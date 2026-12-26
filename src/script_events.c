@@ -67,9 +67,9 @@ void ScriptObjStepX(GXObject *obj, int dx)
     }
     tileTop = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos + top);
     tileFeet = M1_GetAttributeFlagsAt(obj->gob_xpos + xEdge, obj->gob_ypos - GEX_POS(1));
-    block = M1_GetBlockAt(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos + top);
+    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos + top);
     contourTop = block->blk_contourID;
-    block = M1_GetBlockAt(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos - GEX_POS(1));
+    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos - GEX_POS(1));
     contourFeet = block->blk_contourID;
     /* Above the contour of a tile the tile is not solid */
     xInTile = GEX_POS_IN_TILE(obj->gob_xpos + xEdge);
@@ -92,7 +92,7 @@ void ScriptObjStepX(GXObject *obj, int dx)
             ScriptObjSetEvent(obj, OB_EVENT_45RIGHT);
             return;
         }
-        block = M1_GetBlockAt(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos);
+        block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + xEdge, obj->gob_ypos);
         if (!HAS_SURFACE(block->blk_contourID) ||
             M1_GetContourHeight(pLevData, block->blk_contourID, GEX_POS_IN_TILE(obj->gob_xpos + xEdge)) == 0) {
             /* No ground ahead */
@@ -147,7 +147,7 @@ static void ScriptObjTestY(GXObject *obj, int dy)
         /* No wall 16 px left and right */
         obj->gob_flags2 |= OB2_EVENT_WALLBREAK;
     }
-    if (GOB_CheckLandingHere(obj) != 0) {
+    if (GOB_LandedOnContours(obj) != 0) {
         /* Landed on a contour or platform */
         if ((obj->gob_flags & OB_TILECLD_Y) != 0 && (obj->gob_flags & OB_EVENTMASK) == 0) {
             slope = M1_GetAttributeFlagsAt(obj->gob_xpos, obj->gob_ypos) & TIL_SLOPE_BITS;
@@ -195,9 +195,9 @@ static void ScriptObjTestY(GXObject *obj, int dy)
     tileTopLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
     tileFeetRight = M1_GetAttributeFlagsAt(obj->gob_xpos + GEX_POS(16), obj->gob_ypos);
     tileFeetLeft = M1_GetAttributeFlagsAt(obj->gob_xpos - GEX_POS(16), obj->gob_ypos);
-    block = M1_GetBlockAt(pLevData, obj->gob_xpos + GEX_POS(16), obj->gob_ypos + top);
+    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos + GEX_POS(16), obj->gob_ypos + top);
     contourRight = block->blk_contourID;
-    block = M1_GetBlockAt(pLevData, obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
+    block = GOB_GetBlockAddress(pLevData, obj->gob_xpos - GEX_POS(16), obj->gob_ypos + top);
     contourLeft = block->blk_contourID;
     /* The column of the right probe; the game uses it for the left one too */
     xInTile = GEX_POS_IN_TILE(obj->gob_xpos + GEX_POS(16));

@@ -23,7 +23,7 @@ void M1_SwapToAlternateBlock(int x, int y)
     if (cell == NULL) {
         return;
     }
-    block = M1_GetBlockAt(pLevData, x, y);
+    block = GOB_GetBlockAddress(pLevData, x, y);
     if (block != NULL) {
         *cell = block->blk_alternateID;
     }
@@ -44,7 +44,7 @@ int M1_BreakTilesAt(int x, int y)
     int col;
     int i;
 
-    block = M1_GetBlockAt(pLevData, x, y);
+    block = GOB_GetBlockAddress(pLevData, x, y);
     /* Above the contour: missed */
     if (block->blk_contourID != 0) {
         surface = M1_GetContourHeight(pLevData, block->blk_contourID, x);

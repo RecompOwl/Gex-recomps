@@ -3029,7 +3029,7 @@ int iStaticPalette; /* 0x731EC */
 /* Drawing */
 GexCel aCels[MAX_CELS]; /* 0x86E08 */
 GexCel *pNextCel = aCels; /* 0x7D150 */
-GexCel *pCelsForPause; /* 0x72A18 */
+GexCel *pCelsForPause; /* 0x728F0 */
 int iBackScreen; /* 0x7D1DC */
 int iFrontScreen; /* 0x7D1E0 */
 uint uLastClearColour = NO_CLEAR_COLOUR; /* 0x7D1D0 */

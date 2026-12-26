@@ -241,7 +241,7 @@ void PlayerSideCrawl(GXPlayer *player)
         else if (ahead == 0) {
             beside = M1_GetSolidFlagsAt(pLevData, xAway, probeY);
             if (beside != TIL_WALL && beside != TIL_SOLID &&
-                M1_GetBlockAt(pLevData, player->gob_xpos, probeY)->blk_contourID == 0) {
+                GOB_GetBlockAddress(pLevData, player->gob_xpos, probeY)->blk_contourID == 0) {
                 InitPlayerSideOutside90Trans(player);
             }
             return;

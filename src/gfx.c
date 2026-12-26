@@ -13,7 +13,7 @@ static uint aauScreenColours[2][NUM_PAL_ENTRIES];
 /* One page of the video memory: the background that GFX_DrawBackground copies all over the screen */
 static uint auBackgroundPage[PAGE_WORDS];
 
-/* 0x6D3D4
+/* 0x6D888
    Prepares both screens */
 void GFX_OpenGraphics(void)
 {

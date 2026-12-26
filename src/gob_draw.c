@@ -74,7 +74,7 @@ static void GOB_AddFrameCels(GXObFrame *frame, E_OB flags, int xpos, int ypos, u
     }
 }
 
-/* 0x1E4E0
+/* 0x1A2F4
    Adds the current frame of an object to the cel list, no scale, no rotation */
 void GOB_AddObjectCels(GXObject *obj)
 {

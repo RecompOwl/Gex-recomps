@@ -38,7 +38,7 @@ static void CDIO_ReadFileTables(CDIO_Directory *dir, uint pos)
     }
 }
 
-/* 0x68E9C
+/* 0x697B4
    Opens the bigfile */
 void CDIO_OpenFileSystem(void)
 {

@@ -45,7 +45,7 @@ void GOB_PlayVoiceIfGexSeesMe(GXObject *obj, int vsit)
    Tile at (x,y) has TIL_SOLID */
 int M1_IsSolidAt(int x, int y)
 {
-    return (aTileAttributes[M1_GetBlockAt(pLevData, x, y)->blk_attributeID].til_flags & TIL_SOLID) != 0;
+    return (aTileAttributes[GOB_GetBlockAddress(pLevData, x, y)->blk_attributeID].til_flags & TIL_SOLID) != 0;
 }
 
 /* 0x2B0AC
@@ -55,7 +55,7 @@ int M1_IsInsideSolidAt(int x, int y)
     M1Block *block;
     int surface;
 
-    block = M1_GetBlockAt(pLevData, x, y);
+    block = GOB_GetBlockAddress(pLevData, x, y);
     if ((aTileAttributes[block->blk_attributeID].til_flags & TIL_SOLID) != 0) {
         if (block->blk_contourID == 0) {
             return 1;
@@ -615,7 +615,7 @@ int PlayerFollowGround(M1Level *lev, GXPlayer *player)
 }
 
 /* 0x2C574
-   Airborne landing test from the box bottom: steps 6 px towards the ground with GOB_CheckLanding; on landing
+   Airborne landing test from the box bottom: steps 6 px towards the ground with GOB_LandedOnContoursWithOffset; on landing
    requests the land sound SFX_HARD_LANDING */
 int PlayerCheckLanding(GXPlayer *player)
 {
@@ -643,7 +643,7 @@ int PlayerCheckLanding(GXPlayer *player)
         if (step > 0 ? offset > feet : offset < feet) {
             offset = feet;
         }
-        landed = GOB_CheckLanding((GXObject *)player, offset);
+        landed = GOB_LandedOnContoursWithOffset((GXObject *)player, offset);
     } while (landed == 0 && offset != feet);
     if (landed != 0) {
         /* Put him exactly on the ground */

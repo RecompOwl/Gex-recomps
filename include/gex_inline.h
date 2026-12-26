@@ -167,7 +167,7 @@ static inline int PlayerFloorHeightAt(int x, int y)
 {
     M1Block *block;
 
-    block = M1_GetBlockAt(pLevData, x, y);
+    block = GOB_GetBlockAddress(pLevData, x, y);
     if (block->blk_contourID == 0) {
         return 0;
     }

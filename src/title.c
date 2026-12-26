@@ -96,7 +96,7 @@ static void MNU_TitleFly(TitleScreen *obj)
     if (obj->gob_xpos >= 0) {
         GOB_DisplayObject((GXObject *)obj);
         if (obj->gob_xpos >= GEX_POS(80) && GOB_GetHotSpot((GXObject *)obj, 0, 0, &spotX, &spotY) != 0) {
-            GOB_DisplayFrameAt((GXObject *)obj, 0, TITLE_FRAME_WINGS, obj->gob_xpos + spotX, obj->gob_ypos + spotY);
+            GOB_DisplayObjectAtPos((GXObject *)obj, 0, TITLE_FRAME_WINGS, obj->gob_xpos + spotX, obj->gob_ypos + spotY);
         }
     }
     obj->gob_xpos = savedX;
