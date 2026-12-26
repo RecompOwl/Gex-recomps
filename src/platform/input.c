@@ -108,6 +108,16 @@ static uint PAD_Read(SDL_GameController *pGamepad)
     return bits;
 }
 
+/* Keys of the PC version that are always there, besides those of the settings */
+static const struct {
+    SDL_Scancode key;
+    uint bits;
+} aExtraKeys[] = {
+    {SDL_SCANCODE_F3, PADBIT_START},
+    {SDL_SCANCODE_PAUSE, PADBIT_START},
+    {SDL_SCANCODE_KP_ENTER, PADBIT_START},
+};
+
 static uint WIN_PollKeyboard(void)
 {
     const Uint8 *keys;
@@ -123,6 +133,15 @@ static uint WIN_PollKeyboard(void)
                 bits |= auBindingBits[i];
             }
         }
+        for (i = 0; i < COUNT_OF(aExtraKeys); i++) {
+            if (keys[aExtraKeys[i].key]) {
+                bits |= aExtraKeys[i].bits;
+            }
+        }
+    }
+    /* Pause does nothing on the title screen, but Enter should choose there */
+    if (iCurrentLevel == LV_TITLE && (bits & PADBIT_START) != 0) {
+        bits |= PADBIT_A;
     }
     return bits;
 }

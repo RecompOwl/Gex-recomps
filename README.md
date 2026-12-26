@@ -63,7 +63,7 @@ The game remembers the path. It also finds a file named `gex.iso` or `gex.bin` n
 | C | A | Tongue |
 | V | L | Run |
 | B | R | Hold it to enter cheat codes |
-| Enter | P | Start, pause |
+| Enter, F3 or Pause | P | Start, pause |
 | Backspace | X | Back, in some menus |
 | F4 or Alt+Enter | | Toggle fullscreen |
 | F5 / F6 | | Small / large window |
