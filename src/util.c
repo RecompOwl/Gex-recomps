@@ -268,11 +268,45 @@ void UTL_WriteU32(byte *data, uint value)
     data[3] = (byte)value;
 }
 
-/* rand() of the C library that the original was built with, for the same sequence on every system */
+/* The function rand() of the 3DO, so that the scripts get the same numbers as there. Every number is the sum of two older
+   ones: aRandom is a ring with the last 54 */
+#define RANDOM_RING 54
+#define RANDOM_LAG 23
+
+static uint aRandom[RANDOM_RING];
+static int iRandomOld;
+static int iRandomNew;
+
+/* 0x714DC */
+static void UTL_SeedRand(uint seed)
+{
+    int i;
+
+    for (i = 0; i < RANDOM_RING; i++) {
+        seed = seed * 69069u + 0x66d619e1;
+        aRandom[i] = seed + (seed >> 16);
+    }
+    iRandomOld = RANDOM_LAG;
+    iRandomNew = 0;
+}
+
+/* 0x714BC */
 int UTL_Rand(void)
 {
-    static uint state = 1;
+    if (iRandomOld == iRandomNew) {
+        /* First call. The game never sets another start value */
+        UTL_SeedRand(1);
+    }
+    iRandomOld = iRandomOld > 0 ? iRandomOld - 1 : RANDOM_RING - 1;
+    iRandomNew = iRandomNew > 0 ? iRandomNew - 1 : RANDOM_RING - 1;
+    aRandom[iRandomNew] += aRandom[iRandomOld];
+    return (int)(aRandom[iRandomNew] & INT_MAX);
+}
 
-    state = state * 214013u + 2531011u;
-    return (int)(state >> 16 & 0x7fff);
+/* Start values of all random generators, for tests */
+void UTL_SeedAllRandom(uint seed)
+{
+    uRandomSeed = seed;
+    uRandomSeed32 = seed;
+    UTL_SeedRand(seed);
 }

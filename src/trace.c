@@ -5,7 +5,7 @@
 #define HASH_START 2166136261u
 #define HASH_FACTOR 16777619u
 #define NUM_INPUTS 60
-#define INPUT_START_TICK 30 /* The player can move then */
+#define INPUT_WAIT_TICKS 30 /* The player can move then */
 
 int bTrace;
 uint uTraceSoundHash;
@@ -13,7 +13,9 @@ static int nTraceTicks;
 static int iTraceTick;
 static uint uTraceInputSeed;
 static int iDumpTick = -1;
-static byte abTraceInput[NUM_INPUTS * 6 + 1];
+static bool bDumpAll;
+static bool bNoInput;
+static byte abTraceInput[(1 + NUM_INPUTS) * 6 + 1];
 static FILE *pTraceFile;
 
 static uint TRACE_Hash(uint hash, uint value)
@@ -33,7 +35,7 @@ static uint TRACE_Random(uint range)
     return (uTraceInputSeed >> 16) % range;
 }
 
-/* The input: each entry is a number of ticks with some buttons */
+/* The input: each entry is a number of ticks with some buttons. The first one has none */
 static void TRACE_MakeInput(void)
 {
     static const uint auMove[5] = {0, PADBIT_LEFT, PADBIT_RIGHT, PADBIT_RIGHT, PADBIT_LEFT};
@@ -43,6 +45,10 @@ static void TRACE_MakeInput(void)
     uint bits;
     int i;
 
+    *out++ = 1;
+    *out++ = INPUT_WAIT_TICKS;
+    memset(out, 0, sizeof(bits));
+    out += sizeof(bits);
     for (i = 0; i < NUM_INPUTS; i++) {
         *out++ = 1;
         *out++ = (byte)(3 + TRACE_Random(23));
@@ -68,11 +74,15 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     if (pTraceFile == NULL) {
         ERR_Fatal("%s cannot be written", fileName);
     }
-    /* GEX_DUMP = tick: also writes all objects of that tick, and its picture into the file GEX_PICTURE (ppm) */
+    /* Seed 0: nobody touches the pad */
+    bNoInput = seed == 0;
+    /* GEX_DUMP = tick: also writes all objects of that tick, and its picture into the file GEX_PICTURE (ppm). GEX_DUMP_ALL:
+       the objects of every tick */
     dumpTick = getenv("GEX_DUMP");
     if (dumpTick != NULL) {
         iDumpTick = atoi(dumpTick);
     }
+    bDumpAll = getenv("GEX_DUMP_ALL") != NULL;
     TRACE_MakeInput();
     bSfxEnabled = 1;
     bVoiceEnabled = 1;
@@ -161,7 +171,7 @@ static uint TRACE_HashObjects(int *pnObjects)
              obj = (GXObject *)obj->gob_node.nd_next) {
             hash = TRACE_HashObject(TRACE_Hash(hash, (uint)layer), obj);
             (*pnObjects)++;
-            if (iTraceTick == iDumpTick) {
+            if (iTraceTick == iDumpTick || bDumpAll) {
                 TRACE_DumpObject(layer, obj);
             }
         }
@@ -182,6 +192,17 @@ static uint TRACE_HashPicture(void)
         }
     }
     return hash;
+}
+
+/* Before the first tick of a level: the same random numbers and input for every version */
+void TRACE_StartLevel(void)
+{
+    if (bTrace != 0 && iTraceTick == 0) {
+        UTL_SeedAllRandom(1);
+        if (!bNoInput) {
+            StartInputPlayback(abTraceInput, sizeof(abTraceInput));
+        }
+    }
 }
 
 /* After every drawn tick: tick, level, time, random seed, number of objects, objects, picture, sounds until now, player */
@@ -206,9 +227,6 @@ void TRACE_Tick(void)
     fprintf(pTraceFile, "\n");
     fflush(pTraceFile);
     iTraceTick++;
-    if (iTraceTick == INPUT_START_TICK) {
-        StartInputPlayback(abTraceInput, sizeof(abTraceInput));
-    }
     if (iTraceTick >= nTraceTicks) {
         fclose(pTraceFile);
         exit(EXIT_SUCCESS);

@@ -3,7 +3,10 @@
 /* Jump offsets are signed and count from their own first byte */
 #define JUMP_TARGET(offset) ((offset) + (short)UTL_ReadU16(offset))
 #define ARG_INT(args) ((int)UTL_ReadU32(args))
-#define MAX_COMMANDS_PER_TICK 100000 /* no working script comes near it */
+/* Then the script goes on in the next tick. Jumps, calls and script functions do not count */
+#define MAX_COMMANDS_PER_TICK 200
+/* The original hangs when a script only jumps around */
+#define MAX_JUMPS_PER_TICK 100000
 
 /* Graphics that scripts have in the accumulator or in a field */
 #define MAX_GRAPHICS_NUMBERS 256
@@ -93,19 +96,26 @@ static void SCRIPT_SetGlobal(uint number, int value)
     }
 }
 
-/* Sets N and Z for a result */
-static void SCRIPT_SetSignFlags(int result)
-{
-    bScriptNegative = result < 0;
-    bScriptZero = result == 0;
-}
-
-/* Sets all four flags after loading a value */
+/* Flags of a value, as the ARM processor sets them */
 static void SCRIPT_SetFlags(int value)
 {
-    SCRIPT_SetSignFlags(value);
+    bScriptNegative = value < 0;
+    bScriptZero = value == 0;
     bScriptOverflow = 0;
-    bScriptCarry = 0;
+    bScriptCarry = 1;
+}
+
+/* Flags of the difference a - b. Carry = nothing borrowed */
+static void SCRIPT_SetFlagsOfDifference(int a, int b)
+{
+    int result;
+
+    result = WRAP_SUB(a, b);
+    bScriptNegative = result < 0;
+    bScriptZero = result == 0;
+    bScriptCarry = (uint)a >= (uint)b;
+    /* The numbers have different signs and the result has the sign of b */
+    bScriptOverflow = (a ^ b) < 0 && (a ^ result) < 0;
 }
 
 /* The jump target when the condition is true, else the command behind the offset */
@@ -114,30 +124,54 @@ static byte *SCRIPT_Branch(byte *args, int condition)
     return condition ? JUMP_TARGET(args) : args + 2;
 }
 
+/* Jumps, calls and script functions do not count for MAX_COMMANDS_PER_TICK */
+static bool SCRIPT_CommandCounts(int command, const byte *args, const byte *next)
+{
+    switch (command) {
+    case SOP_GOTO:
+    case SOP_CALL:
+    case SOP_RETURN:
+    case SOP_FUNC:
+        return false;
+    case SOP_BEQ:
+    case SOP_BNE:
+    case SOP_BPL:
+    case SOP_BMI:
+    case SOP_BCS:
+    case SOP_BCC:
+    case SOP_BGT:
+    case SOP_BGE:
+    case SOP_BLT:
+    case SOP_BLE:
+    case SOP_BHI:
+    case SOP_BLS:
+        /* Only when the condition was false */
+        return next == args + 2;
+    default:
+        return true;
+    }
+}
+
 /* 0x435D90
    Runs the script of one object until a command ends the tick. Returns where to go on next tick (0 = script
    ended).
    A command is one byte (E_SOP). Without SOP_COMMAND it is a MOVE: 7-bit signed x, then 7-bit signed y in pixels; bit 7
-   of the
-   second byte set = go on in the same tick. Otherwise bits 0-6 are the command and its arguments follow,
+   of the second byte set = go on in the same tick. Otherwise bits 0-6 are the command and its arguments follow,
    unaligned.
    MOVE, END, WAIT, FRAME and NEXTFRAME end the tick, everything else runs on.
-   One accumulator (iScriptAcc) and Z/N/C/V flags like a 68000. They are globals, shared by all objects.
-   LD_IMM does not set the flags. Jump offsets count from the first byte of the offset itself.
-   After SUB, CMP and CMP_TEMP the C flag is wrong (compares acc with -operand), so BHI/BLS/BCS/BCC would
-   misbehave
-   No script uses them. */
+   One accumulator (iScriptAcc) and the Z/N/C/V flags of the ARM processor. They are globals, shared by all objects.
+   LD_IMM does not set the flags. Jump offsets count from the first byte of the offset itself */
 byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
 {
     GXObject *newObj;
     byte *args;
     byte *next;
-    uint negated;
+    int command;
     int oldAcc;
     int operand;
-    int result;
     int n;
     int nCommands;
+    int nJumps;
     bool bContinue;
 
     /* Still waiting */
@@ -147,6 +181,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     }
     bContinue = true;
     nCommands = 0;
+    nJumps = 0;
     do {
         args = script + 1;
         if ((script[0] & SOP_COMMAND) == 0) {
@@ -157,11 +192,16 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                 bContinue = false;
             }
             script += 2;
+            nCommands++;
+            if (nCommands == MAX_COMMANDS_PER_TICK) {
+                bContinue = false;
+            }
             continue;
         }
         next = args;
         oldAcc = iScriptAcc;
-        switch (script[0] & ~SOP_COMMAND) {
+        command = script[0] & ~SOP_COMMAND;
+        switch (command) {
         case SOP_END:
             /* The script stops */
             next = NULL;
@@ -276,7 +316,7 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* offset: variable inside the script data. Unused */
             next = args + 2;
             n = (short)UTL_ReadU16(args);
-            if ((script[0] & ~SOP_COMMAND) == SOP_ST_VAR) {
+            if (command == SOP_ST_VAR) {
                 UTL_WriteU32(args - 2 + n, iScriptAcc);
                 break;
             }
@@ -297,79 +337,63 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_AND:
             /* value */
             iScriptAcc &= ARG_INT(args);
-            SCRIPT_SetSignFlags(iScriptAcc);
+            SCRIPT_SetFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_OR:
             /* value */
             iScriptAcc |= ARG_INT(args);
-            SCRIPT_SetSignFlags(iScriptAcc);
+            SCRIPT_SetFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_XOR:
             /* value */
             iScriptAcc ^= ARG_INT(args);
-            SCRIPT_SetSignFlags(iScriptAcc);
+            SCRIPT_SetFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_ADD:
             /* value */
             operand = ARG_INT(args);
             iScriptAcc = WRAP_ADD(iScriptAcc, operand);
-            SCRIPT_SetSignFlags(iScriptAcc);
+            SCRIPT_SetFlags(iScriptAcc);
             bScriptCarry = (uint)iScriptAcc < (uint)operand;
             /* Both numbers have the same sign, the result does not */
             bScriptOverflow = (oldAcc ^ operand) >= 0 && (oldAcc ^ iScriptAcc) < 0;
             next = args + 4;
             break;
         case SOP_SUB:
-            /* value: adds the negated value */
-            negated = 0u - UTL_ReadU32(args);
-            iScriptAcc = WRAP_ADD(iScriptAcc, negated);
-            SCRIPT_SetSignFlags(iScriptAcc);
-            bScriptCarry = (uint)oldAcc < negated;
-            bScriptOverflow = (int)(oldAcc ^ negated) >= 0 && (oldAcc ^ iScriptAcc) < 0;
+            /* value */
+            operand = ARG_INT(args);
+            SCRIPT_SetFlagsOfDifference(iScriptAcc, operand);
+            iScriptAcc = WRAP_SUB(iScriptAcc, operand);
             next = args + 4;
             break;
         case SOP_RSUB:
             /* value: acc = value - acc */
             operand = ARG_INT(args);
-            negated = 0u - iScriptAcc;
-            iScriptAcc = WRAP_ADD(operand, negated);
-            SCRIPT_SetSignFlags(iScriptAcc);
-            bScriptCarry = (uint)operand < negated;
-            bScriptOverflow = (int)(operand ^ negated) >= 0 && (operand ^ iScriptAcc) < 0;
+            SCRIPT_SetFlagsOfDifference(operand, iScriptAcc);
+            iScriptAcc = WRAP_SUB(operand, iScriptAcc);
             next = args + 4;
             break;
         case SOP_MUL:
             /* value */
             iScriptAcc = WRAP_MUL(iScriptAcc, ARG_INT(args));
-            SCRIPT_SetSignFlags(iScriptAcc);
+            SCRIPT_SetFlags(iScriptAcc);
             next = args + 4;
             break;
         case SOP_CMP:
-            /* value: flags of acc - value, N = signed less */
-            operand = ARG_INT(args);
-            negated = 0u - operand;
-            result = iScriptAcc + negated;
-            bScriptNegative = iScriptAcc < operand;
-            bScriptZero = result == 0;
-            bScriptCarry = (uint)iScriptAcc < negated;
-            bScriptOverflow = (int)(iScriptAcc ^ negated) >= 0 && (iScriptAcc ^ result) < 0;
+            /* value: flags of acc - value */
+            SCRIPT_SetFlagsOfDifference(iScriptAcc, ARG_INT(args));
             next = args + 4;
             break;
         case SOP_CMP_TEMP:
             /* Flags of acc - temp. Unused */
-            negated = 0u - iScriptTemp;
-            result = iScriptAcc + negated;
-            SCRIPT_SetSignFlags(result);
-            bScriptCarry = (uint)iScriptAcc < negated;
-            bScriptOverflow = (int)(iScriptAcc ^ negated) >= 0 && (iScriptAcc ^ result) < 0;
+            SCRIPT_SetFlagsOfDifference(iScriptAcc, iScriptTemp);
             break;
         case SOP_TEST_FLAGS:
             /* mask: Z = none of these gob_flags is set */
-            result = obj->gob_flags & UTL_ReadU32(args);
-            SCRIPT_SetSignFlags(result);
+            SCRIPT_SetFlags(obj->gob_flags & UTL_ReadU32(args));
             next = args + 4;
             break;
         case SOP_BEQ:
@@ -479,11 +503,11 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         }
         script = next;
-        nCommands++;
-        if (nCommands > MAX_COMMANDS_PER_TICK) {
-            /* It never waits. The original hangs then */
-            SCRIPT_Error("ENDLESS");
-            script = NULL;
+        nJumps++;
+        if (SCRIPT_CommandCounts(command, args, next)) {
+            nCommands++;
+        }
+        if (nCommands == MAX_COMMANDS_PER_TICK || nJumps == MAX_JUMPS_PER_TICK) {
             bContinue = false;
         }
     } while (bContinue);

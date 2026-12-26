@@ -545,6 +545,7 @@ void M1_RunLevel(void)
     iObiIntroDistance = OBJECT_INTRO_DISTANCE;
     iObiRemoveDistance = OBJECT_REMOVE_DISTANCE;
     M1_ResetCameraAndPlayerState(pLevelBuffer);
+    TRACE_StartLevel();
     while (M1_PlayLevel(pLevelBuffer) != 0) {
         /* One frame per call until the level or the game mode changes */
     }
@@ -628,6 +629,7 @@ void M1_PlayLevelSequence(void)
     M1Level *shown;
     M1Level *next;
     M1Level *swap;
+    int savedVolume;
     int i;
 
     M1_StopLevelMusic(1);
@@ -636,6 +638,8 @@ void M1_PlayLevelSequence(void)
         iGameMode = GM_PLAY_LEVEL;
         return;
     }
+    savedVolume = iMusicVolume;
+    iMusicVolume = MUSIC_FULL_VOLUME;
     GOB_FreeGXData();
     M1_EndOfLevel();
     bInLevelSequence = 1;
@@ -682,6 +686,7 @@ void M1_PlayLevelSequence(void)
         i++;
     } while (abLevelSequence[i - 1] != 0 && bQuitGame == 0);
     bInLevelSequence = 0;
+    iMusicVolume = savedVolume;
     iGameMode = GM_END;
     iAppState = APP_LOGO_VIDEO;
 }

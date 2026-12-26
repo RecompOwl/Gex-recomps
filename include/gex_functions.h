@@ -20,6 +20,7 @@ void SND_FreeMusic(void);
 int SND_SetMusicTrack(int track);
 int SND_MusicFinished(void);
 int SND_IsMusicQueued(void);
+#define MUSIC_FULL_VOLUME 256
 void SND_SetMusicVolume(int volume);
 void SND_ResumeMusic(void);
 void SND_StartLevelMusic(void);
@@ -686,6 +687,7 @@ ushort UTL_ReadU16(const byte *data);
 uint UTL_ReadU32(const byte *data);
 void UTL_WriteU32(byte *data, uint value);
 int UTL_Rand(void);
+void UTL_SeedAllRandom(uint seed);
 
 /* save.c */
 void SAVE_Load(void);
@@ -1116,6 +1118,7 @@ void PART_Free(LevelPart *part);
 /* trace.c */
 void TRACE_Start(int seed, int nTicks, const char *fileName);
 void TRACE_Sound(int snd, int pan, int volume);
+void TRACE_StartLevel(void);
 void TRACE_Tick(void);
 
 /* idle_anims.c */

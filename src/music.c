@@ -59,10 +59,10 @@ int SND_IsMusicQueued(void)
 }
 
 /* 0x67900
-   volume: 0-256 */
+   volume: 0 to MUSIC_FULL_VOLUME */
 void SND_SetMusicVolume(int volume)
 {
-    volume = volume * oSettings.set_nMusicVolume / 100 * (VOLUME_FULL / 2 / 256);
+    volume = volume * oSettings.set_nMusicVolume / 100 * (VOLUME_FULL / 2 / MUSIC_FULL_VOLUME);
     AUD_SetVolume(CHN_MUSIC, volume, volume);
 }
 

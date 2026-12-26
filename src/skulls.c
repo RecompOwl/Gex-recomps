@@ -151,9 +151,7 @@ static void SkullsRise(void)
 {
     int i;
 
-    if (uTimer % 16 == 0) {
-        SND_PlaySound2D(SFX_SKULLS_RISE, 160);
-    }
+    SND_PlaySound2D(SFX_SKULLS_RISE, 160);
     iSkullOffsetY -= GEX_POS(2);
     if (iSkullOffsetY <= 0) {
         iSkullOffsetY = 0;
@@ -323,7 +321,7 @@ void CyanSkullDoit(CyanSkull *obj)
         skull->skl_oldAngle = skull->skl_angle;
         if (bOrbit != 0) {
             skull->skl_angle += step;
-            if (i == 0 && uTimer % 16 == 0) {
+            if (i == 0) {
                 SND_PlaySound2D(SFX_SKULLS_CIRCLE, 192);
             }
         }
