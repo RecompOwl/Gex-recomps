@@ -8,12 +8,26 @@ int UTL_TableDistance(int dx, int dy)
 }
 
 /* 0x49B94
-   Direction of a vector plus a quarter turn, from aiTableAngles. dx, dy are 16.16 and must be between -8 and 8 */
+   Direction of a vector plus a quarter turn, from aiTableAngles. dx, dy are 16.16.
+   BUG: the table only has vectors between -8 and 8 pixels, but the sun snake moves up to 15 pixels per tick. The
+   original then reads what lies around the table: aiTableDistances behind it, mostly zeros before it. The parts of the
+   snake mostly keep their old angle in these ticks (SunSnakeTurnPart) */
 int UTL_TableAngle(int dx, int dy)
 {
+    int index;
     int angle;
 
-    angle = aiTableAngles[VECTOR_TABLE_INDEX(GEX_POS_PIXEL(dx), GEX_POS_PIXEL(dy))] + DEGREES(90);
+    index = VECTOR_TABLE_INDEX(GEX_POS_PIXEL(dx), GEX_POS_PIXEL(dy));
+    if (index >= 0 && index < COUNT_OF(aiTableAngles)) {
+        angle = aiTableAngles[index];
+    }
+    else if (index >= COUNT_OF(aiTableAngles) && index < COUNT_OF(aiTableAngles) + COUNT_OF(aiTableDistances)) {
+        angle = aiTableDistances[index - COUNT_OF(aiTableAngles)];
+    }
+    else {
+        angle = 0;
+    }
+    angle += DEGREES(90);
     if (angle >= DEGREES(360)) {
         angle -= DEGREES(360);
     }
