@@ -29,6 +29,8 @@
 
 /* Palettes have 32 colours. Pictures with 4 bits per pixel only use the first 16 */
 #define NUM_PLUT_COLOURS 32
+/* TXT_DrawObjectFontString: the letters keep their own colours. Else 0xRRGGBB */
+#define TEXT_COLOUR_NORMAL 0
 /* End of a list of colours */
 #define COLOUR_LIST_END 0xffff
 

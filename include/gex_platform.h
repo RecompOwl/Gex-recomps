@@ -118,6 +118,7 @@ void PAD_BindKey(int binding, int scancode);
 void PAD_BindButton(int binding, int button);
 int PAD_GetHeldButton(void);
 const char *PAD_GetButtonName(int button);
+uint PAD_GetButtonColour(int button);
 const char *PAD_GetBindingLabel(int binding);
 void PAD_PressStart(void);
 

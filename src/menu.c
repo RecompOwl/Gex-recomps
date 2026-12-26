@@ -112,11 +112,57 @@ void MNU_AdvanceTextColor(int amount)
     }
 }
 
+/* Palettes for letters in other colours. They must stay until the frame is drawn, so every letter takes the next one */
+#define NUM_LETTER_PLUTS 64
+
+/* One part of a colour, 0-31. light: 0 = the colour itself, 31 = half way to white */
+static int TXT_TintPart(uint part, int brightness, int light)
+{
+    int value;
+
+    value = (int)(part >> 3) * brightness / 31;
+    return value + (31 - value) * light / 62;
+}
+
+/* The palette of the current letter in another colour (0xRRGGBB). The front of the letters is green with yellow lights,
+   both without blue. Their side is blue and stays as it is */
+static ushort *TXT_MakeLetterPlut(MenuItem *obj, uint colour)
+{
+    static ushort aauPluts[NUM_LETTER_PLUTS][NUM_PLUT_COLOURS];
+    static int iNextPlut;
+    GXObFrame *frame;
+    const ushort *old;
+    ushort *plut;
+    int brightness;
+    int light;
+    int i;
+
+    frame = GOB_GetCurrentFrame((GXObject *)obj);
+    if (frame == NULL || frame->gxfrm_images == NULL || frame->gxfrm_images[0] == NULL ||
+        frame->gxfrm_images[0]->gximg_plut == NULL) {
+        return NULL;
+    }
+    old = frame->gxfrm_images[0]->gximg_plut;
+    plut = aauPluts[iNextPlut];
+    iNextPlut = (iNextPlut + 1) % NUM_LETTER_PLUTS;
+    for (i = 0; i < NUM_PLUT_COLOURS; i++) {
+        plut[i] = old[i];
+        brightness = RGB555_GREEN(old[i]);
+        if (brightness > 0 && RGB555_BLUE(old[i]) == 0) {
+            light = RGB555_RED(old[i]);
+            plut[i] = RGB555_COLOUR(TXT_TintPart(colour >> 16 & 0xff, brightness, light),
+                                    TXT_TintPart(colour >> 8 & 0xff, brightness, light),
+                                    TXT_TintPart(colour & 0xff, brightness, light));
+        }
+    }
+    return plut;
+}
+
 /* 0x582E8
    Draws a string with an object whose frames are glyphs (frame = char - ' '), with the scale of MIF_SCALE_MASK. fontId:
-   FONT_*. wavePhase -1 = no wave */
+   FONT_*. wavePhase -1 = no wave. colour: 0xRRGGBB or TEXT_COLOUR_NORMAL */
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, const char *text,
-                              MenuItem *obj)
+                              MenuItem *obj, uint colour)
 {
     int charWidth;
     int spaceWidth;
@@ -130,6 +176,7 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     int savedYScale;
     int savedFrame;
     uint savedPixc;
+    void *savedPlut;
     bool bFades;
     bool bWaves;
 
@@ -162,6 +209,7 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
     bFades = (obj->mi_flags & MIF_FADE_IN) != 0;
     bWaves = !bFades && wavePhase != -1;
     savedPixc = obj->gob_pixc;
+    savedPlut = obj->gob_plut;
     if (bFades) {
         obj->gob_pixc = auTextFlashPixc[MIF_FADE_STEP(obj->mi_flags)];
     }
@@ -178,6 +226,9 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
                 wave = GEX_POS_PIXEL(WRAP_MUL(obj->gob_xpos + baseY + wavePhase, 23));
                 obj->gob_ypos = baseY + UTL_Sin((*text - ' ') * 13 + wave) * 3;
             }
+            if (colour != TEXT_COLOUR_NORMAL) {
+                obj->gob_plut = TXT_MakeLetterPlut(obj, colour);
+            }
             GOB_DisplayObject((GXObject *)obj);
             if (bWaves) {
                 obj->gob_ypos = baseY;
@@ -185,6 +236,7 @@ void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE ty
         }
         obj->gob_xpos += advance;
     }
+    obj->gob_plut = savedPlut;
     if (bFades || bWaves) {
         obj->gob_pixc = savedPixc;
     }
@@ -350,7 +402,8 @@ void MNU_DrawTextObject(MenuItem *obj)
             text = obj->mi_text;
         }
         TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, fontId, obj->mi_id, OBT_MENU_FONT,
-                                 savedFrame == MENU_SELECTED ? (int)uMenuTextColorPhase : -1, text, NULL);
+                                 savedFrame == MENU_SELECTED ? (int)uMenuTextColorPhase : -1, text, NULL,
+                                 obj->mi_kind == MIK_BUTTON ? OptionsGetButtonColour(obj) : TEXT_COLOUR_NORMAL);
     }
     obj->gob_currentFrameIndex = savedFrame;
     if (savedFrame == MENU_SELECTED) {

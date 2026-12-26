@@ -124,19 +124,38 @@ int PAD_GetHeldButton(void)
     return SDL_CONTROLLER_BUTTON_INVALID;
 }
 
+/* Colours of the buttons on the controllers, 0xRRGGBB */
+#define XBOX_GREEN 0x30d030
+#define XBOX_RED 0xf83020
+#define XBOX_BLUE 0x2880ff
+#define XBOX_YELLOW 0xffd010
+#define PLAYSTATION_BLUE 0x78a8f8
+#define PLAYSTATION_RED 0xff5050
+#define PLAYSTATION_PINK 0xf880d8
+#define PLAYSTATION_GREEN 0x30e0b0
+/* The other buttons have white or grey signs */
+#define BUTTON_GREY 0xd0d0d8
+
 /* What is written on the buttons of the controllers. SDL names all of them like those of the Xbox */
 typedef struct ButtonName {
     int bna_button; /* SDL_GameControllerButton */
     const char *bna_xbox;
+    uint bna_xboxColour;
     const char *bna_playStation;
+    uint bna_playStationColour;
 } ButtonName;
 
 static const ButtonName aButtonNames[] = {
-    {SDL_CONTROLLER_BUTTON_A, "A", "Cross"},          {SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
-    {SDL_CONTROLLER_BUTTON_X, "X", "Square"},         {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
-    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1"}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1"},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", "L3"},    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", "R3"},
-    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},    {SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
+    {SDL_CONTROLLER_BUTTON_A, "A", XBOX_GREEN, "Cross", PLAYSTATION_BLUE},
+    {SDL_CONTROLLER_BUTTON_B, "B", XBOX_RED, "Circle", PLAYSTATION_RED},
+    {SDL_CONTROLLER_BUTTON_X, "X", XBOX_BLUE, "Square", PLAYSTATION_PINK},
+    {SDL_CONTROLLER_BUTTON_Y, "Y", XBOX_YELLOW, "Triangle", PLAYSTATION_GREEN},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", BUTTON_GREY, "L1", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", BUTTON_GREY, "R1", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", BUTTON_GREY, "L3", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", BUTTON_GREY, "R3", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", BUTTON_GREY, "Share", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_START, "Start", BUTTON_GREY, "Options", BUTTON_GREY},
 };
 
 static const ButtonName *PAD_FindButtonName(int button)
@@ -173,6 +192,18 @@ const char *PAD_GetButtonName(int button)
         snprintf(szBothNames, sizeof(szBothNames), "%s / %s", entry->bna_xbox, entry->bna_playStation);
         return szBothNames;
     }
+}
+
+/* The colour of a button in the layouts of PlayStation and Xbox */
+uint PAD_GetButtonColour(int button)
+{
+    const ButtonName *entry;
+
+    entry = PAD_FindButtonName(button);
+    if (entry == NULL) {
+        return BUTTON_GREY;
+    }
+    return oSettings.set_eButtonLayout == LAYOUT_PLAYSTATION ? entry->bna_playStationColour : entry->bna_xboxColour;
 }
 
 /* "Pause" of the menu bar: Start is pressed for one tick */

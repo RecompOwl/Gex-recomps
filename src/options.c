@@ -46,20 +46,37 @@ void MenuItemInitButton(MenuItem *item)
     MNU_ResetPadMap();
 }
 
-/* The button behind an action: that of the 3DO pad, in the other layouts the one of the gamepad that belongs to it */
-const char *OptionsGetButtonText(const MenuItem *item)
+/* The button of the gamepad (SDL_GameControllerButton) behind an action, -1 = none, or the layout shows the 3DO pad */
+static int OptionsGetPadButton(const MenuItem *item)
 {
     int i;
 
     if (oSettings.set_eButtonLayout == LAYOUT_3DO || item->mi_text == NULL || item->mi_text[0] == '\0') {
-        return item->mi_text;
+        return -1;
     }
     for (i = 0; i < COUNT_OF(aButtonItems); i++) {
         if (aButtonItems[i].obi_itemId == item->mi_id) {
-            return PAD_GetButtonName(oSettings.set_aPadButtons[aButtonItems[i].obi_binding]);
+            return oSettings.set_aPadButtons[aButtonItems[i].obi_binding];
         }
     }
-    return item->mi_text;
+    return -1;
+}
+
+/* The button behind an action. mi_text is always the one of the 3DO pad */
+const char *OptionsGetButtonText(const MenuItem *item)
+{
+    int button;
+
+    button = OptionsGetPadButton(item);
+    return button >= 0 ? PAD_GetButtonName(button) : item->mi_text;
+}
+
+uint OptionsGetButtonColour(const MenuItem *item)
+{
+    int button;
+
+    button = OptionsGetPadButton(item);
+    return button >= 0 ? PAD_GetButtonColour(button) : TEXT_COLOUR_NORMAL;
 }
 
 /* 0x59EC8
@@ -461,5 +478,6 @@ void OptionsScreenDraw(OptionsScreen *obj)
     if (FIXED_INT(anim->frame) > anim->lastFrame) {
         anim->frame = 0;
     }
-    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, FONT_LARGE, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL);
+    TXT_DrawObjectFontString(obj->gob_xpos, obj->gob_ypos, FONT_LARGE, 0, OBT_OPTIONS_SCREEN, -1, obj->opt_title, NULL,
+                             TEXT_COLOUR_NORMAL);
 }

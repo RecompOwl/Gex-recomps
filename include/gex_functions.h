@@ -73,7 +73,7 @@ void MnuZoomTransitionDoit(MnuZoom *obj);
 void MnuZoomTransitionDraw(MnuZoom *obj);
 void MNU_AdvanceTextColor(int amount);
 void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, const char *text,
-                              MenuItem *obj);
+                              MenuItem *obj, uint colour);
 GXObject *GOB_FindByTypeAndId(E_OBJTYPE type, int id);
 MenuItem *MNU_FindItem(int id);
 int MNU_TextCommand(int id, uint uCommands);
@@ -84,6 +84,7 @@ void MNU_DrawTextObject(MenuItem *obj);
 /* options.c */
 void MenuItemInitButton(MenuItem *item);
 const char *OptionsGetButtonText(const MenuItem *item);
+uint OptionsGetButtonColour(const MenuItem *item);
 void OptionsScreenInit(OptionsScreen *obj, int bRemoved);
 void OptionsScreenDoit(OptionsScreen *obj);
 void OptionsSelectItem(OptionsScreen *obj, int id);
