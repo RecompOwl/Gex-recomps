@@ -24,6 +24,8 @@ cmake -B build
 cmake --build build
 ```
 
+`sh tools/make_appimage.sh` makes an AppImage, a single file that runs on most distributions.
+
 ### Windows (Visual Studio)
 
 ```

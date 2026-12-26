@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Gex
+Comment=Port of the Windows 95 version of Gex
+Exec=gex
+Icon=gex
+Categories=Game;ActionGame;
+Terminal=false
