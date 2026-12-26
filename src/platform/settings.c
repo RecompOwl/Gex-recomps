@@ -25,7 +25,7 @@ Settings oSettings = {
     .set_nVoiceVolume = DEFAULT_VOICE_VOLUME,
     .set_nMusicVolume = DEFAULT_MUSIC_VOLUME,
     .set_bGamepad = 1,
-    .set_eButtonLayout = LAYOUT_XBOX,
+    .set_eButtonLayout = LAYOUT_AUTO,
     .set_aKeys = {[BIND_UP] = SDL_SCANCODE_UP,
                   [BIND_DOWN] = SDL_SCANCODE_DOWN,
                   [BIND_LEFT] = SDL_SCANCODE_LEFT,
@@ -111,10 +111,10 @@ void SYS_UserFilesChanged(void)
 #endif
 }
 
-static const char *const apszLayoutSettings[NUM_BUTTON_LAYOUTS] = {"3do", "playstation", "xbox"};
+static const char *const apszLayoutSettings[NUM_BUTTON_LAYOUTS] = {"auto", "xbox", "playstation", "nintendo", "3do"};
 
 /* For the options window */
-const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS] = {"3DO", "PlayStation", "Xbox"};
+const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS] = {"Automatic", "Xbox", "PlayStation", "Nintendo", "3DO"};
 
 /* What a key or button does. The layout of the 3DO also shows the button of its pad */
 const char *PAD_GetBindingLabel(int binding)
@@ -151,8 +151,11 @@ void SYS_ResetSettings(int page)
         break;
     case PAGE_CONTROLLER:
         oSettings.set_bGamepad = oDefaultSettings.set_bGamepad;
+        oSettings.set_gamepadId[0] = '\0';
+        oSettings.set_gamepadName[0] = '\0';
         oSettings.set_eButtonLayout = oDefaultSettings.set_eButtonLayout;
         memcpy(oSettings.set_aPadButtons, oDefaultSettings.set_aPadButtons, sizeof(oSettings.set_aPadButtons));
+        PAD_Open();
         break;
     case PAGE_KEYBOARD:
         memcpy(oSettings.set_aKeys, oDefaultSettings.set_aKeys, sizeof(oSettings.set_aKeys));
@@ -184,6 +187,14 @@ static void SYS_ApplySetting(const char *name, const char *value)
         snprintf(oSettings.set_game, sizeof(oSettings.set_game), "%s", value);
         return;
     }
+    if (strcmp(name, "controller") == 0) {
+        snprintf(oSettings.set_gamepadId, sizeof(oSettings.set_gamepadId), "%s", value);
+        return;
+    }
+    if (strcmp(name, "controller_name") == 0) {
+        snprintf(oSettings.set_gamepadName, sizeof(oSettings.set_gamepadName), "%s", value);
+        return;
+    }
     for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
         setting = &aNumberSettings[i];
         if (strcmp(name, setting->nse_name) == 0) {
@@ -193,7 +204,7 @@ static void SYS_ApplySetting(const char *name, const char *value)
         }
     }
     for (i = 0; i < NUM_BUTTON_LAYOUTS; i++) {
-        if (strcmp(name, "button_layout") == 0 && strcmp(value, apszLayoutSettings[i]) == 0) {
+        if (strcmp(name, "controller_layout") == 0 && strcmp(value, apszLayoutSettings[i]) == 0) {
             oSettings.set_eButtonLayout = (int)i;
             return;
         }
@@ -269,7 +280,9 @@ void SYS_SaveSettings(void)
     for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
         fprintf(file, "%s = %d\n", aNumberSettings[i].nse_name, *aNumberSettings[i].nse_value);
     }
-    fprintf(file, "button_layout = %s\n", apszLayoutSettings[oSettings.set_eButtonLayout]);
+    fprintf(file, "controller = %s\n", oSettings.set_gamepadId);
+    fprintf(file, "controller_name = %s\n", oSettings.set_gamepadName);
+    fprintf(file, "controller_layout = %s\n", apszLayoutSettings[oSettings.set_eButtonLayout]);
     for (i = 0; i < NUM_BINDINGS; i++) {
         fprintf(file, "key_%s = %s\n", apszBindingNames[i], SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[i]));
     }

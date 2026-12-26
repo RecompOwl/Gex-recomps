@@ -412,6 +412,8 @@ int main(int argc, char *argv[])
         /* Else Windows enlarges the window itself, which blurs the picture */
         SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
 #endif
+        /* On Nintendo controllers A and B, X and Y have changed places. The place of a button counts, not its letter */
+        SDL_SetHintWithPriority(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0", SDL_HINT_OVERRIDE);
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0 &&
             SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
             ERR_Fatal("SDL does not start: %s", SDL_GetError());

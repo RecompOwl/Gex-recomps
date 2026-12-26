@@ -4,6 +4,7 @@
 #include <SDL.h>
 
 #define STICK_DEAD_ZONE 12000
+#define GUID_TEXT_SIZE 33
 
 static const uint auBindingBits[NUM_BINDINGS] = {
     [BIND_UP] = PADBIT_UP,   [BIND_DOWN] = PADBIT_DOWN,    [BIND_LEFT] = PADBIT_LEFT,     [BIND_RIGHT] = PADBIT_RIGHT,
@@ -15,16 +16,6 @@ static SDL_GameController *apGamepads[NUM_PADS];
 static bool bStartFromMenu;
 /* A gamepad was used last, not the keyboard */
 static bool bGamepadUsed;
-
-/* Takes the first gamepads that are there */
-void PAD_Open(void)
-{
-    int i;
-
-    for (i = 0; i < SDL_NumJoysticks(); i++) {
-        PAD_DeviceAdded(i);
-    }
-}
 
 void PAD_Close(void)
 {
@@ -52,11 +43,60 @@ static int PAD_Find(SDL_JoystickID instance)
     return -1;
 }
 
-void PAD_DeviceAdded(int device)
+/* A connected gamepad for the settings and the options window. Two of the same model have the same number of SDL, so they are
+   counted. false = this device is not a gamepad */
+bool PAD_GetDevice(int device, PadDevice *info)
+{
+    char szModel[GUID_TEXT_SIZE];
+    char szOther[GUID_TEXT_SIZE];
+    const char *name;
+    int number;
+    int i;
+
+    if (!SDL_IsGameController(device)) {
+        return false;
+    }
+    SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(device), szModel, sizeof(szModel));
+    number = 1;
+    for (i = 0; i < device; i++) {
+        SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(i), szOther, sizeof(szOther));
+        if (strcmp(szModel, szOther) == 0) {
+            number++;
+        }
+    }
+    snprintf(info->pde_id, sizeof(info->pde_id), "%s-%d", szModel, number);
+    name = SDL_GameControllerNameForIndex(device);
+    if (name == NULL) {
+        name = "Controller";
+    }
+    if (number > 1) {
+        snprintf(info->pde_name, sizeof(info->pde_name), "%s (%d)", name, number);
+    }
+    else {
+        snprintf(info->pde_name, sizeof(info->pde_name), "%s", name);
+    }
+    return true;
+}
+
+/* The gamepad that was chosen in the options. -1 = none was chosen, or it is not connected */
+static int PAD_FindChosenDevice(void)
+{
+    PadDevice info;
+    int i;
+
+    for (i = 0; i < SDL_NumJoysticks(); i++) {
+        if (PAD_GetDevice(i, &info) && strcmp(info.pde_id, oSettings.set_gamepadId) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* This gamepad becomes the first pad, or the second one if there is a first one */
+static void PAD_Take(int device)
 {
     int pad;
 
-    /* SDL also reports the gamepads that PAD_Open has taken already */
     if (!SDL_IsGameController(device) || PAD_Find(SDL_JoystickGetDeviceInstanceID(device)) >= 0) {
         return;
     }
@@ -68,15 +108,42 @@ void PAD_DeviceAdded(int device)
     }
 }
 
+/* The gamepad that was chosen in the options becomes the first pad. If there is none, the first one that SDL knows. Call it
+   again after another was chosen */
+void PAD_Open(void)
+{
+    int chosen;
+    int i;
+
+    PAD_Close();
+    chosen = PAD_FindChosenDevice();
+    if (chosen >= 0) {
+        PAD_Take(chosen);
+    }
+    for (i = 0; i < SDL_NumJoysticks(); i++) {
+        PAD_Take(i);
+    }
+    if (apGamepads[0] == NULL) {
+        bGamepadUsed = false;
+    }
+}
+
+void PAD_DeviceAdded(int device)
+{
+    if (device == PAD_FindChosenDevice() && PAD_Find(SDL_JoystickGetDeviceInstanceID(device)) != 0) {
+        PAD_Open();
+    }
+    else {
+        /* SDL also reports the gamepads that PAD_Open has taken already. They stay as they are */
+        PAD_Take(device);
+    }
+}
+
 void PAD_DeviceRemoved(int instance)
 {
     if (PAD_Find(instance) >= 0) {
         /* The other one becomes the first pad */
-        PAD_Close();
         PAD_Open();
-        if (apGamepads[0] == NULL) {
-            bGamepadUsed = false;
-        }
     }
 }
 
@@ -167,26 +234,28 @@ int PAD_GetHeldButton(void)
 /* The other buttons have white or grey signs */
 #define BUTTON_GREY 0xd0d0d8
 
-/* What is written on the buttons of the controllers. SDL names all of them like those of the Xbox */
+/* What is written on the buttons of the controllers. SDL names all of them like those of the Xbox, by their place: the lower
+   one is always A. On Nintendo controllers all signs are grey */
 typedef struct ButtonName {
     int bna_button; /* SDL_GameControllerButton */
     const char *bna_xbox;
     uint bna_xboxColour;
     const char *bna_playStation;
     uint bna_playStationColour;
+    const char *bna_nintendo;
 } ButtonName;
 
 static const ButtonName aButtonNames[] = {
-    {SDL_CONTROLLER_BUTTON_A, "A", XBOX_GREEN, "Cross", PLAYSTATION_BLUE},
-    {SDL_CONTROLLER_BUTTON_B, "B", XBOX_RED, "Circle", PLAYSTATION_RED},
-    {SDL_CONTROLLER_BUTTON_X, "X", XBOX_BLUE, "Square", PLAYSTATION_PINK},
-    {SDL_CONTROLLER_BUTTON_Y, "Y", XBOX_YELLOW, "Triangle", PLAYSTATION_GREEN},
-    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", BUTTON_GREY, "L1", BUTTON_GREY},
-    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", BUTTON_GREY, "R1", BUTTON_GREY},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", BUTTON_GREY, "L3", BUTTON_GREY},
-    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", BUTTON_GREY, "R3", BUTTON_GREY},
-    {SDL_CONTROLLER_BUTTON_BACK, "Back", BUTTON_GREY, "Share", BUTTON_GREY},
-    {SDL_CONTROLLER_BUTTON_START, "Start", BUTTON_GREY, "Options", BUTTON_GREY},
+    {SDL_CONTROLLER_BUTTON_A, "A", XBOX_GREEN, "Cross", PLAYSTATION_BLUE, "B"},
+    {SDL_CONTROLLER_BUTTON_B, "B", XBOX_RED, "Circle", PLAYSTATION_RED, "A"},
+    {SDL_CONTROLLER_BUTTON_X, "X", XBOX_BLUE, "Square", PLAYSTATION_PINK, "Y"},
+    {SDL_CONTROLLER_BUTTON_Y, "Y", XBOX_YELLOW, "Triangle", PLAYSTATION_GREEN, "X"},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", BUTTON_GREY, "L1", BUTTON_GREY, "L"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", BUTTON_GREY, "R1", BUTTON_GREY, "R"},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", BUTTON_GREY, "L3", BUTTON_GREY, "LS"},
+    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", BUTTON_GREY, "R3", BUTTON_GREY, "RS"},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", BUTTON_GREY, "Share", BUTTON_GREY, "Minus"},
+    {SDL_CONTROLLER_BUTTON_START, "Start", BUTTON_GREY, "Options", BUTTON_GREY, "Plus"},
 };
 
 static const ButtonName *PAD_FindButtonName(int button)
@@ -201,10 +270,38 @@ static const ButtonName *PAD_FindButtonName(int button)
     return NULL;
 }
 
-/* The name of a button in the chosen layout. No gamepad has the names of the 3DO pad, that layout shows both: "A / Cross" */
+/* The layout of the gamepad that is connected. Unknown ones mostly have the letters of the Xbox */
+int PAD_DetectLayout(void)
+{
+    switch (SDL_GameControllerGetType(apGamepads[0])) {
+    case SDL_CONTROLLER_TYPE_PS3:
+    case SDL_CONTROLLER_TYPE_PS4:
+    case SDL_CONTROLLER_TYPE_PS5:
+        return LAYOUT_PLAYSTATION;
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+#endif
+        return LAYOUT_NINTENDO;
+    default:
+        return LAYOUT_XBOX;
+    }
+}
+
+/* The controller whose names the buttons have. No gamepad has those of the 3DO pad, so that layout does not change them */
+static int PAD_GetLayout(void)
+{
+    if (oSettings.set_eButtonLayout == LAYOUT_AUTO || oSettings.set_eButtonLayout == LAYOUT_3DO) {
+        return PAD_DetectLayout();
+    }
+    return oSettings.set_eButtonLayout;
+}
+
+/* The name of a button in the chosen layout */
 const char *PAD_GetButtonName(int button)
 {
-    static char szBothNames[32];
     const ButtonName *entry;
     const char *name;
 
@@ -214,14 +311,13 @@ const char *PAD_GetButtonName(int button)
         name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
         return name != NULL ? name : "?";
     }
-    switch (oSettings.set_eButtonLayout) {
+    switch (PAD_GetLayout()) {
     case LAYOUT_PLAYSTATION:
         return entry->bna_playStation;
-    case LAYOUT_XBOX:
-        return entry->bna_xbox;
+    case LAYOUT_NINTENDO:
+        return entry->bna_nintendo;
     default:
-        snprintf(szBothNames, sizeof(szBothNames), "%s / %s", entry->bna_xbox, entry->bna_playStation);
-        return szBothNames;
+        return entry->bna_xbox;
     }
 }
 
@@ -304,10 +400,10 @@ uint PAD_GetBindingColour(int binding)
         return TEXT_COLOUR_NORMAL;
     }
     entry = PAD_FindButtonName(oSettings.set_aPadButtons[binding]);
-    if (entry == NULL) {
+    if (entry == NULL || PAD_GetLayout() == LAYOUT_NINTENDO) {
         return BUTTON_GREY;
     }
-    return oSettings.set_eButtonLayout == LAYOUT_PLAYSTATION ? entry->bna_playStationColour : entry->bna_xboxColour;
+    return PAD_GetLayout() == LAYOUT_PLAYSTATION ? entry->bna_playStationColour : entry->bna_xboxColour;
 }
 
 /* "Pause" of the menu bar: Start is pressed for one tick */

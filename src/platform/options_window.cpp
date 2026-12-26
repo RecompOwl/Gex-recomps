@@ -201,10 +201,11 @@ class OptionsDialog : public wxDialog {
     void MakeDisplayPage();
     void MakeSoundPage();
     void MakeBindingPage(int page);
-    void AddLayoutChoice(wxPanel *panel, wxSizer *sizer);
+    void AddControllerChoices(wxPanel *panel, wxSizer *sizer);
     void MakeGamePage();
     wxCheckBox *AddCheckBox(wxPanel *panel, wxSizer *sizer, const wxString &label, int *value);
     void ShowSettings();
+    bool ShowControllers();
     void ShowBindings();
     void Listen(int page, int binding);
     void StopListening();
@@ -230,7 +231,8 @@ class OptionsDialog : public wxDialog {
     std::vector<Check> checks;
     std::vector<Volume> volumes;
     wxChoice *sizeChoice;
-    wxStaticText *gamepadName;
+    wxChoice *controllerChoice;
+    std::vector<PadDevice> controllers; /* those in its list, without the first line */
     wxChoice *layoutChoice;
     wxStaticText *aBindLabels[2][NUM_BINDINGS]; /* gamepad, keyboard */
     wxButton *aBindButtons[2][NUM_BINDINGS];
@@ -249,8 +251,8 @@ OptionsDialog::OptionsDialog(void *pSdlWindow, int page)
 #else
                wxDEFAULT_DIALOG_STYLE | wxSTAY_ON_TOP),
 #endif
-      pGameWindow(pSdlWindow), oOldSettings(oSettings), timer(this), gamepadName(NULL), iListenPage(-1),
-      iListenBinding(0), bButtonsReleased(false)
+      pGameWindow(pSdlWindow), oOldSettings(oSettings), timer(this), iListenPage(-1), iListenBinding(0),
+      bButtonsReleased(false)
 {
     wxBoxSizer *sizer;
 
@@ -399,14 +401,29 @@ void OptionsDialog::MakeSoundPage()
     content->Add(grid, 0, wxEXPAND);
 }
 
-/* The controller whose names the buttons have */
-void OptionsDialog::AddLayoutChoice(wxPanel *panel, wxSizer *sizer)
+/* Which controller is used, and whose names its buttons have */
+void OptionsDialog::AddControllerChoices(wxPanel *panel, wxSizer *sizer)
 {
-    wxBoxSizer *row;
+    wxFlexGridSizer *grid;
 
-    row = new wxBoxSizer(wxHORIZONTAL);
-    row->Add(new wxStaticText(panel, wxID_ANY, "Button layout:"), 0, wxALIGN_CENTRE_VERTICAL | wxRIGHT,
-             FromDIP(BORDER));
+    grid = new wxFlexGridSizer(2, FromDIP(BORDER), FromDIP(BORDER));
+    grid->AddGrowableCol(1);
+    grid->Add(new wxStaticText(panel, wxID_ANY, "Controller:"), 0, wxALIGN_CENTRE_VERTICAL);
+    controllerChoice = new wxChoice(panel, wxID_ANY);
+    controllerChoice->Bind(wxEVT_CHOICE, [this](wxCommandEvent &event) {
+        PadDevice chosen = {"", ""};
+
+        if (event.GetSelection() > 0) {
+            chosen = controllers[event.GetSelection() - 1];
+        }
+        snprintf(oSettings.set_gamepadId, PAD_ID_SIZE, "%s", chosen.pde_id);
+        snprintf(oSettings.set_gamepadName, PAD_NAME_SIZE, "%s", chosen.pde_name);
+        PAD_Open();
+        StopListening();
+        Fit();
+    });
+    grid->Add(controllerChoice, 1, wxEXPAND);
+    grid->Add(new wxStaticText(panel, wxID_ANY, "Button layout:"), 0, wxALIGN_CENTRE_VERTICAL);
     layoutChoice = new wxChoice(panel, wxID_ANY);
     for (int i = 0; i < NUM_BUTTON_LAYOUTS; i++) {
         layoutChoice->Append(apszButtonLayouts[i]);
@@ -418,8 +435,8 @@ void OptionsDialog::AddLayoutChoice(wxPanel *panel, wxSizer *sizer)
         /* The new names can need more room */
         Fit();
     });
-    row->Add(layoutChoice, 1);
-    sizer->Add(row, 0, wxEXPAND | wxALL, FromDIP(BORDER / 2));
+    grid->Add(layoutChoice, 1, wxEXPAND);
+    sizer->Add(grid, 0, wxEXPAND | wxALL, FromDIP(BORDER / 2));
 }
 
 /* Keyboard and gamepad: a click on a button, then the next key belongs to the action */
@@ -435,9 +452,7 @@ void OptionsDialog::MakeBindingPage(int page)
     panel = AddPage(bKeyboard ? "Keyboard" : "Controller", &content, page);
     if (!bKeyboard) {
         AddCheckBox(panel, content, "&Enable controller", &oSettings.set_bGamepad);
-        gamepadName = new wxStaticText(panel, wxID_ANY, "");
-        content->Add(gamepadName, 0, wxALL, FromDIP(BORDER / 2));
-        AddLayoutChoice(panel, content);
+        AddControllerChoices(panel, content);
     }
     content->Add(new wxStaticText(panel, wxID_ANY,
                                   bKeyboard ? "Click on a button, then press a key for the action. Esc cancels."
@@ -498,12 +513,54 @@ void OptionsDialog::ShowSettings()
         volume.slider->SetValue(*volume.value);
         volume.number->SetLabel(wxString::Format("%d %%", *volume.value));
     }
-    layoutChoice->SetSelection(oSettings.set_eButtonLayout);
+    ShowControllers();
     ShowBindings();
 }
 
+/* The list of the connected controllers. A chosen one that is not connected stays in it. true = the list has changed */
+bool OptionsDialog::ShowControllers()
+{
+    PadDevice device;
+    wxArrayString names;
+    int selection;
+
+    controllers.clear();
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        if (PAD_GetDevice(i, &device)) {
+            controllers.push_back(device);
+        }
+    }
+    names.Add("Automatic (" +
+              (controllers.empty() ? wxString("none is connected") : wxString::FromUTF8(controllers[0].pde_name)) +
+              ")");
+    selection = 0;
+    for (const PadDevice &controller : controllers) {
+        names.Add(wxString::FromUTF8(controller.pde_name));
+        if (strcmp(controller.pde_id, oSettings.set_gamepadId) == 0) {
+            selection = (int)names.size() - 1;
+        }
+    }
+    if (selection == 0 && oSettings.set_gamepadId[0] != '\0') {
+        memcpy(device.pde_id, oSettings.set_gamepadId, PAD_ID_SIZE);
+        memcpy(device.pde_name, oSettings.set_gamepadName, PAD_NAME_SIZE);
+        controllers.push_back(device);
+        selection = (int)names.size();
+        names.Add(wxString::FromUTF8(device.pde_name) + " (not connected)");
+    }
+    if (names == controllerChoice->GetStrings() && selection == controllerChoice->GetSelection()) {
+        return false;
+    }
+    controllerChoice->Set(names);
+    controllerChoice->SetSelection(selection);
+    return true;
+}
+
+/* The names of the keys and buttons, and the layout that they come from */
 void OptionsDialog::ShowBindings()
 {
+    layoutChoice->SetString(LAYOUT_AUTO, wxString::Format("%s (%s)", apszButtonLayouts[LAYOUT_AUTO],
+                                                          apszButtonLayouts[PAD_DetectLayout()]));
+    layoutChoice->SetSelection(oSettings.set_eButtonLayout);
     for (int i = 0; i < NUM_BINDINGS; i++) {
         aBindLabels[1][i]->SetLabel(PAD_GetBindingLabel(i));
         aBindButtons[1][i]->SetLabel(
@@ -558,9 +615,7 @@ void OptionsDialog::OnKey(wxKeyEvent &event)
 
 void OptionsDialog::OnTimer(wxTimerEvent &)
 {
-    wxString text;
     int button;
-    int nGamepads;
 
 #ifndef __WXMSW__
     /* On Windows wxWidgets passes on the messages of the other window too */
@@ -578,16 +633,11 @@ void OptionsDialog::OnTimer(wxTimerEvent &)
         PAD_BindButton(iListenBinding, button);
         StopListening();
     }
-    nGamepads = 0;
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        if (SDL_IsGameController(i)) {
-            text += (nGamepads > 0 ? ", " : "") + wxString::FromUTF8(SDL_GameControllerNameForIndex(i));
-            nGamepads++;
-        }
-    }
-    text = nGamepads > 0 ? "Found: " + text : wxString("No controller is connected");
-    if (gamepadName->GetLabel() != text) {
-        gamepadName->SetLabel(text);
+    if (ShowControllers()) {
+        /* One was connected or disconnected */
+        PAD_Open();
+        StopListening();
+        Fit();
     }
 }
 
@@ -606,6 +656,7 @@ void OptionsDialog::OnClose(wxCommandEvent &event)
     timer.Stop();
     if (event.GetId() != wxID_OK) {
         oSettings = oOldSettings;
+        PAD_Open();
         VID_Repaint();
         SND_ApplySettings();
     }

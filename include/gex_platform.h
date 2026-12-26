@@ -107,6 +107,14 @@ bool VID_AskUser(const char *question);
 void VID_ShowError(const char *text);
 
 /* input.c */
+#define PAD_ID_SIZE 48
+#define PAD_NAME_SIZE 128
+/* A connected gamepad */
+typedef struct PadDevice {
+    char pde_id[PAD_ID_SIZE]; /* finds it again at the next start */
+    char pde_name[PAD_NAME_SIZE];
+} PadDevice;
+bool PAD_GetDevice(int device, PadDevice *info);
 void PAD_Open(void);
 void PAD_Close(void);
 void PAD_DeviceAdded(int device);
@@ -122,6 +130,7 @@ bool PAD_CanBindKey(int scancode);
 void PAD_BindKey(int binding, int scancode);
 void PAD_BindButton(int binding, int button);
 int PAD_GetHeldButton(void);
+int PAD_DetectLayout(void);
 const char *PAD_GetButtonName(int button);
 const char *PAD_GetBindingName(int binding);
 uint PAD_GetBindingColour(int binding);
@@ -171,8 +180,15 @@ void VID_PlayVideo(const char *name);
 /* 1: a comparison with the reference program is running (trace.c) */
 extern int bTrace;
 
-/* set_eButtonLayout: the controller whose names the buttons have in the options */
-enum E_BUTTONLAYOUT { LAYOUT_3DO, LAYOUT_PLAYSTATION, LAYOUT_XBOX, NUM_BUTTON_LAYOUTS };
+/* set_eButtonLayout: the controller whose names the buttons have. LAYOUT_AUTO = the one that is connected */
+enum E_BUTTONLAYOUT {
+    LAYOUT_AUTO,
+    LAYOUT_XBOX,
+    LAYOUT_PLAYSTATION,
+    LAYOUT_NINTENDO,
+    LAYOUT_3DO,
+    NUM_BUTTON_LAYOUTS
+};
 
 /* Settings (settings.c) */
 #define GAME_PATH_SIZE 1024
@@ -191,6 +207,8 @@ typedef struct Settings {
     int set_nVoiceVolume;
     int set_nMusicVolume;
     int set_bGamepad;
+    char set_gamepadId[PAD_ID_SIZE]; /* the chosen one, empty = the first one that is connected */
+    char set_gamepadName[PAD_NAME_SIZE]; /* its name, for the options while it is not connected */
     int set_eButtonLayout;
     int set_aKeys[NUM_BINDINGS]; /* SDL_Scancode */
     int set_aPadButtons[NUM_BINDINGS]; /* SDL_GameControllerButton */
