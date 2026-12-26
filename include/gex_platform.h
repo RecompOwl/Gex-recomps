@@ -89,6 +89,7 @@ void SYS_UserFilesChanged(void);
 
 /* texts.c */
 void SYS_LoadGameTexts(void);
+char *SYS_NameButtons(char *text);
 
 /* video.c */
 void VID_Open(void);
@@ -110,6 +111,10 @@ void PAD_Open(void);
 void PAD_Close(void);
 void PAD_DeviceAdded(int device);
 void PAD_DeviceRemoved(int instance);
+void PAD_SetGamepadUsed(bool bUsed);
+void PAD_AxisMoved(int position);
+bool PAD_IsGamepadUsed(void);
+bool PAD_Is3doPadShown(void);
 uint WIN_PollKeyboardAndJoystick(void);
 uint WIN_PollSecondPad(void);
 
@@ -118,7 +123,8 @@ void PAD_BindKey(int binding, int scancode);
 void PAD_BindButton(int binding, int button);
 int PAD_GetHeldButton(void);
 const char *PAD_GetButtonName(int button);
-uint PAD_GetButtonColour(int button);
+const char *PAD_GetBindingName(int binding);
+uint PAD_GetBindingColour(int binding);
 const char *PAD_GetBindingLabel(int binding);
 void PAD_PressStart(void);
 

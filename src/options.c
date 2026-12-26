@@ -46,37 +46,37 @@ void MenuItemInitButton(MenuItem *item)
     MNU_ResetPadMap();
 }
 
-/* The button of the gamepad (SDL_GameControllerButton) behind an action, -1 = none, or the layout shows the 3DO pad */
-static int OptionsGetPadButton(const MenuItem *item)
+/* The button behind an action (E_BINDING), -1 = none */
+static int OptionsGetBinding(const MenuItem *item)
 {
     int i;
 
-    if (oSettings.set_eButtonLayout == LAYOUT_3DO || item->mi_text == NULL || item->mi_text[0] == '\0') {
+    if (item->mi_text == NULL || item->mi_text[0] == '\0') {
         return -1;
     }
     for (i = 0; i < COUNT_OF(aButtonItems); i++) {
         if (aButtonItems[i].obi_itemId == item->mi_id) {
-            return oSettings.set_aPadButtons[aButtonItems[i].obi_binding];
+            return aButtonItems[i].obi_binding;
         }
     }
     return -1;
 }
 
-/* The button behind an action. mi_text is always the one of the 3DO pad */
+/* The button behind an action, or its key. mi_text is always the button of the 3DO pad */
 const char *OptionsGetButtonText(const MenuItem *item)
 {
-    int button;
+    int binding;
 
-    button = OptionsGetPadButton(item);
-    return button >= 0 ? PAD_GetButtonName(button) : item->mi_text;
+    binding = OptionsGetBinding(item);
+    return binding >= 0 ? PAD_GetBindingName(binding) : item->mi_text;
 }
 
 uint OptionsGetButtonColour(const MenuItem *item)
 {
-    int button;
+    int binding;
 
-    button = OptionsGetPadButton(item);
-    return button >= 0 ? PAD_GetButtonColour(button) : TEXT_COLOUR_NORMAL;
+    binding = OptionsGetBinding(item);
+    return binding >= 0 ? PAD_GetBindingColour(binding) : TEXT_COLOUR_NORMAL;
 }
 
 /* 0x59EC8

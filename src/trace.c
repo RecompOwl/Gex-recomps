@@ -117,8 +117,9 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     const char *pads;
 
     bTrace = 1;
-    /* The options screen with the letters of the original, for the comparison with it */
+    /* The screens show the pad of the 3DO, for the comparison with the original */
     oSettings.set_eButtonLayout = LAYOUT_3DO;
+    PAD_SetGamepadUsed(true);
     uTraceInputSeed = (uint)seed;
     nTraceTicks = nTicks;
     pTraceFile = fopen(fileName, "w");

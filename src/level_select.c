@@ -104,7 +104,7 @@ static void LevelSelectDraw(LevelSelectEntry *entries, int nLevels, GXObject *ba
             row = 0;
         }
     }
-    TXT_DrawPrintFP(GEX_POS(170), GEX_POS(180), "Press START to Start");
+    TXT_DrawPrintFP(GEX_POS(170), GEX_POS(180), "Press %s to Start", PAD_GetBindingName(BIND_P));
     CEL_DrawCels();
     GFX_PresentFrame();
 }

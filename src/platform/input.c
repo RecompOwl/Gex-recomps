@@ -13,6 +13,8 @@ static const uint auBindingBits[NUM_BINDINGS] = {
 
 static SDL_GameController *apGamepads[NUM_PADS];
 static bool bStartFromMenu;
+/* A gamepad was used last, not the keyboard */
+static bool bGamepadUsed;
 
 /* Takes the first gamepads that are there */
 void PAD_Open(void)
@@ -72,7 +74,36 @@ void PAD_DeviceRemoved(int instance)
         /* The other one becomes the first pad */
         PAD_Close();
         PAD_Open();
+        if (apGamepads[0] == NULL) {
+            bGamepadUsed = false;
+        }
     }
+}
+
+/* Something was pressed on a gamepad or on the keyboard */
+void PAD_SetGamepadUsed(bool bUsed)
+{
+    bGamepadUsed = bUsed;
+}
+
+/* A stick or trigger was moved. Near the middle it does not count: a stick that nobody touches is never quite still */
+void PAD_AxisMoved(int position)
+{
+    if (position < -STICK_DEAD_ZONE || position > STICK_DEAD_ZONE) {
+        bGamepadUsed = true;
+    }
+}
+
+/* Do the screens show the buttons of the gamepad? Otherwise the keys. It is the device that was used last */
+bool PAD_IsGamepadUsed(void)
+{
+    return bGamepadUsed && oSettings.set_bGamepad != 0;
+}
+
+/* Do the screens show the pad of the 3DO, as in the original? */
+bool PAD_Is3doPadShown(void)
+{
+    return PAD_IsGamepadUsed() && oSettings.set_eButtonLayout == LAYOUT_3DO;
 }
 
 /* Gives the new key or button to an action. The action that had it gets the old one of this action */
@@ -194,12 +225,85 @@ const char *PAD_GetButtonName(int button)
     }
 }
 
-/* The colour of a button in the layouts of PlayStation and Xbox */
-uint PAD_GetButtonColour(int button)
+/* Keys whose sign is not in the font of the game, or whose name is too long */
+static const struct {
+    SDL_Scancode key;
+    const char *name;
+} aKeyNames[] = {
+    {SDL_SCANCODE_MINUS, "Minus"},         {SDL_SCANCODE_EQUALS, "Equals"},
+    {SDL_SCANCODE_LEFTBRACKET, "LBrackt"}, {SDL_SCANCODE_RIGHTBRACKET, "RBrackt"},
+    {SDL_SCANCODE_BACKSLASH, "BkSlash"},   {SDL_SCANCODE_NONUSBACKSLASH, "BkSlash"},
+    {SDL_SCANCODE_NONUSHASH, "Hash"},      {SDL_SCANCODE_SEMICOLON, "Semicln"},
+    {SDL_SCANCODE_APOSTROPHE, "Quote"},    {SDL_SCANCODE_GRAVE, "Grave"},
+    {SDL_SCANCODE_COMMA, "Comma"},         {SDL_SCANCODE_PERIOD, "Period"},
+    {SDL_SCANCODE_SLASH, "Slash"},         {SDL_SCANCODE_BACKSPACE, "BkSpace"},
+};
+
+/* The name of a key for the screens of the game */
+static const char *PAD_GetKeyNameInGame(int scancode)
+{
+    int i;
+
+    for (i = 0; i < COUNT_OF(aKeyNames); i++) {
+        if ((int)aKeyNames[i].key == scancode) {
+            return aKeyNames[i].name;
+        }
+    }
+    return SDL_GetScancodeName((SDL_Scancode)scancode);
+}
+
+/* Names of keys for the screens of the game, which have little room: "LShift" */
+static const char *PAD_GetShortKeyName(int scancode)
+{
+    static char szName[8];
+    const char *name;
+    int length;
+
+    name = PAD_GetKeyNameInGame(scancode);
+    length = 0;
+    if (strncmp(name, "Left ", 5) == 0) {
+        szName[length++] = 'L';
+        name += 5;
+    }
+    else if (strncmp(name, "Right ", 6) == 0) {
+        szName[length++] = 'R';
+        name += 6;
+    }
+    for (; *name != '\0' && length < (int)sizeof(szName) - 1; name++) {
+        if (*name != ' ') {
+            szName[length++] = *name;
+        }
+    }
+    szName[length] = '\0';
+    return length > 0 ? szName : "?";
+}
+
+/* Name of the key or button for the screens of the game. Not for the directions, the gamepad has no names for them */
+const char *PAD_GetBindingName(int binding)
+{
+    static const char *const apsz3doNames[NUM_BINDINGS] = {
+        [BIND_A] = "A",     [BIND_B] = "B", [BIND_C] = "C", [BIND_X] = "X",
+        [BIND_P] = "START", [BIND_L] = "L", [BIND_R] = "R",
+    };
+
+    if (!PAD_IsGamepadUsed()) {
+        return PAD_GetShortKeyName(oSettings.set_aKeys[binding]);
+    }
+    if (PAD_Is3doPadShown()) {
+        return apsz3doNames[binding];
+    }
+    return PAD_GetButtonName(oSettings.set_aPadButtons[binding]);
+}
+
+/* The colour of this name. Keys and the 3DO pad have the one of the font */
+uint PAD_GetBindingColour(int binding)
 {
     const ButtonName *entry;
 
-    entry = PAD_FindButtonName(button);
+    if (!PAD_IsGamepadUsed() || PAD_Is3doPadShown()) {
+        return TEXT_COLOUR_NORMAL;
+    }
+    entry = PAD_FindButtonName(oSettings.set_aPadButtons[binding]);
     if (entry == NULL) {
         return BUTTON_GREY;
     }

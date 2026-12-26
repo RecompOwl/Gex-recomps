@@ -246,7 +246,7 @@ static void RemoteBarWait(RemoteBar *bar)
     bRemoteBarBusy = 0;
     if (bar->rba_nRemotes != 0 && bar->rba_y == BAR_HIDDEN_Y && bGuideTurnOnTvShown == 0) {
         bGuideTurnOnTvShown = 1;
-        MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideTurnOnTV, 1);
+        MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), SYS_NameButtons(pszGuideTurnOnTV), 1);
     }
     if (iCurrentLevel == LV_MAP_DOME && M1_GetLevelRemoteState(LV_REZ1) != 0) {
         abLevelProgress[LV_MAP_REZ] |= LVP_OPEN;
@@ -400,7 +400,7 @@ static void RemoteBarChoose(RemoteBar *bar)
     else if (abPadPressed.tongue != 0) {
         /* The first place is the help */
         if (bar->rba_selected == 0) {
-            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
+            MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), SYS_NameButtons(pszGuideControls), 2);
         }
         else if (bar->rba_nRemotes != 0) {
             RemoteBarFire(bar);
@@ -453,7 +453,7 @@ void RemoteBarDoit(RemoteBar *bar)
         if (RemoteBarSlide(bar) != 0) {
             if (bar->rba_nRemotes != 0 && bGuideControlsShown == 0) {
                 bGuideControlsShown = 1;
-                MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), pszGuideControls, 2);
+                MNU_InGameDialogBox(GEX_POS(160), GEX_POS(110), SYS_NameButtons(pszGuideControls), 2);
             }
             bar->gob_state = RB_CHOOSE;
         }
@@ -1088,7 +1088,7 @@ void MapPlayerInit(MapPlayer *player, int bRemoved)
     /* First map of a new game: explains how to enter a level */
     if (iCurrentLevel == LV_MAP_DOME && bGuideEnterLevelShown == 0) {
         bGuideEnterLevelShown = 1;
-        MNU_InGameDialogBox(GEX_POS(160), GEX_POS(100), pszGuideEnterLevel, 3);
+        MNU_InGameDialogBox(GEX_POS(160), GEX_POS(100), SYS_NameButtons(pszGuideEnterLevel), 3);
     }
     MNU_SaveAndResetPadMap();
 }
