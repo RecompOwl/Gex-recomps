@@ -54,22 +54,23 @@ Copy the program into your Gex folder and start it, or tell it where the game is
 gex [--folder <path to Gex>] [--skip-videos] [--level <number>] [--debug]
 ```
 
-| Key | Xbox | PlayStation | Action |
-|---|---|---|---|
-| Arrow keys | D-pad or left stick | D-pad or left stick | Move |
-| X | A | Cross | Jump |
-| Z | X | Square | Tail whip |
-| C | B | Circle | Tongue |
-| V | RB | R1 | Run |
-| F1 | | | Options |
-| F2 | | | New game |
-| F3 or Pause | Start | Options | Pause |
-| F4 or Alt+Enter | | | Toggle fullscreen |
-| F5 / F6 | | | Small / large window |
-| Esc | | | Back or quit |
+| Key | Xbox | PlayStation | Nintendo | Action |
+|---|---|---|---|---|
+| Arrow keys | D-pad or left stick | D-pad or left stick | D-pad or left stick | Move |
+| X | A | Cross | B | Jump |
+| Z | X | Square | Y | Tail whip |
+| C | B | Circle | A | Tongue |
+| V | RB | R1 | R | Run |
+| F1 | | | | Options |
+| F2 | | | | New game |
+| F3 or Pause | Start | Options | Plus | Pause |
+| F4 or Alt+Enter | | | | Toggle fullscreen |
+| F5 / F6 | | | | Small / large window |
+| Esc | | | | Back or quit |
 
-Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in the menu bar). There you
-can also choose whether the buttons have the names of an Xbox (default) or PlayStation controller. Keyboard and controller work at
+Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in the menu bar). If several
+controllers are connected, you can choose one there. The game shows the names of the buttons on your controller (Xbox,
+PlayStation or Nintendo); if it takes it for the wrong kind, choose the button layout yourself. Keyboard and controller work at
 the same time, and the game shows the keys or the buttons, whichever you used last. If the game does not find its files, it asks
 for their folder.
 
