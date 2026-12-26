@@ -38,23 +38,11 @@ void OBI_SetIntroDistance(int distance)
     }
 }
 
-/* 0x007AC
-   Start of a level: resets everything scripts can change, then sets camera, object lists and Gex to the start
-   or the last checkpoint */
-void M1_ResetCameraAndPlayerState(M1Level *lev)
+/* Everything that scripts can change goes back to normal */
+static void M1_ResetScriptSettings(void)
 {
-    ObjectIntroList *intros;
-    int camX;
-    int camY;
     int i;
 
-    camX = 0;
-    camY = 0;
-    pLevData = lev;
-    pHudObject = NULL;
-    uBackgroundColor = 0;
-    SCRIPT_ForgetGraphics();
-    /* Reset everything scripts can change */
     bTileDrawingDisabled = 0;
     bParallaxEnabled = 1;
     bObjDrawingEnabled = 1;
@@ -90,14 +78,15 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
     for (i = 0; i < COUNT_OF(apBumperFlash); i++) {
         apBumperFlash[i] = NULL;
     }
-    uTimer = 0;
-    iDoorPosX = -1;
-    GOB_ClearSharedLoadData();
-    /* No door requested: start at the camera reached earlier */
-    if (iDoorIdx <= 0 && abReachedCheckpoints[iCurrentLevel] != 0) {
-        iDoorIdx = (byte)abReachedCheckpoints[iCurrentLevel];
-    }
-    /* One spawn tracker per object list of the map */
+}
+
+/* One tracker per object list of the map. The first pass creates the objects marked OIN_AT_START: Gex, and the start door
+   (CameraDoorInit, PortalDoorInit) */
+static void M1_CreateObjectTrackers(void)
+{
+    ObjectIntroList *intros;
+    int i;
+
     nObjIntroListsCnt = pLevData->lvl_map->rmp_nIntroLists;
     if (nObjIntroListsCnt != 0) {
         apObjIntroLists = RIMP_Malloc(nObjIntroListsCnt * sizeof(*apObjIntroLists));
@@ -108,92 +97,140 @@ void M1_ResetCameraAndPlayerState(M1Level *lev)
                                                            iObiIntroDistance, iObiRemoveDistance);
         }
     }
-    /* First pass over objects marked OIN_AT_START: creates Gex and finds the start door (CameraDoorInit, PortalDoorInit) */
     for (i = 0; i < nObjIntroListsCnt; i++) {
         OBI_IntroduceAllImmediate(apObjIntroLists[i]);
     }
     GOB_FreeAllRemovedObjects();
+}
+
+/* Without a door the level starts afresh, else Gex comes out of the door that was found (iDoorPosX) */
+static void M1_PutPlayerAtDoor(void)
+{
+    if (iDoorIdx <= 0) {
+        bBlockSwitch1 = 0;
+        bBlockSwitch2 = 0;
+        bBlockSwitch3 = 0;
+        nBlockSwitch1Flips = 0;
+        nBlockSwitch2Flips = 0;
+        nBlockSwitch3Flips = 0;
+    }
+    else if (iDoorPosX < 0) {
+        /* Gex stays at the start of the map */
+        DEBUG_Printf("Error: Couldn't find door id #%d\n", iDoorIdx);
+    }
+    else {
+        pPlayer->gob_xpos = iDoorPosX;
+        pPlayer->gob_ypos = iDoorPosY;
+        pPlayer->gob_newState = PS_RezInFromPortal;
+    }
+}
+
+/* Puts Gex near the middle of the screen, then lets the camera settle for 16 steps */
+static void M1_PutCameraAtPlayer(int *startX, int *startY)
+{
+    RM_Map *map;
+    int i;
+
+    map = pLevData->lvl_map;
+    iPreservedPlayerX = pPlayer->gob_xpos;
+    iPreservedPlayerY = pPlayer->gob_ypos;
+    iCameraX = max(iPreservedPlayerX - SCREEN_MIDDLE_X, 0);
+    iCameraY = max(iPreservedPlayerY - GEX_POS(168), 0);
+    if (iCameraX >= map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
+        iCameraX = map->rmp_width - GEX_POS(SCREEN_WIDTH + 1);
+    }
+    if (iCameraY >= map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
+        iCameraY = map->rmp_height - GEX_POS(SCREEN_HEIGHT + 1);
+    }
+    *startX = iCameraX;
+    *startY = iCameraY;
+    for (i = 0; i < 16; i++) {
+        CAM_FollowPlayer();
+    }
+}
+
+static void M1_StartPlayer(void)
+{
+    pPlayer->gob_objectLoadData = pPlayerObjectLoadData;
+    M1_PutPlayerAtDoor();
+    /* Refill health, except in bonus levels, at the tally screen or after a portal */
+    if ((bInBonusLev == 0 && iCurrentLevel != LV_TALLY && iDoorIdx <= 0) || iStartDoorType == DOOR_CAMERA) {
+        DEBUG_Printf("reset player hitpoints\n");
+        PlayerResetHealth();
+        bInvincibilityCheatEnabled = 0;
+    }
+    iArrivalDoor = iDoorIdx;
+    iExitDestLevel = LV_NONE;
+    iDoorIdx = -1;
+    iExitRequest = EXIT_NONE;
+    iScriptExitLevel = LV_NONE;
+    iScriptExitDoor = -1;
+    iScriptExitType = EXIT_NONE;
+}
+
+/* The level music plays once, then the other track in a loop */
+static void M1_StartMusic(void)
+{
+    if (iLevelMusic == 0) {
+        return;
+    }
+    if (iLevelRespawnMusic == 0) {
+        SND_StartLevelMusic();
+    }
+    else {
+        SND_SetMusicTrack(iLevelRespawnMusic);
+        SND_ResumeMusic();
+    }
+    SND_SetMusicVolume(iMusicVolume);
+    iMusicPlaying = iLevelMusic;
+    iLevelMusic = 0;
+}
+
+/* 0x007AC
+   Start of a level: resets everything scripts can change, then sets camera, object lists and Gex to the start
+   or the last checkpoint */
+void M1_ResetCameraAndPlayerState(M1Level *lev)
+{
+    int startX;
+    int startY;
+    int i;
+
+    pLevData = lev;
+    pHudObject = NULL;
+    uBackgroundColor = 0;
+    SCRIPT_ForgetGraphics();
+    M1_ResetScriptSettings();
+    uTimer = 0;
+    iDoorPosX = -1;
+    GOB_ClearSharedLoadData();
+    /* No door requested: start at the camera reached earlier */
+    if (iDoorIdx <= 0 && abReachedCheckpoints[iCurrentLevel] != 0) {
+        iDoorIdx = (byte)abReachedCheckpoints[iCurrentLevel];
+    }
+    M1_CreateObjectTrackers();
     DEBUG_Printf(">>>>>>>>>>>>>>>>>>>>>>>in level<<<<<<<<<<<<<<<<<<<<<<\n");
+    startX = 0;
+    startY = 0;
     if (bWorldMapMode == 0) {
         if (pPlayer == NULL) {
             DEBUG_Printf("Warning: No Player in this level\n");
         }
         else {
-            pPlayer->gob_objectLoadData = pPlayerObjectLoadData;
-            /* Fresh start: reset the block switches */
-            if (iDoorIdx <= 0) {
-                bBlockSwitch1 = 0;
-                bBlockSwitch2 = 0;
-                bBlockSwitch3 = 0;
-                nBlockSwitch1Flips = 0;
-                nBlockSwitch2Flips = 0;
-                nBlockSwitch3Flips = 0;
-            }
-            else {
-                /* Unknown door id: Gex stays at the map start */
-                if (iDoorPosX < 0) {
-                    DEBUG_Printf("Error: Couldn't find door id #%d\n", iDoorIdx);
-                }
-                else {
-                    pPlayer->gob_xpos = iDoorPosX;
-                    pPlayer->gob_ypos = iDoorPosY;
-                    pPlayer->gob_newState = PS_RezInFromPortal;
-                }
-            }
-            /* Refill health, except in bonus levels, at the tally screen or after a portal */
-            if ((bInBonusLev == 0 && iCurrentLevel != LV_TALLY && iDoorIdx <= 0) || iStartDoorType == DOOR_CAMERA) {
-                DEBUG_Printf("reset player hitpoints\n");
-                PlayerResetHealth();
-                bInvincibilityCheatEnabled = 0;
-            }
-            iArrivalDoor = iDoorIdx;
-            iExitDestLevel = LV_NONE;
-            iDoorIdx = -1;
-            iExitRequest = EXIT_NONE;
-            iScriptExitLevel = LV_NONE;
-            iScriptExitDoor = -1;
-            iScriptExitType = EXIT_NONE;
-            /* Put Gex near the screen centre, clamp to the map, then let the camera settle for 16 steps */
-            iPreservedPlayerX = pPlayer->gob_xpos;
-            iPreservedPlayerY = pPlayer->gob_ypos;
-            camX = max(iPreservedPlayerX - SCREEN_MIDDLE_X, 0);
-            camY = max(iPreservedPlayerY - GEX_POS(168), 0);
-            if (camX >= pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH)) {
-                camX = pLevData->lvl_map->rmp_width - GEX_POS(SCREEN_WIDTH + 1);
-            }
-            if (camY >= pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT)) {
-                camY = pLevData->lvl_map->rmp_height - GEX_POS(SCREEN_HEIGHT + 1);
-            }
-            iCameraX = camX;
-            iCameraY = camY;
-            for (i = 0; i < 16; i++) {
-                CAM_FollowPlayer();
-            }
+            M1_StartPlayer();
+            M1_PutCameraAtPlayer(&startX, &startY);
         }
     }
     iCameraXFloored = iCameraX;
     iCameraYFloored = iCameraY;
     if (bIntroducingObjectsDisabled == 0) {
-        /* Spawn what is around the camera */
+        /* Create the objects around the first position of the camera */
         bIntroducingObjectsLock = 1;
         for (i = 0; i < nObjIntroListsCnt; i++) {
-            OBI_IntroduceObjects(apObjIntroLists[i], camX, camY, 1);
+            OBI_IntroduceObjects(apObjIntroLists[i], startX, startY, 1);
         }
         bIntroducingObjectsLock = 0;
     }
-    if (iLevelMusic != 0) {
-        /* The level music plays once, then the other track in a loop */
-        if (iLevelRespawnMusic == 0) {
-            SND_StartLevelMusic();
-        }
-        else {
-            SND_SetMusicTrack(iLevelRespawnMusic);
-            SND_ResumeMusic();
-        }
-        SND_SetMusicVolume(iMusicVolume);
-        iMusicPlaying = iLevelMusic;
-        iLevelMusic = 0;
-    }
+    M1_StartMusic();
     if (bPlayingDemo != 0) {
         StartInputPlayback(pDemoPlaybackBuffer, DEMO_FILE_SIZE);
     }

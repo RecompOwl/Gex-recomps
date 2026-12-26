@@ -23,6 +23,14 @@ static inline int UTL_Cos(int angle)
     return UTL_Sin(angle + DEGREES(90));
 }
 
+static inline int UTL_Clamp(int value, int low, int high)
+{
+    if (value < low) {
+        return low;
+    }
+    return value > high ? high : value;
+}
+
 /* 1 / iZoom */
 static inline int ZOOM_GetInverse(void)
 {

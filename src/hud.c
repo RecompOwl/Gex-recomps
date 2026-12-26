@@ -2,6 +2,9 @@
 
 #define MAX_SCORE 9999999
 #define DIGIT_WIDTH GEX_POS(9)
+#define MAX_HUD_PAWS 8
+#define HUD_Y GEX_POS(32)
+#define HUD_BONUS_Y GEX_POS(210)
 
 /* 0x48168
    Type 214: remembers the object as pHudObject and puts it in front */
@@ -11,40 +14,31 @@ void GOB_InitHud(GXObject *obj, int bRemoved)
     pHudObject = obj;
 }
 
-/* Digits of a number from x on */
-static void HudDrawDigits(GXObject *obj, char *digits, int nDigits, int x)
+/* x, y: position on the screen */
+static void HudDrawPicture(GXObject *obj, int group, int index, int x, int y)
 {
+    obj->gob_currentFrameGroup = group;
+    obj->gob_currentFrameIndex = index;
+    obj->gob_xpos = iCameraX + x;
+    obj->gob_ypos = iCameraY + y;
+    GOB_DisplayObject(obj);
+}
+
+/* A number with zeros in front */
+static void HudDrawNumber(GXObject *obj, int number, int nDigits, int x, int y)
+{
+    char digits[20];
     int i;
 
+    sprintf(digits, "%0*d", nDigits, number);
     for (i = 0; i < nDigits; i++) {
-        obj->gob_xpos = iCameraX + x + i * DIGIT_WIDTH;
-        obj->gob_currentFrameIndex = digits[i] - '0';
-        GOB_DisplayObject(obj);
+        HudDrawPicture(obj, HUDA_DIGITS, digits[i] - '0', x + i * DIGIT_WIDTH, y);
     }
 }
 
-/* 0x4819C
-   Object type 214 draw: score, flies, lives, health paws, stored power-ups, current breath, clock and points
-   of a bonus level. Nothing at debug level 1 and higher */
-void GOB_DrawHud(GXObject *obj)
+/* A fly and how many he has. 100 flies = one life */
+static void HudDrawFlies(GXObject *obj)
 {
-    char text[20];
-    GXLoadObject *hudLoadData;
-    int spacing;
-    int i;
-
-    if (iDebugLevel != 0) {
-        return;
-    }
-    /* Score */
-    obj->gob_currentFrameGroup = HUDA_DIGITS;
-    obj->gob_ypos = iCameraY + GEX_POS(32);
-    if (iScore > MAX_SCORE) {
-        iScore = MAX_SCORE;
-    }
-    sprintf(text, "%07d", iScore);
-    HudDrawDigits(obj, text, 7, GEX_POS(28));
-    /* Fly picture and number of flies, 100 flies = one life */
     if (uTimer % 2 != 0) {
         iHudFlyFrame++;
     }
@@ -56,47 +50,27 @@ void GOB_DrawHud(GXObject *obj)
     obj->gob_yScale = FIXED(0.625);
     obj->gob_angle = 0;
     GOB_DisplayObjectScaleAndRotate(obj);
+    /* After the last picture GOB_DisplayObjectScaleAndRotate goes back to the first one */
     iHudFlyFrame = obj->gob_currentFrameIndex;
-    obj->gob_currentFrameGroup = HUDA_DIGITS;
-    obj->gob_ypos = iCameraY + GEX_POS(32);
     if (iFlies >= 100) {
         iFlies = 0;
         SND_PlaySound2D(SFX_EXTRA_LIFE, 256);
         nLives++;
     }
-    sprintf(text, "%02d", iFlies);
-    HudDrawDigits(obj, text, 2, GEX_POS(190));
-    /* Picture of Gex and lives */
-    obj->gob_currentFrameGroup = HUDA_GEX;
-    obj->gob_currentFrameIndex = 0;
-    obj->gob_xpos = iCameraX + GEX_POS(144);
-    obj->gob_ypos = iCameraY + GEX_POS(30);
-    GOB_DisplayObject(obj);
-    obj->gob_currentFrameGroup = HUDA_DIGITS;
-    obj->gob_ypos = iCameraY + GEX_POS(32);
-    if (nLives > MAX_LIVES) {
-        nLives = MAX_LIVES;
-    }
-    sprintf(text, "%02d", nLives);
-    HudDrawDigits(obj, text, 2, GEX_POS(144));
-    /* Paws from x 296 to the left, closer when there are more */
-    spacing = GEX_POS(17) - nPawContainers * GEX_POS(2);
-    for (i = 0; i < 3; i++) {
-        if (aiStoredPowerUp[i] >= 0) {
-            /* Meant to be 2 pixels, but the unit is 1/65536 pixel: no effect */
-            spacing -= 2;
-        }
-    }
+    HudDrawNumber(obj, iFlies, 2, GEX_POS(190), HUD_Y);
+}
+
+/* One paw for each health container, from the right to the left. Then obj is at the place for the next picture */
+static void HudDrawPaws(GXObject *obj, int spacing)
+{
+    int i;
+
+    nPawContainers = min(nPawContainers, MAX_HUD_PAWS);
+    iHealthPoints = min(iHealthPoints, MAX_HUD_PAWS);
     obj->gob_currentFrameGroup = HUDA_PAWS;
     obj->gob_currentFrameIndex = PAW_FULL;
-    obj->gob_ypos = iCameraY + GEX_POS(32);
     obj->gob_xpos = iCameraX + GEX_POS(296);
-    if (nPawContainers > 8) {
-        nPawContainers = 8;
-    }
-    if (iHealthPoints > 8) {
-        iHealthPoints = 8;
-    }
+    obj->gob_ypos = iCameraY + HUD_Y;
     for (i = 1; i <= nPawContainers; i++) {
         if (i > iHealthPoints) {
             obj->gob_currentFrameIndex = PAW_EMPTY;
@@ -104,13 +78,16 @@ void GOB_DrawHud(GXObject *obj)
         GOB_DisplayObject(obj);
         obj->gob_xpos -= spacing;
     }
-    /* Stored power-ups, each one turning */
-    hudLoadData = obj->gob_objectLoadData;
-    obj->gob_objectLoadData = pPlayerObjectLoadData;
-    obj->gob_currentFrameGroup = 0;
+}
+
+/* Stored power-ups to the left of the paws, each one turning */
+static void HudDrawStoredPowerUps(GXObject *obj, int spacing)
+{
+    int i;
+
     obj->gob_xScale = FIXED(1);
     obj->gob_yScale = FIXED(1);
-    for (i = 2; i >= 0; i--) {
+    for (i = COUNT_OF(aiStoredPowerUp) - 1; i >= 0; i--) {
         if (aiStoredPowerUp[i] >= 0) {
             aiStoredIconAngle[i] += FIXED(8);
             obj->gob_currentFrameIndex = aiStoredPowerUp[i];
@@ -119,56 +96,80 @@ void GOB_DrawHud(GXObject *obj)
             obj->gob_xpos -= spacing;
         }
     }
-    /* Current breath, blinking. The fourth one has another icon at half size */
+}
+
+/* The breath that Gex has now, blinking and turning. The fourth one has another icon at half size */
+static void HudDrawBreath(GXObject *obj)
+{
+    if (auBreathIconPixc[iBreathIconPixc] == 0) {
+        iBreathIconPixc = 0;
+    }
+    iBreathIconAngle += FIXED(8);
+    if (iBreathPowerUp == PU_FOURTH_BREATH) {
+        obj->gob_currentFrameIndex = 11;
+        obj->gob_xScale = FIXED(0.5);
+        obj->gob_yScale = FIXED(0.5);
+    }
+    else {
+        obj->gob_currentFrameIndex = iBreathPowerUp;
+        obj->gob_xScale = FIXED(1);
+        obj->gob_yScale = FIXED(1);
+    }
+    obj->gob_angle = GEX_ANGLE_WRAP(iBreathIconAngle);
+    obj->gob_pixc = auBreathIconPixc[iBreathIconPixc];
+    iBreathIconPixc++;
+    GOB_DisplayObjectScaleAndRotate(obj);
+    obj->gob_pixc = 0;
+}
+
+/* Bonus level: clock and points */
+static void HudDrawBonus(GXObject *obj)
+{
+    iBonusCountdownClock = UTL_Clamp(iBonusCountdownClock, 0, 99);
+    HudDrawNumber(obj, iBonusCountdownClock, 2, GEX_POS(280), HUD_BONUS_Y);
+    HudDrawPicture(obj, HUDA_GEX, 0, GEX_POS(20), HUD_BONUS_Y);
+    nBonusScore = UTL_Clamp(nBonusScore, 0, 999);
+    HudDrawNumber(obj, nBonusScore, 3, GEX_POS(30), HUD_BONUS_Y);
+}
+
+/* 0x4819C
+   Object type 214 draw: score, flies, lives, health paws, stored power-ups, current breath, clock and points
+   of a bonus level. Nothing at debug level 1 and higher */
+void GOB_DrawHud(GXObject *obj)
+{
+    GXLoadObject *hudLoadData;
+    int spacing;
+    int i;
+
+    if (iDebugLevel != 0) {
+        return;
+    }
+    iScore = min(iScore, MAX_SCORE);
+    HudDrawNumber(obj, iScore, 7, GEX_POS(28), HUD_Y);
+    HudDrawFlies(obj);
+    HudDrawPicture(obj, HUDA_GEX, 0, GEX_POS(144), GEX_POS(30));
+    nLives = min(nLives, MAX_LIVES);
+    HudDrawNumber(obj, nLives, 2, GEX_POS(144), HUD_Y);
+    /* More pictures are closer to each other */
+    spacing = GEX_POS(17) - nPawContainers * GEX_POS(2);
+    for (i = 0; i < COUNT_OF(aiStoredPowerUp); i++) {
+        if (aiStoredPowerUp[i] >= 0) {
+            /* BUG: meant to be 2 pixels, but the unit is 1/65536 pixel: no effect */
+            spacing -= 2;
+        }
+    }
+    HudDrawPaws(obj, spacing);
+    /* The icons of the power-ups are in the file of Gex */
+    hudLoadData = obj->gob_objectLoadData;
+    obj->gob_objectLoadData = pPlayerObjectLoadData;
+    obj->gob_currentFrameGroup = 0;
+    HudDrawStoredPowerUps(obj, spacing);
     if (iBreathPowerUp > PU_NONE) {
-        if (auBreathIconPixc[iBreathIconPixc] == 0) {
-            iBreathIconPixc = 0;
-        }
-        iBreathIconAngle += FIXED(8);
-        if (iBreathPowerUp == PU_FOURTH_BREATH) {
-            obj->gob_currentFrameIndex = 11;
-            obj->gob_xScale = FIXED(0.5);
-            obj->gob_yScale = FIXED(0.5);
-        }
-        else {
-            obj->gob_currentFrameIndex = iBreathPowerUp;
-            obj->gob_xScale = FIXED(1);
-            obj->gob_yScale = FIXED(1);
-        }
-        obj->gob_angle = GEX_ANGLE_WRAP(iBreathIconAngle);
-        obj->gob_pixc = auBreathIconPixc[iBreathIconPixc];
-        iBreathIconPixc++;
-        GOB_DisplayObjectScaleAndRotate(obj);
-        obj->gob_pixc = 0;
+        HudDrawBreath(obj);
     }
     obj->gob_objectLoadData = hudLoadData;
-    /* Bonus level: clock and points */
     if (iBonusState != 0) {
-        obj->gob_currentFrameGroup = HUDA_DIGITS;
-        obj->gob_ypos = iCameraY + GEX_POS(210);
-        if (iBonusCountdownClock < 0) {
-            iBonusCountdownClock = 0;
-        }
-        else if (iBonusCountdownClock > 99) {
-            iBonusCountdownClock = 99;
-        }
-        sprintf(text, "%02d", iBonusCountdownClock);
-        HudDrawDigits(obj, text, 2, GEX_POS(280));
-        obj->gob_currentFrameGroup = HUDA_GEX;
-        obj->gob_currentFrameIndex = 0;
-        obj->gob_xpos = iCameraX + GEX_POS(20);
-        obj->gob_ypos = iCameraY + GEX_POS(210);
-        GOB_DisplayObject(obj);
-        obj->gob_currentFrameGroup = HUDA_DIGITS;
-        obj->gob_ypos = iCameraY + GEX_POS(210);
-        if (nBonusScore < 0) {
-            nBonusScore = 0;
-        }
-        else if (nBonusScore > 999) {
-            nBonusScore = 999;
-        }
-        sprintf(text, "%03d", nBonusScore);
-        HudDrawDigits(obj, text, 3, GEX_POS(30));
+        HudDrawBonus(obj);
     }
 }
 

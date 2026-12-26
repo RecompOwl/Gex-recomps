@@ -248,6 +248,76 @@ static int ZOOM_GetShift(int camera, int screenSize, int start, int end, int til
     return FIXED_MUL(way, tileEnd - tileStart - screenSize) + tileStart - camera;
 }
 
+/* Keeps the camera inside the arena. In some parts of the fight it has to be at the left or right end */
+static void ZOOM_KeepInArena(int invZoom)
+{
+    int minX;
+    int maxX;
+    int minY;
+    int maxY;
+
+    minX = ZOOM_SCALE(GEX_POS(288), iZoomCentreX, invZoom);
+    maxX = ZOOM_SCALE(GEX_POS(1344), iZoomCentreX, invZoom) - GEX_POS(SCREEN_WIDTH);
+    minY = ZOOM_SCALE(GEX_POS(160), iZoomCentreY, invZoom);
+    maxY = ZOOM_SCALE(GEX_POS(640), iZoomCentreY, invZoom) - GEX_POS(SCREEN_HEIGHT);
+    if (iCameraX < minX || iZoomCamMode == RC_CAM_LEFT_END) {
+        iCameraX = minX;
+    }
+    if (iCameraX > maxX || iZoomCamMode == RC_CAM_RIGHT_END) {
+        iCameraX = maxX;
+    }
+    iCameraY = UTL_Clamp(iCameraY, minY, maxY);
+}
+
+/* The middle of the screen becomes the new centre of the zoom */
+static void ZOOM_MoveCentre(int invZoom)
+{
+    iZoomCentreX = ZOOM_UnscaleX(iCameraX + SCREEN_MIDDLE_X, invZoom);
+    iZoomCentreY = ZOOM_UnscaleY(iCameraY + SCREEN_MIDDLE_Y, invZoom);
+    iZoomCentreX = ZOOM_Smooth(aiZoomCentreXHistory, iZoomCentreX);
+    iZoomCentreY = ZOOM_Smooth(aiZoomCentreYHistory, iZoomCentreY);
+    iCameraX = iZoomCentreX - SCREEN_MIDDLE_X;
+    iCameraY = iZoomCentreY - SCREEN_MIDDLE_Y;
+}
+
+static bool ZOOM_IsOnScreen(int pos, int camera, int screenSize)
+{
+    return pos >= camera && pos < camera + screenSize;
+}
+
+/* The tiles are not zoomed: moves camera and objects so that the walls and the floor are where their tiles are */
+static void ZOOM_ShiftToTiles(int invZoom)
+{
+    int leftWallX;
+    int rightWallX;
+    int topY;
+    int floorY;
+
+    leftWallX = ZOOM_SCALE(GEX_POS(REZ_ARENA_LEFT), iZoomCentreX, invZoom);
+    rightWallX = ZOOM_SCALE(GEX_POS(REZ_ARENA_RIGHT), iZoomCentreX, invZoom);
+    if (ZOOM_IsOnScreen(leftWallX, iCameraX, GEX_POS(SCREEN_WIDTH))) {
+        iZoomShiftX = GEX_POS(REZ_TILES_LEFT) - leftWallX;
+    }
+    else if (ZOOM_IsOnScreen(rightWallX, iCameraX, GEX_POS(SCREEN_WIDTH))) {
+        iZoomShiftX = GEX_POS(REZ_TILES_RIGHT) - rightWallX;
+    }
+    else {
+        iZoomShiftX = ZOOM_GetShift(iCameraX, GEX_POS(SCREEN_WIDTH), leftWallX, rightWallX, GEX_POS(REZ_TILES_LEFT),
+                                    GEX_POS(REZ_TILES_RIGHT));
+    }
+    topY = ZOOM_SCALE(GEX_POS(REZ_ARENA_TOP), iZoomCentreY, invZoom);
+    floorY = ZOOM_SCALE(GEX_POS(REZ_ARENA_FLOOR), iZoomCentreY, invZoom);
+    if (ZOOM_IsOnScreen(floorY, iCameraY, GEX_POS(SCREEN_HEIGHT))) {
+        iZoomShiftY = GEX_POS(REZ_TILES_FLOOR) - floorY;
+    }
+    else {
+        iZoomShiftY = ZOOM_GetShift(iCameraY, GEX_POS(SCREEN_HEIGHT), topY, floorY, GEX_POS(REZ_TILES_TOP),
+                                    GEX_POS(REZ_TILES_FLOOR));
+    }
+    iCameraX = UTL_Clamp(iCameraX + iZoomShiftX, GEX_POS(256), GEX_POS(576));
+    iCameraY = UTL_Clamp(iCameraY + iZoomShiftY, GEX_POS(256), GEX_POS(384));
+}
+
 /* 0x4CD94
    Zoom camera: zoom so that up to three objects fit on the screen (between iZoomMin and iZoomMax, average of 16
    ticks), then puts the camera between them. a is the one that must stay visible */
@@ -262,14 +332,6 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
     int zoomY;
     int zoomAxis;
     int invZoom;
-    int minX;
-    int maxX;
-    int minY;
-    int maxY;
-    int leftWallX;
-    int rightWallX;
-    int topY;
-    int floorY;
 
     iZoom = FIXED(1);
     ZOOM_GetTargets(a, b, c, pos);
@@ -315,69 +377,10 @@ void ZOOM_FrameTargets(GXObject *a, GXObject *b, GXObject *c)
         ZOOM_CentreCameraY(pos[0].y, pos[1].y, pos[2].y, orderY);
     }
 
-    /* Keep the camera inside the arena; it is told to be at the left or right end in some parts of the fight */
     invZoom = ZOOM_GetInverse();
-    minX = ZOOM_SCALE(GEX_POS(288), iZoomCentreX, invZoom);
-    maxX = ZOOM_SCALE(GEX_POS(1344), iZoomCentreX, invZoom) - GEX_POS(SCREEN_WIDTH);
-    minY = ZOOM_SCALE(GEX_POS(160), iZoomCentreY, invZoom);
-    maxY = ZOOM_SCALE(GEX_POS(640), iZoomCentreY, invZoom) - GEX_POS(SCREEN_HEIGHT);
-    if (iCameraX < minX || iZoomCamMode == RC_CAM_LEFT_END) {
-        iCameraX = minX;
-    }
-    if (iCameraX > maxX || iZoomCamMode == RC_CAM_RIGHT_END) {
-        iCameraX = maxX;
-    }
-    if (iCameraY < minY) {
-        iCameraY = minY;
-    }
-    else if (iCameraY > maxY) {
-        iCameraY = maxY;
-    }
-
-    /* The new zoom centre is the middle of the screen */
-    iZoomCentreX = ZOOM_UnscaleX(iCameraX + SCREEN_MIDDLE_X, invZoom);
-    iZoomCentreY = ZOOM_UnscaleY(iCameraY + SCREEN_MIDDLE_Y, invZoom);
-    iZoomCentreX = ZOOM_Smooth(aiZoomCentreXHistory, iZoomCentreX);
-    iZoomCentreY = ZOOM_Smooth(aiZoomCentreYHistory, iZoomCentreY);
-    iCameraX = iZoomCentreX - SCREEN_MIDDLE_X;
-    iCameraY = iZoomCentreY - SCREEN_MIDDLE_Y;
-
-    /* Shift the objects onto the tiles */
-    leftWallX = ZOOM_SCALE(GEX_POS(REZ_ARENA_LEFT), iZoomCentreX, invZoom);
-    rightWallX = ZOOM_SCALE(GEX_POS(REZ_ARENA_RIGHT), iZoomCentreX, invZoom);
-    if (leftWallX >= iCameraX && leftWallX < iCameraX + GEX_POS(SCREEN_WIDTH)) {
-        iZoomShiftX = GEX_POS(REZ_TILES_LEFT) - leftWallX;
-    }
-    else if (rightWallX >= iCameraX && rightWallX < iCameraX + GEX_POS(SCREEN_WIDTH)) {
-        iZoomShiftX = GEX_POS(REZ_TILES_RIGHT) - rightWallX;
-    }
-    else {
-        iZoomShiftX = ZOOM_GetShift(iCameraX, GEX_POS(SCREEN_WIDTH), leftWallX, rightWallX, GEX_POS(REZ_TILES_LEFT),
-                                    GEX_POS(REZ_TILES_RIGHT));
-    }
-    topY = ZOOM_SCALE(GEX_POS(REZ_ARENA_TOP), iZoomCentreY, invZoom);
-    floorY = ZOOM_SCALE(GEX_POS(REZ_ARENA_FLOOR), iZoomCentreY, invZoom);
-    if (floorY >= iCameraY && floorY < iCameraY + GEX_POS(SCREEN_HEIGHT)) {
-        iZoomShiftY = GEX_POS(REZ_TILES_FLOOR) - floorY;
-    }
-    else {
-        iZoomShiftY = ZOOM_GetShift(iCameraY, GEX_POS(SCREEN_HEIGHT), topY, floorY, GEX_POS(REZ_TILES_TOP),
-                                    GEX_POS(REZ_TILES_FLOOR));
-    }
-    iCameraX += iZoomShiftX;
-    iCameraY += iZoomShiftY;
-    if (iCameraX < GEX_POS(256)) {
-        iCameraX = GEX_POS(256);
-    }
-    else if (iCameraX > GEX_POS(576)) {
-        iCameraX = GEX_POS(576);
-    }
-    if (iCameraY < GEX_POS(256)) {
-        iCameraY = GEX_POS(256);
-    }
-    else if (iCameraY > GEX_POS(384)) {
-        iCameraY = GEX_POS(384);
-    }
+    ZOOM_KeepInArena(invZoom);
+    ZOOM_MoveCentre(invZoom);
+    ZOOM_ShiftToTiles(invZoom);
     iZoomViewLeft = iCameraX;
     iZoomViewRight = iCameraX + GEX_POS(SCREEN_WIDTH);
     iZoomViewTop = iCameraY;
