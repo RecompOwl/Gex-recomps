@@ -1,4 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
+# The Visual C++ runtime is a part of the program, so that it starts on computers without it. For SDL2 and wxWidgets too
+if(NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 project(GexDecomp C)
 
 set(CMAKE_C_STANDARD 11)
