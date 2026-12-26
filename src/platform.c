@@ -361,7 +361,12 @@ static void PlatformPushFromContour(Platform *plat, GXObject *obj, GXObFrame *pl
 /* Box of an object in the last tick */
 static void PlatformGetOldBox(GXObject *obj, FrameInfo *fi)
 {
+    /* The first picture of an idle animation is in another file than the one before. The original uses a box that
+       was never set then, and it was chance which side of the platform he had hit */
     fi->fi_frame = GOB_GetOldFrame(obj);
+    if (fi->fi_frame == NULL) {
+        fi->fi_frame = GOB_GetFrame(obj);
+    }
     fi->fi_xpos = obj->gob_xold;
     fi->fi_ypos = obj->gob_yold;
     fi->fi_xflip = (obj->gob_oldFlags & OB_FLIPX) != 0;
