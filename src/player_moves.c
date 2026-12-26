@@ -466,16 +466,15 @@ void PlayerSideSwallow(GXPlayer *player)
         InitPlayerSideJump(player);
         return;
     }
-    if (PlayerRecordCrushSide(player) != 0) {
-        PlayerFollowClimbObject(player);
-        player->gob_work0++;
-        if (player->gob_work0 > 2) {
-            player->gob_work0 = 0;
-            player->gob_currentFrameIndex++;
-            if (player->gob_currentFrameIndex > 3) {
-                PlayerStartPowerUpAnim();
-                InitPlayerSideCrawl(player);
-            }
+    PlayerRecordCrushSide(player);
+    PlayerFollowClimbObject(player);
+    player->gob_work0++;
+    if (player->gob_work0 > 2) {
+        player->gob_work0 = 0;
+        player->gob_currentFrameIndex++;
+        if (player->gob_currentFrameIndex > 3) {
+            PlayerStartPowerUpAnim();
+            InitPlayerSideCrawl(player);
         }
     }
 }

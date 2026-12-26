@@ -1634,6 +1634,8 @@ uint auCrushSides[16] = {
     SIDE_TOP, SIDE_RIGHT | SIDE_TOP, SIDE_LEFT, SIDE_LEFT | SIDE_TOP, SIDE_TOP, SIDE_RIGHT | SIDE_TOP, SIDE_RIGHT,
     SIDE_RIGHT | SIDE_BOTTOM, SIDE_BOTTOM, SIDE_LEFT | SIDE_BOTTOM
 }; /* 0x794E8 */
+/* The 8 directions, clockwise from up. Index: angle in steps of 45 degrees */
+const Direction aDirections[8] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
 CrawlProbe aCrawlProbes[16] = {
     {0, GEX_POS(-24), TIL_WALL},
     {GEX_POS(24), GEX_POS(-24), TIL_WALL | TIL_CEIL_SOLID_TL},

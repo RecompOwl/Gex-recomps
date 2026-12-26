@@ -553,7 +553,7 @@ int PlayerFlagWallAhead(GXPlayer *player, M1Block *block);
 void PlayerFollowClimbObject(GXPlayer *player);
 void PlayerGrabClimbObject(GXObject *plat, CollideInfo *clid, int side);
 void PlayerTouchSolidTop(void);
-int PlayerRecordCrushSide(GXPlayer *player);
+void PlayerRecordCrushSide(GXPlayer *player);
 int PlayerCheckStillOnWall(GXPlayer *player);
 void PlayerStartPowerUpAnim(void);
 void PlayerClearActivePowerUps(GXPlayer *player);

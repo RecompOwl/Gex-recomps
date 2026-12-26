@@ -1634,22 +1634,19 @@ void InitPlayerFaceTurn(GXPlayer *player)
    tail FaceSpin; idle animation GXA_FACE_WIGGLE */
 void PlayerFaceStick(GXPlayer *player)
 {
+    const Direction *head;
     int speed;
-    int diagonalSpeed;
+    int sideX;
+    int sideY;
     int frameRate;
     int frameStep;
     int dx;
     int dy;
     int xOld;
     int yOld;
-    bool turn;
 
     PlayerFollowFacePlatform(player);
-    if (PlayerOnFaceWall(player) == 0) {
-        InitPlayerFaceCrawlToAir(player);
-        return;
-    }
-    if (abPadPressed.jump != 0 && abPadHeld.up == 0) {
+    if (PlayerOnFaceWall(player) == 0 || (abPadPressed.jump != 0 && abPadHeld.up == 0)) {
         InitPlayerFaceCrawlToAir(player);
         return;
     }
@@ -1661,117 +1658,53 @@ void PlayerFaceStick(GXPlayer *player)
         InitPlayerFaceSpin(player);
         return;
     }
+    if (player->gob_angle % GEX_ANGLE(90) != 0) {
+        InitPlayerFaceTurn(player);
+        return;
+    }
+    /* The buttons to the left and right of his head */
+    head = &aDirections[GEX_ANGLE_EIGHTH(player->gob_angle)];
+    sideX = 0;
+    sideY = 0;
+    if (head->x == 0) {
+        if (abPadHeld.left != 0) {
+            sideX = -1;
+        }
+        else if (abPadHeld.right != 0) {
+            sideX = 1;
+        }
+    }
+    else {
+        if (abPadHeld.up != 0) {
+            sideY = -1;
+        }
+        else if (abPadHeld.down != 0) {
+            sideY = 1;
+        }
+    }
     speed = abPadHeld.run == 0 ? GEX_POS(5) : GEX_POS(7);
-    diagonalSpeed = speed * 2 / 3;
     frameRate = abPadHeld.run == 0 ? FIXED(0.6875) : FIXED(0.8125);
-    /* Forward = facing, also diagonally; backward without turning; sideways alone turns */
     dx = 0;
     dy = 0;
     frameStep = 0;
-    turn = false;
-    switch (player->gob_angle) {
-    case 0:
-        /* Up */
-        if (abPadHeld.up != 0) {
-            frameStep = 1;
-            if (abPadHeld.left != 0) {
-                dx = -diagonalSpeed;
-                dy = -diagonalSpeed;
-            }
-            else if (abPadHeld.right != 0) {
-                dx = diagonalSpeed;
-                dy = -diagonalSpeed;
-            }
-            else {
-                dy = -speed;
-            }
+    if (PAD_IsHeldTowards(head->x, head->y)) {
+        /* Forward, also diagonally */
+        frameStep = 1;
+        if (sideX != 0 || sideY != 0) {
+            speed = speed * 2 / 3;
         }
-        else if (abPadHeld.left != 0 || abPadHeld.right != 0) {
-            turn = true;
-        }
-        else if (abPadHeld.down != 0) {
-            frameStep = -1;
-            dy = speed;
-        }
-        break;
-    case GEX_ANGLE(90):
-        /* Right */
-        if (abPadHeld.right != 0) {
-            frameStep = 1;
-            if (abPadHeld.up != 0) {
-                dx = diagonalSpeed;
-                dy = -diagonalSpeed;
-            }
-            else if (abPadHeld.down != 0) {
-                dx = diagonalSpeed;
-                dy = diagonalSpeed;
-            }
-            else {
-                dx = speed;
-            }
-        }
-        else if (abPadHeld.up != 0 || abPadHeld.down != 0) {
-            turn = true;
-        }
-        else if (abPadHeld.left != 0) {
-            frameStep = -1;
-            dx = -speed;
-        }
-        break;
-    case GEX_ANGLE(180):
-        /* Down */
-        if (abPadHeld.down != 0) {
-            frameStep = 1;
-            if (abPadHeld.left != 0) {
-                dx = -diagonalSpeed;
-                dy = diagonalSpeed;
-            }
-            else if (abPadHeld.right != 0) {
-                dx = diagonalSpeed;
-                dy = diagonalSpeed;
-            }
-            else {
-                dy = speed;
-            }
-        }
-        else if (abPadHeld.left != 0 || abPadHeld.right != 0) {
-            turn = true;
-        }
-        else if (abPadHeld.up != 0) {
-            frameStep = -1;
-            dy = -speed;
-        }
-        break;
-    case GEX_ANGLE(270):
-        /* Left */
-        if (abPadHeld.left != 0) {
-            frameStep = 1;
-            if (abPadHeld.up != 0) {
-                dx = -diagonalSpeed;
-                dy = -diagonalSpeed;
-            }
-            else if (abPadHeld.down != 0) {
-                dx = -diagonalSpeed;
-                dy = diagonalSpeed;
-            }
-            else {
-                dx = -speed;
-            }
-        }
-        else if (abPadHeld.up != 0 || abPadHeld.down != 0) {
-            turn = true;
-        }
-        else if (abPadHeld.right != 0) {
-            frameStep = -1;
-            dx = speed;
-        }
-        break;
-    default:
-        turn = true;
+        dx = (head->x + sideX) * speed;
+        dy = (head->y + sideY) * speed;
     }
-    if (turn) {
+    else if (sideX != 0 || sideY != 0) {
         InitPlayerFaceTurn(player);
         return;
+    }
+    else if (PAD_IsHeldTowards(-head->x, -head->y)) {
+        /* Backwards, without turning */
+        frameStep = -1;
+        dx = -head->x * speed;
+        dy = -head->y * speed;
     }
     if (dx == 0 && dy == 0) {
         /* Not moving: idle animation */

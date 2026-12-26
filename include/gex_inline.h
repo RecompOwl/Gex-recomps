@@ -162,6 +162,13 @@ static inline void PlayerSetOrientation(GXPlayer *player, uint orient)
     }
 }
 
+/* Is the control pad held in this direction? For a diagonal one of the two buttons is enough */
+static inline bool PAD_IsHeldTowards(int x, int y)
+{
+    return (x < 0 && abPadHeld.left != 0) || (x > 0 && abPadHeld.right != 0) || (y < 0 && abPadHeld.up != 0) ||
+           (y > 0 && abPadHeld.down != 0);
+}
+
 /* Height of the floor in the tile at this position, 0 = none */
 static inline int PlayerFloorHeightAt(int x, int y)
 {

@@ -336,6 +336,7 @@ extern int nBubbleDriftRange;
 extern int nBubbleDriftMin;
 extern IntPoint aFacingTileOffset[16]; /* 0x79464 */
 extern uint auCrushSides[16]; /* 0x794E8: [mirrored * 8 + angle / 0x20] */
+extern const Direction aDirections[8]; /* clockwise from up, index: angle in steps of 45 degrees */
 extern CrawlProbe aCrawlProbes[16]; /* 0x79528 */
 extern ProjectileAim aSideTongueAim[16]; /* 0x795E8: 16 entries: direction of a shot from a side wall, by orientation */
 extern ProjectileAim aSideTongue90Aim[16]; /* 0x796A8: 16 entries: same with the tongue pointing away from the wall */

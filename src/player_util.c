@@ -968,7 +968,7 @@ void PlayerTouchSolidTop(void)
 /* 0x2D438
    Tile callback while crawling: records the blocked side in gob_leftEdge, gob_rightEdge, gob_topEdge or
    gob_bottomEdge for the crush test */
-int PlayerRecordCrushSide(GXPlayer *player)
+void PlayerRecordCrushSide(GXPlayer *player)
 {
     uint sides;
 
@@ -985,7 +985,6 @@ int PlayerRecordCrushSide(GXPlayer *player)
     if ((sides & SIDE_BOTTOM) != 0) {
         player->gob_bottomEdge = player->gob_ypos;
     }
-    return 1;
 }
 
 /* On pClimbObject: 24 px of its side must be free above and below Gex */

@@ -50,6 +50,7 @@ typedef struct FrameInfo FrameInfo;
 typedef struct CollideInfo CollideInfo;
 typedef struct CollideObject CollideObject;
 typedef struct CrawlProbe CrawlProbe;
+typedef struct Direction Direction;
 typedef struct FONTType FONTType;
 typedef struct FaceNudge FaceNudge;
 typedef struct FontGlyph FontGlyph;
@@ -102,7 +103,6 @@ typedef struct SwirlFit SwirlFit;
 typedef struct TileData TileData;
 typedef struct TubeMove TubeMove;
 typedef struct XYPair XYPair;
-
 
 struct IntPoint {
     int x;
@@ -224,17 +224,17 @@ struct CollideObject {
     GXObject *clo_pgobThis;
 };
 
-/* Own command of a recording; returns the position after its data */
-
-
+/* One step to the right, down ... : x and y are -1, 0 or 1 */
+struct Direction {
+    int x;
+    int y;
+};
 
 struct CrawlProbe {
     int x;
     int y;
     E_TILE flags;
 };
-
-
 
 /* A letter: all in 16.16 pixels */
 struct FontGlyph {
@@ -1120,7 +1120,6 @@ struct ObjectIntroTracker {
 
 typedef void ObjectListFunc(GXObject *obj);
 
-
 struct OptionsGexAnim {
     int group;  /* frame group of the Gex graphics */
     int lastFrame;
@@ -1225,8 +1224,6 @@ struct RM_Screen {
     RM_SRow rms_Rows[SCREEN_TILES];
 };
 
-
-
 typedef int ScriptEventTest(GXObject *obj);
 
 typedef byte *ScriptFunc(byte *script, GXObject *obj);
@@ -1279,6 +1276,5 @@ struct XYPair {
     int xy_x;
     int xy_y;
 };
-
 
 #endif

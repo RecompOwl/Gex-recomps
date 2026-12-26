@@ -1087,7 +1087,9 @@ typedef enum PlayerState {
 #define LOOKS_LEFT ORIENT(270)
 #define LOOKS_RIGHT (ORIENT_FLIPPED | ORIENT(90))
 
-#define ORIENT_ANGLE(orient) (((orient) & 7) * GEX_ANGLE(45))
+/* Without the flip: index in aDirections */
+#define ORIENT_EIGHTH(orient) ((orient) & 7)
+#define ORIENT_ANGLE(orient) (ORIENT_EIGHTH(orient) * GEX_ANGLE(45))
 
 /* Sides in auCrushSides (where the wall is when Gex climbs) and aSideJump (which way he leaps) */
 #define SIDE_LEFT 0x1000

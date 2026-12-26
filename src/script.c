@@ -118,21 +118,10 @@ static void SCRIPT_SetFlagsOfDifference(int a, int b)
     bScriptOverflow = (a ^ b) < 0 && (a ^ result) < 0;
 }
 
-/* The jump target when the condition is true, else the command behind the offset */
-static byte *SCRIPT_Branch(byte *args, int condition)
-{
-    return condition ? JUMP_TARGET(args) : args + 2;
-}
-
-/* Jumps, calls and script functions do not count for MAX_COMMANDS_PER_TICK */
-static bool SCRIPT_CommandCounts(int command, const byte *args, const byte *next)
+/* Commands that jump when their condition is true */
+static bool SCRIPT_IsBranch(int command)
 {
     switch (command) {
-    case SOP_GOTO:
-    case SOP_CALL:
-    case SOP_RETURN:
-    case SOP_FUNC:
-        return false;
     case SOP_BEQ:
     case SOP_BNE:
     case SOP_BPL:
@@ -145,11 +134,126 @@ static bool SCRIPT_CommandCounts(int command, const byte *args, const byte *next
     case SOP_BLE:
     case SOP_BHI:
     case SOP_BLS:
-        /* Only when the condition was false */
-        return next == args + 2;
-    default:
         return true;
+    default:
+        return false;
     }
+}
+
+/* Is the condition of this branch command true? The scripts of the game do not use BCS, BCC, BLT, BHI and BLS */
+static bool SCRIPT_IsConditionTrue(int command)
+{
+    bool bLess;
+
+    bLess = bScriptNegative != bScriptOverflow;
+    switch (command) {
+    case SOP_BEQ:
+        return bScriptZero != 0;
+    case SOP_BNE:
+        return bScriptZero == 0;
+    case SOP_BPL:
+        return bScriptNegative == 0;
+    case SOP_BMI:
+        return bScriptNegative != 0;
+    case SOP_BCS:
+        return bScriptCarry != 0;
+    case SOP_BCC:
+        return bScriptCarry == 0;
+    /* Signed numbers */
+    case SOP_BGT:
+        return !bLess && bScriptZero == 0;
+    case SOP_BGE:
+        return !bLess;
+    case SOP_BLT:
+        return bLess;
+    case SOP_BLE:
+        return bLess || bScriptZero != 0;
+    /* Unsigned numbers */
+    case SOP_BHI:
+        return bScriptCarry != 0 && bScriptZero == 0;
+    case SOP_BLS:
+        return bScriptCarry == 0 || bScriptZero != 0;
+    default:
+        return false;
+    }
+}
+
+/* Jumps, calls and script functions do not count for MAX_COMMANDS_PER_TICK */
+static bool SCRIPT_CommandCounts(int command, bool bJumped)
+{
+    switch (command) {
+    case SOP_GOTO:
+    case SOP_CALL:
+    case SOP_RETURN:
+    case SOP_FUNC:
+        return false;
+    default:
+        return !bJumped;
+    }
+}
+
+/* Commands that work on the accumulator with a number from the script */
+static void SCRIPT_Calculate(int command, int operand)
+{
+    int oldAcc;
+
+    oldAcc = iScriptAcc;
+    switch (command) {
+    case SOP_LD_IMM:
+        /* Leaves the flags alone */
+        iScriptAcc = operand;
+        return;
+    case SOP_CMP:
+        SCRIPT_SetFlagsOfDifference(oldAcc, operand);
+        return;
+    case SOP_SUB:
+        SCRIPT_SetFlagsOfDifference(oldAcc, operand);
+        iScriptAcc = WRAP_SUB(oldAcc, operand);
+        return;
+    case SOP_RSUB:
+        /* The other way round */
+        SCRIPT_SetFlagsOfDifference(operand, oldAcc);
+        iScriptAcc = WRAP_SUB(operand, oldAcc);
+        return;
+    case SOP_ADD:
+        iScriptAcc = WRAP_ADD(oldAcc, operand);
+        SCRIPT_SetFlags(iScriptAcc);
+        bScriptCarry = (uint)iScriptAcc < (uint)operand;
+        /* Both numbers have the same sign, the result does not */
+        bScriptOverflow = (oldAcc ^ operand) >= 0 && (oldAcc ^ iScriptAcc) < 0;
+        return;
+    case SOP_MUL:
+        iScriptAcc = WRAP_MUL(oldAcc, operand);
+        break;
+    case SOP_AND:
+        iScriptAcc = oldAcc & operand;
+        break;
+    case SOP_OR:
+        iScriptAcc = oldAcc | operand;
+        break;
+    case SOP_XOR:
+        iScriptAcc = oldAcc ^ operand;
+        break;
+    }
+    SCRIPT_SetFlags(iScriptAcc);
+}
+
+/* New object at the position of its creator. field 0 = same graphics as the creator, else the field that holds the graphics
+   number. NULL when there are too many objects */
+static GXObject *SCRIPT_CreateObject(GXObject *creator, E_OBJTYPE type, int field)
+{
+    GXObject *obj;
+
+    if (field == 0) {
+        obj = GOB_AddObject(type, creator->gob_xpos, creator->gob_ypos, creator->gob_objectLoadData);
+    }
+    else {
+        obj = GOB_AddObjectByIndex(type, creator->gob_xpos, creator->gob_ypos, (ushort)GOB_GetField(creator, field));
+    }
+    if (obj != NULL) {
+        GOB_PutObjectInfrontOfObject(obj, creator);
+    }
+    return obj;
 }
 
 /* 0x0B834
@@ -167,11 +271,10 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
     byte *args;
     byte *next;
     int command;
-    int oldAcc;
-    int operand;
     int n;
     int nCommands;
     int nJumps;
+    bool bJumped;
     bool bContinue;
 
     /* Still waiting */
@@ -199,13 +302,11 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             continue;
         }
         next = args;
-        oldAcc = iScriptAcc;
         command = script[0] & ~SOP_COMMAND;
+        bJumped = false;
         switch (command) {
         case SOP_END:
-            /* The script stops */
             next = NULL;
-            bContinue = false;
             break;
         case SOP_WAIT:
             /* n: go on after n more ticks */
@@ -235,7 +336,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
                behind the stack */
             if (ctx->gas_stackDepth >= (int)COUNT_OF(ctx->gas_stack) - 1) {
                 next = NULL;
-                bContinue = false;
                 break;
             }
             ctx->gas_stackDepth++;
@@ -245,7 +345,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
         case SOP_RETURN:
             if (ctx->gas_stackDepth <= 0) {
                 next = NULL;
-                bContinue = false;
                 break;
             }
             next = ctx->gas_stack[ctx->gas_stackDepth];
@@ -253,7 +352,9 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_POP:
             /* Forget one return address. Unused */
-            ctx->gas_stackDepth--;
+            if (ctx->gas_stackDepth > 0) {
+                ctx->gas_stackDepth--;
+            }
             break;
         case SOP_FUNC:
             /* number: call a script function (E_SFUNC); its result becomes the accumulator */
@@ -262,7 +363,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             if (n >= (int)COUNT_OF(apfnScriptFuncs)) {
                 SCRIPT_Error("FUNC");
                 next = NULL;
-                bContinue = false;
                 break;
             }
             next = apfnScriptFuncs[n](args + 2, obj);
@@ -273,7 +373,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* Removed command. The original stops the program here */
             SCRIPT_Error("SPAWN");
             next = NULL;
-            bContinue = false;
             break;
         case SOP_SETPOS:
         case SOP_SETPOS_B:
@@ -283,19 +382,11 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             next = args + 4;
             break;
         case SOP_CREATE:
-            /* type, field: new object at this position. Field 0 = same graphics, else the field that holds the
-               graphics number. From here on the commands work on the new object, until CREATE_DONE. Z = creation
-               failed (then they work on this object!) */
+            /* type, field: from here on the commands work on the new object, until CREATE_DONE. Z = creation failed (then
+               they work on this object!) */
             pScriptCreator = obj;
-            if (args[2] == 0) {
-                newObj = GOB_AddObject(UTL_ReadU16(args), obj->gob_xpos, obj->gob_ypos, obj->gob_objectLoadData);
-            }
-            else {
-                newObj = GOB_AddObjectByIndex(UTL_ReadU16(args), obj->gob_xpos, obj->gob_ypos,
-                                              (ushort)GOB_GetField(obj, args[2]));
-            }
+            newObj = SCRIPT_CreateObject(obj, UTL_ReadU16(args), args[2]);
             if (newObj != NULL) {
-                GOB_PutObjectInfrontOfObject(newObj, obj);
                 obj = newObj;
             }
             SCRIPT_SetFlags(SCRIPT_NumberOfObject(newObj));
@@ -330,61 +421,16 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             next = args + 1;
             break;
         case SOP_LD_IMM:
-            /* value. Leaves the flags alone */
-            iScriptAcc = ARG_INT(args);
-            next = args + 4;
-            break;
         case SOP_AND:
-            /* value */
-            iScriptAcc &= ARG_INT(args);
-            SCRIPT_SetFlags(iScriptAcc);
-            next = args + 4;
-            break;
         case SOP_OR:
-            /* value */
-            iScriptAcc |= ARG_INT(args);
-            SCRIPT_SetFlags(iScriptAcc);
-            next = args + 4;
-            break;
         case SOP_XOR:
-            /* value */
-            iScriptAcc ^= ARG_INT(args);
-            SCRIPT_SetFlags(iScriptAcc);
-            next = args + 4;
-            break;
         case SOP_ADD:
-            /* value */
-            operand = ARG_INT(args);
-            iScriptAcc = WRAP_ADD(iScriptAcc, operand);
-            SCRIPT_SetFlags(iScriptAcc);
-            bScriptCarry = (uint)iScriptAcc < (uint)operand;
-            /* Both numbers have the same sign, the result does not */
-            bScriptOverflow = (oldAcc ^ operand) >= 0 && (oldAcc ^ iScriptAcc) < 0;
-            next = args + 4;
-            break;
         case SOP_SUB:
-            /* value */
-            operand = ARG_INT(args);
-            SCRIPT_SetFlagsOfDifference(iScriptAcc, operand);
-            iScriptAcc = WRAP_SUB(iScriptAcc, operand);
-            next = args + 4;
-            break;
         case SOP_RSUB:
-            /* value: acc = value - acc */
-            operand = ARG_INT(args);
-            SCRIPT_SetFlagsOfDifference(operand, iScriptAcc);
-            iScriptAcc = WRAP_SUB(operand, iScriptAcc);
-            next = args + 4;
-            break;
         case SOP_MUL:
-            /* value */
-            iScriptAcc = WRAP_MUL(iScriptAcc, ARG_INT(args));
-            SCRIPT_SetFlags(iScriptAcc);
-            next = args + 4;
-            break;
         case SOP_CMP:
-            /* value: flags of acc - value */
-            SCRIPT_SetFlagsOfDifference(iScriptAcc, ARG_INT(args));
+            /* value */
+            SCRIPT_Calculate(command, ARG_INT(args));
             next = args + 4;
             break;
         case SOP_CMP_TEMP:
@@ -395,48 +441,6 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* mask: Z = none of these gob_flags is set */
             SCRIPT_SetFlags(obj->gob_flags & UTL_ReadU32(args));
             next = args + 4;
-            break;
-        case SOP_BEQ:
-            next = SCRIPT_Branch(args, bScriptZero != 0);
-            break;
-        case SOP_BNE:
-            next = SCRIPT_Branch(args, bScriptZero == 0);
-            break;
-        case SOP_BPL:
-            next = SCRIPT_Branch(args, bScriptNegative == 0);
-            break;
-        case SOP_BMI:
-            next = SCRIPT_Branch(args, bScriptNegative != 0);
-            break;
-        case SOP_BCS:
-            /* Unused */
-            next = SCRIPT_Branch(args, bScriptCarry != 0);
-            break;
-        case SOP_BCC:
-            /* Unused */
-            next = SCRIPT_Branch(args, bScriptCarry == 0);
-            break;
-        case SOP_BGT:
-            /* This and the next three: signed */
-            next = SCRIPT_Branch(args, bScriptZero == 0 && bScriptNegative == bScriptOverflow);
-            break;
-        case SOP_BGE:
-            next = SCRIPT_Branch(args, bScriptNegative == bScriptOverflow);
-            break;
-        case SOP_BLT:
-            /* Unused */
-            next = SCRIPT_Branch(args, bScriptNegative != bScriptOverflow);
-            break;
-        case SOP_BLE:
-            next = SCRIPT_Branch(args, bScriptZero != 0 || bScriptNegative != bScriptOverflow);
-            break;
-        case SOP_BHI:
-            /* Unused */
-            next = SCRIPT_Branch(args, bScriptZero == 0 && bScriptCarry != 0);
-            break;
-        case SOP_BLS:
-            /* Unused */
-            next = SCRIPT_Branch(args, bScriptZero != 0 || bScriptCarry == 0);
             break;
         case SOP_ST_GLOBAL:
             /* n */
@@ -466,8 +470,9 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             break;
         case SOP_SWAP:
             /* acc and temp. Unused */
+            n = iScriptAcc;
             iScriptAcc = iScriptTemp;
-            iScriptTemp = oldAcc;
+            iScriptTemp = n;
             break;
         case SOP_MESSAGE:
             /* length, text: debug output only */
@@ -501,10 +506,21 @@ byte *SCRIPT_Interpret(GXObject *obj, GXAniScript *ctx, byte *script)
             /* Back to the creating object */
             obj = pScriptCreator;
             break;
+        default:
+            if (SCRIPT_IsBranch(command)) {
+                /* offset */
+                bJumped = SCRIPT_IsConditionTrue(command);
+                next = bJumped ? JUMP_TARGET(args) : args + 2;
+            }
+            break;
         }
         script = next;
+        if (script == NULL) {
+            /* The script ends */
+            bContinue = false;
+        }
         nJumps++;
-        if (SCRIPT_CommandCounts(command, args, next)) {
+        if (SCRIPT_CommandCounts(command, bJumped)) {
             nCommands++;
         }
         if (nCommands == MAX_COMMANDS_PER_TICK || nJumps == MAX_JUMPS_PER_TICK) {
