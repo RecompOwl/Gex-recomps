@@ -117,6 +117,8 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     const char *pads;
 
     bTrace = 1;
+    /* The options screen with the letters of the original, for the comparison with it */
+    oSettings.set_eButtonLayout = LAYOUT_3DO;
     uTraceInputSeed = (uint)seed;
     nTraceTicks = nTicks;
     pTraceFile = fopen(fileName, "w");

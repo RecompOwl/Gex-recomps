@@ -117,7 +117,8 @@ bool PAD_CanBindKey(int scancode);
 void PAD_BindKey(int binding, int scancode);
 void PAD_BindButton(int binding, int button);
 int PAD_GetHeldButton(void);
-const char *PAD_GetButtonName(int button, bool bPlayStation);
+const char *PAD_GetButtonName(int button);
+const char *PAD_GetBindingLabel(int binding);
 void PAD_PressStart(void);
 
 /* options_window.cpp: the window with the options, the menu bar on Windows. options_none.c without wxWidgets */
@@ -163,6 +164,9 @@ void VID_PlayVideo(const char *name);
 /* 1: a comparison with the reference program is running (trace.c) */
 extern int bTrace;
 
+/* set_eButtonLayout: the controller whose names the buttons have in the options */
+enum E_BUTTONLAYOUT { LAYOUT_3DO, LAYOUT_PLAYSTATION, LAYOUT_XBOX, NUM_BUTTON_LAYOUTS };
+
 /* Settings (settings.c) */
 #define GAME_PATH_SIZE 1024
 typedef struct Settings {
@@ -180,12 +184,13 @@ typedef struct Settings {
     int set_nVoiceVolume;
     int set_nMusicVolume;
     int set_bGamepad;
+    int set_eButtonLayout;
     int set_aKeys[NUM_BINDINGS]; /* SDL_Scancode */
     int set_aPadButtons[NUM_BINDINGS]; /* SDL_GameControllerButton */
 } Settings;
 
 extern Settings oSettings;
-extern const char *const apszBindingLabels[NUM_BINDINGS];
+extern const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS];
 
 /* The disc: a file. The PC version: the folder with the installed game */
 #define GAME_IS_FOLDER 0

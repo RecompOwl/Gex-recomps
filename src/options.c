@@ -6,11 +6,12 @@ typedef struct ButtonItem {
     char obi_button; /* name of the button on the pad */
     int obi_itemId; /* E_OPTIONSITEM, -1 = this button does nothing */
     int obi_padIndex;
+    int obi_binding; /* E_BINDING */
 } ButtonItem;
 
 static ButtonItem aButtonItems[NUM_ASSIGNABLE_BUTTONS] = {
-    {'A', OPTI_TONGUE, PADI_TONGUE}, {'B', OPTI_TAIL, PADI_TAIL}, {'C', OPTI_JUMP, PADI_JUMP},
-    {'L', OPTI_RUN, PADI_RUN},       {'R', -1, PADI_RIGHT_SHIFT},
+    {'A', OPTI_TONGUE, PADI_TONGUE, BIND_A}, {'B', OPTI_TAIL, PADI_TAIL, BIND_B}, {'C', OPTI_JUMP, PADI_JUMP, BIND_C},
+    {'L', OPTI_RUN, PADI_RUN, BIND_L},       {'R', -1, PADI_RIGHT_SHIFT, BIND_R},
 }; /* 0x7C5B8 */
 
 /* 0x5A81C
@@ -43,6 +44,22 @@ void MenuItemInitButton(MenuItem *item)
         }
     }
     MNU_ResetPadMap();
+}
+
+/* The button behind an action: that of the 3DO pad, in the other layouts the one of the gamepad that belongs to it */
+const char *OptionsGetButtonText(const MenuItem *item)
+{
+    int i;
+
+    if (oSettings.set_eButtonLayout == LAYOUT_3DO || item->mi_text == NULL || item->mi_text[0] == '\0') {
+        return item->mi_text;
+    }
+    for (i = 0; i < COUNT_OF(aButtonItems); i++) {
+        if (aButtonItems[i].obi_itemId == item->mi_id) {
+            return PAD_GetButtonName(oSettings.set_aPadButtons[aButtonItems[i].obi_binding]);
+        }
+    }
+    return item->mi_text;
 }
 
 /* 0x59EC8

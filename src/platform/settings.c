@@ -25,6 +25,7 @@ Settings oSettings = {
     .set_nVoiceVolume = DEFAULT_VOICE_VOLUME,
     .set_nMusicVolume = DEFAULT_MUSIC_VOLUME,
     .set_bGamepad = 1,
+    .set_eButtonLayout = LAYOUT_XBOX,
     .set_aKeys = {[BIND_UP] = SDL_SCANCODE_UP,
                   [BIND_DOWN] = SDL_SCANCODE_DOWN,
                   [BIND_LEFT] = SDL_SCANCODE_LEFT,
@@ -110,10 +111,22 @@ void SYS_UserFilesChanged(void)
 #endif
 }
 
+static const char *const apszLayoutSettings[NUM_BUTTON_LAYOUTS] = {"3do", "playstation", "xbox"};
+
 /* For the options window */
-const char *const apszBindingLabels[NUM_BINDINGS] = {"Up",         "Down",          "Left",           "Right",
-                                                     "Tongue (A)", "Tail whip (B)", "Jump (C)",       "Back (X)",
-                                                     "Pause (P)",  "Run (L)",       "Cheat codes (R)"};
+const char *const apszButtonLayouts[NUM_BUTTON_LAYOUTS] = {"3DO", "PlayStation", "Xbox"};
+
+/* What a key or button does. The layout of the 3DO also shows the button of its pad */
+const char *PAD_GetBindingLabel(int binding)
+{
+    static const char *const apszLabels[NUM_BINDINGS] = {"Up",   "Down", "Left",  "Right", "Tongue",     "Tail whip",
+                                                         "Jump", "Back", "Pause", "Run",   "Cheat codes"};
+    static const char *const apsz3doLabels[NUM_BINDINGS] = {"Up",         "Down",          "Left",           "Right",
+                                                            "Tongue (A)", "Tail whip (B)", "Jump (C)",       "Back (X)",
+                                                            "Pause (P)",  "Run (L)",       "Cheat codes (R)"};
+
+    return oSettings.set_eButtonLayout == LAYOUT_3DO ? apsz3doLabels[binding] : apszLabels[binding];
+}
 
 /* Path of the game in the settings */
 char *SYS_GetGamePath(void)
@@ -138,6 +151,7 @@ void SYS_ResetSettings(int page)
         break;
     case PAGE_CONTROLLER:
         oSettings.set_bGamepad = oDefaultSettings.set_bGamepad;
+        oSettings.set_eButtonLayout = oDefaultSettings.set_eButtonLayout;
         memcpy(oSettings.set_aPadButtons, oDefaultSettings.set_aPadButtons, sizeof(oSettings.set_aPadButtons));
         break;
     case PAGE_KEYBOARD:
@@ -175,6 +189,12 @@ static void SYS_ApplySetting(const char *name, const char *value)
         if (strcmp(name, setting->nse_name) == 0) {
             number = atoi(value);
             *setting->nse_value = min(max(number, setting->nse_min), setting->nse_max);
+            return;
+        }
+    }
+    for (i = 0; i < NUM_BUTTON_LAYOUTS; i++) {
+        if (strcmp(name, "button_layout") == 0 && strcmp(value, apszLayoutSettings[i]) == 0) {
+            oSettings.set_eButtonLayout = (int)i;
             return;
         }
     }
@@ -249,6 +269,7 @@ void SYS_SaveSettings(void)
     for (i = 0; i < COUNT_OF(aNumberSettings); i++) {
         fprintf(file, "%s = %d\n", aNumberSettings[i].nse_name, *aNumberSettings[i].nse_value);
     }
+    fprintf(file, "button_layout = %s\n", apszLayoutSettings[oSettings.set_eButtonLayout]);
     for (i = 0; i < NUM_BINDINGS; i++) {
         fprintf(file, "key_%s = %s\n", apszBindingNames[i], SDL_GetScancodeName((SDL_Scancode)oSettings.set_aKeys[i]));
     }

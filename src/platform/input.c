@@ -132,31 +132,47 @@ typedef struct ButtonName {
 } ButtonName;
 
 static const ButtonName aButtonNames[] = {
-    {SDL_CONTROLLER_BUTTON_A, "A", "Cross"},
-    {SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
-    {SDL_CONTROLLER_BUTTON_X, "X", "Square"},
-    {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
-    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1"},
-    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "Left stick", "L3"},
-    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "Right stick", "R3"},
-    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},
-    {SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
+    {SDL_CONTROLLER_BUTTON_A, "A", "Cross"},          {SDL_CONTROLLER_BUTTON_B, "B", "Circle"},
+    {SDL_CONTROLLER_BUTTON_X, "X", "Square"},         {SDL_CONTROLLER_BUTTON_Y, "Y", "Triangle"},
+    {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "L1"}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "R1"},
+    {SDL_CONTROLLER_BUTTON_LEFTSTICK, "LS", "L3"},    {SDL_CONTROLLER_BUTTON_RIGHTSTICK, "RS", "R3"},
+    {SDL_CONTROLLER_BUTTON_BACK, "Back", "Share"},    {SDL_CONTROLLER_BUTTON_START, "Start", "Options"},
 };
 
-/* The name of a button on the controller of the Xbox or the PlayStation. Other buttons have the name that SDL gives them */
-const char *PAD_GetButtonName(int button, bool bPlayStation)
+static const ButtonName *PAD_FindButtonName(int button)
 {
-    const char *name;
     int i;
 
     for (i = 0; i < COUNT_OF(aButtonNames); i++) {
         if (aButtonNames[i].bna_button == button) {
-            return bPlayStation ? aButtonNames[i].bna_playStation : aButtonNames[i].bna_xbox;
+            return &aButtonNames[i];
         }
     }
-    name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
-    return name != NULL ? name : "?";
+    return NULL;
+}
+
+/* The name of a button in the chosen layout. No gamepad has the names of the 3DO pad, that layout shows both: "A / Cross" */
+const char *PAD_GetButtonName(int button)
+{
+    static char szBothNames[32];
+    const ButtonName *entry;
+    const char *name;
+
+    entry = PAD_FindButtonName(button);
+    if (entry == NULL) {
+        /* The name that SDL gives it */
+        name = SDL_GameControllerGetStringForButton((SDL_GameControllerButton)button);
+        return name != NULL ? name : "?";
+    }
+    switch (oSettings.set_eButtonLayout) {
+    case LAYOUT_PLAYSTATION:
+        return entry->bna_playStation;
+    case LAYOUT_XBOX:
+        return entry->bna_xbox;
+    default:
+        snprintf(szBothNames, sizeof(szBothNames), "%s / %s", entry->bna_xbox, entry->bna_playStation);
+        return szBothNames;
+    }
 }
 
 /* "Pause" of the menu bar: Start is pressed for one tick */

@@ -71,9 +71,10 @@ The game remembers the path. It also finds a file named `gex.iso` or `gex.bin` n
 | F5 / F6 | | | | Small / large window |
 | Esc | | | | Quit |
 
-Keys, buttons, volumes, window size and integer scaling can be changed in the options (F1, on Windows
-also in the menu bar). They are saved in `gex3do.ini` in your user folder (`%APPDATA%\GexDecomp` on Windows,
-`~/.local/share/GexDecomp` on Linux), next to the saved games. If the game does not find your disc image, it asks for it.
+Keys, buttons, volumes, window size and integer scaling can be changed in the options (F1, on Windows also in the menu bar).
+There you can also choose whether the buttons have the names of an Xbox (default), PlayStation or 3DO controller. The settings
+are saved in `gex3do.ini` in your user folder (`%APPDATA%\GexDecomp` on Windows, `~/.local/share/GexDecomp` on Linux), next to
+the saved games. If the game does not find your disc image, it asks for it.
 
 The developers' debug functions are still in the game. Most of them need a second gamepad; without one, hold Tab to use the
 keyboard as the second pad. [`src/developer.c`](src/developer.c) lists them.

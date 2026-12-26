@@ -115,7 +115,7 @@ void MNU_AdvanceTextColor(int amount)
 /* 0x582E8
    Draws a string with an object whose frames are glyphs (frame = char - ' '), with the scale of MIF_SCALE_MASK. fontId:
    FONT_*. wavePhase -1 = no wave */
-void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, char *text,
+void TXT_DrawObjectFontString(int x, int y, int fontId, int itemId, E_OBJTYPE type, int wavePhase, const char *text,
                               MenuItem *obj)
 {
     int charWidth;
@@ -308,7 +308,7 @@ void MenuItemDoit(GXObject *obj)
    Type 123 draw: one line of a menu with its value */
 void MNU_DrawTextObject(MenuItem *obj)
 {
-    char *text;
+    const char *text;
     int fontId;
     int savedFrame;
     int phaseStep;
@@ -342,6 +342,9 @@ void MNU_DrawTextObject(MenuItem *obj)
         case MIK_LARGE_TEXT:
             text = obj->mi_text;
             fontId = FONT_LARGE;
+            break;
+        case MIK_BUTTON:
+            text = OptionsGetButtonText(obj);
             break;
         default:
             text = obj->mi_text;
