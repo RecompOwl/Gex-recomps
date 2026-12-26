@@ -135,7 +135,6 @@ void VID_Close(void)
     pWindow = NULL;
 }
 
-/* Fullscreen shows all 240 lines, the window leaves out 8 lines at the top and at the bottom, as in the original */
 void VID_SetFullscreen(bool bFullscreen)
 {
     if (pWindow == NULL) {
