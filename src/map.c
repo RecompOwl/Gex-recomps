@@ -603,7 +603,7 @@ static void RemoteBarDrawLaser(RemoteBar *bar)
     bar->gob_currentFrameIndex = 0;
     bar->gob_xpos = tvX;
     bar->gob_ypos = tvY;
-    bar->gob_angle = FIXED(UTL_ReallyRandom32() % 256);
+    bar->gob_angle = FIXED(UTL_ReallyRandom32() & 255);
     GOB_DisplayObjectScaleAndRotate((GXObject *)bar);
     bar->gob_angle = 0;
     bar->gob_pixc = 0;

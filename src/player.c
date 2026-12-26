@@ -714,7 +714,7 @@ static void PlayerDrawWithEffects(GXObject *playerObj)
         playerObj->gob_flashTime--;
     }
     /* Blinking after a hit */
-    playerObj->gob_pixc = auFlashPixc[playerObj->gob_flashTime % 4];
+    playerObj->gob_pixc = auFlashPixc[(uint)playerObj->gob_flashTime % 4];
     if (bDrawFaceShadow != 0) {
         PlayerDrawFaceShadow(playerObj);
     }
