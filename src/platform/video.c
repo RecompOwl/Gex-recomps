@@ -181,7 +181,7 @@ void VID_SavePicture(const uint *pixels, int width, int height)
         if (!SYS_GetUserPath(name, path, sizeof(path))) {
             return;
         }
-        file = fopen(path, "rb");
+        file = SYS_OpenPath(path, "rb");
         if (file != NULL) {
             fclose(file);
         }

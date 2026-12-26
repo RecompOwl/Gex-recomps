@@ -43,6 +43,7 @@ if(EMSCRIPTEN)
     if(GEX_NODE)
         target_link_options(gex PRIVATE -sNODERAWFS -sEXIT_RUNTIME -sENVIRONMENT=node)
     else()
+        target_compile_definitions(gex PRIVATE GEX_WEB_PAGE)
         set_target_properties(gex PROPERTIES SUFFIX .html LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
         target_link_options(gex PRIVATE --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html -lidbfs.js -sENVIRONMENT=web
             -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain -sFORCE_FILESYSTEM)

@@ -2,6 +2,12 @@
 #include "gex.h"
 
 #include <SDL_stdinc.h>
+#ifdef _WIN32
+#include <wchar.h>
+#endif
+#ifdef GEX_WEB_PAGE
+#include <emscripten.h>
+#endif
 
 #define MAX_PATH_LENGTH 2048
 
@@ -32,10 +38,47 @@ static char szGamePath[MAX_PATH_LENGTH];
 static FILE *pDiscImage; /* NULL = the game is in a folder */
 static bool bRawSectors;
 
+#ifdef GEX_WEB_PAGE
+/* The image on the page is too large to load it as a whole */
+EM_ASYNC_JS(uint, WEB_ReadImage, (uint pos, void *buffer, uint size), {
+    const data = await Module.discImage.slice(pos, pos + size).arrayBuffer();
+    HEAPU8.set(new Uint8Array(data), buffer);
+    return data.byteLength;
+});
+#endif
+
+/* fopen for names in UTF-8, on Windows too */
+FILE *SYS_OpenPath(const char *path, const char *mode)
+{
+#ifdef _WIN32
+    wchar_t *widePath;
+    wchar_t *wideMode;
+    FILE *file;
+
+    widePath = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", path, strlen(path) + 1);
+    wideMode = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", mode, strlen(mode) + 1);
+    file = widePath != NULL && wideMode != NULL ? _wfopen(widePath, wideMode) : NULL;
+    SDL_free(widePath);
+    SDL_free(wideMode);
+    return file;
+#else
+    return fopen(path, mode);
+#endif
+}
+
 static bool SYS_ReadAt(FILE *file, uint pos, void *buffer, uint size)
 {
     /* The image has more than 256 MB, but less than 2 GB: enough for a long with 32 bits */
     return fseek(file, (long)pos, SEEK_SET) == 0 && fread(buffer, 1, size, file) == size;
+}
+
+static bool DISC_ReadImage(uint pos, void *buffer, uint size)
+{
+#ifdef GEX_WEB_PAGE
+    return WEB_ReadImage(pos, buffer, size) == size;
+#else
+    return SYS_ReadAt(pDiscImage, pos, buffer, size);
+#endif
 }
 
 /* Reads from the image, pos without the raw parts of the sectors */
@@ -47,14 +90,14 @@ static bool DISC_Read(uint pos, void *buffer, uint size)
     uint n;
 
     if (!bRawSectors) {
-        return SYS_ReadAt(pDiscImage, pos, buffer, size);
+        return DISC_ReadImage(pos, buffer, size);
     }
     dest = buffer;
     while (size > 0) {
         sector = pos / DISC_BLOCK_SIZE;
         offset = pos % DISC_BLOCK_SIZE;
         n = min(size, DISC_BLOCK_SIZE - offset);
-        if (!SYS_ReadAt(pDiscImage, sector * RAW_SECTOR_SIZE + RAW_HEADER_SIZE + offset, dest, n)) {
+        if (!DISC_ReadImage(sector * RAW_SECTOR_SIZE + RAW_HEADER_SIZE + offset, dest, n)) {
             return false;
         }
         dest += n;
@@ -128,11 +171,11 @@ static bool DISC_Open(const char *path)
     uint size;
     uint pos;
 
-    pDiscImage = fopen(path, "rb");
+    pDiscImage = SYS_OpenPath(path, "rb");
     if (pDiscImage == NULL) {
         return false;
     }
-    if (SYS_ReadAt(pDiscImage, 0, label, sizeof(label))) {
+    if (DISC_ReadImage(0, label, sizeof(label))) {
         for (start = 0; start <= RAW_HEADER_SIZE; start += RAW_HEADER_SIZE) {
             bRawSectors = start != 0;
             if (label[start] == 1 && label[start + LABEL_SYNC] == DISC_SYNC_BYTE &&
@@ -176,7 +219,7 @@ bool SYS_OpenFile(GameFile *file, const char *name)
         return DISC_FindFile(name, &file->gmf_pos, &file->gmf_size);
     }
     snprintf(path, sizeof(path), "%s/%s", szGamePath, name);
-    file->gmf_file = fopen(path, "rb");
+    file->gmf_file = SYS_OpenPath(path, "rb");
     if (file->gmf_file == NULL) {
         DEBUG_Printf("No file %s\n", path);
         return false;

@@ -16,27 +16,28 @@
 <body>
 <div id="start">
   <h1>Gex</h1>
-  <p>Choose the folder of your installed game: the one with <code>GEX.exe</code>, <code>LEV</code> and <code>MUS</code>.
-     The files stay on your computer; this page only reads them.</p>
-  <p><input type="file" id="folder" webkitdirectory aria-label="Folder of Gex"></p>
+  <p>Choose the image of your 3DO disc (<code>.iso</code> or <code>.bin</code>). It stays on your computer; this page only
+     reads it.</p>
+  <p><input type="file" id="image" aria-label="Image of the disc"></p>
   <p><button id="play" disabled>Play</button> <span id="status" role="status"></span></p>
-  <p>Arrows move, <kbd>X</kbd> jump, <kbd>Z</kbd> tail, <kbd>C</kbd> tongue, <kbd>V</kbd> run, <kbd>F3</kbd> pause,
+  <p>Arrows move, <kbd>X</kbd> jump, <kbd>Z</kbd> tail, <kbd>C</kbd> tongue, <kbd>V</kbd> run, <kbd>Enter</kbd> pause,
      <kbd>F4</kbd> fullscreen. Gamepads work too.</p>
 </div>
 <canvas id="canvas" tabindex="0"></canvas>
 <script>
-const folder = document.getElementById("folder"), play = document.getElementById("play");
+const image = document.getElementById("image"), play = document.getElementById("play");
 const start = document.getElementById("start"), canvas = document.getElementById("canvas");
 const say = text => { document.getElementById("status").textContent = text; };
 const SETTINGS = "/libsdl/GexDecomp";
-let ready = false, copied = false;
+const DISC = "/disc";
+let ready = false;
 
-function update() { play.disabled = !(ready && copied); }
+function update() { play.disabled = !(ready && image.files.length > 0); }
 
 function stopped(text) {
   canvas.style.display = "none";
   start.style.display = "block";
-  folder.disabled = play.disabled = true;
+  image.disabled = play.disabled = true;
   say(text + " Reload the page to play again.");
 }
 
@@ -55,30 +56,7 @@ var Module = {
   onAbort() { stopped("The game has crashed; the console of the browser has the details."); },
 };
 
-folder.addEventListener("change", async () => {
-  const wanted = /^[^/]+\/(gex\.exe|(lev|mus|sfx|avi|idl|vfx)\/[^/]+)$/i;
-  const files = [...folder.files].filter(file => wanted.test(file.webkitRelativePath));
-  copied = false;
-  update();
-  if (!files.some(file => /^gex\.exe$/i.test(file.name)) || !files.some(file => /\/lev\//i.test(file.webkitRelativePath))) {
-    say("This is not the folder of Gex: GEX.exe or LEV is missing.");
-    return;
-  }
-  try {
-    let n = 0;
-    for (const file of files) {
-      say(`Reading ${++n} of ${files.length} files`);
-      const path = "/gex/" + file.webkitRelativePath.split("/").slice(1).join("/").toUpperCase();
-      FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
-      FS.writeFile(path, new Uint8Array(await file.arrayBuffer()), { canOwn: true });
-    }
-    copied = true;
-    say("Ready.");
-  } catch (error) {
-    say("The files cannot be read: " + error.message);
-  }
-  update();
-});
+image.addEventListener("change", update);
 
 /* The sound of a page may only start after a click */
 play.addEventListener("click", () => {
@@ -86,7 +64,10 @@ play.addEventListener("click", () => {
   canvas.style.display = "block";
   canvas.focus();
   const level = new URLSearchParams(location.search).get("level");
-  callMain(["--folder", "/gex", ...(level ? ["--level", level] : [])]);
+  /* The program reads the image piece by piece; the empty file only stands for it */
+  Module.discImage = image.files[0];
+  FS.writeFile(DISC, "");
+  callMain([DISC, ...(level ? ["--level", level] : [])]);
 });
 </script>
 {{{ SCRIPT }}}

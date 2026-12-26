@@ -57,6 +57,7 @@ typedef struct GameFile {
     uint gmf_pos; /* in the image */
     uint gmf_size;
 } GameFile;
+FILE *SYS_OpenPath(const char *path, const char *mode);
 bool SYS_FindGameFiles(const char *path);
 bool SYS_OpenFile(GameFile *file, const char *name);
 void SYS_CloseFile(GameFile *file);

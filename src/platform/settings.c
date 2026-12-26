@@ -92,7 +92,7 @@ FILE *SYS_OpenUserFile(const char *name, const char *mode)
     if (bTrace != 0) {
         return NULL;
     }
-    return SYS_GetUserPath(name, path, sizeof(path)) ? fopen(path, mode) : NULL;
+    return SYS_GetUserPath(name, path, sizeof(path)) ? SYS_OpenPath(path, mode) : NULL;
 }
 
 /* Call it after a file in the folder of the user has been written */
