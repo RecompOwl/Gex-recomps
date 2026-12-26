@@ -328,7 +328,20 @@ void StaticPanelDoit(StaticPanel *obj)
 {
 }
 
-/* 0x40E570
+/* Moves a ring of n colours on by one place */
+static void StaticPanelRotateColours(ushort *ring, int n)
+{
+    ushort last;
+    int i;
+
+    last = ring[n - 1];
+    for (i = n - 1; i > 0; i--) {
+        ring[i] = ring[i - 1];
+    }
+    ring[0] = last;
+}
+
+/* 0x57724
    Static panel (type 278): scrolls and rotates its palette */
 void StaticPanelDraw(StaticPanel *obj)
 {
@@ -337,46 +350,35 @@ void StaticPanelDraw(StaticPanel *obj)
     void *savedPlut;
     ushort *src;
     ushort *plut;
-    ushort *ring;
-    ushort color;
-    int n;
     int i;
 
     src = GOB_GetAnimFrame(obj->gob_objectLoadData, obj->gob_currentFrameGroup, 0)->gxfrm_images[0]->gximg_plut;
     plut = obj->gob_workPLUT;
-    plut[0] = src[0];
     if (obj->sp_bFirstDraw != 0) {
         /* Start with the palette of the picture */
         obj->sp_bFirstDraw = 0;
-        for (i = 1; i < 16; i++) {
+        for (i = 0; i < NUM_PLUT_COLOURS; i++) {
             plut[i] = src[i];
         }
     }
     else {
-        /* Two rings of 6 colours (odd and even ones), each moves on by one place */
-        for (n = 0; n < 2; n++) {
-            ring = &plut[1 + n];
-            color = ring[10];
-            for (i = 10; i > 0; i -= 2) {
-                ring[i] = ring[i - 2];
-            }
-            ring[0] = color;
+        /* Colour 0 stays, then 7 rings of 4 colours and one of 3.
+           The original writes the last ring behind the object and takes one colour from there */
+        for (i = 1; i + 4 <= NUM_PLUT_COLOURS; i += 4) {
+            StaticPanelRotateColours(&plut[i], 4);
         }
+        StaticPanelRotateColours(&plut[i], NUM_PLUT_COLOURS - i);
     }
     savedPlut = obj->gob_plut;
     savedY = obj->gob_ypos;
     savedFrame = obj->gob_currentFrameIndex;
     obj->gob_plut = plut;
-    obj->gob_ypos = savedY - obj->sp_scroll - (iCurrentLevel == LV_SCREEN_134 ? GEX_POS(24) : GEX_POS(8));
+    obj->gob_ypos = savedY - obj->sp_scroll;
     obj->gob_currentFrameIndex = 0;
-    obj->gob_xpos = GEX_POS(159);
     GOB_DisplayObject((GXObject *)obj);
-    obj->gob_ypos = savedY;
+    obj->gob_ypos = savedY + obj->sp_moveY;
     obj->gob_currentFrameIndex = savedFrame;
     obj->gob_plut = savedPlut;
-    if (obj->sp_moveY != 0) {
-        obj->gob_ypos = savedY + obj->sp_moveY;
-    }
     /* 7 px per tick, repeats after 64 px */
     obj->sp_scroll = (obj->sp_scroll + GEX_POS(7)) & GEX_POS(63);
 }

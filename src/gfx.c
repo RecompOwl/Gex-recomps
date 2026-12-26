@@ -33,11 +33,6 @@ ushort *GFX_GetBackScreen(void)
     return aauScreens[iBackScreen];
 }
 
-ushort *GFX_GetFrontScreen(void)
-{
-    return aauScreens[iFrontScreen];
-}
-
 /* Sets the colour table of the screen that is shown, or of both */
 void GFX_SetScreenColours(const uint *colours, bool bBoth)
 {
@@ -47,24 +42,29 @@ void GFX_SetScreenColours(const uint *colours, bool bBoth)
     }
 }
 
-/* Brings the front screen into the window */
-void GFX_UpdateWindow(void)
+/* The picture that is on TV now: 0xRRGGBB for each pixel */
+const uint *GFX_GetPicture(void)
 {
     static uint auPicture[SCREEN_HEIGHT * SCREEN_WIDTH];
     const ushort *pixels;
     const uint *colours;
     int i;
 
-    if (bTrace != 0) {
-        return;
-    }
     pixels = aauScreens[iFrontScreen];
     colours = aauScreenColours[iFrontScreen];
     for (i = 0; i < COUNT_OF(auPicture); i++) {
         auPicture[i] = (colours[RGB555_RED(pixels[i])] & 0xff0000) | (colours[RGB555_GREEN(pixels[i])] & 0x00ff00) |
                        (colours[RGB555_BLUE(pixels[i])] & 0x0000ff);
     }
-    VID_ShowTrueColour(auPicture, SCREEN_WIDTH, SCREEN_HEIGHT);
+    return auPicture;
+}
+
+/* Brings the front screen into the window */
+void GFX_UpdateWindow(void)
+{
+    if (bTrace == 0) {
+        VID_ShowTrueColour(GFX_GetPicture(), SCREEN_WIDTH, SCREEN_HEIGHT);
+    }
 }
 
 /* 0x6DFC4 */

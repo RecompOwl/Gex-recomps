@@ -1152,7 +1152,7 @@ void UTL_MoveCelList(int dx, int dy);
 /* gfx.c */
 void GFX_OpenGraphics(void);
 ushort *GFX_GetBackScreen(void);
-ushort *GFX_GetFrontScreen(void);
+const uint *GFX_GetPicture(void);
 void GFX_SetScreenColours(const uint *colours, bool bBoth);
 void GFX_UpdateWindow(void);
 void GFX_ShowScreen(int screen);
