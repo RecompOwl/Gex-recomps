@@ -101,6 +101,11 @@ void PlayerDoit2(GXPlayer *player)
         case EXIT_PORTAL:
         case EXIT_PORTAL_2:
         case EXIT_PORTAL_3:
+            if (iExitDestLevel == LV_NONE) {
+                /* The portals of the unfinished level KUNGFU6 lead nowhere. The original reads in front of aLevelInfo then and
+                   crashes; here he goes back to the map */
+                iExitDestLevel = WORLD_MAP(LEVEL_WORLD(iCurrentLevel));
+            }
             player->gob_newState = PS_RezPortal;
             break;
         case EXIT_TO_MAP_AT_ONCE:
