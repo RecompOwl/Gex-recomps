@@ -62,6 +62,10 @@ static void OptionsToggleItem(int id)
     case OPTI_VOICE:
         bSavedVoiceEnabled = item->mi_value;
     }
+    oSettings.set_bSfx = bSavedSfxEnabled;
+    oSettings.set_bVoice = bSavedVoiceEnabled;
+    oSettings.set_bMusic = bSavedMusicEnabled;
+    SND_ApplySettings();
 }
 
 /* Music test: left/right choose the level, jump plays its music and then its respawn track */

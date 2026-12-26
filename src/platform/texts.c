@@ -1,6 +1,9 @@
 /* The texts of the menus. They are in the resources of the original program, GEX.exe */
 #include "gex.h"
 
+#define RESOURCE_ICON 3 /* RT_ICON */
+#define ICON_NUMBER 5 /* 48 x 48 pixels with 256 colours */
+#define ICON_SIZE 48
 #define RESOURCE_STRINGS 6 /* RT_STRING */
 #define STRINGS_PER_BLOCK 16
 #define SUBFOLDER 0x80000000u
@@ -58,25 +61,32 @@ static uint EXE_FindEntry(uint folder, uint number)
     return 0;
 }
 
-/* Copies a text of the string table. Blocks of 16 texts: length, letters with 16 bits each */
-static char *EXE_GetText(uint number)
+/* Place of the only version of a resource in the file, 0 = there is none */
+static uint EXE_FindResource(uint kind, uint number)
 {
     uint resources;
     uint entry;
-    uint pos;
-    uint i;
-    char *text;
 
     /* The third table of the program: its resources, in folders for kind, number and language */
     resources = EXE_FindAddress(EXE_GetU32(EXE_GetU32(0x3c) + 24 + 96 + 2 * 8));
-    entry = EXE_FindEntry(resources, RESOURCE_STRINGS);
-    if (resources != 0 && (entry & SUBFOLDER) != 0) {
-        entry = EXE_FindEntry(resources + (entry & ~SUBFOLDER), number / STRINGS_PER_BLOCK + 1);
+    entry = resources != 0 ? EXE_FindEntry(resources, kind) : 0;
+    if ((entry & SUBFOLDER) != 0) {
+        entry = EXE_FindEntry(resources + (entry & ~SUBFOLDER), number);
     }
     if ((entry & SUBFOLDER) != 0) {
         entry = EXE_FindEntry(resources + (entry & ~SUBFOLDER), 0);
     }
-    pos = entry != 0 && (entry & SUBFOLDER) == 0 ? EXE_FindAddress(EXE_GetU32(resources + entry)) : 0;
+    return entry != 0 && (entry & SUBFOLDER) == 0 ? EXE_FindAddress(EXE_GetU32(resources + entry)) : 0;
+}
+
+/* Copies a text of the string table. Blocks of 16 texts: length, letters with 16 bits each */
+static char *EXE_GetText(uint number)
+{
+    uint pos;
+    uint i;
+    char *text;
+
+    pos = EXE_FindResource(RESOURCE_STRINGS, number / STRINGS_PER_BLOCK + 1);
     if (pos == 0) {
         ERR_Fatal("GEX.exe does not have the texts of the game");
     }
@@ -121,6 +131,37 @@ void WIN_LoadGameStrings(void)
     pszPressAnyKey = EXE_GetText(IDS_PRESS_ANY_KEY);
     pszExitConfirmation = EXE_GetText(IDS_EXIT_CONFIRMATION);
     pszRestartConfirmation = EXE_GetText(IDS_RESTART_CONFIRMATION);
+}
+
+/* The icon of the original for our window. Header, 256 colours, the pixels, then a mask with 1 bit per pixel; all from
+   the bottom to the top. Frees the exe */
+void SYS_LoadGameIcon(void)
+{
+    static uint auIcon[ICON_SIZE * ICON_SIZE];
+    uint header;
+    uint colours;
+    uint pixels;
+    uint mask;
+    uint pos;
+    uint x;
+    uint y;
+
+    header = EXE_FindResource(RESOURCE_ICON, ICON_NUMBER);
+    if (header != 0 && EXE_GetU32(header + 4) == ICON_SIZE && EXE_GetU16(header + 14) == 8) {
+        colours = header + EXE_GetU32(header);
+        pixels = colours + 256 * 4;
+        mask = pixels + ICON_SIZE * ICON_SIZE;
+        for (y = 0; y < ICON_SIZE; y++) {
+            for (x = 0; x < ICON_SIZE; x++) {
+                pos = y * ICON_SIZE + x;
+                if ((EXE_GetU16(mask + y * (ICON_SIZE / 8 + 2) + x / 8) >> (7 - x % 8) & 1) == 0) {
+                    auIcon[(ICON_SIZE - 1 - y) * ICON_SIZE + x] =
+                        0xff000000u | EXE_GetU32(colours + (EXE_GetU16(pixels + pos) & 0xff) * 4);
+                }
+            }
+        }
+        VID_SetIcon(auIcon, ICON_SIZE);
+    }
     free(pExe);
     pExe = NULL;
 }

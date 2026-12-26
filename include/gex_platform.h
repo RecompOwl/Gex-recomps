@@ -4,6 +4,10 @@
 
 #include "gex_base.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* iPaused. An event asks for the pause, the game draws one more frame and waits */
 enum E_PAUSE { PAUSE_OFF = 0, PAUSE_REQUESTED = 1, PAUSE_ACTIVE = 2 };
 
@@ -64,10 +68,12 @@ enum E_TEXTNUMBER {
 /* system.c: start, events, time, pause, end */
 void SYS_PumpEvents(void);
 void SYS_Wait(void);
+void SYS_RunCommand(int command);
 void WIN_WaitVblank(void);
 int WIN_FrameLimiter(void);
 void WIN_PauseGame(void);
 void WIN_ResumeGame(void);
+bool WIN_IsPaused(void);
 void WIN_RequestClose(void);
 NORETURN void ERR_Fatal(const char *format, ...) PRINTF_LIKE(1, 2);
 NORETURN void GAME_Exit(void);
@@ -79,10 +85,13 @@ byte *SYS_LoadFile(const char *name, uint *pSize);
 
 /* texts.c */
 void WIN_LoadGameStrings(void);
+void SYS_LoadGameIcon(void);
 
 /* settings.c */
 void SYS_LoadSettings(void);
 void SYS_SaveSettings(void);
+void SYS_ResetSettings(int page);
+char *SYS_GetGamePath(void);
 
 /* video.c */
 void VID_Open(void);
@@ -93,6 +102,11 @@ void VID_RememberWindow(void);
 void VID_Show(const ushort *pixels, int width, int height, int lineLength);
 void VID_ShowTrueColour(const uint *pixels, int width, int height);
 void VID_Repaint(void);
+void VID_ApplySettings(void);
+void VID_ShowOptions(int page);
+void VID_ShowAbout(void);
+void VID_SetIcon(const uint *pixels, int size);
+const uint *VID_GetIcon(int *pSize);
 bool VID_AskUser(const char *question);
 void VID_ShowError(const char *text);
 
@@ -107,11 +121,42 @@ bool PAD_BindPressed(int binding);
 char *PAD_GetBindingName(int binding);
 uint WIN_PollKeyboardAndJoystick(void);
 
+bool PAD_CanBindKey(int scancode);
+void PAD_BindKey(int binding, int scancode);
+void PAD_BindButton(int binding, int button);
+int PAD_GetHeldButton(void);
+
+/* options_window.cpp: the window with the options, the menu bar on Windows. options_none.c without wxWidgets */
+enum E_OPTIONSPAGE { PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLLER, PAGE_KEYBOARD, PAGE_GAME, NUM_OPTIONS_PAGES };
+/* Lines of the menu bar */
+enum E_COMMAND {
+    CMD_NONE,
+    CMD_NEW_GAME,
+    CMD_PAUSE,
+    CMD_EXIT,
+    CMD_FULLSCREEN,
+    CMD_ABOUT,
+    CMD_OPTIONS, /* + E_OPTIONSPAGE */
+    NUM_COMMANDS = CMD_OPTIONS + NUM_OPTIONS_PAGES
+};
+void UI_AttachMenu(void *pSdlWindow);
+void UI_ShowMenu(bool bShow);
+int UI_TakeCommand(void);
+void UI_ShowOptions(void *pSdlWindow, int page);
+void UI_ShowAbout(void *pSdlWindow);
+bool UI_ChooseGame(char *path, size_t size);
+void UI_Close(void);
+
+/* icon_data.c */
+#define PROGRAM_ICON_SIZE 64
+extern const uint auProgramIcon[PROGRAM_ICON_SIZE * PROGRAM_ICON_SIZE];
+
 /* audio.c */
 void AUD_Open(void);
 void AUD_Close(void);
 bool AUD_Play(int channel, const byte *samples, uint nSamples, int rate, int loopOffset, int volume, int pan);
 void AUD_PlayStereo(int channel, const byte *left, const byte *right, uint nSamples, int rate);
+void AUD_SetVolume(int channel, int volume);
 void AUD_Stop(int channel);
 bool AUD_IsPlaying(int channel);
 void AUD_Pause(bool bPause);
@@ -133,12 +178,14 @@ void VID_PlayVideo(const char *fileName);
 extern int bTrace;
 
 /* Settings (settings.c) */
+#define GAME_PATH_SIZE 1024
 typedef struct Settings {
-    char set_folder[1024]; /* the installed game, empty = look for it */
+    char set_folder[GAME_PATH_SIZE]; /* the installed game, empty = look for it */
     int set_bFullscreen;
     int set_windowWidth;
     int set_windowHeight;
     int set_bSmooth; /* scale the picture with soft edges */
+    int set_bIntegerScale; /* only whole multiples of the picture size */
     int set_bPauseInBackground;
     int set_bVideos;
     int set_bSfx;
@@ -147,10 +194,25 @@ typedef struct Settings {
     int set_nSfxVolume; /* percent */
     int set_nVoiceVolume;
     int set_nMusicVolume;
+    int set_bGamepad;
     int set_aKeys[NUM_BINDINGS]; /* SDL_Scancode */
     int set_aPadButtons[NUM_BINDINGS]; /* SDL_GameControllerButton */
 } Settings;
 
 extern Settings oSettings;
+extern const char *const apszBindingLabels[NUM_BINDINGS];
+
+/* The installed game is a folder, the 3DO version has a file here */
+#define GAME_IS_FOLDER 1
+#define HAS_NEW_GAME_COMMAND 1
+#define WINDOW_HEIGHT PICTURE_HEIGHT
+
+
+void SND_ApplySettings(void);
+void SND_PlayTestSound(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

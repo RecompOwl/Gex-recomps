@@ -15,6 +15,7 @@ Settings oSettings = {
     .set_windowWidth = SCREEN_WIDTH * 3,
     .set_windowHeight = PICTURE_HEIGHT * 3,
     .set_bSmooth = 0,
+    .set_bIntegerScale = 0,
     .set_bPauseInBackground = 1,
     .set_bVideos = 1,
     .set_bSfx = 1,
@@ -23,6 +24,7 @@ Settings oSettings = {
     .set_nSfxVolume = DEFAULT_SFX_VOLUME,
     .set_nVoiceVolume = DEFAULT_VOICE_VOLUME,
     .set_nMusicVolume = DEFAULT_MUSIC_VOLUME,
+    .set_bGamepad = 1,
     .set_aKeys = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_X,
                   SDL_SCANCODE_Z, SDL_SCANCODE_C, SDL_SCANCODE_V},
     .set_aPadButtons = {[BIND_JUMP] = SDL_CONTROLLER_BUTTON_A,
@@ -30,6 +32,9 @@ Settings oSettings = {
                         [BIND_LASH] = SDL_CONTROLLER_BUTTON_B,
                         [BIND_RUN] = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
 };
+
+/* As they are above, for "Set defaults" in the options window */
+static Settings oDefaultSettings;
 
 typedef struct NumberSetting {
     const char *nse_name;
@@ -43,6 +48,8 @@ static const NumberSetting aNumberSettings[] = {
     {"window_width", &oSettings.set_windowWidth, SCREEN_WIDTH / 2, 16384},
     {"window_height", &oSettings.set_windowHeight, PICTURE_HEIGHT / 2, 16384},
     {"smooth_scaling", &oSettings.set_bSmooth, 0, 1},
+    {"integer_scaling", &oSettings.set_bIntegerScale, 0, 1},
+    {"gamepad", &oSettings.set_bGamepad, 0, 1},
     {"pause_in_background", &oSettings.set_bPauseInBackground, 0, 1},
     {"videos", &oSettings.set_bVideos, 0, 1},
     {"sound_effects", &oSettings.set_bSfx, 0, 1},
@@ -70,6 +77,46 @@ static FILE *SYS_OpenSettings(const char *mode)
     SDL_free(folder);
     file = fopen(path, mode);
     return file;
+}
+
+/* For the options window */
+const char *const apszBindingLabels[NUM_BINDINGS] = {
+    "Up", "Down", "Left", "Right", "Jump / enter TV", "Tail whip / menu", "Tongue lash", "Run"};
+
+/* Path of the game in the settings */
+char *SYS_GetGamePath(void)
+{
+    return oSettings.set_folder;
+}
+
+/* "Defaults" on a page of the options window */
+void SYS_ResetSettings(int page)
+{
+    switch (page) {
+    case PAGE_DISPLAY:
+        oSettings.set_bSmooth = oDefaultSettings.set_bSmooth;
+        oSettings.set_bIntegerScale = oDefaultSettings.set_bIntegerScale;
+        break;
+    case PAGE_SOUND:
+        oSettings.set_bSfx = oDefaultSettings.set_bSfx;
+        oSettings.set_bVoice = oDefaultSettings.set_bVoice;
+        oSettings.set_bMusic = oDefaultSettings.set_bMusic;
+        oSettings.set_nSfxVolume = oDefaultSettings.set_nSfxVolume;
+        oSettings.set_nVoiceVolume = oDefaultSettings.set_nVoiceVolume;
+        oSettings.set_nMusicVolume = oDefaultSettings.set_nMusicVolume;
+        break;
+    case PAGE_CONTROLLER:
+        oSettings.set_bGamepad = oDefaultSettings.set_bGamepad;
+        memcpy(oSettings.set_aPadButtons, oDefaultSettings.set_aPadButtons, sizeof(oSettings.set_aPadButtons));
+        break;
+    case PAGE_KEYBOARD:
+        memcpy(oSettings.set_aKeys, oDefaultSettings.set_aKeys, sizeof(oSettings.set_aKeys));
+        break;
+    case PAGE_GAME:
+        oSettings.set_bVideos = oDefaultSettings.set_bVideos;
+        oSettings.set_bPauseInBackground = oDefaultSettings.set_bPauseInBackground;
+        break;
+    }
 }
 
 /* Rest of the text behind the start, NULL when it starts with something else */
@@ -142,6 +189,7 @@ void SYS_LoadSettings(void)
     char *value;
     FILE *file;
 
+    oDefaultSettings = oSettings;
     file = SYS_OpenSettings("r");
     if (file == NULL) {
         return;
@@ -180,6 +228,6 @@ void SYS_SaveSettings(void)
     fclose(file);
 #ifdef __EMSCRIPTEN__
     /* The page keeps this folder in the browser */
-    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function() {}););
+    EM_ASM(if (typeof IDBFS != "undefined") FS.syncfs(false, function(){}););
 #endif
 }

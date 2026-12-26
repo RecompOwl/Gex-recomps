@@ -12,13 +12,14 @@ No game files are included. You need your own copy of the game to play.
 
 ## Building
 
-You need CMake 3.16 or newer and a C11 compiler (MSVC, GCC or Clang). If SDL2 is not installed, CMake downloads and builds it
-automatically.
+You need CMake 3.16 or newer and a compiler for C11 and C++11 (MSVC, GCC or Clang). If SDL2 or wxWidgets is not installed,
+CMake downloads and builds it automatically. wxWidgets is only used for the options window; `-DGEX_WX=OFF` builds the game
+without it.
 
 ### Linux (Debian, Ubuntu)
 
 ```
-sudo apt install build-essential cmake libsdl2-dev
+sudo apt install build-essential cmake libsdl2-dev libwxgtk3.2-dev
 cmake -B build
 cmake --build build
 ```
@@ -60,13 +61,15 @@ gex [--folder <path to Gex>] [--skip-videos] [--level <number>] [--debug]
 | Z | Tail whip |
 | C | Tongue |
 | V | Run |
+| F1 | Options |
 | F2 | New game |
 | F3 or Pause | Pause |
 | F4 or Alt+Enter | Toggle fullscreen |
 | F5 / F6 | Small / large window |
 | Esc | Back or quit |
 
-Gamepads are supported. Controls, sound and video settings can be changed in the options menu on the title screen.
+Gamepads are supported. Controls, sound, window size and integer scaling can be changed in the options (F1, on Windows also in
+the menu bar). If the game does not find its files, it asks for their folder.
 
 ## Differences from the original
 

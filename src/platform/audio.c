@@ -170,6 +170,17 @@ void AUD_PlayStereo(int channel, const byte *left, const byte *right, uint nSamp
     }
 }
 
+/* For a sound that plays already */
+void AUD_SetVolume(int channel, int volume)
+{
+    if (uDevice != 0) {
+        SDL_LockAudioDevice(uDevice);
+        aChannels[channel].chn_volume = volume;
+        AUD_SetGains(&aChannels[channel]);
+        SDL_UnlockAudioDevice(uDevice);
+    }
+}
+
 void AUD_Stop(int channel)
 {
     if (uDevice != 0) {

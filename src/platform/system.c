@@ -53,6 +53,55 @@ void WIN_RequestClose(void)
     }
 }
 
+/* A window of the program is open: the game waits, then goes on as before */
+static void SYS_ShowWindow(int command)
+{
+    bool bWasPaused;
+
+    bWasPaused = WIN_IsPaused();
+    WIN_PauseGame();
+    if (command == CMD_ABOUT) {
+        VID_ShowAbout();
+    }
+    else {
+        VID_ShowOptions(command - CMD_OPTIONS);
+        SYS_SaveSettings();
+    }
+    /* The other window took the keys away from the game for a moment; this is no reason for a pause */
+    SDL_PumpEvents();
+    SDL_FlushEvent(SDL_WINDOWEVENT);
+    SDL_FlushEvent(SDL_KEYDOWN);
+    bInputActive = 1;
+    VID_Repaint();
+    if (!bWasPaused) {
+        WIN_ResumeGame();
+    }
+}
+
+/* The menu bar, and the keys for the same commands */
+void SYS_RunCommand(int command)
+{
+    switch (command) {
+    case CMD_NONE:
+        break;
+    case CMD_NEW_GAME:
+        WIN_NewGameCommand();
+        break;
+    case CMD_PAUSE:
+        WIN_TogglePause();
+        break;
+    case CMD_EXIT:
+        WIN_RequestClose();
+        break;
+    case CMD_FULLSCREEN:
+        VID_SetFullscreen(oSettings.set_bFullscreen == 0);
+        break;
+    default:
+        SYS_ShowWindow(command);
+        break;
+    }
+}
+
 /* The keys as the game sees them */
 static int SYS_TranslateKey(SDL_Keycode key)
 {
@@ -79,11 +128,14 @@ static int SYS_TranslateKey(SDL_Keycode key)
     }
 }
 
-/* F2 new game, F3 or Pause: pause, F4 or Alt+Enter fullscreen, F5 window 320 x 224, F6 window 640 x 448, Esc quit */
+/* F1 options, F2 new game, F3 or Pause: pause, F4 or Alt+Enter fullscreen, F5 window 320 x 224, F6 window 640 x 448, Esc quit */
 static void SYS_KeyDown(const SDL_KeyboardEvent *event)
 {
     if (event->repeat == 0) {
         switch (event->keysym.sym) {
+        case SDLK_F1:
+            SYS_RunCommand(CMD_OPTIONS);
+            return;
         case SDLK_F2:
             WIN_NewGameCommand();
             return;
@@ -184,6 +236,7 @@ void SYS_PumpEvents(void)
     while (SDL_PollEvent(&event)) {
         SYS_HandleEvent(&event);
     }
+    SYS_RunCommand(UI_TakeCommand());
 }
 
 /* For loops that wait for something: events, then a short sleep */
@@ -247,6 +300,11 @@ int WIN_FrameLimiter(void)
     /* Too early: wait */
     SDL_Delay((Uint32)-late);
     return 1;
+}
+
+bool WIN_IsPaused(void)
+{
+    return bGameActive == 0;
 }
 
 /* 0x4051D0
@@ -314,6 +372,7 @@ void GAME_Exit(void)
         SYS_SaveSettings();
         SND_Shutdown();
         PAD_Close();
+        UI_Close();
         VID_Close();
         SDL_Quit();
     }
@@ -324,6 +383,7 @@ void GAME_Exit(void)
 /* Looks for the installed game: the folder from the command line or the settings, the current one, that of the program */
 static void SYS_FindGame(const char *folder)
 {
+    char chosen[GAME_PATH_SIZE];
     char *programFolder;
     bool bFound;
 
@@ -340,6 +400,19 @@ static void SYS_FindGame(const char *folder)
     programFolder = SDL_GetBasePath();
     bFound = programFolder != NULL && SYS_FindGameFolder(programFolder);
     SDL_free(programFolder);
+    /* Not there: ask for it until it is right */
+    while (!bFound && bTrace == 0) {
+        if (!UI_ChooseGame(chosen, sizeof(chosen))) {
+            break;
+        }
+        bFound = SYS_FindGameFolder(chosen);
+        if (bFound) {
+            snprintf(oSettings.set_folder, sizeof(oSettings.set_folder), "%s", chosen);
+        }
+        else {
+            VID_ShowError("Gex is not installed in this folder");
+        }
+    }
     if (!bFound) {
         ERR_Fatal(
             "The files of the game are missing. Start this program in the folder of Gex, or with --folder and the "
@@ -417,6 +490,7 @@ int main(int argc, char *argv[])
     }
     SYS_FindGame(folder);
     WIN_LoadGameStrings();
+    SYS_LoadGameIcon();
     SND_LoadSfxFile();
     pVram = calloc((size_t)VRAM_WIDTH * VRAM_HEIGHT, sizeof(*pVram));
     if (pVram == NULL) {

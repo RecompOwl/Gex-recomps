@@ -65,16 +65,49 @@ void PAD_ButtonPressed(int button)
 }
 
 /* Gives the new key or button to an action. The action that had it gets the old one of this action */
-static void PAD_Bind(int *aBindings, int binding, int key)
+static void PAD_Bind(int *aBindings, int first, int binding, int key)
 {
     int i;
 
-    for (i = FIRST_PAD_BINDING; i < NUM_BINDINGS; i++) {
+    for (i = first; i < NUM_BINDINGS; i++) {
         if (aBindings[i] == key) {
             aBindings[i] = aBindings[binding];
         }
     }
     aBindings[binding] = key;
+}
+
+/* Keys that do something else already: the function keys, Esc and Enter */
+bool PAD_CanBindKey(int scancode)
+{
+    return scancode != SDL_SCANCODE_UNKNOWN && scancode != SDL_SCANCODE_ESCAPE && scancode != SDL_SCANCODE_RETURN &&
+           !(scancode >= SDL_SCANCODE_F1 && scancode <= SDL_SCANCODE_F12);
+}
+
+void PAD_BindKey(int binding, int scancode)
+{
+    PAD_Bind(oSettings.set_aKeys, 0, binding, scancode);
+}
+
+void PAD_BindButton(int binding, int button)
+{
+    PAD_Bind(oSettings.set_aPadButtons, FIRST_PAD_BINDING, binding, button);
+}
+
+/* A button that is held now, -1 = none. Not the directions, they are fixed */
+int PAD_GetHeldButton(void)
+{
+    int button;
+
+    SDL_GameControllerUpdate();
+    for (button = 0; button < SDL_CONTROLLER_BUTTON_MAX; button++) {
+        if (pGamepad != NULL && button != SDL_CONTROLLER_BUTTON_GUIDE && button != SDL_CONTROLLER_BUTTON_START &&
+            !(button >= SDL_CONTROLLER_BUTTON_DPAD_UP && button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) &&
+            SDL_GameControllerGetButton(pGamepad, (SDL_GameControllerButton)button)) {
+            return button;
+        }
+    }
+    return SDL_CONTROLLER_BUTTON_INVALID;
 }
 
 /* Was a key or button pressed in this tick? Then it belongs to this action from now on. Not the ones for the directions and
@@ -88,7 +121,7 @@ bool PAD_BindPressed(int binding)
             (iNewButton >= SDL_CONTROLLER_BUTTON_DPAD_UP && iNewButton <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) {
             return false;
         }
-        PAD_Bind(oSettings.set_aPadButtons, binding, iNewButton);
+        PAD_Bind(oSettings.set_aPadButtons, FIRST_PAD_BINDING, binding, iNewButton);
         return true;
     }
     if (iNewScancode == SDL_SCANCODE_UNKNOWN || iNewScancode == SDL_SCANCODE_RETURN ||
@@ -100,7 +133,7 @@ bool PAD_BindPressed(int binding)
             return false;
         }
     }
-    PAD_Bind(oSettings.set_aKeys, binding, iNewScancode);
+    PAD_Bind(oSettings.set_aKeys, FIRST_PAD_BINDING, binding, iNewScancode);
     return true;
 }
 
@@ -209,7 +242,7 @@ uint WIN_PollKeyboardAndJoystick(void)
             }
         }
     }
-    if (pGamepad != NULL) {
+    if (pGamepad != NULL && oSettings.set_bGamepad != 0) {
         bits |= PAD_Read();
     }
     return bits;

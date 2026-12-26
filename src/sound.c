@@ -132,6 +132,16 @@ void SND_FreeSfxFile(void)
     memset(apSfxData, 0, sizeof(apSfxData));
 }
 
+/* What is off is silent, as with the options of the original. The title screen plays its music with the setting off */
+static void SND_SetVolumes(void)
+{
+    iSfxVolume = SND_PercentToVolume(oSettings.set_bSfx != 0 ? oSettings.set_nSfxVolume : 0);
+    iVoiceVolume = SND_PercentToVolume(oSettings.set_bVoice != 0 ? oSettings.set_nVoiceVolume : 0);
+    iMusicVolume = SND_PercentToVolume(oSettings.set_bMusic != 0 ? oSettings.set_nMusicVolume : 0);
+    AUD_SetVolume(CHN_VOICE, iVoiceVolume);
+    AUD_SetVolume(CHN_MUSIC, iMusicVolume);
+}
+
 /* 0x401FB0
    Applies the volume settings */
 void SND_Init(void)
@@ -139,12 +149,56 @@ void SND_Init(void)
     if (bTrace != 0) {
         return;
     }
-    iSfxVolume = SND_PercentToVolume(oSettings.set_nSfxVolume);
-    iVoiceVolume = SND_PercentToVolume(oSettings.set_nVoiceVolume);
-    iMusicVolume = SND_PercentToVolume(oSettings.set_nMusicVolume);
+    SND_SetVolumes();
     bSfxEnabled = oSettings.set_bSfx;
     bVoiceEnabled = oSettings.set_bVoice;
     bMusicEnabled = oSettings.set_bMusic;
+}
+
+/* Music on or off in the middle of a level */
+static void SND_SwitchMusic(bool bOn)
+{
+    if (!bOn) {
+        SND_StopMusic();
+        bMusicEnabled = 0;
+        return;
+    }
+    bMusicEnabled = 1;
+    if (iMusicPlaying != 0) {
+        SND_SetMusicTrack(iLevelRespawnMusic != 0 ? iLevelRespawnMusic : iMusicPlaying);
+        SND_ResumeMusic();
+    }
+}
+
+/* The options window changed the settings */
+void SND_ApplySettings(void)
+{
+    SND_SetVolumes();
+    bSavedSfxEnabled = oSettings.set_bSfx;
+    bSavedVoiceEnabled = oSettings.set_bVoice;
+    bSavedMusicEnabled = oSettings.set_bMusic;
+    if (iPlayingLevel == LV_GLUE3) {
+        /* The options screen of the game shows them too */
+        MNU_FindItem(OPTI_SFX)->mi_value = bSavedSfxEnabled;
+        MNU_FindItem(OPTI_VOICE)->mi_value = bSavedVoiceEnabled;
+        MNU_FindItem(OPTI_MUSIC)->mi_value = bSavedMusicEnabled;
+        return;
+    }
+    if (iPlayingLevel == LV_TITLE) {
+        /* Everything is on there until the game starts */
+        return;
+    }
+    bSfxEnabled = oSettings.set_bSfx;
+    bVoiceEnabled = oSettings.set_bVoice;
+    if (oSettings.set_bMusic != bMusicEnabled) {
+        SND_SwitchMusic(oSettings.set_bMusic != 0);
+    }
+}
+
+/* So that the volume of the effects can be heard */
+void SND_PlayTestSound(void)
+{
+    SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);
 }
 
 /* 0x402080
