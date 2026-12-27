@@ -709,6 +709,7 @@ void GAME_ModeLoadScene(void)
         iObiIntroDistance = OBJECT_INTRO_DISTANCE;
         iObiRemoveDistance = OBJECT_REMOVE_DISTANCE;
         M1_ResetCameraAndPlayerState(pLevel);
+        TRACE_StartLevel();
         /* TV static behind the scene */
         bBackgroundStatic = 1;
         eExitTransition = ET_FADE;

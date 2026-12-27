@@ -12,6 +12,8 @@ and then write the new checksums with --update.
 
 A build with -DGEX_SANITIZE=ON also finds memory errors and undefined behaviour this way: every crash and every message of
 it counts as an error.
+
+With seed 0 the recording begins with the loading screen of the level, if it has one, and nobody touches the pad.
 """
 import argparse
 import concurrent.futures
@@ -32,6 +34,8 @@ def record(program, disc, level, seed, ticks, timeout):
     environment = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
                        GEX_TRACE="%d,%d,%d,%s" % (level, seed, ticks, name.replace("\\", "/")))
     environment.setdefault("ASAN_OPTIONS", "detect_leaks=0")
+    if seed == 0:
+        environment["GEX_LOAD_SCENE"] = "1"
     try:
         result = subprocess.run([program, disc], env=environment, timeout=timeout, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE)
@@ -81,7 +85,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("program")
     parser.add_argument("disc", help="image of the 3DO disc, or a folder with its files")
-    parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2], help="each gives another input (default: 1 2)")
+    parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2],
+                        help="each gives another input (default: 0 1 2)")
     parser.add_argument("--levels", type=int, nargs="+", default=range(NUM_LEVELS))
     parser.add_argument("--ticks", type=int, default=600, help="default: 600 = 20 seconds of play")
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))

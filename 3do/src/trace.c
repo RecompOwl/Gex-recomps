@@ -262,6 +262,19 @@ static uint TRACE_HashPicture(void)
     return hash;
 }
 
+/* GEX_LOAD_SCENE = 1: the recording begins with the load scene of the level. Gex is in some of them, so his graphics
+   must be there before, as after the level select */
+E_GAMEMODE TRACE_GetStartMode(void)
+{
+    if (bTrace == 0 || getenv("GEX_LOAD_SCENE") == NULL) {
+        return GM_PLAY_LEVEL;
+    }
+    GOB_LoadGXData();
+    while (GOB_ResolveLoadObject() == 0) {
+    }
+    return GM_LOAD_SCENE;
+}
+
 /* Before the first tick of a level: the same random numbers for every version */
 void TRACE_StartLevel(void)
 {

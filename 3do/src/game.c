@@ -116,7 +116,7 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
         case APP_GAME:
             iCurrentLevel = startLevel;
             startLevel = LV_TITLE;
-            iGameMode = GM_PLAY_LEVEL;
+            iGameMode = TRACE_GetStartMode();
             GAME_Run();
             iCurrentLevel = LV_TITLE;
             iGameMode = GM_PLAY_LEVEL;

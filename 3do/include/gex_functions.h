@@ -1145,6 +1145,7 @@ void DEBUG_SaveScreenshot(void);
 void TRACE_Start(int seed, int nTicks, const char *fileName);
 void TRACE_Sound(int snd, int pan, int volume);
 void TRACE_StartLevel(void);
+E_GAMEMODE TRACE_GetStartMode(void);
 uint TRACE_GetPad(int pad);
 void TRACE_Tick(void);
 
