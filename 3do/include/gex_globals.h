@@ -435,7 +435,7 @@ extern int aiTurtleReachX[5]; /* 0x7BFCC */
 extern int aiTurtleReachY[5]; /* 0x7BFE0 */
 extern int iTurtleNextPath; /* 0x7BFF4 */
 extern int nTurtleAttacks; /* 0x7BFF8 */
-extern GXObjectData aObjectTypeTable[391]; /* 0x74B5C */
+extern GXObjectData aObjectTypeTable[401]; /* 0x74B5C */
 extern ScriptEventTest *apfnScriptEvents[27]; /* 0x770F4: Tests of the script events 1-26 (E_SEVENT), called once a tick by SCRIPT_RunObjectScripts. The tests of 1, 13, 16, 18, 19 (collisions) and 26 are always 0: ScriptObjClid and ScriptObjInit run those. */
 extern int aiTableAngles[289]; /* 0x7ADF0 */
 extern int aiTableDistances[289]; /* 0x7B274 */

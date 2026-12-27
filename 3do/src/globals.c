@@ -2118,7 +2118,7 @@ int aiTurtleReachX[5] = {0, 200, 180, 180, -20}; /* 0x7BFCC */
 int aiTurtleReachY[5] = {0, 0, -70, 70, 100}; /* 0x7BFE0 */
 int iTurtleNextPath = 1; /* 0x7BFF4 */
 int nTurtleAttacks; /* 0x7BFF8 */
-GXObjectData aObjectTypeTable[391] = {
+GXObjectData aObjectTypeTable[401] = {
     /* OBT_SCENERY */ {SceneryInit, SceneryDoit, SceneryDraw, SceneryClid, 250},
     /* OBT_PLAYER */ {PlayerInit, PlayerDoit, PlayerDraw, PlayerClid, 250, OB_CLD_PLAYER | OB_CLDPRIO(7) | OB_LAYER(4)},
     /* OBT_POWERUP */ {PowerUpInit, PowerUpDoit, PowerUpDraw, PowerUpClid, 250, OB_CLD_PICKUP | OB_CLDPRIO(3)},
@@ -2509,7 +2509,17 @@ GXObjectData aObjectTypeTable[391] = {
     /* OBT_FLATULATOR */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT_PLAT},
     /* OBT_ROPE_ANVIL */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_PLATFORM},
     /* OBT_PORTAL_DOOR_2 */ {PortalDoorInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_TOUCH6},
-    /* OBT_LOADING_L136 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT}
+    /* OBT_LOADING_L136 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L140 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L143 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L146 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L158 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L161 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L164 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* OBT_LOADING_L107 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_BREATH_KILLS | OB_CLD_OBJECT},
+    /* 398 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_PLATFORM},
+    /* 399 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT},
+    /* 400 */ {ScriptObjInit, ScriptObjDoit, ScriptObjDraw, ScriptObjClid, 250, OB_CLD_OBJECT}
 }; /* 0x74B5C */
 ScriptEventTest *apfnScriptEvents[27] = {
     NULL,

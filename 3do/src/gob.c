@@ -13,6 +13,7 @@ static GXObject *GOB_TakeFreeObject(E_OBJTYPE type)
     GXObject *obj;
 
     if ((uint)type >= COUNT_OF(aObjectTypeTable)) {
+        DEBUG_Printf("Unknown object type %d\n", type);
         return NULL;
     }
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
@@ -282,6 +283,7 @@ void GOB_AddMapObject(ObjectIntro *intro, ObjectIntroTracker *tracker)
     int list;
 
     if (OIN_TYPE(intro->oin_IndexByYNType) >= COUNT_OF(aObjectTypeTable)) {
+        DEBUG_Printf("Unknown object type %d\n", OIN_TYPE(intro->oin_IndexByYNType));
         return;
     }
     obj = (GXObject *)LST_PopNode(&lstVacantGXObjects);
