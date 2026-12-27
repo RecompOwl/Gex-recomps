@@ -65,6 +65,24 @@ void PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int m
     }
 }
 
+/* 0x0C630 in gxextra
+   The Breakout game has an older PAL_StartFade that does not round up: its normal colours are a little darker than those
+   of Gex */
+void PAL_StartBreakoutFade(int fadeInTime)
+{
+    int level;
+    int i;
+
+    bFading = 2;
+    for (i = 0; i < NUM_PAL_ENTRIES; i++) {
+        level = FIXED(0xff) / NUM_PAL_ENTRIES * (i + 1);
+        aPalTarget[i].r = level;
+        aPalTarget[i].g = level;
+        aPalTarget[i].b = level;
+        PAL_SetSteps(i, fadeInTime);
+    }
+}
+
 /* change: percent of the way to 0 or to the maximum */
 static int PAL_ChangePart(int value, int change)
 {

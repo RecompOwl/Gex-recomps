@@ -10,7 +10,7 @@ typedef enum E_APPSTATE {
     APP_END_VIDEO = 5,
     APP_END_SEQUENCE = 6,
     APP_SHOOTER = 7, /* Hidden game, the program gxsupprt. Not in this port */
-    APP_BREAKOUT = 8 /* Hidden game, the program gxextra. Not in this port */
+    APP_BREAKOUT = 8 /* Hidden game, the program gxextra: breakout.c */
 } E_APPSTATE;
 
 typedef enum E_CAMMODE {
@@ -95,7 +95,7 @@ typedef enum E_LEVEL {
     LV_SECRET3 = 44,
     LV_SECRET4 = 45,
     LV_SECRET5 = 46,
-    LV_SECRET6 = 47, /* Exit to a hidden Breakout game, the program gxextra */
+    LV_SECRET6 = 47, /* The hidden Breakout game, see breakout.c */
     LV_SECRET7 = 48,
     LV_MAP_GRAVE = 49,
     LV_MAP_CARTOON = 50,

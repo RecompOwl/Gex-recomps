@@ -35,7 +35,7 @@ static void SYS_NewGame(void)
 {
     bool bGameRuns;
 
-    bGameRuns = iAppState == APP_GAME && bPlayingDemo == 0;
+    bGameRuns = (iAppState == APP_GAME && bPlayingDemo == 0) || iAppState == APP_BREAKOUT;
     if (bGameRuns && iPlayingLevel == LV_TITLE) {
         return;
     }

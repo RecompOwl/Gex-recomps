@@ -1,10 +1,11 @@
 /* Recorder for tests: plays one level with a generated input and writes a line per tick, so that two versions of the
    program can be compared. It has its own clock and runs as fast as possible, without window and sound */
-#include "gex.h"
+#include "gex_breakout.h"
 
 #define HASH_START 2166136261u
 #define HASH_FACTOR 16777619u
-#define NUM_INPUTS 60
+#define NUM_INPUTS 60 /* generated input */
+#define MAX_INPUTS 1000 /* GEX_BUTTONS */
 #define INPUT_WAIT_TICKS 30 /* The player can move then */
 
 int bTrace;
@@ -15,7 +16,7 @@ static uint uTraceInputSeed;
 static int iDumpTick = -1;
 static bool bDumpAll;
 static bool bInputWaits; /* not started yet */
-static byte abTraceInput[NUM_INPUTS * 6 + 1];
+static byte abTraceInput[MAX_INPUTS * 6 + 1];
 static FILE *pTraceFile;
 static FILE *pFilmFile;
 static uint auHeldButtons[NUM_PADS]; /* GEX_PADS */
@@ -226,6 +227,62 @@ static void TRACE_AddToFilm(void)
     }
 }
 
+static uint TRACE_HashExtraObject(uint hash, char *list, int index, const ExtraObject *obj)
+{
+    hash = TRACE_Hash(hash, (uint)index);
+    hash = TRACE_Hash(hash, obj->xob_type);
+    hash = TRACE_Hash(hash, obj->xob_frame);
+    hash = TRACE_Hash(hash, obj->xob_flags);
+    hash = TRACE_Hash(hash, obj->xob_x);
+    hash = TRACE_Hash(hash, obj->xob_y);
+    hash = TRACE_Hash(hash, obj->xob_xVel);
+    hash = TRACE_Hash(hash, obj->xob_yVel);
+    hash = TRACE_Hash(hash, obj->xob_step);
+    hash = TRACE_Hash(hash, obj->xob_nHits);
+    hash = TRACE_Hash(hash, obj->xob_scale);
+    hash = TRACE_Hash(hash, obj->xob_pixc);
+    if (iTraceTick == iDumpTick || bDumpAll) {
+        fprintf(pTraceFile, "  %s%d type %d fr %d fl %08x pos %08x %08x vel %x %x step %d hits %d sc %x pixc %x\n",
+                list, index, (int)obj->xob_type, obj->xob_frame, (uint)obj->xob_flags, (uint)obj->xob_x,
+                (uint)obj->xob_y, (uint)obj->xob_xVel, (uint)obj->xob_yVel, obj->xob_step, obj->xob_nHits,
+                (uint)obj->xob_scale, (uint)obj->xob_pixc);
+    }
+    return hash;
+}
+
+/* The same for the Breakout game */
+static uint TRACE_HashExtraObjects(int *pnObjects)
+{
+    uint hash;
+    int i;
+
+    hash = HASH_START;
+    *pnObjects = 0;
+    for (i = 0; i < oExtraGame.xg_nObjects; i++) {
+        if (oExtraGame.xg_aObjects[i].xob_update != NULL) {
+            hash = TRACE_HashExtraObject(hash, "O", i, &oExtraGame.xg_aObjects[i]);
+            (*pnObjects)++;
+        }
+    }
+    for (i = 0; i < oExtraGame.xg_nFlying; i++) {
+        hash = TRACE_HashExtraObject(hash, "F", i, &oExtraGame.xg_aFlying[i]);
+        (*pnObjects)++;
+    }
+    if (oExtraGame.xg_ePowerUp == XPU_ACTIVE) {
+        for (i = 0; i < NUM_ORBITERS; i++) {
+            hash = TRACE_HashExtraObject(hash, "P", i, &oExtraGame.xg_aOrbiters[i]);
+        }
+    }
+    if (iTraceTick == iDumpTick || bDumpAll) {
+        fprintf(pTraceFile, "  game score %d lives %d targets %d camera %x power-up %d %d end %d\n",
+                oExtraGame.xg_iScore, oExtraGame.xg_nLives, oExtraGame.xg_nTargets, (uint)iCameraX,
+                (int)oExtraGame.xg_ePowerUp, oExtraGame.xg_nPowerUpTicks, oExtraGame.xg_nEndTicks);
+    }
+    hash = TRACE_Hash(hash, oExtraGame.xg_nLives);
+    hash = TRACE_Hash(hash, oExtraGame.xg_iScore);
+    return TRACE_Hash(hash, iCameraX);
+}
+
 /* All objects as one number, layer by layer */
 static uint TRACE_HashObjects(int *pnObjects)
 {
@@ -294,7 +351,7 @@ void TRACE_Tick(void)
     if (bTrace == 0) {
         return;
     }
-    objects = TRACE_HashObjects(&nObjects);
+    objects = iAppState == APP_BREAKOUT ? TRACE_HashExtraObjects(&nObjects) : TRACE_HashObjects(&nObjects);
     if (iTraceTick == iDumpTick) {
         TRACE_DumpPicture();
     }
