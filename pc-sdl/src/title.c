@@ -207,7 +207,7 @@ static void MNU_TitleChoose(int id)
         SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
         break;
     case TITLE_OPTIONS:
-        iCurrentLevel = LV_GLUE3;
+        iCurrentLevel = LV_OPTIONS_SCREEN;
         iGameMode = GM_PLAY_LEVEL;
         eExitTransition = ET_FADE;
         SND_PlaySound2D(SFX_MENU_SELECT, SFX_2D_FULL_VOLUME);

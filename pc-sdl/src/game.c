@@ -105,7 +105,7 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
             iCurrentLevel = LV_TITLE;
             iGameMode = GM_PLAY_LEVEL;
             break;
-        case APP_3:
+        case APP_PREVIEW_VIDEO:
             iAppState = APP_GAME;
             break;
         case APP_END_VIDEO:

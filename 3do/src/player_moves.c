@@ -532,8 +532,8 @@ void PlayerRezPortal(GXPlayer *player)
     }
     else if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) == 0) {
         if (iExitDestLevel == LV_SECRET6 || iExitDestLevel == LV_BONUS_6) {
-            /* These levels were never made. The original ends the game here and then hangs, because its main loop
-               does not know the next part of the program (iAppState 8 or 7) */
+            /* The original sets iAppState to APP_BREAKOUT or APP_SHOOTER here, and its main loop starts a program of
+               its own. These two games are not in this port, so he stays in the level */
             iExitDestLevel = iCurrentLevel;
         }
         iGameMode = GM_CHANGE_LEVEL;

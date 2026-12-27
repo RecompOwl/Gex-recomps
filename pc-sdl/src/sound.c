@@ -177,7 +177,7 @@ void SND_ApplySettings(void)
     bSavedSfxEnabled = oSettings.set_bSfx;
     bSavedVoiceEnabled = oSettings.set_bVoice;
     bSavedMusicEnabled = oSettings.set_bMusic;
-    if (iPlayingLevel == LV_GLUE3) {
+    if (iPlayingLevel == LV_OPTIONS_SCREEN) {
         /* The options screen of the game shows them too */
         MNU_FindItem(OPTI_SFX)->mi_value = bSavedSfxEnabled;
         MNU_FindItem(OPTI_VOICE)->mi_value = bSavedVoiceEnabled;

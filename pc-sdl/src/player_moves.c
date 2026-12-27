@@ -535,6 +535,7 @@ void PlayerRezPortal(GXPlayer *player)
     }
     else if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) == 0) {
         if (iExitDestLevel == LV_SECRET6 || iExitDestLevel == LV_BONUS_6) {
+            /* The two hidden games of the 3DO version. They are not in this one: back into the same level */
             iExitDestLevel = iCurrentLevel;
         }
         iGameMode = GM_CHANGE_LEVEL;

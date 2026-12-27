@@ -126,13 +126,13 @@ static void MNU_TitleChoose(int id)
         SND_VoicePlay(VS_TITLE);
         break;
     case TITLE_OPTIONS:
-        iCurrentLevel = LV_GLUE3;
+        iCurrentLevel = LV_OPTIONS_SCREEN;
         SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
         break;
     case TITLE_PREVIEWS:
         /* A video about other games */
         iGameMode = GM_END;
-        iAppState = APP_3;
+        iAppState = APP_PREVIEW_VIDEO;
         SND_PlaySound2D(SFX_MENU_LEAVE, SFX_2D_FULL_VOLUME);
     }
     eExitTransition = ET_FADE;

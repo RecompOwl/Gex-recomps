@@ -172,7 +172,7 @@ static void SYS_KeyDown(const SDL_KeyboardEvent *event)
             if (bPassScreenDrawn != 0 && iPlayingLevel == LV_TITLE) {
                 WIN_ResumeGame();
             }
-            else if (bVideoPlaying == 0 && iPlayingLevel != LV_GLUE3) {
+            else if (bVideoPlaying == 0 && iPlayingLevel != LV_OPTIONS_SCREEN) {
                 WIN_RequestClose();
                 return;
             }

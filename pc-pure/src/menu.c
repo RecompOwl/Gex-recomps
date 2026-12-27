@@ -311,7 +311,7 @@ void MenuItemInit(MenuItem *item)
             item->mi_value = 1;
         }
     }
-    if (iCurrentLevel == LV_GLUE3 && (item->mi_id == 2 || item->mi_id == 1)) {
+    if (iCurrentLevel == LV_OPTIONS_SCREEN && (item->mi_id == 2 || item->mi_id == 1)) {
         item->gob_currentFrameIndex = MENU_SELECTED;
     }
     else {

@@ -504,8 +504,8 @@ void M1_ExitLevel(M1Level *lev)
 }
 
 /* 0x40A8C0
-   Opens the level directory (LEV/GEXnnn.LEV) and the shared world directory of iCurrentLevel. Some levels of the list were
-   never made, their files are empty (32 to 34, 43, 44, 48, 61, 141 to 143). The original crashes, here the title comes instead */
+   Opens the level directory (LEV/GEXnnn.LEV) and the shared world directory of iCurrentLevel. Some levels of the list
+   have an empty file (32 to 34, 43, 44, 48, 61, 141 to 143). The original crashes, here the title comes instead */
 void M1_OpenLevelDirectories(void)
 {
     uint size;

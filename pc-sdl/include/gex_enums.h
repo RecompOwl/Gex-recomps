@@ -5,8 +5,8 @@ typedef enum E_APPSTATE {
     APP_LOGO_VIDEO = 0,
     APP_INTRO_VIDEO = 1,
     APP_GAME = 2,
-    APP_3 = 3,
-    APP_4 = 4,
+    APP_PREVIEW_VIDEO = 3,
+    APP_QUIT = 4,
     APP_END_VIDEO = 5,
     APP_END_SEQUENCE = 6
 } E_APPSTATE;
@@ -93,7 +93,7 @@ typedef enum E_LEVEL {
     LV_SECRET3 = 44,
     LV_SECRET4 = 45,
     LV_SECRET5 = 46,
-    LV_SECRET6 = 47,
+    LV_SECRET6 = 47, /* 3DO version: exit to a hidden Breakout game */
     LV_SECRET7 = 48,
     LV_MAP_GRAVE = 49,
     LV_MAP_CARTOON = 50,
@@ -107,11 +107,11 @@ typedef enum E_LEVEL {
     LV_BONUS_REZ = 58,
     LV_BONUS_KUNGFU = 59,
     LV_BONUS_CARTOON = 60,
-    LV_BONUS_6 = 61,
+    LV_BONUS_6 = 61, /* 3DO version: exit to a hidden shooter */
     LV_BONUS_7 = 62,
     LV_TITLE = 63,
-    LV_GLUE2 = 64,
-    LV_GLUE3 = 65,
+    LV_WIN_SCREEN = 64,
+    LV_OPTIONS_SCREEN = 65,
     LV_GAME_OVER = 66,
     LV_SAVE_SCREEN = 67,
     LV_TALLY = 68,
@@ -186,7 +186,7 @@ typedef enum E_LEVEL {
     LV_SCIFI_SL68 = 137,
     LV_SCIFI_SL69 = 138,
     LV_SCREEN_139 = 139,
-    LV_SCREEN_140 = 140,
+    LV_SCIFI_SL71 = 140, /* 3DO version: unfinished boss with a shrink ray. Here only a scrolling text */
     LV_SCREEN_141 = 141,
     LV_SCREEN_142 = 142,
     LV_SCREEN_143 = 143,
@@ -353,9 +353,10 @@ typedef enum E_OBJTYPE {
     OBT_FREDDY = 6,
     OBT_FRANKIE = 7,
     OBT_KILLER_TOMATO = 8,
-    OBT_UNUSED_GAME_TEXT = 9,
-    OBT_UNUSED_GAME_SHOTS = 10,
-    OBT_UNUSED_GAME_SCORE = 11,
+    /* 9 to 11 belong to the hidden Breakout game of the 3DO version */
+    OBT_BREAKOUT_TEXT = 9,
+    OBT_BREAKOUT_SHOTS = 10,
+    OBT_BREAKOUT_SCORE = 11,
     OBT_BEN_TORCHED = 12,
     OBT_BALL_TURRET = 16,
     OBT_BUBBLEBRAIN = 17,

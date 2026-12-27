@@ -574,8 +574,8 @@ void M1_ExitLevel(M1Level *lev)
 }
 
 /* 0x04C50
-   Opens the directory of iCurrentLevel and that of its world in the bigfile. Some levels of the list were never made
-   and have no directory. The original crashes, here the title comes instead */
+   Opens the directory of iCurrentLevel and that of its world in the bigfile. Some levels of the list have
+   no directory or no map on the disc. The original crashes, here the title comes instead */
 void M1_OpenLevelDirectories(void)
 {
     if (bLevelDirOpen == 0) {

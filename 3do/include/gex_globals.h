@@ -77,7 +77,7 @@ extern int iScriptExitDoor; /* 0x782FC */
 extern int iScriptExitType;
 extern int nPawContainers; /* 0x78308 */
 extern int nLives; /* 0x7830C */
-extern int bResetPlayerScale; /* 0x7831C */
+extern int bResetPlayerScale; /* 0x7831C: 0 = Gex keeps his size, for the shrink ray in LV_SCIFI_SL71 */
 extern int aiPlayerStateCamXSpeed[90]; /* 0x7877C */
 extern int aiPlayerStateCamYSpeed[90]; /* 0x788E4 */
 extern int aiPlayerStateCamXOffset[90]; /* 0x78A4C */
@@ -832,7 +832,7 @@ extern int iCameraYFloored; /* 0x729A4 */
 extern int bWorldDirOpen; /* 0x72AEC */
 extern M1Level *pLevData; /* 0x72958 */
 extern int bBackgroundStatic; /* 0x72B44 */
-extern int abBonusEntered[7]; /* 0x72AC0 */
+extern int abBonusEntered[7]; /* 0x72AC0: bonus level LV_BONUS_JUNGLE + i has been played, its portal stays closed */
 extern M1Level mainLevel; /* The level being played; pLevelBuffer points here */
 extern CDIO_Directory worldDirectory;
 extern int iPrevCameraX; /* 0x729B8 */

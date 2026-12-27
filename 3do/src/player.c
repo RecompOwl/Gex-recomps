@@ -1117,12 +1117,12 @@ void M1_CheckPauseAndDrawPlayer(void)
 
 /* 0x413E0
    Fresh-life reset (PlayerInitData, M1_ResetCameraAndPlayerState): 3 health points in 3 paw containers,
-   Clears script array 74, held remotes, stored and active power-ups. */
+   clears abBonusEntered, held remotes, stored and active power-ups. */
 void PlayerResetHealth(void)
 {
     iHealthPoints = 3;
     nPawContainers = 3;
-    /* Script global array 74 (apScriptGlobals), meaning unknown */
+    /* No bonus level has been played */
     abBonusEntered[0] = 0;
     abBonusEntered[1] = 0;
     abBonusEntered[2] = 0;

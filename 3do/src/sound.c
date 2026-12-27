@@ -246,7 +246,7 @@ void SND_ApplySettings(void)
         SND_SwitchMusic(oSettings.set_bMusic != 0);
     }
     SND_SetMusicVolume(iMusicVolume);
-    if (iPlayingLevel == LV_GLUE3) {
+    if (iPlayingLevel == LV_OPTIONS_SCREEN) {
         /* The options screen of the game shows them too */
         MNU_FindItem(OPTI_SFX)->mi_value = bSfxEnabled;
         MNU_FindItem(OPTI_VOICE)->mi_value = bVoiceEnabled;
