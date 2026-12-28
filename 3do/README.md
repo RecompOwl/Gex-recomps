@@ -99,6 +99,8 @@ changes are:
 
 - Fixed crashes, memory corruption and infinite loops.
 - Levels that are not on the disc lead back to the title screen instead of crashing the game.
+- `grave5`, `jungle6`, `rez6` and `kungfu6` can be played from the hidden level select. The original hangs there.
+- The Planet X levels in that list lead to the right places. In the original they all start `grave4`.
 - There are no loading times.
 - Breakout always runs at 20 pictures per second. On a 3DO the speed changes with the number of blocks.
 - When the shooter is out of credits, its last screen stays. In the original it turns black after a few minutes.
