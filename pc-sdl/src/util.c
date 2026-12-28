@@ -270,8 +270,6 @@ void UTL_WriteU32(byte *data, uint value)
 /* rand() of the C library that the original was built with, for the same sequence on every system */
 int UTL_Rand(void)
 {
-    static uint state = 1;
-
-    state = state * 214013u + 2531011u;
-    return (int)(state >> 16 & 0x7fff);
+    uRandState = uRandState * 214013u + 2531011u;
+    return (int)(uRandState >> 16 & 0x7fff);
 }

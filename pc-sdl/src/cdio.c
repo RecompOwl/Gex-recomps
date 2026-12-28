@@ -25,6 +25,7 @@ static void CDIO_LoadDirectory(CDIO_Directory *dir, const char *fileName)
    3DO retail (LaunchMe) address: 0x68F28 */
 void CDIO_CloseDirectory(CDIO_Directory *dir)
 {
+    LOOK_GiveUp();
     free(dir->cdd_data);
     dir->cdd_data = NULL;
     dir->cdd_size = 0;

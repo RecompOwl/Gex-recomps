@@ -58,6 +58,9 @@
 /* A palette has a header in front of its first colour. colours[-2]: number of colours (in the lowest byte), colours[-1]: its
    number in the palette cache, NOT_CACHED: the colours are new and must be loaded */
 #define PLUT_HEADER 2
+/* Palettes for letters in other colours. They must stay until the frame is drawn, so every letter takes the next one */
+#define NUM_LETTER_PLUTS 64
+#define NUM_LETTER_COLOURS 16
 #define PLUT_IS_16 0
 #define PLUT_IS_256 1
 #define PLUT_KIND(plut) ((byte)(plut)[-PLUT_HEADER])

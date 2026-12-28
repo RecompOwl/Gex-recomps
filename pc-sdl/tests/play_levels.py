@@ -10,6 +10,9 @@ change that is meant to change the game, look at the differences to the program 
 
 and then write the new checksums with --update.
 
+With --look-ahead the option "60fps rendering" is on. The checksums stay the same: the secret ticks must not change
+the game.
+
 A build with -DGEX_SANITIZE=ON also finds memory errors and undefined behaviour this way: every crash and every message of
 it counts as an error.
 """
@@ -89,7 +92,10 @@ def main():
     parser.add_argument("--against", metavar="PROGRAM", help="compare with another program instead of the checksums")
     parser.add_argument("--update", action="store_true", help="write the checksums")
     parser.add_argument("--only-errors", action="store_true", help="compare nothing, look for crashes only")
+    parser.add_argument("--look-ahead", action="store_true", help="with a secret tick before each tick")
     options = parser.parse_args()
+    if options.look_ahead:
+        os.environ["GEX_LOOK_AHEAD"] = "1"
     program = os.path.abspath(options.program)
     other = os.path.abspath(options.against) if options.against else None
 

@@ -48,15 +48,13 @@ void GAME_RunLevelLoop(void)
    The whole game from start to end: starts all modules, runs GAME_RunLevelLoop, closes all modules */
 void GAME_Run(void)
 {
-    static FONTType font;
-
     GFX_InitCelLists();
     SND_Init();
     GFX_OpenGraphics();
     GFX_ShowBannerOnce();
     pDemoPlaybackBuffer = RIMP_Malloc(DEMO_FILE_SIZE);
     PAL_ResetFade();
-    TXT_LoadFont(&font, GFILE_FONT);
+    TXT_LoadFont(&oGameFont, GFILE_FONT);
     GOB_InitObjects();
     CLD_InitCollides();
     PlayerInitData();

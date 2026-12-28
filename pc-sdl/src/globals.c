@@ -572,6 +572,14 @@ ushort aBannerImage[3360] = {
     0x1460, 0x1460, 0x1460, 0x0c40
 }; /* 0x453510 */
 int bVideoPlaying;
+FONTType oGameFont;
+InputRecording oInputRecording;
+uint uLastPadBits;
+uint uRandState = 1;
+GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS];
+int nGraphicsNumbers;
+ushort aauLetterPluts[NUM_LETTER_PLUTS][PLUT_HEADER + NUM_LETTER_COLOURS];
+int iNextLetterPlut;
 int bInputActive = 1; /* 0x454FC0 */
 E_CHEAT u8CheatToActivate = CHEAT_NONE; /* 0x455B38 */
 char *apszCheatWords[11] = {

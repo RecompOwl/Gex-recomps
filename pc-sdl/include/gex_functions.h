@@ -37,6 +37,9 @@ byte *CDIO_GetPart(CDIO_Directory *dir, int partNo, uint *pSize);
 void *RIMP_Malloc(size_t size);
 void RIMP_Free(void *mem);
 void RIMP_FreeAll(void);
+size_t RIMP_GetStateSize(void);
+byte *RIMP_SaveState(byte *copy);
+const byte *RIMP_RestoreState(const byte *copy);
 
 /* cheats.c */
 void M1_CheatKeyTyped(char key);
@@ -53,6 +56,7 @@ void OBI_SetIntroDistance(int distance);
 void M1_ResetCameraAndPlayerState(M1Level *lev);
 void M1_HandleCheatCodes(void);
 void GFX_ClearFrame(void);
+void M1_UpdateAndDrawLevel(void);
 int M1_PlayLevel(M1Level *levDataPtr);
 void M1_ExitLevel(M1Level *lev);
 void M1_OpenLevelDirectories(void);
@@ -1105,6 +1109,7 @@ void GFX_StartCelLists(void);
 void GFX_InitCelLists(void);
 void GFX_CloseBackgroundCelList(void);
 void GFX_RenderFrame(int bDraw);
+void GFX_RenderHalfwayFrame(void);
 
 /* draw_cache.c */
 void DRAW_AddImageCels(CD_UIMAGE *image, short x, short y, ushort *plut, uint pixc, uint flipFlags, short interpDx, short interpDy);
@@ -1220,6 +1225,14 @@ void *PART_Find(LevelPart *part, E_PARTSTRUCT kind, uint pos);
 void *PART_AllocShared(LevelPart *part, E_PARTSTRUCT kind, uint pos, size_t size);
 LevelPart *PART_Load(CDIO_Directory *dir, int partNo);
 void PART_Free(LevelPart *part);
+
+/* look_ahead.c */
+extern bool bLookingAhead; /* the secret tick runs */
+void LOOK_ShowHalfwayPicture(void);
+void LOOK_PlaceCamera(void);
+ObjectPlace LOOK_GetObjectPlace(const GXObject *obj, int xScale, int yScale, int angle);
+void LOOK_PlaceQuad(const GXObject *obj, XYPair *corners);
+void LOOK_GiveUp(void);
 
 /* trace.c */
 void TRACE_Start(int seed, int nTicks, const char *fileName);

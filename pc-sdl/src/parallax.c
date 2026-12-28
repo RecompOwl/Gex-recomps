@@ -80,7 +80,8 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
     drawY = windowY;
     for (s = 0; (strip = par->par_strips[s]) != NULL; s++) {
         /* Scroll in y, wrapped by the height of the set */
-        step = strip->prs_ySpeed * (GEX_POS_PIXEL(camY) - GEX_POS_PIXEL(oldCamY)) + strip->prs_yVel;
+        step = strip->prs_ySpeed * (GEX_POS_PIXEL(camY) - GEX_POS_PIXEL(oldCamY)) +
+               (bLookingAhead ? strip->prs_yVel / 2 : strip->prs_yVel);
         strip->prs_yPos -= step;
         strip->prs_yPos2 -= step;
         while (strip->prs_yPos < 0) {
@@ -111,7 +112,8 @@ void PAR_DrawParallax(Parallax *par, int camX, int camY)
             continue;
         }
         /* Scroll in x: prs_firstImageNdx = object at the left edge, prs_xOffset = how far it is outside */
-        step = strip->prs_xSpeed * (GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold)) + strip->prs_xVel;
+        step = strip->prs_xSpeed * (GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold)) +
+               (bLookingAhead ? strip->prs_xVel / 2 : strip->prs_xVel);
         strip->prs_xold = camX;
         strip->prs_xOffset += step;
         i16ParInterpDx = (short)(GEX_POS_PIXEL(-step) >> 1);

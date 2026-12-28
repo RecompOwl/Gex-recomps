@@ -8,16 +8,6 @@
 #define REC_BUTTONS_SIZE 6
 #define REC_END 3
 
-typedef struct InputRecording {
-    const byte *ir_pos; /* next command, NULL = nothing plays */
-    const byte *ir_end;
-    int ir_ticks; /* how long ir_bits still holds */
-    uint ir_bits;
-} InputRecording;
-
-static InputRecording oRecording;
-static uint uLastBits;
-
 /* Button of each entry of abPadMap and PadButtons (E_PADINDEX) */
 static const uint auPadBits[NUM_PAD_BUTTONS] = {
     PADBIT_LEFT,       PADBIT_RIGHT,       PADBIT_UP,    PADBIT_DOWN, PADBIT_A,        PADBIT_B,  PADBIT_C, PADBIT_X,
@@ -58,8 +48,8 @@ static uint ReadController(void)
     if (!IsInputPlaying()) {
         return WIN_PollKeyboardAndJoystick();
     }
-    PlayRecording(&oRecording);
-    return oRecording.ir_bits;
+    PlayRecording(&oInputRecording);
+    return oInputRecording.ir_bits;
 }
 
 /* 0x40F5E0
@@ -71,8 +61,8 @@ static uint FilterInputForJustOn(uint bits)
 {
     uint newBits;
 
-    newBits = bits & ~uLastBits;
-    uLastBits = bits;
+    newBits = bits & ~uLastPadBits;
+    uLastPadBits = bits;
     return newBits;
 }
 
@@ -97,9 +87,9 @@ static void RemapInputBits(uint bits, const byte *map, byte *out)
    3DO retail (LaunchMe) address: 0x0A350 */
 void StartInputPlayback(const byte *data, uint size)
 {
-    oRecording.ir_pos = data;
-    oRecording.ir_end = data + size;
-    oRecording.ir_ticks = 0;
+    oInputRecording.ir_pos = data;
+    oInputRecording.ir_end = data + size;
+    oInputRecording.ir_ticks = 0;
 }
 
 /* 0x40F780
@@ -109,12 +99,12 @@ void StartInputPlayback(const byte *data, uint size)
    3DO retail (LaunchMe) address: 0x0A438 */
 void FinishInputPlayback(void)
 {
-    oRecording.ir_pos = NULL;
+    oInputRecording.ir_pos = NULL;
 }
 
 bool IsInputPlaying(void)
 {
-    return oRecording.ir_pos != NULL;
+    return oInputRecording.ir_pos != NULL;
 }
 
 /* The demos are recordings, each in its own file */

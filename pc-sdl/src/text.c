@@ -78,6 +78,7 @@ void TXT_DrawPrint(char *str)
     byte ch;
     short halfDx;
     short halfDy;
+    ObjectPlace place;
 
     /* Select the font palette and texture page */
     mode = DRAW_AllocPrim(2 * sizeof(DR_MODE));
@@ -96,6 +97,14 @@ void TXT_DrawPrint(char *str)
         if (abs(halfDx) + abs(halfDy) > 100) {
             halfDx = 0;
             halfDy = 0;
+        }
+    }
+    if (pGobToDrawPrint != NULL) {
+        place = LOOK_GetObjectPlace(pGobToDrawPrint, FIXED(1), FIXED(1), 0);
+        if (bLookingAhead) {
+            /* The text goes with its object */
+            iTxtDrawX += GEX_POS_PIXEL(place.opl_pos.xy_x) - GEX_POS_PIXEL(pGobToDrawPrint->gob_xpos - iCameraX);
+            iTxtDrawY += GEX_POS_PIXEL(place.opl_pos.xy_y) - GEX_POS_PIXEL(pGobToDrawPrint->gob_ypos - iCameraY);
         }
     }
     for (; *str != '\0'; str++) {

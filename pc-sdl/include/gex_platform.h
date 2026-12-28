@@ -70,6 +70,7 @@ void SYS_Wait(void);
 void SYS_RunCommand(int command);
 void WIN_WaitVblank(void);
 int WIN_FrameLimiter(void);
+bool SYS_WaitForHalfFrame(void);
 void SYS_ShiftClock(int time);
 void WIN_PauseGame(void);
 void WIN_ResumeGame(void);
@@ -215,6 +216,7 @@ typedef struct Settings {
     int set_bPauseInBackground;
     int set_bVideos;
     int set_bAllLines; /* 240 lines, not 224 */
+    int set_b60FpsRendering; /* look_ahead.c */
     int set_bSfx;
     int set_bVoice;
     int set_bMusic;

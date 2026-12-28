@@ -37,15 +37,11 @@ static void GFX_SetDrawnLines(void)
     clipRect.cr_h = clipRect.cr_y1 - clipRect.cr_y0;
 }
 
-/* 0x43DB70
-   Uploads the waiting textures, closes the cel lists of this frame, draws cel list A of it and starts the next frame.
-   The original draws list B and never list A: there everything is half a step behind its real place, so Gex seems to
-   react later */
-void GFX_RenderFrame(int bDraw)
+/* Uploads the waiting textures and ends the lists */
+static void GFX_FinishCelLists(void)
 {
     VramUpload *upload;
 
-    /* Upload queued textures before drawing */
     *pVramUploadTail = NULL;
     for (upload = pVramUploadQueue; upload != NULL; upload = upload->vu_next) {
         GFX_CopyBlockToVram(&upload->vu_rect, upload->vu_src);
@@ -54,6 +50,15 @@ void GFX_RenderFrame(int bDraw)
     pVramUploadTail = &pVramUploadQueue;
     pCelListTailA->next = NULL;
     pCelListTailB->next = NULL;
+}
+
+/* 0x43DB70
+   Uploads the waiting textures, closes the cel lists of this frame, draws cel list A of it and starts the next frame.
+   The original draws list B and never list A: there everything is half a step behind its real place, so Gex seems to
+   react later */
+void GFX_RenderFrame(int bDraw)
+{
+    GFX_FinishCelLists();
     /* Only after GFX_PresentFrame: draw cel list A, swap buffers */
     if (bFramePresented != 0) {
         pDrawnCelList = &aCelListA[bCelListBuffer];
@@ -66,4 +71,12 @@ void GFX_RenderFrame(int bDraw)
     bFramePresented = 0;
     GFX_StartCelLists();
     u16LastTPage = 0;
+}
+
+/* Draws the picture of the secret tick (look_ahead.c), which takes the state of the lists back afterwards */
+void GFX_RenderHalfwayFrame(void)
+{
+    GFX_FinishCelLists();
+    GFX_SetDrawnLines();
+    GFX_DrawCelList(&aCelListA[bCelListBuffer]);
 }

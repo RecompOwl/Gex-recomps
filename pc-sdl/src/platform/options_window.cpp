@@ -514,6 +514,8 @@ void OptionsDialog::MakeExtraPage()
     panel = AddPage("Extra", &content, PAGE_EXTRA);
     AddCheckBox(panel, content, "&Draw all 240 lines", &oSettings.set_bAllLines)
         ->SetToolTip("The original draws only 224. In full screen it has black bars at the top and at the bottom");
+    AddCheckBox(panel, content, "&60fps rendering", &oSettings.set_b60FpsRendering)
+        ->SetToolTip("The original has 30fps. The speed and the rules of the game stay the same");
 }
 
 /* oSettings -> what the window shows */

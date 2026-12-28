@@ -77,6 +77,7 @@ for their folder.
 The Extra page of the options has changes that can be switched off:
 
 - Draw all 240 lines: the original draws only 224, and in full screen it has black bars at the top and bottom.
+- 60fps rendering: the original has 30fps. Movement gets smoother, the rules and the speed of the game stay the same.
 
 ## Differences from the original
 

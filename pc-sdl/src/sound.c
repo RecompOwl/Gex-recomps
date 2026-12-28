@@ -39,7 +39,7 @@ static void SND_StartVoice(int fileNo)
    Plays the clip of this buffer. Not in demos and with speech off */
 void SND_PlayVoiceBuffer(int buffer)
 {
-    if (bVoiceEnabled != 0 && bPlayingDemo == 0 && bTrace == 0 && aiStreamVoiceFile[buffer] != 0) {
+    if (bVoiceEnabled != 0 && bPlayingDemo == 0 && bTrace == 0 && !bLookingAhead && aiStreamVoiceFile[buffer] != 0) {
         SND_StartVoice(aiStreamVoiceFile[buffer]);
     }
 }
@@ -58,6 +58,9 @@ void SND_PlaySound(int snd, int pan, int unused3, int volume, int unused5, int u
     int dbVolume;
     uint sndNo;
 
+    if (bLookingAhead) {
+        return;
+    }
     TRACE_Sound(snd, pan, volume);
 
     /* This one is asked for all the time: only every 5th one plays */

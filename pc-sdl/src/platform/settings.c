@@ -18,6 +18,7 @@ Settings oSettings = {
     .set_bPauseInBackground = 1,
     .set_bVideos = 1,
     .set_bAllLines = 1,
+    .set_b60FpsRendering = 0,
     .set_bSfx = 1,
     .set_bVoice = 1,
     .set_bMusic = 1,
@@ -53,6 +54,7 @@ static const NumberSetting aNumberSettings[] = {
     {"pause_in_background", &oSettings.set_bPauseInBackground, 0, 1},
     {"videos", &oSettings.set_bVideos, 0, 1},
     {"all_lines", &oSettings.set_bAllLines, 0, 1},
+    {"60fps_rendering", &oSettings.set_b60FpsRendering, 0, 1},
     {"sound_effects", &oSettings.set_bSfx, 0, 1},
     {"voice", &oSettings.set_bVoice, 0, 1},
     {"music", &oSettings.set_bMusic, 0, 1},
@@ -136,6 +138,7 @@ void SYS_ResetSettings(int page)
         break;
     case PAGE_EXTRA:
         oSettings.set_bAllLines = oDefaultSettings.set_bAllLines;
+        oSettings.set_b60FpsRendering = oDefaultSettings.set_b60FpsRendering;
         break;
     }
 }
@@ -244,6 +247,7 @@ void SYS_SaveSettings(void)
     FILE *file;
     size_t i;
 
+    LOOK_GiveUp();
     file = SYS_OpenSettings("w");
     if (file == NULL) {
         return;

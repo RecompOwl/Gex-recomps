@@ -74,6 +74,7 @@
 #define DEGREES(degrees) ((int)((degrees) * 256 / 360))
 #define GEX_ANGLE(degrees) FIXED(DEGREES(degrees))
 #define GEX_ANGLE_STEP(angle) ((angle) >> 16)
+#define GEX_FULL_CIRCLE FIXED(256)
 /* Back into the range of one turn, without the fraction */
 #define GEX_ANGLE_WRAP(angle) ((angle) & 0xff0000)
 /* Rounded down to a multiple of 45 degrees: an angle in whole steps, and to 90 degrees: a 16.16 angle */

@@ -12,6 +12,14 @@ extern MusicTrack aMusicTracks[39]; /* 0x451530 */
 extern ushort aPausedImage[3726]; /* 0x4517F0 */
 extern ushort aBannerImage[3360]; /* 0x453510 */
 extern int bVideoPlaying;
+extern FONTType oGameFont;
+extern InputRecording oInputRecording;
+extern uint uLastPadBits; /* the buttons that were down in the last tick */
+extern uint uRandState; /* UTL_Rand */
+extern GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS]; /* that scripts have in the accumulator or in a field */
+extern int nGraphicsNumbers;
+extern ushort aauLetterPluts[NUM_LETTER_PLUTS][PLUT_HEADER + NUM_LETTER_COLOURS]; /* TXT_MakeLetterPlut */
+extern int iNextLetterPlut;
 extern int bInputActive; /* 0x454FC0 */
 extern E_CHEAT u8CheatToActivate; /* 0x455B38 */
 extern char *apszCheatWords[11]; /* 0x455B40 */

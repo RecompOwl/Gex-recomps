@@ -140,14 +140,149 @@ void DRAW_InitPrimBuffer(void)
     pPrimBufCursor = pPrimBufStart;
 }
 
-/* 0x441150
-   Draws an object scaled (gob_xScale/yScale) and rotated (gob_angle) as POLY_FT4 quads; angle 0 falls back to
-   GOB_DisplayObjectScaled.
-   [OFFICIAL_ALPHA] PlatformDraw calls it where alpha PlatformDraw calls GOB_DisplayObjectScaleAndRotate; big
-   renderer, 35 callers (alpha 30)
-   3DO alpha (gex_alpha) address: 0x17B94
-   3DO retail (LaunchMe) address: 0x1D1B0 */
-void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
+/* Draws the current frame of an object at a place, without scale and angle */
+static void GOB_DrawPlain(GXObject *obj, const ObjectPlace *place)
+{
+    GXObFrame *frame;
+    GXObImage **ppImage;
+    GXObImage *img;
+    CD_IMAGE *info;
+    ushort *objPlut;
+    uint objPixc;
+    int objX;
+    int objY;
+    int x;
+    int y;
+    int left;
+    int top;
+    E_OB flip;
+    short interpDx;
+    short interpDy;
+
+    frame = GOB_GetCurrentFrame(obj);
+    if (frame == NULL) {
+        return;
+    }
+    objPixc = obj->gob_pixc;
+    objPlut = obj->gob_plut;
+    objX = place->opl_pos.xy_x;
+    objY = place->opl_pos.xy_y;
+    GOB_GetHalfStep(obj, &interpDx, &interpDy);
+    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
+        if (img->gximg_image->cdu_nParts == 0) {
+            continue;
+        }
+        info = &img->gximg_image->cdu_image;
+        flip = GOB_GetImagePos(obj->gob_flags, img, objX, objY, &x, &y);
+        left = (flip & OB_FLIPX) == 0 ? x : x - info->cdi_width;
+        top = (flip & OB_FLIPY) == 0 ? y : y - info->cdi_height;
+        /* Only what is on the screen */
+        if (left + info->cdi_width < 0 || left >= GEX_POS(SCREEN_WIDTH) || top + info->cdi_height < 0 ||
+            top >= GEX_POS(SCREEN_HEIGHT)) {
+            continue;
+        }
+        DRAW_AddImageCels(img->gximg_image, (short)GEX_POS_PIXEL(x), (short)GEX_POS_PIXEL(y),
+                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? (uint)objPixc : img->gximg_pixc,
+                          flip, interpDx, interpDy);
+    }
+}
+
+/* With scale */
+static void GOB_DrawScaled(GXObject *obj, const ObjectPlace *place)
+{
+    GXObFrame *frame;
+    GXObImage **ppImage;
+    GXObImage *img;
+    CD_UIMAGE *image;
+    CD_IMAGEPART *part;
+    CelStyle style;
+    POLY_FT4 *poly;
+    int objX;
+    int objY;
+    int left;
+    int right;
+    int top;
+    int bottom;
+    int width;
+    int height;
+    int old;
+    E_OB flip;
+    short interpDx;
+    short interpDy;
+
+    if (place->opl_xScale == FIXED(1) && place->opl_yScale == FIXED(1)) {
+        GOB_DrawPlain(obj, place);
+        return;
+    }
+    frame = GOB_GetCurrentFrame(obj);
+    if (frame == NULL) {
+        return;
+    }
+    objX = place->opl_pos.xy_x;
+    objY = place->opl_pos.xy_y;
+    GOB_GetHalfStep(obj, &interpDx, &interpDy);
+    if (frame->gxfrm_images == NULL) {
+        return;
+    }
+    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
+        image = img->gximg_image;
+        if (image->cdu_nParts == 0) {
+            continue;
+        }
+        /* Rectangle of the image on the screen */
+        flip = GOB_GetImagePos(obj->gob_flags, img, objX, objY, &left, &top);
+        if ((flip & OB_FLIPX) != 0) {
+            left -= image->cdu_image.cdi_width;
+        }
+        if ((flip & OB_FLIPY) != 0) {
+            top -= image->cdu_image.cdi_height;
+        }
+        right = left + image->cdu_image.cdi_width;
+        bottom = top + image->cdu_image.cdi_height;
+        /* Scale around the position of the object */
+        if (place->opl_xScale != FIXED(1)) {
+            left = objX + UTL_FixedMul(left - objX, place->opl_xScale);
+            right = objX + UTL_FixedMul(right - objX, place->opl_xScale);
+        }
+        if (place->opl_yScale != FIXED(1)) {
+            top = objY + UTL_FixedMul(top - objY, place->opl_yScale);
+            bottom = objY + UTL_FixedMul(bottom - objY, place->opl_yScale);
+        }
+        left = GEX_POS_PIXEL(left);
+        right = GEX_POS_PIXEL(right);
+        top = GEX_POS_PIXEL(top);
+        bottom = GEX_POS_PIXEL(bottom);
+        if (left >= SCREEN_WIDTH || right < 0 || top >= SCREEN_HEIGHT || bottom < 0) {
+            continue;
+        }
+        style = GOB_GetCelStyle(obj, img);
+        if ((flip & OB_FLIPX) != 0) {
+            old = left;
+            left = right;
+            right = old;
+        }
+        if ((flip & OB_FLIPY) != 0) {
+            old = top;
+            top = bottom;
+            bottom = old;
+        }
+        /* Large images have several parts */
+        width = GEX_POS_PIXEL(image->cdu_image.cdi_width);
+        height = GEX_POS_PIXEL(image->cdu_image.cdi_height);
+        for (part = image->cdu_parts; part < image->cdu_parts + image->cdu_nParts; part++) {
+            poly = GOB_NewPartPoly(&style, part);
+            DRAW_SetPolyRect(poly, left + part->cdp_x * (right - left) / width,
+                             top + part->cdp_y * (bottom - top) / height,
+                             left + (part->cdp_x + part->cdp_width) * (right - left) / width,
+                             top + (part->cdp_y + part->cdp_height) * (bottom - top) / height);
+            DRAW_CopyPoly(poly, -interpDx, -interpDy);
+            DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
+        }
+    }
+}
+
+/* With scale and angle */
+static void GOB_DrawTurned(GXObject *obj, const ObjectPlace *place)
 {
     GXObFrame *frame;
     GXObImage **ppImage;
@@ -175,16 +310,16 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     short interpDx;
     short interpDy;
 
-    if (obj->gob_angle == 0) {
-        GOB_DisplayObjectScaled(obj);
+    if (place->opl_angle == 0) {
+        GOB_DrawScaled(obj, place);
         return;
     }
     frame = GOB_GetCurrentFrame(obj);
     if (frame == NULL) {
         return;
     }
-    objX = obj->gob_xpos - iCameraXFloored;
-    objY = obj->gob_ypos - iCameraYFloored;
+    objX = place->opl_pos.xy_x;
+    objY = place->opl_pos.xy_y;
     /* More than 256 pixels outside the screen */
     if (objX <= GEX_POS(-256) || objX >= GEX_POS(SCREEN_WIDTH + 256) || objY <= GEX_POS(-256) ||
         objY >= GEX_POS(SCREEN_HEIGHT + 256)) {
@@ -213,13 +348,13 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         for (i = 0; i < 4; i++) {
             cornerX = (i & 1) == 0 ? left : left + width;
             cornerY = (i & 2) == 0 ? top : top + height;
-            UTL_RotatePoint(&cornerX, &cornerY, obj->gob_angle);
+            UTL_RotatePoint(&cornerX, &cornerY, place->opl_angle);
             /* Scale after turning */
-            if (obj->gob_xScale != FIXED(1)) {
-                cornerX = UTL_FixedMul(cornerX, obj->gob_xScale);
+            if (place->opl_xScale != FIXED(1)) {
+                cornerX = UTL_FixedMul(cornerX, place->opl_xScale);
             }
-            if (obj->gob_yScale != FIXED(1)) {
-                cornerY = UTL_FixedMul(cornerY, obj->gob_yScale);
+            if (place->opl_yScale != FIXED(1)) {
+                cornerY = UTL_FixedMul(cornerY, place->opl_yScale);
             }
             /* Corners of the picture: left and right, top and bottom are exchanged when it is mirrored */
             corner = i;
@@ -253,6 +388,21 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
             DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
         }
     }
+}
+
+/* 0x441150
+   Draws an object scaled (gob_xScale/yScale) and rotated (gob_angle) as POLY_FT4 quads; angle 0 falls back to
+   GOB_DisplayObjectScaled.
+   [OFFICIAL_ALPHA] PlatformDraw calls it where alpha PlatformDraw calls GOB_DisplayObjectScaleAndRotate; big
+   renderer, 35 callers (alpha 30)
+   3DO alpha (gex_alpha) address: 0x17B94
+   3DO retail (LaunchMe) address: 0x1D1B0 */
+void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
+{
+    ObjectPlace place;
+
+    place = LOOK_GetObjectPlace(obj, obj->gob_xScale, obj->gob_yScale, obj->gob_angle);
+    GOB_DrawTurned(obj, &place);
 }
 
 /* 0x442DE0
@@ -291,95 +441,10 @@ void UTL_RotatePoint(int *x, int *y, int angle)
    Draws an object scaled (gob_xScale/gob_yScale) as POLY_FT4 quads; scale 1.0 falls back to GOB_DisplayObject */
 void GOB_DisplayObjectScaled(GXObject *obj)
 {
-    GXObFrame *frame;
-    GXObImage **ppImage;
-    GXObImage *img;
-    CD_UIMAGE *image;
-    CD_IMAGEPART *part;
-    CelStyle style;
-    POLY_FT4 *poly;
-    int objX;
-    int objY;
-    int left;
-    int right;
-    int top;
-    int bottom;
-    int width;
-    int height;
-    int old;
-    E_OB flip;
-    short interpDx;
-    short interpDy;
+    ObjectPlace place;
 
-    if (obj->gob_xScale == FIXED(1) && obj->gob_yScale == FIXED(1)) {
-        GOB_DisplayObject(obj);
-        return;
-    }
-    frame = GOB_GetCurrentFrame(obj);
-    if (frame == NULL) {
-        return;
-    }
-    objX = obj->gob_xpos - iCameraXFloored;
-    objY = obj->gob_ypos - iCameraYFloored;
-    GOB_GetHalfStep(obj, &interpDx, &interpDy);
-    if (frame->gxfrm_images == NULL) {
-        return;
-    }
-    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
-        image = img->gximg_image;
-        if (image->cdu_nParts == 0) {
-            continue;
-        }
-        /* Rectangle of the image on the screen */
-        flip = GOB_GetImagePos(obj->gob_flags, img, objX, objY, &left, &top);
-        if ((flip & OB_FLIPX) != 0) {
-            left -= image->cdu_image.cdi_width;
-        }
-        if ((flip & OB_FLIPY) != 0) {
-            top -= image->cdu_image.cdi_height;
-        }
-        right = left + image->cdu_image.cdi_width;
-        bottom = top + image->cdu_image.cdi_height;
-        /* Scale around the position of the object */
-        if (obj->gob_xScale != FIXED(1)) {
-            left = objX + UTL_FixedMul(left - objX, obj->gob_xScale);
-            right = objX + UTL_FixedMul(right - objX, obj->gob_xScale);
-        }
-        if (obj->gob_yScale != FIXED(1)) {
-            top = objY + UTL_FixedMul(top - objY, obj->gob_yScale);
-            bottom = objY + UTL_FixedMul(bottom - objY, obj->gob_yScale);
-        }
-        left = GEX_POS_PIXEL(left);
-        right = GEX_POS_PIXEL(right);
-        top = GEX_POS_PIXEL(top);
-        bottom = GEX_POS_PIXEL(bottom);
-        if (left >= SCREEN_WIDTH || right < 0 || top >= SCREEN_HEIGHT || bottom < 0) {
-            continue;
-        }
-        style = GOB_GetCelStyle(obj, img);
-        if ((flip & OB_FLIPX) != 0) {
-            old = left;
-            left = right;
-            right = old;
-        }
-        if ((flip & OB_FLIPY) != 0) {
-            old = top;
-            top = bottom;
-            bottom = old;
-        }
-        /* Large images have several parts */
-        width = GEX_POS_PIXEL(image->cdu_image.cdi_width);
-        height = GEX_POS_PIXEL(image->cdu_image.cdi_height);
-        for (part = image->cdu_parts; part < image->cdu_parts + image->cdu_nParts; part++) {
-            poly = GOB_NewPartPoly(&style, part);
-            DRAW_SetPolyRect(poly, left + part->cdp_x * (right - left) / width,
-                             top + part->cdp_y * (bottom - top) / height,
-                             left + (part->cdp_x + part->cdp_width) * (right - left) / width,
-                             top + (part->cdp_y + part->cdp_height) * (bottom - top) / height);
-            DRAW_CopyPoly(poly, -interpDx, -interpDy);
-            DRAW_LinkPrims(&poly[0].tag, &poly[1].tag);
-        }
-    }
+    place = LOOK_GetObjectPlace(obj, obj->gob_xScale, obj->gob_yScale, 0);
+    GOB_DrawScaled(obj, &place);
 }
 
 /* 0x443AE0
@@ -396,6 +461,8 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     CelStyle style;
     POLY_FT4 *poly;
     CelPoint quad[4];
+    XYPair corners[4];
+    int i;
 
     if (obj->gob_currentFrameIndex < 0) {
         return;
@@ -413,15 +480,20 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
         return;
     }
     style = GOB_GetCelStyle(obj, img);
-    /* Corners in whole pixels: top left, top right, bottom left, bottom right */
-    quad[0].x = (short)GEX_POS_PIXEL(x0);
-    quad[0].y = (short)GEX_POS_PIXEL(y0);
-    quad[1].x = (short)GEX_POS_PIXEL(x1);
-    quad[1].y = (short)GEX_POS_PIXEL(y1);
-    quad[2].x = (short)GEX_POS_PIXEL(x3);
-    quad[2].y = (short)GEX_POS_PIXEL(y3);
-    quad[3].x = (short)GEX_POS_PIXEL(x2);
-    quad[3].y = (short)GEX_POS_PIXEL(y2);
+    /* Top left, top right, bottom left, bottom right */
+    corners[0].xy_x = x0;
+    corners[0].xy_y = y0;
+    corners[1].xy_x = x1;
+    corners[1].xy_y = y1;
+    corners[2].xy_x = x3;
+    corners[2].xy_y = y3;
+    corners[3].xy_x = x2;
+    corners[3].xy_y = y2;
+    LOOK_PlaceQuad(obj, corners);
+    for (i = 0; i < 4; i++) {
+        quad[i].x = (short)GEX_POS_PIXEL(corners[i].xy_x);
+        quad[i].y = (short)GEX_POS_PIXEL(corners[i].xy_y);
+    }
     /* One textured quad per image part */
     for (part = image->cdu_parts; part < image->cdu_parts + image->cdu_nParts; part++) {
         poly = GOB_NewPartPoly(&style, part);
@@ -495,48 +567,10 @@ void GOB_RezzifyObject(GXObject *obj)
    3DO retail (LaunchMe) address: 0x1E32C */
 void GOB_DisplayObject(GXObject *obj)
 {
-    GXObFrame *frame;
-    GXObImage **ppImage;
-    GXObImage *img;
-    CD_IMAGE *info;
-    ushort *objPlut;
-    uint objPixc;
-    int objX;
-    int objY;
-    int x;
-    int y;
-    int left;
-    int top;
-    E_OB flip;
-    short interpDx;
-    short interpDy;
+    ObjectPlace place;
 
-    frame = GOB_GetCurrentFrame(obj);
-    if (frame == NULL) {
-        return;
-    }
-    objPixc = obj->gob_pixc;
-    objPlut = obj->gob_plut;
-    objX = obj->gob_xpos - iCameraXFloored;
-    objY = obj->gob_ypos - iCameraYFloored;
-    GOB_GetHalfStep(obj, &interpDx, &interpDy);
-    for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
-        if (img->gximg_image->cdu_nParts == 0) {
-            continue;
-        }
-        info = &img->gximg_image->cdu_image;
-        flip = GOB_GetImagePos(obj->gob_flags, img, objX, objY, &x, &y);
-        left = (flip & OB_FLIPX) == 0 ? x : x - info->cdi_width;
-        top = (flip & OB_FLIPY) == 0 ? y : y - info->cdi_height;
-        /* Only what is on the screen */
-        if (left + info->cdi_width < 0 || left >= GEX_POS(SCREEN_WIDTH) || top + info->cdi_height < 0 ||
-            top >= GEX_POS(SCREEN_HEIGHT)) {
-            continue;
-        }
-        DRAW_AddImageCels(img->gximg_image, (short)GEX_POS_PIXEL(x), (short)GEX_POS_PIXEL(y),
-                          objPlut != NULL ? objPlut : img->gximg_plut, objPixc != 0 ? (uint)objPixc : img->gximg_pixc,
-                          flip, interpDx, interpDy);
-    }
+    place = LOOK_GetObjectPlace(obj, FIXED(1), FIXED(1), 0);
+    GOB_DrawPlain(obj, &place);
 }
 
 /* 0x444800

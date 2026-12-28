@@ -251,37 +251,15 @@ void GFX_ClearFrame(void)
     GFX_FillFrameBlack();
 }
 
-/* 0x40A010
-   Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
-int M1_PlayLevel(M1Level *levDataPtr)
+/* The part of a tick that changes the game: buttons, objects, collisions, camera. Collects the picture in the cel lists. The
+   look ahead plays it once more */
+void M1_UpdateAndDrawLevel(void)
 {
     ObjectFunc *pfnPlayerDoit;
     int prevCamX;
     int prevCamY;
-    int bSkipDrawing;
     int i;
 
-    /* 30 fps; a late frame is updated but not drawn. The original waits after the update, just before the picture is
-       shown, so the player sees each key press a frame later */
-    bSkipDrawing = WIN_FrameLimiter();
-    pLevData = levDataPtr;
-    if (bSceneUninitialized != 0) {
-        bSceneUninitialized = 0;
-        if (bSkipLevelFadeIn != 1) {
-            /* First frame: fade in (start doors do their own fade) */
-            PAL_StartFade(8, FADE_TO_NORMAL);
-        }
-    }
-    /* F2 / New Game: go to the title */
-    if (bNewGameRequested != 0) {
-        if (bPlayingLoadScene == 0 && (iCurrentLevel < LV_TITLE || iCurrentLevel > LV_CREDITS)) {
-            iCurrentLevel = LV_TITLE;
-            eExitTransition = ET_FADE;
-        }
-        else {
-            bNewGameRequested = 0;
-        }
-    }
     GXINP_ReadPads();
     if (bPlayingLoadScene == 0) {
         SND_VoiceUpdate();
@@ -344,6 +322,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
         iParallaxX = iCameraXFloored;
         iParallaxY = iCameraYFloored;
     }
+    LOOK_PlaceCamera();
     /* Draw back to front: layers 0 and 1 are behind the tiles */
     if (bObjDrawingEnabled != 0 && bGameDrawingDisabled == 0) {
         for (i = 0; i <= 1; i++) {
@@ -387,6 +366,37 @@ int M1_PlayLevel(M1Level *levDataPtr)
         TXT_DrawPrintFP(SCREEN_MIDDLE_X - TXT_PixelLength(pszPressJump) / 2, GEX_POS(100), pszPressJump);
     }
     PAL_StepFade();
+}
+
+/* 0x40A010
+   Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
+int M1_PlayLevel(M1Level *levDataPtr)
+{
+    int bSkipDrawing;
+
+    LOOK_ShowHalfwayPicture();
+    /* 30 fps; a late frame is updated but not drawn. The original waits after the update, just before the picture is
+       shown, so the player sees each key press a frame later */
+    bSkipDrawing = WIN_FrameLimiter();
+    pLevData = levDataPtr;
+    if (bSceneUninitialized != 0) {
+        bSceneUninitialized = 0;
+        if (bSkipLevelFadeIn != 1) {
+            /* First frame: fade in (start doors do their own fade) */
+            PAL_StartFade(8, FADE_TO_NORMAL);
+        }
+    }
+    /* F2 / New Game: go to the title */
+    if (bNewGameRequested != 0) {
+        if (bPlayingLoadScene == 0 && (iCurrentLevel < LV_TITLE || iCurrentLevel > LV_CREDITS)) {
+            iCurrentLevel = LV_TITLE;
+            eExitTransition = ET_FADE;
+        }
+        else {
+            bNewGameRequested = 0;
+        }
+    }
+    M1_UpdateAndDrawLevel();
     bSkipDrawing |= iPaused;
     GFX_RenderFrame(bSkipDrawing);
     TRACE_Tick();

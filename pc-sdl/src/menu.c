@@ -129,9 +129,6 @@ void MNU_AdvanceTextColor(int amount)
     }
 }
 
-/* Palettes for letters in other colours. They must stay until the frame is drawn, so every letter takes the next one */
-#define NUM_LETTER_PLUTS 64
-#define NUM_LETTER_COLOURS 16
 
 /* One part of a colour, 0-31. light: 0 = the colour itself, 31 = half way to white */
 static int TXT_TintPart(uint part, int brightness, int light)
@@ -146,8 +143,6 @@ static int TXT_TintPart(uint part, int brightness, int light)
    both without blue. Their side is blue and stays as it is */
 static ushort *TXT_MakeLetterPlut(MenuItem *obj, uint colour)
 {
-    static ushort aauPluts[NUM_LETTER_PLUTS][PLUT_HEADER + NUM_LETTER_COLOURS];
-    static int iNextPlut;
     GXObFrame *frame;
     const ushort *old;
     ushort *plut;
@@ -161,8 +156,8 @@ static ushort *TXT_MakeLetterPlut(MenuItem *obj, uint colour)
         return NULL;
     }
     old = frame->gxfrm_images[0]->gximg_plut;
-    plut = &aauPluts[iNextPlut][PLUT_HEADER];
-    iNextPlut = (iNextPlut + 1) % NUM_LETTER_PLUTS;
+    plut = &aauLetterPluts[iNextLetterPlut][PLUT_HEADER];
+    iNextLetterPlut = (iNextLetterPlut + 1) % NUM_LETTER_PLUTS;
     PLUT_MarkAsNew(plut, PLUT_IS_16);
     for (i = 0; i < NUM_LETTER_COLOURS; i++) {
         plut[i] = old[i];

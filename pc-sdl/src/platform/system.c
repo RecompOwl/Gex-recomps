@@ -46,6 +46,7 @@ static void WIN_TogglePause(void)
    "Exit": asks, then ends the program */
 void WIN_RequestClose(void)
 {
+    LOOK_GiveUp();
     if (bTrace != 0) {
         return;
     }
@@ -255,6 +256,7 @@ void SYS_PumpEvents(void)
 /* For loops that wait for something: events, then a short sleep */
 void SYS_Wait(void)
 {
+    LOOK_GiveUp();
     if (bTrace == 0) {
         SYS_PumpEvents();
         SDL_Delay(1);
@@ -269,6 +271,7 @@ void WIN_WaitVblank(void)
     Uint32 now;
     int early;
 
+    LOOK_GiveUp();
     if (bTrace != 0) {
         return;
     }
@@ -284,12 +287,38 @@ void WIN_WaitVblank(void)
     }
 }
 
+static void SYS_WaitUntil(Sint64 time)
+{
+    Sint64 early;
+
+    while ((early = time - (Sint64)SDL_GetPerformanceCounter()) > 0) {
+        SDL_Delay(max((Uint32)(early * 1000 / (Sint64)SDL_GetPerformanceFrequency()), 1));
+    }
+}
+
+/* Waits for the middle between two frames. false = it is over already, no time for a picture more */
+bool SYS_WaitForHalfFrame(void)
+{
+    Sint64 frameTime;
+    Sint64 middle;
+
+    if (bTrace != 0) {
+        return true;
+    }
+    frameTime = (Sint64)SDL_GetPerformanceFrequency() / TICKS_PER_SECOND;
+    middle = iNextFrameTime + frameTime / 2;
+    if (iNextFrameTime == 0 || (Sint64)SDL_GetPerformanceCounter() - middle > frameTime / 8) {
+        return false;
+    }
+    SYS_WaitUntil(middle);
+    return true;
+}
+
 /* 0x405120
    Waits until the next frame begins, 30 per second. 0 = this frame is late, do not draw it. The original counts in whole
    milliseconds, 33 for each frame, which does not fit a screen with 60 Hz */
 int WIN_FrameLimiter(void)
 {
-    Sint64 frequency;
     Sint64 frameTime;
     Sint64 now;
     Sint64 late;
@@ -297,8 +326,7 @@ int WIN_FrameLimiter(void)
     if (bTrace != 0) {
         return 1;
     }
-    frequency = (Sint64)SDL_GetPerformanceFrequency();
-    frameTime = frequency / TICKS_PER_SECOND;
+    frameTime = (Sint64)SDL_GetPerformanceFrequency() / TICKS_PER_SECOND;
     now = (Sint64)SDL_GetPerformanceCounter();
     if (iNextFrameTime == 0) {
         iNextFrameTime = now;
@@ -315,11 +343,7 @@ int WIN_FrameLimiter(void)
     if (late >= 0) {
         return late < frameTime;
     }
-    /* Too early: wait */
-    while (late < 0) {
-        SDL_Delay(max((Uint32)(-late * 1000 / frequency), 1));
-        late = (Sint64)SDL_GetPerformanceCounter() - iNextFrameTime;
-    }
+    SYS_WaitUntil(iNextFrameTime);
     return 1;
 }
 
@@ -366,7 +390,7 @@ void DEBUG_Printf(const char *format, ...)
 {
     va_list args;
 
-    if (bShowDebugText) {
+    if (bShowDebugText && !bLookingAhead) {
         va_start(args, format);
         vfprintf(stderr, format, args);
         va_end(args);

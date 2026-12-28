@@ -456,13 +456,19 @@ uint WIN_PollKeyboardAndJoystick(void)
     if (bTrace != 0) {
         return 0;
     }
-    SYS_PumpEvents();
-    iLastKey = iQueuedKey;
-    iQueuedKey = KEY_NONE;
-    iNewScancode = iQueuedScancode;
-    iQueuedScancode = SDL_SCANCODE_UNKNOWN;
-    iNewButton = iQueuedButton;
-    iQueuedButton = SDL_CONTROLLER_BUTTON_INVALID;
+    if (bLookingAhead) {
+        /* A typed key waits for the real tick */
+        iLastKey = KEY_NONE;
+    }
+    else {
+        SYS_PumpEvents();
+        iLastKey = iQueuedKey;
+        iQueuedKey = KEY_NONE;
+        iNewScancode = iQueuedScancode;
+        iQueuedScancode = SDL_SCANCODE_UNKNOWN;
+        iNewButton = iQueuedButton;
+        iQueuedButton = SDL_CONTROLLER_BUTTON_INVALID;
+    }
     if (bInputActive == 0) {
         iLastKey = KEY_NONE;
         return 0;

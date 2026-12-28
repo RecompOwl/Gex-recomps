@@ -73,6 +73,8 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     if (dumpTick != NULL) {
         iDumpTick = atoi(dumpTick);
     }
+    /* GEX_LOOK_AHEAD = 1: with a secret tick before each tick, which must not change the recording */
+    oSettings.set_b60FpsRendering = getenv("GEX_LOOK_AHEAD") != NULL;
     TRACE_MakeInput();
     bSfxEnabled = 1;
     bVoiceEnabled = 1;

@@ -44,7 +44,7 @@ void SND_PlayMusicTrack(int bLoop)
     uint size;
     size_t i;
 
-    if (bTrace != 0) {
+    if (bTrace != 0 || bLookingAhead) {
         return;
     }
     for (i = 0; i < COUNT_OF(aMusicTracks); i++) {
@@ -88,7 +88,7 @@ void SND_StartLevelMusic(void)
    Stops the music */
 void SND_StopMusic(void)
 {
-    if (bMusicEnabled != 0) {
+    if (bMusicEnabled != 0 && !bLookingAhead) {
         AUD_Stop(CHN_MUSIC);
     }
 }
