@@ -1,4 +1,4 @@
-#include "gex.h"
+#include "gex_hidden.h"
 
 /* Rows on the screen, the selected one in the middle */
 #define VISIBLE_ROWS 9
@@ -151,4 +151,8 @@ void GAME_ModeLevelSelect(void)
     iHealthPoints = 3;
     nPawContainers = 3;
     iCurrentLevel = entries[iLevelSelectRow].lse_levelPlus1 - 1;
+    /* The original loads the levels of the hidden games as if Gex could play them */
+    if (iGameMode == GM_LOAD_SCENE && GAME_ChooseHiddenGame(iCurrentLevel)) {
+        iGameMode = GM_END;
+    }
 }

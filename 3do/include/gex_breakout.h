@@ -3,7 +3,7 @@
 #ifndef GEX_BREAKOUT_H
 #define GEX_BREAKOUT_H
 
-#include "gex.h"
+#include "gex_hidden.h"
 
 #define MAX_EXTRA_OBJECTS 1000
 #define MAX_FLYING_OBJECTS 20
@@ -116,7 +116,6 @@ typedef struct ExtraGame {
 extern ExtraGame oExtraGame;
 
 /* breakout.c */
-void GAME_RunBreakout(void);
 void EXT_DrawObject(ExtraObject *obj);
 bool EXT_GetHotspot(ExtraObject *obj, int index, int *x, int *y);
 bool EXT_UpdateHitArea(ExtraObject *obj);

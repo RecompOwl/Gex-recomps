@@ -1,4 +1,4 @@
-#include "gex_breakout.h"
+#include "gex_hidden.h"
 
 /* 0x054A4
    Main loop of a game: runs game modes until one of them sets GM_END or the program quits */
@@ -102,8 +102,7 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
     if (bSkipIntro) {
         iAppState = APP_GAME;
     }
-    if (startLevel == LV_SECRET6) {
-        iAppState = APP_BREAKOUT;
+    if (GAME_ChooseHiddenGame(startLevel)) {
         startLevel = LV_TITLE;
     }
     while (bQuitGame == 0) {
@@ -137,6 +136,9 @@ int GAME_Main(bool bSkipIntro, E_LEVEL startLevel)
             /* Ending gallery or credits */
             iGameMode = GM_SEQUENCE;
             GAME_Run();
+            break;
+        case APP_SHOOTER:
+            GAME_RunShooter();
             break;
         case APP_BREAKOUT:
             GAME_RunBreakout();

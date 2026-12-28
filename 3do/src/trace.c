@@ -1,11 +1,12 @@
 /* Recorder for tests: plays one level with a generated input and writes a line per tick, so that two versions of the
    program can be compared. It has its own clock and runs as fast as possible, without window and sound */
 #include "gex_breakout.h"
+#include "gex_shooter.h"
 
 #define HASH_START 2166136261u
 #define HASH_FACTOR 16777619u
 #define NUM_INPUTS 60 /* generated input */
-#define MAX_INPUTS 1000 /* GEX_BUTTONS */
+#define MAX_INPUTS 4000 /* GEX_BUTTONS */
 #define INPUT_WAIT_TICKS 30 /* The player can move then */
 
 int bTrace;
@@ -283,6 +284,49 @@ static uint TRACE_HashExtraObjects(int *pnObjects)
     return TRACE_Hash(hash, iCameraX);
 }
 
+/* The same for the space shooter */
+static uint TRACE_HashShooterObjects(int *pnObjects)
+{
+    const ShooterObject *obj;
+    uint hash;
+    int i;
+
+    hash = HASH_START;
+    *pnObjects = 0;
+    for (i = 0; i < oShooterGame.shg_nFlying; i++) {
+        obj = oShooterGame.shg_apFlying[i];
+        if (obj == NULL) {
+            continue;
+        }
+        (*pnObjects)++;
+        hash = TRACE_Hash(hash, (uint)i);
+        hash = TRACE_Hash(hash, obj->sho_type);
+        hash = TRACE_Hash(hash, obj->sho_frame);
+        hash = TRACE_Hash(hash, obj->sho_flags);
+        hash = TRACE_Hash(hash, obj->sho_x);
+        hash = TRACE_Hash(hash, obj->sho_y);
+        hash = TRACE_Hash(hash, obj->sho_xVel);
+        hash = TRACE_Hash(hash, obj->sho_yVel);
+        hash = TRACE_Hash(hash, obj->sho_nHitPoints);
+        hash = TRACE_Hash(hash, obj->sho_nTicks);
+        hash = TRACE_Hash(hash, obj->sho_nFlashTicks);
+        if (iTraceTick == iDumpTick || bDumpAll) {
+            fprintf(pTraceFile, "  F%d type %d fr %d fl %08x pos %08x %08x vel %x %x hp %d ticks %d flash %d\n", i,
+                    (int)obj->sho_type, obj->sho_frame, (uint)obj->sho_flags, (uint)obj->sho_x, (uint)obj->sho_y,
+                    (uint)obj->sho_xVel, (uint)obj->sho_yVel, obj->sho_nHitPoints, obj->sho_nTicks,
+                    obj->sho_nFlashTicks);
+        }
+    }
+    if (iTraceTick == iDumpTick || bDumpAll) {
+        fprintf(pTraceFile, "  game scroll %d lives %d credits %d missed %d weapon %d difficulty %d score %s\n",
+                oShooterGame.shg_iScroll, oShooterGame.shg_nLives, nShooterCredits, nMissedEnemies,
+                (int)oShooterGame.shg_eWeapon, iShooterDifficulty, oShooterGame.shg_szScore);
+    }
+    hash = TRACE_Hash(hash, oShooterGame.shg_nLives);
+    hash = TRACE_Hash(hash, nMissedEnemies);
+    return TRACE_Hash(hash, nShooterCredits);
+}
+
 /* All objects as one number, layer by layer */
 static uint TRACE_HashObjects(int *pnObjects)
 {
@@ -303,6 +347,19 @@ static uint TRACE_HashObjects(int *pnObjects)
         }
     }
     return hash;
+}
+
+/* The objects of what is running now */
+static uint TRACE_HashAllObjects(int *pnObjects)
+{
+    switch (iAppState) {
+    case APP_BREAKOUT:
+        return TRACE_HashExtraObjects(pnObjects);
+    case APP_SHOOTER:
+        return TRACE_HashShooterObjects(pnObjects);
+    default:
+        return TRACE_HashObjects(pnObjects);
+    }
 }
 
 static uint TRACE_HashPicture(void)
@@ -351,7 +408,7 @@ void TRACE_Tick(void)
     if (bTrace == 0) {
         return;
     }
-    objects = iAppState == APP_BREAKOUT ? TRACE_HashExtraObjects(&nObjects) : TRACE_HashObjects(&nObjects);
+    objects = TRACE_HashAllObjects(&nObjects);
     if (iTraceTick == iDumpTick) {
         TRACE_DumpPicture();
     }

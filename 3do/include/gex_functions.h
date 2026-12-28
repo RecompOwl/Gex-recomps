@@ -1198,7 +1198,7 @@ void GFX_FadeFromBlack(int nVblanks);
 /* fade.c */
 void PAL_SetIdentity(void);
 void PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int minB, int maxB);
-void PAL_StartBreakoutFade(int fadeInTime);
+void PAL_StartHiddenGameFade(int fadeInTime);
 void PAL_StartHsvFade(int fadeInTime, int hue, int saturation, int value);
 void PAL_UpdateFade(void);
 void PAL_WaitForFade(void);

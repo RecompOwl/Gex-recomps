@@ -1,7 +1,4 @@
-/* Breakout: the rounds, the score and the messages.
-
-   A portal in "The Project" (LV_SCIFI_SL68) leads here. The original has no way back to Gex: after each round it starts
-   again. Here "New game" (F2) leads to the title */
+/* Breakout: the rounds, the score and the messages */
 #include "gex_breakout.h"
 
 /* The original wants 30 ticks per second with 140 targets and more, else 20. But a 3DO is too slow for that: it manages
@@ -53,21 +50,13 @@ void EXT_DrawObject(ExtraObject *obj)
     obj->xob_frame = drawn.gob_currentFrameIndex;
 }
 
-static GXObFrame *EXT_GetFrame(ExtraObject *obj)
-{
-    GXObFrame *frame;
-
-    frame = GOB_GetAnimFrame(obj->xob_graphics, 0, obj->xob_frame);
-    return frame != NULL ? frame : GOB_GetAnimFrame(obj->xob_graphics, 0, 0);
-}
-
 /* A point of the current frame in the level: where the ball or a target comes out, or the place of a digit */
 bool EXT_GetHotspot(ExtraObject *obj, int index, int *x, int *y)
 {
     GXObFrame *frame;
     const int *spots;
 
-    frame = EXT_GetFrame(obj);
+    frame = GAME_GetHiddenFrame(obj->xob_graphics, obj->xob_frame);
     if (frame == NULL || frame->gxfrm_hotspots == NULL || frame->gxfrm_hotspots->gxhtb_numTables == 0) {
         return false;
     }
@@ -89,7 +78,7 @@ bool EXT_UpdateHitArea(ExtraObject *obj)
     GXObFrame *frame;
     const GXHitArea *area;
 
-    frame = EXT_GetFrame(obj);
+    frame = GAME_GetHiddenFrame(obj->xob_graphics, obj->xob_frame);
     if (frame == NULL || frame->gxfrm_hitAreas == NULL || frame->gxfrm_hitAreas[0].gxha_left == HIT_AREA_END) {
         return false;
     }
@@ -308,13 +297,7 @@ static void EXT_StartRound(void)
             EXT_CreateObject(&list->oil_intros[i]);
         }
     }
-    /* The same file once, then again and again. Louder than in Gex */
-    iMusicPlaying = EXTRA_MUSIC_TRACK;
-    iLevelRespawnMusic = EXTRA_MUSIC_TRACK;
-    iMusicVolume = MUSIC_FULL_VOLUME;
-    SND_SetMusicTrack(EXTRA_MUSIC_TRACK);
-    SND_SetMusicTrack(EXTRA_MUSIC_TRACK);
-    SND_ResumeMusic();
+    GAME_StartHiddenMusic(EXTRA_MUSIC_TRACK);
 }
 
 /* One tick of all objects. During a message only the score and the lives go on. These two are also drawn here */
@@ -430,7 +413,7 @@ static bool EXT_PlayTick(void)
     WIN_WaitUntilVblank(startVblank + VBLANKS_PER_EXTRA_TICK);
     if (oExtraGame.xg_bFirstTick) {
         oExtraGame.xg_bFirstTick = false;
-        PAL_StartBreakoutFade(8);
+        PAL_StartHiddenGameFade(8);
     }
     if (oExtraGame.xg_nEndTicks == 0) {
         return false;
@@ -441,53 +424,7 @@ static bool EXT_PlayTick(void)
     return abPadPressed.stop == 0 && bQuitGame == 0 && !bNewGameRequested;
 }
 
-/* 0x0639C */
-static void EXT_EndRound(void)
-{
-    SND_StopMusic();
-    iMusicPlaying = 0;
-    if (bQuitGame == 0) {
-        GFX_FadeToBlack(15);
-    }
-    PAL_StartFade(0, FADE_TO_BLACK);
-    GFX_DrawBackground(1);
-}
-
-/* 0x0657C
-   false = it is not on this disc */
-static bool EXT_LoadLevel(void)
-{
-    iCurrentLevel = LV_SECRET6;
-    M1_BeginLoadingLevel();
-    bLevelLoaded = 1;
-    if (iCurrentLevel != LV_SECRET6 || pLevelBuffer->lvl_part == NULL) {
-        M1_EndOfLevel();
-        return false;
-    }
-    M1_RelocateLevel(pLevelBuffer);
-    iPlayingLevel = iCurrentLevel;
-    return true;
-}
-
-/* 0x067A4 */
 void GAME_RunBreakout(void)
 {
-    int savedVolume;
-
-    savedVolume = iMusicVolume;
-    GFX_OpenGraphics();
-    pPlayer = NULL;
-    /* The original gets its random numbers from the hardware */
-    UTL_SeedAllRandom(SYS_GetMicroseconds());
-    TRACE_StartLevel();
-    while (bQuitGame == 0 && !bNewGameRequested && EXT_LoadLevel()) {
-        EXT_StartRound();
-        while (EXT_PlayTick()) {
-            /* Until the message at the end, or the stop button */
-        }
-        EXT_EndRound();
-        M1_EndOfLevel();
-    }
-    iMusicVolume = savedVolume;
-    iAppState = APP_GAME;
+    GAME_RunHiddenGame(LV_SECRET6, EXT_StartRound, EXT_PlayTick);
 }

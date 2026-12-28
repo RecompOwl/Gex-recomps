@@ -65,10 +65,10 @@ void PAL_StartFade(int fadeInTime, int minR, int maxR, int minG, int maxG, int m
     }
 }
 
-/* 0x0C630 in gxextra
-   The Breakout game has an older PAL_StartFade that does not round up: its normal colours are a little darker than those
-   of Gex */
-void PAL_StartBreakoutFade(int fadeInTime)
+/* 0x0C630 in gxextra, 0x093B4 in gxsupprt
+   The hidden games have an older PAL_StartFade that does not round up: their normal colours are a little darker than
+   those of Gex */
+void PAL_StartHiddenGameFade(int fadeInTime)
 {
     int level;
     int i;

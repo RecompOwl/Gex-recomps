@@ -81,14 +81,16 @@ Linux), next to the saved games. If the game does not find your disc image, it a
 The developers' debug functions are still in the game. Most of them need a second gamepad; without one, hold Tab to use the
 keyboard as the second pad. [`src/developer.c`](src/developer.c) lists them.
 
-## Breakout
+## Hidden games
 
-The 3DO disc has a hidden Breakout game. To get there, collect all pieces of the Planet X remote and look for the two secret
-portals in the level "The Project". Press up at the lower one. `--level 47` starts Breakout directly. The upper portal leads
-to a space shooter, which is not included yet.
+The 3DO disc has two hidden games, a Breakout and a space shooter. To get there, collect all pieces of the Planet X remote and
+look for the two secret portals in the level "The Project". Press up at the lower one for Breakout, at the upper one for the
+shooter. `--level 47` starts Breakout directly, `--level 61` the shooter.
 
-Tongue, tail or jump throws the ball. Without the ball, Gex dives to catch it. Backspace starts a new round. The original has
-no way back to Gex; here, New game (F2) takes you to the title screen.
+In Breakout, tongue, tail or jump throws the ball. Without the ball, Gex dives to catch it. Backspace starts a new round. In the
+shooter you fly with the direction buttons and fire with the tongue button.
+
+The original has no way back from these games to Gex; here, New game (F2) takes you to the title screen.
 
 ## Differences from the original
 
@@ -99,6 +101,7 @@ changes are:
 - Levels that are not on the disc lead back to the title screen instead of crashing the game.
 - There are no loading times.
 - Breakout always runs at 20 pictures per second. On a 3DO the speed changes with the number of blocks.
+- When the shooter is out of credits, its last screen stays. In the original it turns black after a few minutes.
 
 ## Tests
 
@@ -111,7 +114,8 @@ python tests/play_levels.py build/gex "Gex.iso"
 ## Source code
 
 Functions and variables from the original game have their address in `LaunchMe`, the program on the 3DO disc, in a comment.
-Breakout is a program of its own, `gxextra`; the addresses in `src/breakout*.c` belong to it.
+The hidden games are programs of their own: the addresses in `src/breakout*.c` belong to `gxextra`, those in
+`src/shooter*.c` to `gxsupprt`.
 The names come partly from debug messages of the 3DO versions; the others were chosen during reverse engineering.
 
 ## Credits

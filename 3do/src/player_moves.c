@@ -1,4 +1,4 @@
-#include "gex.h"
+#include "gex_hidden.h"
 
 /* 0x3BDCC
    Lookup: holds the look-up pose while up is held; tail TailSlash, jump StandJumpStart, tongue TongueUp */
@@ -531,19 +531,8 @@ void PlayerRezPortal(GXPlayer *player)
         }
     }
     else if ((aLevelInfo[iExitDestLevel].flags & LVF_BONUS) == 0) {
-        if (iExitDestLevel == LV_SECRET6) {
-            /* The hidden Breakout game */
-            iGameMode = GM_END;
-            iAppState = APP_BREAKOUT;
-        }
-        else {
-            if (iExitDestLevel == LV_BONUS_6) {
-                /* The original sets iAppState to APP_SHOOTER here, and its main loop starts another program. That game
-                   is not in this port, so he stays in the level */
-                iExitDestLevel = iCurrentLevel;
-            }
-            iGameMode = GM_CHANGE_LEVEL;
-        }
+        /* The original sets iAppState here too: its main loop then starts the program of the hidden game */
+        iGameMode = GAME_ChooseHiddenGame(iExitDestLevel) ? GM_END : GM_CHANGE_LEVEL;
     }
     else {
         iGameMode = GM_LOAD_SCENE;
