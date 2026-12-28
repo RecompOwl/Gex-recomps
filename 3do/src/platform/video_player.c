@@ -10,6 +10,7 @@
 #define VIDEO_VOLUME (VOLUME_FULL / 2) /* like music and speech */
 /* The video ends so many frames before the end of its file, the original only reads the rest in advance */
 #define NUM_FRAMES_NOT_SHOWN 48
+#define ALL_BUTTONS (~0u)
 #define MAX_FRAMES 10000 /* the longest video has 917 */
 
 /* .HDR */
@@ -35,6 +36,12 @@
 
 #define VIDEO_BLOCK_SIZE 4
 #define GREY(level) ((uint)(level) * 0x0421u) /* the same step for red, green and blue: RGB555 */
+
+/* 0x2468 of gxduckPlay How bright the 32 levels of a colour are. Four of them are 1 below a multiple of 8 */
+static const uint aLevels[] = {0x00, 0x08, 0x10, 0x17, 0x1F, 0x28, 0x30, 0x38, 0x40, 0x48, 0x50,
+                               0x57, 0x60, 0x68, 0x70, 0x77, 0x80, 0x88, 0x90, 0x98, 0xA0, 0xA8,
+                               0xB0, 0xB8, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8};
+#define LEVEL_REDUCTION 4
 
 /* Two pixels, one above the other: the upper one in the high half */
 typedef uint PixelPair;
@@ -166,10 +173,10 @@ static PixelPair VID_ReadColour(Video *video)
     return colour;
 }
 
-/* The videos are a bit darker than the pictures of the game: black stays black */
+/* 0x0F50 of gxduckPlay The videos are a bit darker than the pictures of the game: black stays black */
 static uint VID_GetLevel(uint level)
 {
-    return level == 0 ? 0 : level * 8 - 4;
+    return level == 0 ? 0 : aLevels[level] - LEVEL_REDUCTION;
 }
 
 /* Writes a line of pairs into the picture of the screen */
@@ -361,17 +368,17 @@ static void VID_StartSound(const Video *video, uint nSamples)
     }
 }
 
-/* Any button ends the video, but not one that was already held when it started */
-static bool VID_IsSkipped(bool *pbReleased)
+/* 0x0B78 of gxduckPlay Any button that goes down ends the video. One that is already held when it starts does not */
+static bool VID_IsSkipped(uint *pHeldBits)
 {
     uint bits;
+    uint pressedBits;
 
     SYS_PumpEvents();
     bits = WIN_PollKeyboardAndJoystick();
-    if (bits == 0) {
-        *pbReleased = true;
-    }
-    return bQuitGame != 0 || bNewGameRequested || (bits != 0 && *pbReleased);
+    pressedBits = bits & ~*pHeldBits;
+    *pHeldBits = bits;
+    return bQuitGame != 0 || bNewGameRequested || pressedBits != 0;
 }
 
 static void VID_RunVideo(Video *video)
@@ -382,15 +389,15 @@ static void VID_RunVideo(Video *video)
     uint pauseTime;
     uint frame;
     uint shownFrame;
-    bool bReleased;
+    uint heldBits;
 
     memset(auPicture, 0, sizeof(auPicture));
     nFramesToShow = video->vid_nFrames - NUM_FRAMES_NOT_SHOWN;
     shownFrame = nFramesToShow;
-    bReleased = false;
+    heldBits = ALL_BUTTONS; /* the first look counts none */
     VID_StartSound(video, nFramesToShow * video->vid_nFrameSamples);
     startTime = WIN_GetVblanks();
-    while (!VID_IsSkipped(&bReleased)) {
+    while (!VID_IsSkipped(&heldBits)) {
         if (iPaused != 0) {
             pauseTime = WIN_GetVblanks();
             GAME_WaitWhilePaused();
