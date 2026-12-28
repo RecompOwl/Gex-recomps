@@ -132,8 +132,8 @@ void CLD_ApplyAngleToPoints(AnglePoints *pts, int xpos, int ypos, int xRotated, 
         /* Scaled and rotated, around (xRotated, yRotated) */
         x = FIXED8(WRAP_MUL(FIXED8(pts->ap_rect[i].x), xScale));
         y = FIXED8(WRAP_MUL(FIXED8(pts->ap_rect[i].y), yScale));
-        pts->ap_rotated[i].x = FIXED8(x * FIXED8(cosine)) - FIXED8(y * FIXED8(sine)) + xRotated;
-        pts->ap_rotated[i].y = FIXED8(y * FIXED8(cosine)) + FIXED8(x * FIXED8(sine)) + yRotated;
+        pts->ap_rotated[i].x = FIXED8(WRAP_MUL(x, FIXED8(cosine))) - FIXED8(WRAP_MUL(y, FIXED8(sine))) + xRotated;
+        pts->ap_rotated[i].y = FIXED8(WRAP_MUL(y, FIXED8(cosine))) + FIXED8(WRAP_MUL(x, FIXED8(sine))) + yRotated;
         /* The other set is only moved. Its size ignores the scale */
         pts->ap_rect[i].x += xpos;
         pts->ap_rect[i].y += ypos;
