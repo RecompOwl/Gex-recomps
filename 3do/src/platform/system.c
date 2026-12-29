@@ -216,7 +216,8 @@ uint WIN_GetVblanks(void)
     }
     now = SDL_GetPerformanceCounter();
     if (uClockStart == 0) {
-        uClockStart = now;
+        /* A second ago: SYS_ShiftClock moves the start, and in the future it would give a huge number of vblanks */
+        uClockStart = now - SDL_GetPerformanceFrequency();
     }
     return (uint)((now - uClockStart) * VBLANKS_PER_SECOND / SDL_GetPerformanceFrequency());
 }
