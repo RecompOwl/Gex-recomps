@@ -94,6 +94,11 @@ void DEV_Enable(void)
     bPad2FreezesScroll = 1;
 }
 
+bool DEV_IsEnabled(void)
+{
+    return bDebugMessages != 0;
+}
+
 void DEV_EnableScreenshots(void)
 {
     bScreenshotsEnabled = 1;

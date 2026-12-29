@@ -30,6 +30,9 @@ void SND_StopMusic(void);
 void *RIMP_Malloc(size_t size);
 void RIMP_Free(void *mem);
 void RIMP_FreeAll(void);
+size_t RIMP_GetStateSize(void);
+byte *RIMP_SaveState(byte *copy);
+const byte *RIMP_RestoreState(const byte *copy);
 
 /* codes.c */
 int CheckInputCodes(uint bits, InputCodes *codes);
@@ -45,6 +48,7 @@ void M1_DrawBackground(void);
 void M1_StopLevelMusic(int bForce);
 void OBI_SetIntroDistance(int distance);
 void M1_ResetCameraAndPlayerState(M1Level *lev);
+void M1_PlayTick(void);
 int M1_PlayLevel(M1Level *levDataPtr);
 void M1_RotateAndScalePicture(int centreX, int centreY, int angle, int xScale, int yScale);
 void M1_ExitLevel(M1Level *lev);
@@ -1128,6 +1132,7 @@ void PART_Free(LevelPart *part);
 
 /* developer.c */
 void DEV_Enable(void);
+bool DEV_IsEnabled(void);
 void DEV_EnableScreenshots(void);
 bool DEV_FlyPlayer(GXPlayer *player);
 void DEV_UpdatePlayer(GXPlayer *player);
@@ -1140,6 +1145,16 @@ void DEV_EndCels(void);
 void DEV_DrawTexts(void);
 void DEV_DrawOverlays(void);
 void DEBUG_SaveScreenshot(void);
+
+/* look_ahead.c */
+extern bool bLookingAhead; /* the secret tick runs */
+void LOOK_ShowHalfwayPicture(uint vblank);
+void LOOK_PlaceCamera(void);
+void LOOK_PlacePortal(void);
+ObjectPlace LOOK_GetObjectPlace(const GXObject *obj, int xScale, int yScale, int angle);
+void LOOK_PlaceQuad(const GXObject *obj, XYPair *corners);
+XYPair LOOK_GetTextShift(const GXObject *obj);
+void LOOK_GiveUp(void);
 
 /* trace.c */
 void TRACE_Start(int seed, int nTicks, const char *fileName);

@@ -3,16 +3,8 @@
 
 /* The video memory of the 3DO stores two lines at a time: a word has a pixel of the upper line in its high half and the
    pixel below it in the low half */
-#define PAGE_WORDS (VRAM_PAGE_SIZE / 4)
 #define UPPER_PIXEL(word) ((ushort)((word) >> 16))
 #define LOWER_PIXEL(word) ((ushort)((word) & 0xffff))
-
-static ushort aauScreens[2][SCREEN_HEIGHT * SCREEN_WIDTH];
-/* Each screen has its own table for the 32 levels of red, green and blue on the way to the TV: 0xRRGGBB, a fade
-   changes it */
-static uint aauScreenColours[2][NUM_PAL_ENTRIES];
-/* One page of the video memory: the background that GFX_DrawBackground copies all over the screen */
-static uint auBackgroundPage[PAGE_WORDS];
 
 /* 0x6D888
    Prepares both screens */
@@ -104,7 +96,7 @@ void GFX_InitStaticNoise(void)
 {
     int i;
 
-    for (i = 0; i < PAGE_WORDS; i++) {
+    for (i = 0; i < VRAM_PAGE_WORDS; i++) {
         auBackgroundPage[i] = apStaticNoiseColours[iStaticPalette][uStaticNoiseSeed & 7];
         uStaticNoiseSeed = uStaticNoiseSeed * 125 % 0x2aaaab;
     }
@@ -122,7 +114,7 @@ void GFX_DrawBackground(uint rgb555)
 
     if (rgb555 != uLastClearColour) {
         uLastClearColour = rgb555;
-        for (i = 0; i < PAGE_WORDS; i++) {
+        for (i = 0; i < VRAM_PAGE_WORDS; i++) {
             auBackgroundPage[i] = rgb555 | rgb555 << 16;
         }
     }
@@ -130,7 +122,7 @@ void GFX_DrawBackground(uint rgb555)
     for (y = 0; y < SCREEN_HEIGHT; y += 2) {
         upper = &aauScreens[iBackScreen][y * SCREEN_WIDTH];
         for (x = 0; x < SCREEN_WIDTH; x++) {
-            word = auBackgroundPage[i % PAGE_WORDS];
+            word = auBackgroundPage[i % VRAM_PAGE_WORDS];
             upper[x] = UPPER_PIXEL(word);
             upper[x + SCREEN_WIDTH] = LOWER_PIXEL(word);
             i++;
@@ -183,6 +175,7 @@ static void GFX_SetBrightness(int level, int maxLevel)
     uint auColours[NUM_PAL_ENTRIES];
     int i;
 
+    LOOK_GiveUp();
     for (i = 0; i < NUM_PAL_ENTRIES; i++) {
         auColours[i] = (uint)((i << 3 | i >> 2) * level / maxLevel) * 0x010101;
     }

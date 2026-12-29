@@ -75,6 +75,9 @@ If several controllers are connected, you can choose one there. The game shows t
 PlayStation or Nintendo); if it takes it for the wrong kind, or if you prefer the names of the 3DO, choose the button layout
 yourself. Keyboard and controller work at the same time, and the game shows the keys or the buttons, whichever you used last.
 
+The Extra page of the options has "60fps rendering": the original has 30fps. Movement gets smoother, the rules and the speed of
+the game stay the same.
+
 The settings are saved in `gex3do.ini` in your user folder (`%APPDATA%\GexDecomp` on Windows, `~/.local/share/GexDecomp` on
 Linux), next to the saved games. If the game does not find your disc image, it asks for it.
 

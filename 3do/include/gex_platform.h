@@ -141,7 +141,15 @@ const char *PAD_GetBindingLabel(int binding);
 void PAD_PressStart(void);
 
 /* options_window.cpp: the window with the options, the menu bar on Windows. options_none.c without wxWidgets */
-enum E_OPTIONSPAGE { PAGE_DISPLAY, PAGE_SOUND, PAGE_CONTROLLER, PAGE_KEYBOARD, PAGE_GAME, NUM_OPTIONS_PAGES };
+enum E_OPTIONSPAGE {
+    PAGE_DISPLAY,
+    PAGE_SOUND,
+    PAGE_CONTROLLER,
+    PAGE_KEYBOARD,
+    PAGE_GAME,
+    PAGE_EXTRA,
+    NUM_OPTIONS_PAGES
+};
 /* Lines of the menu bar */
 enum E_COMMAND {
     CMD_NONE,
@@ -203,6 +211,7 @@ typedef struct Settings {
     int set_bIntegerScale; /* only whole multiples of the picture size */
     int set_bPauseInBackground;
     int set_bVideos;
+    int set_b60FpsRendering; /* look_ahead.c */
     int set_bSfx;
     int set_bVoice;
     int set_bMusic;

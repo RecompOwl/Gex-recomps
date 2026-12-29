@@ -75,7 +75,7 @@ void SND_LoadVoice(CDIO_Directory *dir, int fileNo)
 {
     uint size;
 
-    if (bVoiceEnabled == 0 || bPlayingDemo != 0 || bTrace != 0) {
+    if (bVoiceEnabled == 0 || bPlayingDemo != 0 || bTrace != 0 || bLookingAhead) {
         return;
     }
     SND_FreeVoice();
@@ -90,6 +90,9 @@ void SND_LoadVoice(CDIO_Directory *dir, int fileNo)
 
 void SND_FreeVoice(void)
 {
+    if (bLookingAhead) {
+        return;
+    }
     if (SND_VoiceFinished() == 0) {
         AUD_Stop(CHN_SFX + iVoiceChannel);
     }
@@ -104,7 +107,7 @@ void SND_StartVoice(void)
 {
     int volume;
 
-    if (pVoiceData != NULL && bVoiceEnabled != 0 && bPlayingDemo == 0) {
+    if (pVoiceData != NULL && bVoiceEnabled != 0 && bPlayingDemo == 0 && !bLookingAhead) {
         volume = VOLUME_FULL / 2 * oSettings.set_nVoiceVolume / 100;
         iVoiceChannel = SND_StartSound(&oVoiceSound, volume, volume, VOICE_PRIORITY, NO_LOOP_ID);
     }
@@ -169,6 +172,9 @@ void SND_PlaySound(int snd, int left, int right, int volume, int priority, int l
     const SoundData *sound;
     int i;
 
+    if (bLookingAhead) {
+        return;
+    }
     TRACE_Sound(snd, left - right, volume);
     if (bSfxEnabled == 0) {
         return;

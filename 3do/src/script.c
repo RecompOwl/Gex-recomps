@@ -8,11 +8,6 @@
 /* The original hangs when a script only jumps around */
 #define MAX_JUMPS_PER_TICK 100000
 
-/* Graphics that scripts have in the accumulator or in a field */
-#define MAX_GRAPHICS_NUMBERS 256
-static GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS];
-static int nGraphicsNumbers;
-
 /* Scripts only know numbers. In the original an object or graphics is its address, here it is a number: objects
    count from 1 in the order of the pool, 0 = none */
 int SCRIPT_NumberOfObject(GXObject *obj)

@@ -328,6 +328,7 @@ static void M1_FloorCamera(void)
         iParallaxX = iCameraXFloored;
         iParallaxY = iCameraYFloored;
     }
+    LOOK_PlaceCamera();
 }
 
 /* Objects, tiles and animations of one tick. Frozen: only the picture is drawn again */
@@ -355,7 +356,26 @@ static void M1_UpdateAndDrawLevel(void)
     CAM_ApplyBufferedPosition();
     DEV_RotatePicture();
     if (bPortalEffect != 0) {
+        LOOK_PlacePortal();
         M1_ApplyPortalEffect();
+    }
+}
+
+/* The part of a tick that changes the game: buttons, objects, collisions, camera. Collects the cels of the picture. The look
+   ahead plays it once more */
+void M1_PlayTick(void)
+{
+    GXINP_ReadPads();
+    if (bPlayingLoadScene == 0) {
+        SND_VoiceUpdate();
+    }
+    M1_UpdateAndDrawLevel();
+    if (pPlayer != NULL && bWorldMapMode == 0) {
+        /* Pause button; also draws the player in some states */
+        M1_CheckPauseAndDrawPlayer();
+    }
+    if (iFreezeTime != 0 && bWorldMapMode == 0 && bGameDrawingDisabled != 0) {
+        M1_PauseScreen((GXObject *)pPlayer);
     }
 }
 
@@ -423,6 +443,13 @@ static void M1_CheckNewGame(void)
     MNU_LeaveMenu();
 }
 
+/* false: the level or the game mode changed, leave */
+static bool M1_DoesLevelGoOn(void)
+{
+    return bQuitGame == 0 && (bInLevelSequence != 0 || iPlayingLevel == iCurrentLevel) &&
+           iGameMode == iLevelStartGameMode;
+}
+
 /* 0x0108C
    Runs one frame, called in a loop. The 3DO alpha has it at 0x00ED0, without a name */
 int M1_PlayLevel(M1Level *levDataPtr)
@@ -432,18 +459,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
     startVblank = WIN_GetVblanks();
     DEV_StartTick();
     pLevData = levDataPtr;
-    GXINP_ReadPads();
-    if (bPlayingLoadScene == 0) {
-        SND_VoiceUpdate();
-    }
-    M1_UpdateAndDrawLevel();
-    if (pPlayer != NULL && bWorldMapMode == 0) {
-        /* Pause button; also draws the player in some states */
-        M1_CheckPauseAndDrawPlayer();
-    }
-    if (iFreezeTime != 0 && bWorldMapMode == 0 && bGameDrawingDisabled != 0) {
-        M1_PauseScreen((GXObject *)pPlayer);
-    }
+    M1_PlayTick();
     M1_ShowFrame();
     TRACE_Tick();
     GAME_WaitWhilePaused();
@@ -452,6 +468,9 @@ int M1_PlayLevel(M1Level *levDataPtr)
     }
     /* Background for the next frame */
     M1_DrawBackground();
+    if (M1_DoesLevelGoOn()) {
+        LOOK_ShowHalfwayPicture(startVblank + VBLANKS_PER_TICK / 2);
+    }
     WIN_WaitUntilVblank(startVblank + VBLANKS_PER_TICK);
     if (bSceneUninitialized != 0) {
         bSceneUninitialized = 0;
@@ -464,9 +483,7 @@ int M1_PlayLevel(M1Level *levDataPtr)
         M1_CheckDemoEnd();
     }
     M1_CheckNewGame();
-    /* Leave when the level or game mode changed */
-    return bQuitGame == 0 && (bInLevelSequence != 0 || iPlayingLevel == iCurrentLevel) &&
-           iGameMode == iLevelStartGameMode;
+    return M1_DoesLevelGoOn();
 }
 
 /* Waits until the speech is loaded and spoken */

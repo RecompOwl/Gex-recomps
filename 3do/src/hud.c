@@ -183,6 +183,7 @@ void ScorePopupInit(GXObject *obj, int bRemoved)
    Object type 215 draw: floating score ("250") or lives ("1UP") */
 void ScorePopupDraw(ScorePopup *obj)
 {
+    XYPair shift;
     int number;
     char text[12];
     char *format;
@@ -204,7 +205,9 @@ void ScorePopupDraw(ScorePopup *obj)
         obj->spo_halfWidth = TXT_PixelLength(text) >> 2;
     }
     GOB_MoveY((GXObject *)obj);
-    TXT_DrawPrintP(obj->gob_xpos - obj->spo_halfWidth - iCameraX, obj->gob_ypos - iCameraY, text, 0);
+    shift = LOOK_GetTextShift((GXObject *)obj);
+    TXT_DrawPrintP(obj->gob_xpos - obj->spo_halfWidth - iCameraX + shift.xy_x, obj->gob_ypos - iCameraY + shift.xy_y,
+                   text, 0);
     obj->spo_ticks--;
     if (obj->spo_ticks <= 0) {
         obj->spo_ticks = 2;

@@ -17,7 +17,8 @@ int CheckInputCodes(uint bits, InputCodes *codes)
     char letter;
     int i;
 
-    if (bits == codes->icd_lastBits) {
+    /* The real tick enters the code */
+    if (bits == codes->icd_lastBits || bLookingAhead) {
         return 0;
     }
     codes->icd_lastBits = bits;

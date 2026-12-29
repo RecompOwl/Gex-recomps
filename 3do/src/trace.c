@@ -122,6 +122,8 @@ void TRACE_Start(int seed, int nTicks, const char *fileName)
     /* The screens show the pad of the 3DO, for the comparison with the original */
     oSettings.set_eButtonLayout = LAYOUT_3DO;
     PAD_SetGamepadUsed(true);
+    /* GEX_LOOK_AHEAD = 1: with a secret tick before each tick, which must not change the recording */
+    oSettings.set_b60FpsRendering = getenv("GEX_LOOK_AHEAD") != NULL;
     uTraceInputSeed = (uint)seed;
     nTraceTicks = nTicks;
     pTraceFile = fopen(fileName, "w");

@@ -79,11 +79,12 @@ static void GOB_AddFrameCels(GXObFrame *frame, E_OB flags, int xpos, int ypos, u
 void GOB_AddObjectCels(GXObject *obj)
 {
     GXObFrame *frame;
+    ObjectPlace place;
 
     frame = GOB_GetCurrentFrame(obj);
     if (frame != NULL) {
-        GOB_AddFrameCels(frame, obj->gob_flags, obj->gob_xpos - iCameraXFloored, obj->gob_ypos - iCameraYFloored,
-                         obj->gob_plut, obj->gob_pixc);
+        place = LOOK_GetObjectPlace(obj, FIXED(1), FIXED(1), 0);
+        GOB_AddFrameCels(frame, obj->gob_flags, place.opl_pos.xy_x, place.opl_pos.xy_y, obj->gob_plut, obj->gob_pixc);
     }
 }
 
@@ -102,6 +103,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     GXObImage **ppImage;
     GXObImage *img;
     GexCel *cel;
+    ObjectPlace place;
     E_OB flip;
     int xpos;
     int ypos;
@@ -115,16 +117,17 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
     if (obj->gob_currentFrameIndex < 0 || (frame = GOB_GetCurrentFrame(obj)) == NULL || frame->gxfrm_images == NULL) {
         return;
     }
-    xpos = obj->gob_xpos - iCameraXFloored;
-    ypos = obj->gob_ypos - iCameraYFloored;
+    place = LOOK_GetObjectPlace(obj, obj->gob_xScale, obj->gob_yScale, obj->gob_angle);
+    xpos = place.opl_pos.xy_x;
+    ypos = place.opl_pos.xy_y;
     /* More than 256 pixels outside the screen */
     if ((xpos <= GEX_POS(-256) || xpos >= GEX_POS(SCREEN_WIDTH + 256) || ypos <= GEX_POS(-256) ||
          ypos >= GEX_POS(SCREEN_HEIGHT + 256)) &&
         (obj->gob_flags2 & OB2_SCALED_DRAW) == 0) {
         return;
     }
-    sin = UTL_Sin(GEX_ANGLE_STEP(obj->gob_angle));
-    cos = UTL_Cos(GEX_ANGLE_STEP(obj->gob_angle));
+    sin = UTL_Sin(GEX_ANGLE_STEP(place.opl_angle));
+    cos = UTL_Cos(GEX_ANGLE_STEP(place.opl_angle));
     for (ppImage = frame->gxfrm_images; (img = *ppImage) != NULL; ppImage++) {
         if (img->gximg_image->cdu_image.cdi_width <= 0) {
             continue;
@@ -132,13 +135,13 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
         /* The corner of the picture, seen from the object: scaled, then turned. A turned object is scaled along the
            axes of the picture, but each axis of the screen has its own scale */
         flip = GOB_GetImagePos(obj->gob_flags, img, 0, 0, &offX, &offY);
-        x = UTL_FixMul(UTL_FixMul(offX, obj->gob_xScale), cos) - UTL_FixMul(UTL_FixMul(offY, obj->gob_xScale), sin);
-        y = UTL_FixMul(UTL_FixMul(offY, obj->gob_yScale), cos) + UTL_FixMul(UTL_FixMul(offX, obj->gob_yScale), sin);
+        x = UTL_FixMul(UTL_FixMul(offX, place.opl_xScale), cos) - UTL_FixMul(UTL_FixMul(offY, place.opl_xScale), sin);
+        y = UTL_FixMul(UTL_FixMul(offY, place.opl_yScale), cos) + UTL_FixMul(UTL_FixMul(offX, place.opl_yScale), sin);
         cel = GOB_AddImage(img, xpos + x, ypos + y, obj->gob_plut, obj->gob_pixc);
-        cel->hdx = CEL_H_FROM_FIXED(UTL_FixMul(cos, obj->gob_xScale));
-        cel->hdy = CEL_H_FROM_FIXED(UTL_FixMul(sin, obj->gob_yScale));
-        cel->vdx = UTL_FixMul(-sin, obj->gob_xScale);
-        cel->vdy = UTL_FixMul(cos, obj->gob_yScale);
+        cel->hdx = CEL_H_FROM_FIXED(UTL_FixMul(cos, place.opl_xScale));
+        cel->hdy = CEL_H_FROM_FIXED(UTL_FixMul(sin, place.opl_yScale));
+        cel->vdx = UTL_FixMul(-sin, place.opl_xScale);
+        cel->vdy = UTL_FixMul(cos, place.opl_yScale);
         if ((flip & OB_FLIPX) != 0) {
             cel->hdx = -cel->hdx;
             cel->hdy = -cel->hdy;
@@ -155,6 +158,7 @@ void GOB_DisplayObjectScaleAndRotate(GXObject *obj)
    bottom right, bottom left */
 void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3)
 {
+    XYPair corners[4];
     GXObFrame *frame;
     GXObImage *img;
     GexCel *cel;
@@ -173,13 +177,24 @@ void GOB_DisplayCelToQuad(GXObject *obj, int imageIndex, int x0, int y0, int x1,
     if (width <= 0 || height <= 0) {
         return;
     }
-    cel = GOB_AddImage(img, x0, y0, obj->gob_plut, obj->gob_pixc);
-    cel->hdx = CEL_H_FROM_FIXED(x1 - x0) / width;
-    cel->hdy = CEL_H_FROM_FIXED(y1 - y0) / width;
-    cel->vdx = (x3 - x0) / height;
-    cel->vdy = (y3 - y0) / height;
-    cel->hddx = CEL_H_FROM_FIXED((x2 - x3) - (x1 - x0)) / (height * width);
-    cel->hddy = CEL_H_FROM_FIXED((y2 - y3) - (y1 - y0)) / (height * width);
+    corners[0].xy_x = x0;
+    corners[0].xy_y = y0;
+    corners[1].xy_x = x1;
+    corners[1].xy_y = y1;
+    corners[2].xy_x = x2;
+    corners[2].xy_y = y2;
+    corners[3].xy_x = x3;
+    corners[3].xy_y = y3;
+    LOOK_PlaceQuad(obj, corners);
+    cel = GOB_AddImage(img, corners[0].xy_x, corners[0].xy_y, obj->gob_plut, obj->gob_pixc);
+    cel->hdx = CEL_H_FROM_FIXED(corners[1].xy_x - corners[0].xy_x) / width;
+    cel->hdy = CEL_H_FROM_FIXED(corners[1].xy_y - corners[0].xy_y) / width;
+    cel->vdx = (corners[3].xy_x - corners[0].xy_x) / height;
+    cel->vdy = (corners[3].xy_y - corners[0].xy_y) / height;
+    cel->hddx =
+        CEL_H_FROM_FIXED((corners[2].xy_x - corners[3].xy_x) - (corners[1].xy_x - corners[0].xy_x)) / (height * width);
+    cel->hddy =
+        CEL_H_FROM_FIXED((corners[2].xy_y - corners[3].xy_y) - (corners[1].xy_y - corners[0].xy_y)) / (height * width);
 }
 
 /* 0x54E50

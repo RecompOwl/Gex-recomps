@@ -1284,9 +1284,25 @@ struct TubeMove {
 
 typedef void VoidFunc(void);
 
+/* The recording that plays instead of the pad */
+typedef struct InputRecording {
+    const byte *ir_pos; /* next command, NULL = nothing plays */
+    const byte *ir_end;
+    int ir_ticks; /* how long ir_bits still holds */
+    uint ir_bits;
+} InputRecording;
+
 struct XYPair {
     int xy_x;
     int xy_y;
 };
+
+/* Place of an object on the screen (16.16) */
+typedef struct ObjectPlace {
+    XYPair opl_pos;
+    int opl_xScale;
+    int opl_yScale;
+    int opl_angle;
+} ObjectPlace;
 
 #endif

@@ -1,8 +1,5 @@
 #include "gex.h"
 
-/* The menu has its own button assignment, that of the player is in abSavedPadMap */
-static bool bPadMapSaved;
-
 /* The buttons that the options can change */
 static const byte abAssignableButtons[NUM_ASSIGNABLE_BUTTONS] = {PADI_TONGUE, PADI_TAIL, PADI_JUMP, PADI_RUN,
                                                                  PADI_RIGHT_SHIFT};
@@ -125,9 +122,6 @@ void MNU_AdvanceTextColor(int amount)
     }
 }
 
-/* Palettes for letters in other colours. They must stay until the frame is drawn, so every letter takes the next one */
-#define NUM_LETTER_PLUTS 64
-
 /* One part of a colour, 0-31. light: 0 = the colour itself, 31 = half way to white */
 static int TXT_TintPart(uint part, int brightness, int light)
 {
@@ -141,8 +135,6 @@ static int TXT_TintPart(uint part, int brightness, int light)
    both without blue. Their side is blue and stays as it is */
 static ushort *TXT_MakeLetterPlut(MenuItem *obj, uint colour)
 {
-    static ushort aauPluts[NUM_LETTER_PLUTS][NUM_PLUT_COLOURS];
-    static int iNextPlut;
     GXObFrame *frame;
     const ushort *old;
     ushort *plut;
@@ -156,8 +148,8 @@ static ushort *TXT_MakeLetterPlut(MenuItem *obj, uint colour)
         return NULL;
     }
     old = frame->gxfrm_images[0]->gximg_plut;
-    plut = aauPluts[iNextPlut];
-    iNextPlut = (iNextPlut + 1) % NUM_LETTER_PLUTS;
+    plut = aauLetterPluts[iNextLetterPlut];
+    iNextLetterPlut = (iNextLetterPlut + 1) % NUM_LETTER_PLUTS;
     for (i = 0; i < NUM_PLUT_COLOURS; i++) {
         plut[i] = old[i];
         brightness = RGB555_GREEN(old[i]);

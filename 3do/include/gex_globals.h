@@ -5,6 +5,21 @@
 #include "gex_functions.h"
 
 extern int bInputActive;
+extern InputRecording oInputRecording;
+extern uint auLastPadBits[NUM_PADS]; /* the buttons that were down in the last tick */
+extern GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS]; /* that scripts have in the accumulator or in a field */
+extern int nGraphicsNumbers;
+extern ushort aauLetterPluts[NUM_LETTER_PLUTS][NUM_PLUT_COLOURS]; /* TXT_MakeLetterPlut */
+extern int iNextLetterPlut;
+extern bool bPadMapSaved; /* the button assignment of the player is in abSavedPadMap, the menu has its own */
+extern uint auRandomRing[RANDOM_RING]; /* UTL_Rand */
+extern int iRandomOld;
+extern int iRandomNew;
+extern ushort aauScreens[2][SCREEN_HEIGHT * SCREEN_WIDTH];
+extern uint aauScreenColours[2][NUM_PAL_ENTRIES]; /* each screen has its own table for the 32 levels of red, green and blue on the
+   way to the TV: 0xRRGGBB, a fade changes it */
+extern uint auBackgroundPage[VRAM_PAGE_WORDS]; /* one page of the video memory: the background that GFX_DrawBackground copies all over
+   the screen */
 extern int iObiIntroDistance; /* 0x728F8 */
 extern int iObiRemoveDistance; /* 0x728FC */
 extern CDIO_Directory *pWorldDirectory; /* 0x72900 */

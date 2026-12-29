@@ -257,13 +257,8 @@ void UTL_WriteU32(byte *data, uint value)
 }
 
 /* The function rand() of the 3DO, so that the scripts get the same numbers as there. Every number is the sum of two
-   older ones: aRandom is a ring with the last 54 */
-#define RANDOM_RING 54
+   older ones: auRandomRing has the last 54 */
 #define RANDOM_LAG 23
-
-static uint aRandom[RANDOM_RING];
-static int iRandomOld;
-static int iRandomNew;
 
 /* 0x714DC */
 static void UTL_SeedRand(uint seed)
@@ -272,7 +267,7 @@ static void UTL_SeedRand(uint seed)
 
     for (i = 0; i < RANDOM_RING; i++) {
         seed = seed * 69069u + 0x66d619e1;
-        aRandom[i] = seed + (seed >> 16);
+        auRandomRing[i] = seed + (seed >> 16);
     }
     iRandomOld = RANDOM_LAG;
     iRandomNew = 0;
@@ -287,8 +282,8 @@ int UTL_Rand(void)
     }
     iRandomOld = iRandomOld > 0 ? iRandomOld - 1 : RANDOM_RING - 1;
     iRandomNew = iRandomNew > 0 ? iRandomNew - 1 : RANDOM_RING - 1;
-    aRandom[iRandomNew] += aRandom[iRandomOld];
-    return (int)(aRandom[iRandomNew] & INT_MAX);
+    auRandomRing[iRandomNew] += auRandomRing[iRandomOld];
+    return (int)(auRandomRing[iRandomNew] & INT_MAX);
 }
 
 /* Start values of all random generators, for tests */

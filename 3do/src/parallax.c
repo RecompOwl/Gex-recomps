@@ -59,7 +59,7 @@ static void PAR_ScrollStripY(Parallax *par, ParaStrip *strip, int dy)
 {
     int step;
 
-    step = strip->prs_ySpeed * dy + strip->prs_yVel;
+    step = strip->prs_ySpeed * dy + (bLookingAhead ? strip->prs_yVel / 2 : strip->prs_yVel);
     strip->prs_yPos -= step;
     strip->prs_yPos2 -= step;
     while (strip->prs_yPos < 0) {
@@ -79,7 +79,7 @@ static void PAR_ScrollStripX(ParaStrip *strip, int camX)
 
     dx = GEX_POS_PIXEL(camX) - GEX_POS_PIXEL(strip->prs_xold);
     strip->prs_xold = camX;
-    strip->prs_xOffset += strip->prs_xSpeed * dx + strip->prs_xVel;
+    strip->prs_xOffset += strip->prs_xSpeed * dx + (bLookingAhead ? strip->prs_xVel / 2 : strip->prs_xVel);
     while (strip->prs_xOffset < 0) {
         strip->prs_firstImageNdx =
             strip->prs_firstImageNdx == 0 ? strip->prs_lastImageNdx : strip->prs_firstImageNdx - 1;

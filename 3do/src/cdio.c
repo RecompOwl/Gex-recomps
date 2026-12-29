@@ -52,6 +52,7 @@ void CDIO_OpenFileSystem(void)
    Closes a directory */
 void CDIO_CloseDirectory(CDIO_Directory *dir)
 {
+    LOOK_GiveUp();
     free(dir->cdd_entries);
     memset(dir, 0, sizeof(*dir));
 }

@@ -130,6 +130,7 @@ void SAVE_Store(int bCurrentGame)
     byte *save;
     int i;
 
+    LOOK_GiveUp();
     if (bSavingDisabled != 0) {
         return;
     }
@@ -185,6 +186,7 @@ void SAVE_GetRemoteCounts(int *counts)
 /* 0x5CA14 */
 void SAVE_CopySlot(int from, int to)
 {
+    LOOK_GiveUp();
     if (from != to) {
         memcpy(SAVE_GetSlot(to), SAVE_GetSlot(from), SAVE_SLOT_SIZE);
     }
@@ -193,6 +195,7 @@ void SAVE_CopySlot(int from, int to)
 /* 0x5CA80 */
 void SAVE_ClearSlot(int slot)
 {
+    LOOK_GiveUp();
     SAVE_InitSlot(slot);
 }
 

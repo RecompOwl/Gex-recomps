@@ -19,6 +19,7 @@ static Uint64 uClockStart;
 /* Esc or the button of the window: asks, then ends the program */
 void WIN_RequestClose(void)
 {
+    LOOK_GiveUp();
     if (bTrace != 0) {
         return;
     }
@@ -200,6 +201,7 @@ void SYS_PumpEvents(void)
 /* For loops that wait for something: events, then a short sleep */
 void SYS_Wait(void)
 {
+    LOOK_GiveUp();
     if (bTrace == 0) {
         SYS_PumpEvents();
         SDL_Delay(1);
@@ -244,6 +246,7 @@ uint SYS_GetMicroseconds(void)
 
 void WIN_WaitUntilVblank(uint vblank)
 {
+    LOOK_GiveUp();
     if (bTrace != 0) {
         /* No real time there: each test sees the same times */
         if ((int)(vblank - uTraceVblanks) > 0) {
@@ -289,7 +292,7 @@ void DEBUG_Printf(const char *format, ...)
 {
     va_list args;
 
-    if (bShowDebugText) {
+    if (bShowDebugText && !bLookingAhead) {
         va_start(args, format);
         vfprintf(stderr, format, args);
         va_end(args);

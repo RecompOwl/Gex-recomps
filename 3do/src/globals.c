@@ -3,6 +3,19 @@
 #include "gex.h"
 
 int bInputActive = 1;
+InputRecording oInputRecording;
+uint auLastPadBits[NUM_PADS];
+GXLoadObject *apGraphicsNumbers[MAX_GRAPHICS_NUMBERS];
+int nGraphicsNumbers;
+ushort aauLetterPluts[NUM_LETTER_PLUTS][NUM_PLUT_COLOURS];
+int iNextLetterPlut;
+bool bPadMapSaved;
+uint auRandomRing[RANDOM_RING];
+int iRandomOld;
+int iRandomNew;
+ushort aauScreens[2][SCREEN_HEIGHT * SCREEN_WIDTH];
+uint aauScreenColours[2][NUM_PAL_ENTRIES];
+uint auBackgroundPage[VRAM_PAGE_WORDS];
 int iObiIntroDistance = GEX_POS(160); /* 0x728F8 */
 int iObiRemoveDistance = GEX_POS(192); /* 0x728FC */
 CDIO_Directory *pWorldDirectory = &worldDirectory; /* 0x72900 */

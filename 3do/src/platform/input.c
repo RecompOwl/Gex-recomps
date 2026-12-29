@@ -497,12 +497,15 @@ uint WIN_PollKeyboardAndJoystick(void)
     if (bTrace != 0) {
         return TRACE_GetPad(0);
     }
-    SYS_PumpEvents();
+    if (!bLookingAhead) {
+        SYS_PumpEvents();
+    }
     if (bInputActive == 0) {
         return 0;
     }
     bits = PAD_Read(apGamepads[0]);
-    if (bStartFromMenu) {
+    /* It waits for the real tick */
+    if (bStartFromMenu && !bLookingAhead) {
         bStartFromMenu = false;
         bits |= PADBIT_START;
     }

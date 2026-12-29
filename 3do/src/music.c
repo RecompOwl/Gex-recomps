@@ -29,7 +29,7 @@ void SND_SetMusicTrack(int track)
     SoundData *sound;
     uint size;
 
-    if (bMusicEnabled == 0 || bTrace != 0 || nMusicFiles == NUM_MUSIC_FILES) {
+    if (bMusicEnabled == 0 || bTrace != 0 || bLookingAhead || nMusicFiles == NUM_MUSIC_FILES) {
         return;
     }
     apMusicFiles[nMusicFiles] = CDIO_LoadPart(pRootDirectory, track, &size);
@@ -62,13 +62,16 @@ int SND_IsMusicQueued(void)
    volume: 0 to MUSIC_FULL_VOLUME */
 void SND_SetMusicVolume(int volume)
 {
+    if (bLookingAhead) {
+        return;
+    }
     volume = volume * oSettings.set_nMusicVolume / 100 * (VOLUME_FULL / 2 / MUSIC_FULL_VOLUME);
     AUD_SetVolume(CHN_MUSIC, volume, volume);
 }
 
 static void SND_PlayMusic(bool bLoopLast)
 {
-    if (bMusicEnabled == 0 || nMusicFiles == 0) {
+    if (bMusicEnabled == 0 || nMusicFiles == 0 || bLookingAhead) {
         return;
     }
     if (bLoopLast) {
@@ -100,7 +103,7 @@ void SND_StartLevelMusic(void)
    Stops the music, no file waits any more */
 void SND_StopMusic(void)
 {
-    if (bMusicEnabled != 0) {
+    if (bMusicEnabled != 0 && !bLookingAhead) {
         SND_FreeMusic();
     }
 }

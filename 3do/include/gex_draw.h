@@ -42,6 +42,9 @@
 /* TV static: 32-bit words with 2 pixels, in rows of 1024. The 3DO fills one page of its video memory and copies it
    to the whole screen */
 #define VRAM_PAGE_SIZE 2048
+#define VRAM_PAGE_WORDS (VRAM_PAGE_SIZE / 4)
+/* Palettes for letters in other colours. They must stay until the frame is drawn, so every letter takes the next one */
+#define NUM_LETTER_PLUTS 64
 
 /* Colours for PAL_StartFade: red, green and blue each from darkness to light */
 #define FADE_TO_NORMAL 0, 255, 0, 255, 0, 255

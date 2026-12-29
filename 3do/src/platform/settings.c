@@ -18,6 +18,7 @@ Settings oSettings = {
     .set_bIntegerScale = 0,
     .set_bPauseInBackground = 1,
     .set_bVideos = 1,
+    .set_b60FpsRendering = 0,
     .set_bSfx = 1,
     .set_bVoice = 1,
     .set_bMusic = 1,
@@ -64,6 +65,7 @@ static const NumberSetting aNumberSettings[] = {
     {"gamepad", &oSettings.set_bGamepad, 0, 1},
     {"pause_in_background", &oSettings.set_bPauseInBackground, 0, 1},
     {"videos", &oSettings.set_bVideos, 0, 1},
+    {"60fps_rendering", &oSettings.set_b60FpsRendering, 0, 1},
     {"sound_effects", &oSettings.set_bSfx, 0, 1},
     {"voice", &oSettings.set_bVoice, 0, 1},
     {"music", &oSettings.set_bMusic, 0, 1},
@@ -96,6 +98,7 @@ FILE *SYS_OpenUserFile(const char *name, const char *mode)
 {
     char path[1100];
 
+    LOOK_GiveUp();
     if (bTrace != 0) {
         return NULL;
     }
@@ -163,6 +166,9 @@ void SYS_ResetSettings(int page)
     case PAGE_GAME:
         oSettings.set_bVideos = oDefaultSettings.set_bVideos;
         oSettings.set_bPauseInBackground = oDefaultSettings.set_bPauseInBackground;
+        break;
+    case PAGE_EXTRA:
+        oSettings.set_b60FpsRendering = oDefaultSettings.set_b60FpsRendering;
         break;
     }
 }
