@@ -193,6 +193,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
         return 0;
     }
     plut = GOB_StartWorkPlut(obj);
+    obj->gob_plut = plut;
     obj->gob_yScale -= FIXED(1) / 256;
     if (obj->brn_nColours != MAX_BURNED_COLOURS) {
         obj->brn_nColours++;
@@ -238,6 +239,7 @@ int BurningObjUpdate(BurningObj *obj, int paletteSet)
             /* 256 colours: 8 rows of 32, the first colours of each row burn */
             plut = &auBurnPlut[PLUT_HEADER];
             PLUT_MarkAsNew(plut, PLUT_IS_256);
+            obj->gob_plut = plut;
             for (row = 0; row < 256; row += MAX_BURNED_COLOURS) {
                 for (i = 0; i < MAX_BURNED_COLOURS; i++) {
                     plut[row + i] = i < nBurned ? ramp[i] : image->gximg_plut[row + i];
